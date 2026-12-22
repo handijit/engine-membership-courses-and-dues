@@ -3,10 +3,7 @@ import {
   operationTable,
   settingsOps,
 } from "@handijitcom/engine-kit/sqlite";
-import type {
-  EngineModule,
-  OperationTable,
-} from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   DOCUMENT_KIND,
   membershipError,
@@ -17,7 +14,6 @@ import { z } from "zod";
 
 import { nothing } from "../input";
 import { installPresets } from "../presets";
-import { createTakeBack } from "../undo";
 import type { MembershipWorld } from "../world";
 
 /** A message text of Ayarlar › Mesaj metinleri: never empty. */
@@ -55,11 +51,7 @@ const outputItem = z.object({
 });
 
 /** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
-const coreModule = (
-  world: MembershipWorld,
-  sector?: readonly EngineModule[]
-): OperationTable => {
-  const takeBack = createTakeBack(world, sector);
+const coreModule = (world: MembershipWorld): OperationTable => {
   const {
     bridge,
     definition,
@@ -69,6 +61,7 @@ const coreModule = (
     outputs,
     program,
     settings,
+    takeBack,
     undo,
   } = world;
   return {
@@ -122,7 +115,6 @@ const coreModule = (
               "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
             );
           undo.undo();
-          takeBack.done(last);
           for (const refresh of hooks.undone) refresh();
           return { label: last.label };
         },

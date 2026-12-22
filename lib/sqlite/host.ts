@@ -137,7 +137,12 @@ const createMembershipDataHost = ({
       : { sector: { modules: sector.modules } }),
     beforeWrite: writeGuard,
     operations: (engine) => {
-      const world = createWorld(engine, { definition, program, stylesheet });
+      const world = createWorld(engine, {
+        definition,
+        program,
+        stylesheet,
+        sectorModules: sector.modules,
+      });
       engine.context.transaction(() => {
         const kind = world.settings.read(SETUP_KIND) as string | null;
         program.become(kind);
@@ -189,7 +194,7 @@ const createMembershipDataHost = ({
       registerFundOutputs(world, funds);
       registerMoneyOutputs(world, { accounts, invoices });
       const operations = {
-        ...coreModule(world, sector.modules),
+        ...coreModule(world),
         ...partyModule(world, { accounts, people }),
         ...staffModule(world),
         ...catalogModule(world, { pricing }),

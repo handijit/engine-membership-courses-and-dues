@@ -33,7 +33,8 @@ it("does not offer an earlier change after one that has no undo", () => {
   };
   rename("2");
   expect(offered(club)).toBe("2 kaydedildi");
-  club.owe(club.accountOf(club.person("Ece Ak").id), 10_000, TODAY);
+  const account = club.accountOf(club.person("Ece Ak").id);
+  club.call("party.openingDebt", { account, amount: 10_000, on: TODAY });
   expect(offered(club)).toBeUndefined();
   // Nor when a later one is taken back: what came between them still stands.
   rename("3");

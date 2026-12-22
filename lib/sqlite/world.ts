@@ -13,6 +13,7 @@ import {
 } from "@handijitcom/engine-kit/sqlite";
 import type {
   CompanyClock,
+  EngineModule,
   EngineWorld,
   OperationTable,
   OperationWorld,
@@ -33,12 +34,17 @@ import { SETTING_TABLE } from "./schema";
 import { createServices } from "./services";
 import type { MembershipServices } from "./services";
 
+import { createTakeBack } from "./undo";
+import type { TakeBack } from "./undo";
+
 /** What a world is made with. */
 type WorldOptions = {
   readonly definition: MembershipProgramDefinition;
   readonly program: LiveProgram;
   /** The documents' stylesheet (`readDocumentCss()`). */
   readonly stylesheet: string;
+  /** The sector's tables. */
+  readonly sectorModules?: readonly EngineModule[] | undefined;
 };
 
 /** One open file's services (`createWorld`). */
@@ -48,6 +54,7 @@ type MembershipWorld = EngineWorld & {
   readonly program: LiveProgram;
   readonly data: DataContext;
   readonly operations: OperationWorld;
+  readonly takeBack: TakeBack;
   readonly clock: CompanyClock;
   readonly settings: SettingStore;
   readonly outputs: Outputs;
@@ -71,16 +78,17 @@ type MembershipWorld = EngineWorld & {
  */
 const createWorld = (
   engine: EngineWorld,
-  { definition, program, stylesheet }: WorldOptions
+  { definition, program, stylesheet, sectorModules }: WorldOptions
 ): MembershipWorld => {
   const { context, undo } = engine;
-  const { data, transaction } = context;
+  const { data } = context;
   const hooks = createHooks(context.events);
   const records = new Map<string, RecordService>();
+  const takeBack = createTakeBack(engine, sectorModules);
   const operations: OperationWorld = {
     isModuleOn: program.isModuleOn,
     track: undo.track,
-    transaction,
+    transaction: takeBack.transaction,
   };
   const clock = createCompanyClock(data);
   const settings = createSettingStore(data, {
@@ -96,6 +104,7 @@ const createWorld = (
     program,
     data,
     operations,
+    takeBack,
     clock,
     settings,
     outputs: createOutputs({
@@ -123,7 +132,7 @@ const createWorld = (
           track: undo.track,
           isModuleOn: program.isModuleOn,
           text: program.text,
-          transaction,
+          transaction: takeBack.transaction,
           batches: engine.serviceImports,
           refs: (record) => records.get(record),
         }

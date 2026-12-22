@@ -90,7 +90,13 @@ const openClub = ({
         ? null
         : world.call<{ step: number } | null>("core.undo.peek");
     try {
-      if (last !== null) world.call("core.undo", { step: last.step });
+      const refusal =
+        last === null
+          ? undefined
+          : world.refusal("core.undo", { step: last.step });
+      // A scenario closes a period behind the program's back: its lock may stand in the way.
+      if (refusal !== undefined && refusal !== "PERIOD_LOCKED")
+        throw new Error(`"Geri al" is offered and refused: ${refusal}`);
     } finally {
       world.close();
     }
