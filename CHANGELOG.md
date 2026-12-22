@@ -34,5 +34,5 @@ All notable changes to this package are documented here. The format follows
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.15.2, @handijitcom/app-kit ^8.6.0, @handijitcom/data ^2.14.0 and
+- Requires @handijitcom/engine-kit ^2.15.2, @handijitcom/app-kit ^8.6.1, @handijitcom/data ^2.15.0 and
   @handijitcom/domain-party ^1.12.0.
