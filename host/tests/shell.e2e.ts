@@ -76,7 +76,7 @@ test("the program is read-only while its license is not valid", async () => {
     await page.keyboard.press("Escape");
   };
   await menu(page, "Bugün");
-  await greyed("Yeni öğrenci");
+  await greyed("Yeni kayıt");
   await greyed("Yapıldı");
   await menu(page, "Öğrenciler");
   await greyed("Yeni öğrenci");
@@ -103,22 +103,35 @@ test("the program is read-only while its license is not valid", async () => {
   await openRow(page, /Cumartesi sabah/);
   await greyed("Öğrenci ekle");
   await greyedUnderMore("Düzenle", "Grubu sil");
-  for (const [section, add] of [
-    ["Eğitmenler", "Eğitmen ekle"],
-    ["Hizmetler", "Hizmet ekle"],
-    ["Ücretler ve gecikme", "Ücret kalemi ekle"],
-    ["İndirimler", "İndirim ekle"],
-    ["Dönemler ve seviyeler", "Dönem ekle"],
-    ["Branşlar", "Branş ekle"],
-    ["Belge türleri", "Belge türü ekle"],
+  for (const [item, list, add] of [
+    ["Öğrenciler", "Belge türleri", "Yeni belge türü"],
+    ["Kayıtlar", "Sürüyor", "Yeni kayıt"],
+    ["Kayıtlar", "Bitmek üzere", "Yenile"],
+    ["Adaylar", "Yeni", "Görüşüldü"],
+    ["Adaylar", "Bekleme listesi", "Yer teklif et"],
+    ["Gruplar", "Dönemler", "Yeni dönem"],
+    ["Borçlar ve tahsilat", "Gecikmiş", "Tahsil et"],
+    ["Borçlar ve tahsilat", "Kurallar", "Yeni gecikme kuralı"],
+    ["Kasa ve giderler", "Giderler", "Gider ekle"],
+    ["Kasa ve giderler", "Teminatlar", "İade et"],
+    ["Kasa ve giderler", "Kasa ve bankalar", "Kasa ya da banka ekle"],
+    ["Hizmetler", "İndirimler", "Yeni indirim"],
+    ["Hizmetler", "Ücret kalemleri", "Yeni ücret kalemi"],
+    ["Eğitmenler", "Çalışan", "Yeni eğitmen"],
+    ["Eğitmenler", "Branşlar", "Yeni branş"],
   ] as const) {
-    await settings(page, section);
+    await menu(page, item);
+    await tab(page, new RegExp(`^${list}`));
     await greyed(add);
   }
+  await menu(page, "Ders programı");
+  await greyed("Seri oluştur");
+  await menu(page, "Yoklama");
+  await openRow(page, /Cumartesi sabah/);
+  await greyed("Yoklamayı kapat");
   // Reading and printing stay open.
-  await menu(page, "Öğrenciler");
-  await page.getByRole("button", { name: "Diğer işlemler" }).click();
-  await page.getByRole("menuitem", { name: "Aileler ve borçlar" }).click();
+  await menu(page, "Borçlar ve tahsilat");
+  await tab(page, /^Aileler/);
   await greyed("Yeni aile");
   await openRow(page, /Şahin Ailesi/);
   await expect(

@@ -119,8 +119,40 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   if (tenancy !== undefined) owes(tenancy.account, 2_400, -40);
   add("staff.employee", { name: "Hasan Koç", title: "Görevli" });
 
+  // The money of both: what is paid out of the till and kept in the bank. Asking for the day opens
+  // the first till (a payment needs one).
+  call("treasury.session.read", {});
+  const categories = call<{ rows: { id: string; name: string }[] }>(
+    "treasury.category:list",
+    { filters: { kind: ["expense"] }, limit: 50 }
+  ).rows;
+  const bank = add("treasury.account", {
+    name: "Ziraat Bankası",
+    kind: "bank",
+    opening_balance: kurus(42_000),
+  });
+  const spend = (
+    index: number,
+    lira: number,
+    days: number,
+    of: string
+  ): void => {
+    add("treasury.expense", {
+      category: categories[index % categories.length]?.id,
+      account: bank.id,
+      amount: kurus(lira),
+      date: daysFrom(today, days),
+      description: of,
+    });
+  };
+
   if (isSite) {
-    service("Aylık aidat", 1_200);
+    const dues = service("Aylık aidat", 1_200);
+    call("enrollment.units.enroll", {
+      service: dues.id,
+      startsOn: `${today.slice(0, 7)}-01`,
+    });
+    spend(0, 450, -3, "Merdiven temizliği");
     return;
   }
 
@@ -151,12 +183,13 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       pass_score: 60,
     })
   ) as [Row, Row];
-  const course = service("Hafta sonu İngilizce", 3_500, {
+  const course = service("Hafta sonu İngilizce", 17_500, {
     kind: "term_course",
+    billing_period: "installments",
     duration_days: 150,
     refund_regime: "meb",
   });
-  service("10 derslik birebir", 9_000, {
+  const lessonPack = service("10 derslik birebir", 9_000, {
     kind: "entitlement_pack",
     billing_period: "once",
     entitlement_unit: "session",
@@ -166,6 +199,16 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       { weekday: "6", starts_at: "09:00", ends_at: "18:00" },
       { weekday: "7", starts_at: "10:00", ends_at: "16:00" },
     ],
+  });
+  const trialPack = service("2 derslik tanışma", 1_200, {
+    kind: "entitlement_pack",
+    billing_period: "once",
+    entitlement_unit: "session",
+    entitlement_amount: 2,
+  });
+  const club = service("Konuşma kulübü", 900, {
+    kind: "membership",
+    duration_days: 30,
   });
   add("catalog.discount", {
     name: "Kardeş indirimi",
@@ -210,17 +253,103 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   });
   owes(family.id, 3_500, -25);
   owes(ownAccount(selin), 1_750, 0);
+  const enroll = (member: Row, given: Record<string, unknown>): string =>
+    call<{ enrollment: string }>("enrollment.wizard.submit", {
+      person: { id: member.id },
+      isSure: true,
+      ...given,
+    }).enrollment;
   for (const [member, to, days] of [
     [ada, saturday, -60],
     [can, sunday, -60],
     [selin, saturday, -30],
   ] as const)
-    call("program.member.move", {
-      contact: member.id,
-      to: to.id,
-      on: daysFrom(today, days),
-      isSure: true,
+    enroll(member, {
+      service: course.id,
+      group: to.id,
+      startsOn: daysFrom(today, days),
+      endsOn: daysFrom(today, 60),
+      installments: 5,
     });
+  // A pack of two lessons, and a stay that ends this week: both are to be asked to go on.
+  const deniz = person("Deniz Aksoy", "0532 555 14 20", "student");
+  enroll(deniz, { service: lessonPack.id, startsOn: daysFrom(today, -20) });
+  enroll(selin, { service: trialPack.id, startsOn: daysFrom(today, -5) });
+  enroll(deniz, {
+    service: club.id,
+    startsOn: daysFrom(today, -26),
+    endsOn: daysFrom(today, 4),
+  });
+
+  // The lessons: past ones closed but the last, one today, the rest ahead.
+  for (const [of, weekday, startsAt] of [
+    [saturday, 6, "10:00"],
+    [sunday, 7, "14:00"],
+  ] as const)
+    call("schedule.series.create", {
+      group: of.id,
+      slots: [{ weekday, startsAt, duration: 90 }],
+      from: daysFrom(today, -21),
+      until: daysFrom(today, 42),
+    });
+  call("schedule.session.save", {
+    group: saturday.id,
+    startsAt: `${today}T17:00`,
+    duration: 60,
+    reason: "Ek ders",
+  });
+  const held = call<{ rows: { id: string }[] }>("attendance.sessions", {
+    view: "unclosed",
+    limit: 50,
+  }).rows;
+  for (const [index, { id }] of held.entries()) {
+    if (index === 0) continue;
+    const [one] = call<{ people: { contact: string }[] }>("attendance.list", {
+      session: id,
+    }).people;
+    if (index === 1 && one !== undefined)
+      call("attendance.mark", {
+        session: id,
+        contact: one.contact,
+        status: "excused",
+      });
+    call("attendance.markAll", { session: id });
+    call("attendance.close", { session: id });
+  }
+
+  // Those who asked, and one who waits for a place in the full group.
+  const asks = (name: string, phone: string, source: string): Row =>
+    add("leads.opportunity", { name, phone, source, service: course.id });
+  asks("Burak Yıldız", "0533 222 41 10", "walk_in");
+  const zeynep = asks("Zeynep Acar", "0541 333 52 20", "referral");
+  call("leads.advance", { lead: zeynep.id, stage: "contacted" });
+  const gone = asks("Kerem Tunç", "0505 444 63 30", "social");
+  call("leads.advance", {
+    lead: gone.id,
+    stage: "lost",
+    lostReason: "price",
+  });
+  add("leads.queue", {
+    contact: deniz.id,
+    group: saturday.id,
+    requested_on: today,
+    priority: 0,
+  });
+
+  // A payment and a deposit in the till, two expenses from the bank.
+  call("billing.collect", {
+    account: ownAccount(deniz),
+    amount: kurus(4_000),
+    method: "cash",
+  });
+  call("treasury.deposit.receive", {
+    account: ownAccount(selin),
+    amount: kurus(500),
+    method: "cash",
+    note: "Kitap seti",
+  });
+  spend(0, 850, 0, "Kırtasiye");
+  spend(1, 320, -2, "Temizlik malzemesi");
   call("messaging.task.add", {
     title: "Deneme sınavı sonucunu konuş",
     dueDate: today,

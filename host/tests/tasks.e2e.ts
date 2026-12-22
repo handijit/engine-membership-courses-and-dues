@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import {
   answerDialogs,
@@ -22,6 +23,30 @@ import {
   toggle,
 } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
+
+/** Counts the clicks of a task as the page gets them (ux section 7 gives each its most). */
+const countClicks = async (page: Page) => {
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        // The click a label sends on to its control is not another one.
+        if (event.isTrusted && event.detail > 0)
+          document.body.dataset["clicks"] = String(
+            Number(document.body.dataset["clicks"] ?? 0) + 1
+          );
+      },
+      true
+    );
+  });
+  return {
+    start: () =>
+      page.evaluate(() => {
+        document.body.dataset["clicks"] = "0";
+      }),
+    count: () => page.evaluate(() => Number(document.body.dataset["clicks"])),
+  };
+};
 
 test("a course: a family, a period and its groups, two cards made one", async () => {
   test.setTimeout(180_000);
@@ -51,8 +76,8 @@ test("a course: a family, a period and its groups, two cards made one", async ()
   });
 
   await test.step("the family's account holds the old debt", async () => {
-    await menu(page, "Öğrenciler");
-    await more(page, "Aileler ve borçlar");
+    await menu(page, "Borçlar ve tahsilat");
+    await tab(page, /^Aileler/);
     await button(page, "Yeni aile").click();
     await dialog(page).getByLabel("Ad", { exact: false }).first().fill("Kaya");
     await pick(page, /Ödeyen/, "Fatma");
@@ -72,8 +97,9 @@ test("a course: a family, a period and its groups, two cards made one", async ()
   });
 
   await test.step("a period and two groups; the student changes group", async () => {
-    await settings(page, "Dönemler ve seviyeler");
-    await button(page, "Dönem ekle").click();
+    await menu(page, "Gruplar");
+    await tab(page, /^Dönemler/);
+    await button(page, "Yeni dönem").click();
     await fillDialog(
       page,
       { Ad: "Güz", Başlangıç: "2026-09-01", Bitiş: "2027-06-30" },
@@ -284,6 +310,122 @@ test("a person's papers, kept with the program's backup", async () => {
     await openRow(page, /Ada Kaya/);
     await tab(page, /^Belgeler/);
     await expect(page.getByText(/saglik/).first()).toBeVisible();
+  });
+  await app.close();
+});
+
+test("a day of a course: enrol, mark, collect, close the day", async () => {
+  test.setTimeout(240_000);
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await passFirstStart(page, { company: "Bilgi Kurs", isSample: true });
+  const clicks = await countClicks(page);
+
+  await test.step("K1: a new student is enrolled in a group within ten clicks", async () => {
+    await menu(page, "Bugün");
+    await clicks.start();
+    await button(page, "Yeni kayıt").click();
+    const field = (name: RegExp) => page.getByRole("textbox", { name }).first();
+    await field(/^Ad/).fill("Ece Güneş");
+    await field(/^Telefon/).fill("0532 640 70 80");
+    await button(page, "İleri").click();
+    await page.getByRole("combobox", { name: /Grup/ }).first().click();
+    await page.keyboard.type("Pazar");
+    await page.getByRole("option", { name: /Pazar/ }).first().click();
+    await button(page, "İleri").click();
+    await button(page, "İleri").click();
+    await button(page, "Kaydet").click();
+    await heading(page, /Ece Güneş/);
+    expect(await clicks.count()).toBeLessThanOrEqual(10);
+  });
+
+  await test.step("the registered person is used, not written twice", async () => {
+    await menu(page, "Öğrenciler");
+    await tab(page, /^Tümü/);
+    const people = page.getByText(/^\d+ öğrenci$/).first();
+    const before = await people.textContent();
+    await menu(page, "Kayıtlar");
+    await button(page, "Yeni kayıt").click();
+    await page.getByRole("textbox", { name: /^Ad/ }).first().fill("Ece Güneş");
+    await page
+      .getByRole("textbox", { name: /^Telefon/ })
+      .first()
+      .fill("0532 640 70 80");
+    await button(page, /kullan/i).click();
+    await expect(page.getByText("Kayıtlı olabilir")).toHaveCount(0);
+    await menu(page, "Öğrenciler");
+    const leave = page.getByRole("button", { name: /Çık|Kaydetmeden/ });
+    if (await leave.first().isVisible()) await leave.first().click();
+    await tab(page, /^Tümü/);
+    await expect(people).toHaveText(before ?? "");
+  });
+
+  await test.step("K2: the last lesson is marked and closed within four clicks", async () => {
+    await clicks.start();
+    await menu(page, "Yoklama");
+    await openRow(page, /Cumartesi sabah/);
+    await button(page, "Kalanlar geldi").click();
+    await button(page, "Yoklamayı kapat").click();
+    await expect(page.getByText("Yoklama kapandı").first()).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(4);
+  });
+
+  await test.step("K3: a debt is collected within five clicks", async () => {
+    await clicks.start();
+    await menu(page, "Borçlar ve tahsilat");
+    await tab(page, /^Gecikmiş/);
+    await button(row(page, /Şahin Ailesi/), "Tahsil et").click();
+    await button(dialog(page), /Tahsil et/).click();
+    await expect(page.getByText(/tahsil edildi/).first()).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(5);
+  });
+
+  await test.step("K4: one who asked is called, tries a lesson, within six clicks", async () => {
+    await clicks.start();
+    await menu(page, "Adaylar");
+    const lead = () => row(page, /Burak Yıldız/);
+    await button(lead(), "Deneme dersi ver").click();
+    await dialog(page).getByRole("radio").first().click();
+    await button(dialog(page), "Yerini ayır").click();
+    await expect(page.getByText(/yer ayrıldı/).first()).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(6);
+  });
+
+  await test.step("a stay is stopped, then left; the law's sum is seen before", async () => {
+    await menu(page, "Kayıtlar");
+    await openRow(page, /Ada Şahin/);
+    await more(page, "İptal ve iade");
+    await expect(dialog(page).getByText(/md\. 56/)).toBeVisible();
+    await expect(dialog(page).getByText(/%10/).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  await test.step("the rules of a page are kept under it", async () => {
+    await menu(page, "Yoklama");
+    await tab(page, /^Kurallar/);
+    await page.getByRole("textbox", { name: /Kaç derse/ }).fill("5");
+    await button(page, "Kaydet").click();
+    await expect(page.getByText("Kaydedildi.")).toBeVisible();
+    await menu(page, "Bugün");
+    await menu(page, "Yoklama");
+    await tab(page, /^Kurallar/);
+    await expect(page.getByRole("textbox", { name: /Kaç derse/ })).toHaveValue(
+      "5"
+    );
+  });
+
+  await test.step("an expense and the end of the day", async () => {
+    await menu(page, "Kasa ve giderler");
+    await more(page, "Gün sonu");
+    await page.getByRole("textbox").first().fill("7500");
+    for (let step = 0; step < 3; step += 1) {
+      const next = button(page, /^İleri$/);
+      if (!(await next.isVisible())) break;
+      await next.click();
+    }
+    await button(page, /günü kapat|Kapat/i).click();
+    await expect(page.getByText(/kapatıldı|kapandı/).first()).toBeVisible();
   });
   await app.close();
 });

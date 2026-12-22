@@ -64,38 +64,103 @@ const report = (name: string) => ({
     await click(asPage(page), new RegExp(`^${name}`));
   },
 });
-/** Ayarlar's sections, each with the dialogs its buttons open. */
-const sections = (list: readonly (readonly string[])[]) =>
-  list.map(([name = "", ...dialogs]) => ({
-    ...section(name),
-    dialogs: dialogs.map((each) => dialog(each)),
-  }));
-const SHARED = [
-  ["Firma"],
-  ["Hizmetler", "Hizmet ekle"],
-  ["Ücretler ve gecikme", "Ücret kalemi ekle", "Gecikme kuralı ekle"],
-  ["İndirimler", "İndirim ekle"],
-  ["Belge türleri", "Belge türü ekle"],
-  ["Mesaj metinleri"],
-  ["İçe ve dışa aktarma"],
-  ["Örnek veri"],
-  ["Yedekleme"],
-  ["Lisans"],
+/** Ayarlar is app-kit's closed list. */
+const SETTINGS = [
+  "Firma",
+  "Mesaj metinleri",
+  "İçe ve dışa aktarma",
+  "Yedekleme",
+  "Örnek veri",
+  "Lisans",
+].map(section);
+
+/** A small list or the rules of a page: its tab, with the dialog its button opens. */
+const listTab = (
+  item: string,
+  name: string,
+  ...dialogs: readonly string[]
+) => ({
+  name: `${item}: ${name}`,
+  open: async (qaPage: QaPage): Promise<void> => {
+    await menu(asPage(qaPage), item);
+    await tab(asPage(qaPage), new RegExp(`^${name}`));
+  },
+  dialogs: dialogs.map((each) => dialog(each)),
+});
+/** A screen under a list's "Diğer işlemler". */
+const behind = (item: string, name: string) => ({
+  name,
+  open: async (qaPage: QaPage): Promise<void> => {
+    await menu(asPage(qaPage), item);
+    await under(asPage(qaPage), name);
+  },
+});
+
+const DUES_TABS = ["Vadesi gelen", "Gecikmiş", "Tümü"];
+const MONEY = (dues: string) => [
+  {
+    name: dues,
+    open: { menu: dues },
+    tabs: DUES_TABS,
+    dialogs: [dialog("Tahsil et")],
+  },
+  listTab(dues, "Aileler", "Yeni aile"),
+  listTab(dues, "Kurallar", "Yeni gecikme kuralı"),
+  behind(dues, "Toplu aidat"),
+  behind(dues, "Gecikme bedeli uygula"),
+  {
+    ...behind(dues, "Faturalar"),
+    tabs: ["Taslak", "e-Belgesi girilmemiş", "Tümü"],
+  },
+  {
+    ...behind(dues, "Banka ekstresi"),
+    tabs: ["Bekleyen", "Eşleşen", "Dışarıda bırakılan", "Tümü"],
+  },
+  {
+    name: "Ekstre yükle",
+    open: async (qaPage: QaPage): Promise<void> => {
+      await menu(asPage(qaPage), dues);
+      await under(asPage(qaPage), "Banka ekstresi");
+      await click(asPage(qaPage), "Ekstre yükle");
+    },
+  },
+  listTab("Kasa ve giderler", "Giderler", "Gider ekle"),
+  listTab("Kasa ve giderler", "Teminatlar", "Teminat al"),
+  listTab("Kasa ve giderler", "Gün sonları"),
+  listTab("Kasa ve giderler", "Kasa ve bankalar", "Kasa ya da banka ekle"),
+  listTab("Kasa ve giderler", "Gider kalemleri", "Yeni gider kalemi"),
+  behind("Kasa ve giderler", "Gün sonu"),
+  {
+    name: "Hizmetler",
+    open: { menu: "Hizmetler" },
+    tabs: ["Satışta", "Tümü"],
+    dialogs: [dialog("Yeni hizmet")],
+  },
+  listTab("Hizmetler", "İndirimler", "Yeni indirim"),
+  listTab("Hizmetler", "Ücret kalemleri", "Yeni ücret kalemi"),
+  {
+    name: "Eğitmenler",
+    open: { menu: "Eğitmenler" },
+    tabs: ["Çalışan", "Ayrılan", "Tümü"],
+    dialogs: [dialog("Yeni eğitmen")],
+  },
+  listTab("Eğitmenler", "Branşlar", "Yeni branş"),
 ];
 
 /** A course's screens. */
 const COURSE = [
-  { name: "Bugün", open: { menu: "Bugün" }, dialogs: [dialog("Yeni öğrenci")] },
+  { name: "Bugün", open: { menu: "Bugün" } },
   {
     name: "Öğrenciler",
     open: { menu: "Öğrenciler" },
     tabs: ["Aktif", "Borçlu", "Belgesi eksik", "Ayrılan", "Tümü"],
     dialogs: [dialog("Yeni öğrenci")],
   },
+  listTab("Öğrenciler", "Belge türleri", "Yeni belge türü"),
   {
     name: "Öğrenci",
     open: opening("Öğrenciler", /Ada Şahin/),
-    tabs: ["Özet", "Gruplar", "Hesap", "Belgeler"],
+    tabs: ["Özet", "Gruplar", "Kayıtlar", "Yoklama", "Hesap", "Belgeler"],
     dialogs: [
       more("Yakın ekle"),
       more("Hatırlatma ekle"),
@@ -106,28 +171,55 @@ const COURSE = [
   {
     name: "Borçlu öğrenci",
     open: opening("Öğrenciler", /Selin Arslan.*borçlu/),
-    dialogs: [more("Aynı kişiyi birleştir")],
+    dialogs: [dialog("Tahsil et"), more("Aynı kişiyi birleştir")],
   },
   {
-    name: "Aileler ve borçlar",
-    open: async (page: QaPage) => {
-      await menu(asPage(page), "Öğrenciler");
-      await under(asPage(page), "Aileler ve borçlar");
-    },
-    tabs: ["Gecikmiş", "Borçlu", "Tümü"],
-    dialogs: [dialog("Yeni aile")],
+    name: "Kayıtlar",
+    open: { menu: "Kayıtlar" },
+    tabs: [
+      "Sürüyor",
+      "Bitmek üzere",
+      "Hakkı azalan",
+      "Dondurulmuş",
+      "Bitti",
+      "Tümü",
+      "Kurallar",
+    ],
   },
   {
-    name: "Aile",
-    open: async (page: QaPage) => {
-      await menu(asPage(page), "Öğrenciler");
-      await under(asPage(page), "Aileler ve borçlar");
-      await openRow(asPage(page), /Şahin Ailesi/);
+    name: "Kayıt",
+    open: opening("Kayıtlar", /Ada Şahin/),
+    tabs: ["Özet", "Dondurma ve değişiklikler"],
+    dialogs: [more("Dondur"), more("Uzat"), more("İptal ve iade")],
+  },
+  {
+    name: "Hak paketi kaydı",
+    open: opening("Kayıtlar", /Deniz Aksoy.*birebir/),
+    dialogs: [more("Hak ekle"), more("İptal ve iade")],
+  },
+  {
+    name: "Yeni kayıt",
+    open: async (qaPage: QaPage): Promise<void> => {
+      await menu(asPage(qaPage), "Kayıtlar");
+      await click(asPage(qaPage), "Yeni kayıt");
     },
+  },
+  {
+    name: "Adaylar",
+    open: { menu: "Adaylar" },
+    tabs: [
+      "Yeni",
+      "Görüşüldü",
+      "Deneme dersi",
+      "Kayıp",
+      "Tümü",
+      "Bekleme listesi",
+      "Kurallar",
+    ],
     dialogs: [
-      more("Düzenle"),
-      more("Fatura bilgileri"),
-      more("Önceki borcunu yaz"),
+      dialog("Yeni aday"),
+      dialog("Deneme dersi ver"),
+      dialog("Kayıp aday", "Kayıp"),
     ],
   },
   {
@@ -137,26 +229,58 @@ const COURSE = [
     dialogs: [dialog("Yeni yer")],
   },
   {
+    name: "Ders programı",
+    open: { menu: "Ders programı" },
+    dialogs: [dialog("Seri oluştur"), dialog("Tek ders ekle")],
+  },
+  {
+    name: "Yoklama",
+    open: { menu: "Yoklama" },
+    tabs: ["Bugün", "Kapanmamış", "Tümü", "Telafi bekleyenler", "Kurallar"],
+    dialogs: [more("Föy yazdır")],
+  },
+  {
+    name: "Ders",
+    open: opening("Yoklama", /Cumartesi sabah/),
+    dialogs: [
+      more("Bu derse kişi ekle"),
+      more("Dersi değiştir"),
+      more("Dersi iptal et"),
+    ],
+  },
+  behind("Yoklama", "Föyden gir"),
+  {
     name: "Gruplar",
     open: { menu: "Gruplar" },
     tabs: ["Açık", "Açılacak", "Kapandı", "Tümü"],
     dialogs: [dialog("Yeni grup")],
   },
+  listTab("Gruplar", "Dönemler", "Yeni dönem"),
+  listTab("Gruplar", "Seviyeler", "Yeni seviye"),
   {
     name: "Grup",
     open: opening("Gruplar", /Cumartesi sabah/),
     tabs: ["Öğrenciler", "Bilgiler"],
     dialogs: [dialog("Öğrenci ekle"), more("Düzenle"), more("Grubu sil")],
   },
-  { name: "Raporlar", open: { menu: "Raporlar" } },
-  ...["Grup doluluğu", "Süresi yaklaşan belgeler"].map(report),
+  ...MONEY("Borçlar ve tahsilat"),
+  {
+    name: "Aile",
+    open: opening("Borçlar ve tahsilat", /Şahin Ailesi/, /^Aileler/),
+    dialogs: [
+      dialog("Tahsil et"),
+      more("Düzenle"),
+      more("Fatura bilgileri"),
+      more("Önceki borcunu yaz"),
+      more("Borç yaz"),
+    ],
+  },
   {
     name: "Hizmet",
-    open: async (page: QaPage) => {
-      await settings(asPage(page), "Hizmetler");
-      await openRow(asPage(page), /10 derslik birebir/);
-    },
+    open: opening("Hizmetler", /10 derslik birebir/),
   },
+  { name: "Raporlar", open: { menu: "Raporlar" } },
+  ...["Grup doluluğu", "Süresi yaklaşan belgeler", "İşlem günlüğü"].map(report),
   {
     name: "İçe aktarma",
     open: async (page: QaPage) => {
@@ -164,12 +288,7 @@ const COURSE = [
       await click(asPage(page), "İçe aktarmayı başlat");
     },
   },
-  ...sections([
-    ["Eğitmenler", "Eğitmen ekle"],
-    ["Dönemler ve seviyeler", "Dönem ekle", "Seviye ekle"],
-    ["Branşlar", "Branş ekle"],
-    ...SHARED,
-  ]),
+  ...SETTINGS,
 ];
 
 /** A building's: the screens that its words and its flats make different. */
@@ -205,15 +324,22 @@ const BUILDING = [
   {
     name: "Site: Kiracı",
     open: opening("Sakinler", /Tolga Er/),
-    tabs: ["Özet", "Hesap", "Belgeler"],
+    tabs: ["Özet", "Kayıtlar", "Hesap", "Belgeler"],
+  },
+  {
+    name: "Site: Kayıtlar",
+    open: { menu: "Kayıtlar" },
+    tabs: ["Sürüyor", "Tümü"],
+    dialogs: [more("Dairelere aidat başlat")],
+  },
+  {
+    name: "Site: Borçlar",
+    open: { menu: "Borçlar ve tahsilat" },
+    tabs: DUES_TABS,
   },
   {
     name: "Site: Daire borcu",
-    open: async (page: QaPage) => {
-      await menu(asPage(page), "Sakinler");
-      await under(asPage(page), "Aileler ve borçlar");
-      await openRow(asPage(page), /A Blok/);
-    },
+    open: opening("Borçlar ve tahsilat", /A Blok/, /^Gecikmiş/),
     dialogs: [more("Aidat ihtarı")],
   },
   { name: "Site: Raporlar", open: { menu: "Raporlar" } },
