@@ -587,6 +587,28 @@ describe("invoices", () => {
     expect(rows.map(({ payment }) => payment)).toEqual([null, movement]);
   });
 
+  it("names a debt in the statement by what it is for", () => {
+    const club = openClub();
+    const account = club.accountOf(club.person("Ada").id);
+    const { rows: items } = club.page("catalog.revenue-item");
+    const { id: accrual } = club.call<{ id: string }>("billing.charge", {
+      account,
+      item: items[0]?.id,
+      amount: 5_000,
+      dueOn: "2026-12-28",
+      description: "Kitap",
+    });
+    const labels = (): readonly string[] =>
+      club
+        .call<{ rows: { label: string }[] }>("party.account.statement", {
+          account,
+        })
+        .rows.map(({ label }) => label);
+    expect(labels()).toEqual(["Kitap"]);
+    club.call("billing.charge.reverse", { accrual, reason: "Yanlış" });
+    expect(labels().join()).not.toMatch(/accrual|installment/u);
+  });
+
   it("asks a course under the MEB rules to be paid through a bank", () => {
     const club = openClub();
     const course = monthly(club, { refund_regime: "meb" });

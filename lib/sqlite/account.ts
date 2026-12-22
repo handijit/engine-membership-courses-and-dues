@@ -1,3 +1,4 @@
+import { BILLING_SCHEDULE_MOVEMENT_KINDS } from "@handijitcom/domain-billing-schedule";
 import { daysBetween } from "@handijitcom/date";
 import type { AccountId, CustomerStatement } from "@handijitcom/domain-party";
 import { movementLabel } from "@handijitcom/domain-party";
@@ -95,12 +96,37 @@ const createAccounts = ({
     settle: (accountId) => {
       ledger.autoAllocate(accountId as AccountId);
     },
-    statement: (accountId, range = {}) =>
-      customerStatement(
+    statement: (accountId, range = {}) => {
+      const statement = customerStatement(
         { ledger, sources: new Map() },
         accountId as AccountId,
         range
-      ),
+      );
+      // A debt goes by what it is for; a reference alone ("2026-12") says nothing to who pays.
+      const said = new Map(
+        (
+          data.db
+            .prepare(
+              `SELECT id, description FROM party_movement WHERE account_id = ? AND description <> ''
+                 AND kind IN (SELECT value FROM json_each(?))`
+            )
+            .all(
+              accountId,
+              JSON.stringify(BILLING_SCHEDULE_MOVEMENT_KINDS)
+            ) as {
+            id: string;
+            description: string;
+          }[]
+        ).map(({ id, description }) => [id, description])
+      );
+      return {
+        ...statement,
+        rows: statement.rows.map((row) => ({
+          ...row,
+          label: said.get(row.id) ?? row.label,
+        })),
+      };
+    },
   };
 };
 
