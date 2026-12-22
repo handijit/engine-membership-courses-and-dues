@@ -80,7 +80,7 @@ const InvoicesPage = ({
           label: "Tümü",
           empty: "Henüz fatura yok.",
           emptyHint:
-            "Fatura, kişinin Hesap sekmesinden Fatura kes ile borç satırlarından kesilir.",
+            "Fatura, kişinin sayfasında borç satırlarından Fatura kes ile kesilir.",
         }),
       ]}
     />

@@ -237,9 +237,10 @@ const COURSE = [
   {
     name: "Yoklama",
     open: { menu: "Yoklama" },
-    tabs: ["Bugün", "Kapanmamış", "Tümü", "Telafi bekleyenler", "Kurallar"],
+    tabs: ["Bugün", "Kapanmamış", "Tümü", "Telafi bekleyenler"],
     dialogs: [more("Föy yazdır")],
   },
+  listTab("Yoklama", "Kurallar"),
   {
     name: "Ders",
     open: opening("Yoklama", /Cumartesi sabah/),
@@ -348,8 +349,11 @@ const BUILDING = [
 
 const ROUTES = { Kurs: COURSE, "Site yönetimi": BUILDING };
 
-/** The number on a member's own card (qa's word for a part or a service is another thing). */
-const allow = [...DEFAULT_ALLOW, "Kart no", "Kart bas"];
+/**
+ * The number on a member's own card (qa's word for a part or a service is another thing), and a
+ * bank account's own number.
+ */
+const allow = [...DEFAULT_ALLOW, "Kart no", "Kart bas", "Hesap numarası"];
 
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
 const TARGETS = {

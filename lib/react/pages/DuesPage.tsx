@@ -45,7 +45,12 @@ const STATES: readonly {
     filters: { overdue: true },
     empty: "Gecikmiş borç yok.",
   },
-  { id: "all", label: "Tümü", filters: {}, empty: "Henüz hesap yok." },
+  {
+    id: "all",
+    label: "Tümü",
+    filters: {},
+    empty: "Henüz borç ya da tahsilat yok.",
+  },
 ];
 
 /** The page of an account: a person's own is on the person's page, another's is its own. */
@@ -74,7 +79,7 @@ const DuesPage = ({
   };
   const accounts = {
     source: "party.account",
-    noun: "hesap",
+    noun: "ödeyen",
     placeholder: "Ad ya da telefon",
     onOpen: (row: Row) => navigation.navigate(routeOf(row)),
     columns: [
@@ -187,11 +192,11 @@ const DuesPage = ({
             empty: `Henüz ${lower("account")} yok.`,
             record: "account",
             // A flat's account opens with its holder; one opened by hand is a family's.
-            ...(profile.menu.includes("units")
+            ...(!profile.menu.includes("groups")
               ? {}
               : {
                   emptyHint:
-                    "Birkaç kişinin borcunu aynı kişi ödüyorsa borcu tek hesapta toplayın.",
+                    "Birkaç kişinin borcunu aynı kişi ödüyorsa borcu tek yerde toplayın.",
                   fields: ["name", "contact", "members"],
                   add: {
                     label: `Yeni ${lower("account")}`,

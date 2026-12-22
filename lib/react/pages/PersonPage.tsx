@@ -931,6 +931,7 @@ const Documents = ({
         label: String(row["label"]),
       }))}
       hasOpenButton
+      isAddPrimary={false}
       onChange={(documents) => {
         // The first reading changes nothing; one after a paper came, went or was corrected does.
         const now = documents

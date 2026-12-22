@@ -273,7 +273,8 @@ const createStatements = (
         headers,
         fields: fields.map(({ key, label, required }) => ({
           key,
-          label,
+          // The bank's own column, told apart from what anyone owes.
+          label: key === "balance" ? "Bankadaki bakiye" : label,
           isRequired: required === true,
         })),
         mapping,

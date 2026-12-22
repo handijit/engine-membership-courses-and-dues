@@ -266,7 +266,7 @@ const CashPage = ({
             label: term("moneyAccount.plural"),
             source: "treasury.account",
             record: "money_account",
-            noun: "hesap",
+            noun: "kasa ve banka",
             empty: "Henüz kasa ya da banka yok.",
             add: { label: "Kasa ya da banka ekle" },
             columns: [
@@ -276,7 +276,7 @@ const CashPage = ({
                 label: "Tür",
                 render: (row) => optionOf("money_account", "kind", row["kind"]),
               },
-              money("balance", "Bakiye"),
+              money("balance", "Mevcut tutar"),
               yesNo("is_active", "Kullanımda"),
             ],
           }),
