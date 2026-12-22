@@ -23,6 +23,8 @@ type LateLine = {
   readonly base: string;
   readonly account: string;
   readonly name: string;
+  /** A flat's account: its letter is the notice of the condominium act. */
+  readonly isFlat: boolean;
   readonly debt: string;
   readonly dueOn: string;
   readonly daysLate: number;
@@ -112,25 +114,30 @@ const createBilling = (
   };
   const late: Billing["late"] = (on, only) => {
     const names = data.db.prepare(
-      `SELECT c.name, (SELECT COALESCE(NULLIF(m.description, ''), m.reference) FROM party_movement m WHERE m.id = ?2) AS debt
+      `SELECT c.name, a.kind, (SELECT COALESCE(NULLIF(m.description, ''), m.reference) FROM party_movement m WHERE m.id = ?2) AS debt
        FROM party_account a JOIN party_contact c ON c.id = a.contact_id WHERE a.id = ?1`
     );
     const asked = only === undefined ? null : new Set(only);
     return billingSchedule
       .previewLateCharges({ asOf: on })
       .filter(({ accountId }) => asked === null || asked.has(accountId))
-      .map((line) => ({
-        base: line.baseId,
-        account: line.accountId,
-        dueOn: line.dueDate,
-        daysLate: line.daysLate,
-        open: line.open,
-        amount: line.amount,
-        ...(names.get(line.accountId, line.movementId) as {
-          name: string;
-          debt: string;
-        }),
-      }));
+      .map((line) => {
+        const { name, kind, debt } = names.get(
+          line.accountId,
+          line.movementId
+        ) as { name: string; kind: string; debt: string };
+        return {
+          base: line.baseId,
+          account: line.accountId,
+          dueOn: line.dueDate,
+          daysLate: line.daysLate,
+          open: line.open,
+          amount: line.amount,
+          name,
+          isFlat: kind === "unit",
+          debt,
+        };
+      });
   };
 
   return {

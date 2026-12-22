@@ -178,7 +178,12 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                       ]}
                     />
                   </TableCard>
-                  <AccountPanel key={round} account={id} onChanged={changed} />
+                  <AccountPanel
+                    key={round}
+                    account={id}
+                    onInvoice={own.invoice}
+                    onChanged={changed}
+                  />
                 </>
               ),
           },

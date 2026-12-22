@@ -373,6 +373,7 @@ describe("the bank's statement", () => {
     expect(read).toMatchObject({
       count: 60,
       known: 0,
+      isRemembered: false,
       headers: HEADERS,
       from: "2026-12-01",
       to: "2026-12-20",
@@ -414,7 +415,7 @@ describe("the bank's statement", () => {
     // The same file opens no line twice.
     expect(
       club.call<Read>("treasury.statement.read", { account: ziraat.id, rows })
-    ).toMatchObject({ known: 60 });
+    ).toMatchObject({ known: 60, isRemembered: true });
     expect(club.call("treasury.statement.add", file)).toEqual({
       id: null,
       added: 0,

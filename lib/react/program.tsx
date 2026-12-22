@@ -22,7 +22,7 @@ import { helpOf } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { AccountPage } from "./pages/AccountPage";
 import { AttendancePage } from "./pages/AttendancePage";
-import { BankFilePage, BankPage } from "./pages/BankPage";
+import { BankPage } from "./pages/BankPage";
 import { CashPage } from "./pages/CashPage";
 import { DayEndPage } from "./pages/DayEndPage";
 import { DuesPage } from "./pages/DuesPage";
@@ -198,8 +198,6 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
-      case "bank-file":
-        return <BankFilePage />;
       case "cash":
         return (
           <CashPage

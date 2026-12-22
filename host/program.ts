@@ -66,6 +66,7 @@ export const PROGRAM = defineMembershipProgram({
           unit: "Daire",
           "unit.plural": "Daireler",
           "unit.acc": "daireyi",
+          notice: "İhtar",
         },
       },
     ],

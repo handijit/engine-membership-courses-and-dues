@@ -51,7 +51,6 @@ type Route =
   | { readonly view: "invoices"; readonly tab?: InvoicesTab }
   | { readonly view: "invoice"; readonly id: string }
   | { readonly view: "bank"; readonly tab?: BankTab }
-  | { readonly view: "bank-file" }
   | { readonly view: "cash"; readonly tab?: CashTab }
   | { readonly view: "day-end" }
   | { readonly view: "services"; readonly tab?: ServicesTab }

@@ -1,15 +1,19 @@
 import { formatDay } from "@handijitcom/app-kit";
+import { useLoad } from "@handijitcom/app-kit/program-react";
 import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
 import { FormGrid, FormGridItem, formatMoney, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useNotices } from "../dialogs/account";
 import { DayField, today, useEngine } from "../kit";
 import { PickTable } from "../pick";
 import type { Route } from "../routes";
 
 type LateLine = {
   readonly base: string;
+  readonly account: string;
+  readonly isFlat: boolean;
   readonly name: string;
   readonly debt: string;
   readonly dueOn: string;
@@ -23,7 +27,15 @@ const LatePage = (): ReactElement => {
   const { call } = useEngine();
   const navigation = useNavigation<Route>();
   const [on, setOn] = useState(today);
-  const [lines, setLines] = useState<readonly LateLine[]>([]);
+  const [read, setRead] = useState<readonly LateLine[] | null>(null);
+  const [step, setStep] = useState<number | null>(null);
+  const notices = useNotices();
+  // Up to today is what is asked nearly always: its lines are read before anything is asked.
+  const first = useLoad(
+    () => call<readonly LateLine[]>("billing.late.preview", { on: today() }),
+    []
+  );
+  const lines = read ?? first.data ?? [];
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const taken = lines.filter(({ base }) => !left.has(base));
   const leave = (): void =>
@@ -33,7 +45,12 @@ const LatePage = (): ReactElement => {
       title="Gecikme bedeli uygula"
       finishLabel={`${String(taken.length)} borca uygula`}
       onCancel={leave}
-      isDirty={lines.length > 0}
+      isDirty={read !== null || left.size > 0}
+      isLoading={first.isLoading && first.data === null}
+      error={first.error}
+      onRetry={first.reload}
+      stepIndex={step ?? ((first.data ?? []).length > 0 ? 1 : 0)}
+      onStepChange={setStep}
       testId="late"
       steps={[
         {
@@ -53,13 +70,13 @@ const LatePage = (): ReactElement => {
             </FormGrid>
           ),
           validate: async () => {
-            const read = await call<readonly LateLine[]>(
+            const next = await call<readonly LateLine[]>(
               "billing.late.preview",
               { on }
             );
-            setLines(read);
+            setRead(next);
             setLeft(new Set());
-            return read.length === 0
+            return next.length === 0
               ? "Uygulanacak gecikme yok. Kural ücret kalemine bağlı değilse de burada satır çıkmaz."
               : null;
           },
@@ -126,7 +143,18 @@ const LatePage = (): ReactElement => {
         );
         toast.success(
           `${String(count)} borca ${formatMoney(total)} gecikme bedeli yazıldı.`,
-          { description: "Yanlış yazılan, hesabın borçlarından geri alınır." }
+          {
+            description: "Yanlış yazılan, hesabın borçlarından geri alınır.",
+            action: {
+              label: taken.some(({ isFlat }) => isFlat)
+                ? "İhtarları yazdır"
+                : "Hatırlatmaları yazdır",
+              onClick: () =>
+                void notices(
+                  taken.map(({ account, isFlat }) => ({ id: account, isFlat }))
+                ),
+            },
+          }
         );
         leave();
       }}

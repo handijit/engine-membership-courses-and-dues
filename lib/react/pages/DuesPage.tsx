@@ -1,5 +1,5 @@
 import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
-import { UISize, UIVariant } from "@handijitcom/ui";
+import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -12,9 +12,18 @@ import {
   percent,
   reference,
 } from "../columns";
+import { useNotices } from "../dialogs/account";
 import { CollectFor, CollectFrom } from "../dialogs/collect";
-import { numberOf, textOf, useEngine, useOpen, useOption } from "../kit";
-import type { Named, Row } from "../kit";
+import {
+  attempt,
+  LIST_LIMIT,
+  numberOf,
+  textOf,
+  useEngine,
+  useOpen,
+  useOption,
+} from "../kit";
+import type { Named, Page, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { DuesTab, Route } from "../routes";
 
@@ -51,10 +60,11 @@ const DuesPage = ({
 }: {
   readonly tab?: DuesTab;
 }): ReactElement => {
-  const { lower, print, term } = useEngine();
+  const { call, lower, print, term } = useEngine();
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const optionOf = useOption();
+  const notices = useNotices();
   const [revision, setRevision] = useState(0);
   const [collecting, setCollecting] = useState<Named | "ask" | null>(null);
   const close = (): void => setCollecting(null);
@@ -127,6 +137,27 @@ const DuesPage = ({
             id: "bank",
             label: "Banka ekstresi",
             onSelect: () => navigation.navigate({ view: "bank" }),
+          },
+          {
+            id: "notices",
+            label: `${term("notice")} yazdır`,
+            onSelect: () =>
+              void attempt(async () => {
+                const { rows } = await call<Page>("party.account:list", {
+                  filters: { overdue: true },
+                  limit: LIST_LIMIT,
+                });
+                if (rows.length === 0) {
+                  toast.info("Gecikmiş borç yok.");
+                  return;
+                }
+                await notices(
+                  rows.map((row) => ({
+                    id: row.id,
+                    isFlat: row["kind"] === "unit",
+                  }))
+                );
+              }),
           },
           {
             id: "call-list",

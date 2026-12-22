@@ -1,5 +1,6 @@
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { ProgramOutputItem } from "@handijitcom/app-kit";
+import { addDays } from "@handijitcom/date";
 import {
   Field,
   FormDialog,
@@ -11,7 +12,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, today, useEngine, useSaid, useSave } from "../kit";
+import { attempt, DayField, today, useEngine, useSaid, useSave } from "../kit";
 import type { Named } from "../kit";
 
 /** Önceki borç: what the account owed before the program; written again, it takes its place. */
@@ -144,4 +145,31 @@ const NoticeDialog = ({
   );
 };
 
-export { NoticeDialog, OpeningDebtDialog };
+/** Days a notice printed for many gives to pay in. */
+const NOTICE_DAYS = 7;
+
+/** Prints one letter for each account as one document: a flat's notice, another's reminder. */
+const useNotices = (): ((
+  accounts: readonly { readonly id: string; readonly isFlat: boolean }[]
+) => Promise<void>) => {
+  const { call, printMerged } = useEngine();
+  return (accounts) =>
+    attempt(async () => {
+      const dueBy = addDays(today(), NOTICE_DAYS);
+      const letters: ProgramOutputItem[] = [];
+      for (const [id, isFlat] of new Map(
+        accounts.map((account) => [account.id, account.isFlat])
+      ))
+        letters.push(
+          await call<ProgramOutputItem>("attachments.letter", {
+            record: id,
+            ...(isFlat
+              ? { kind: "dues-notice", dueBy }
+              : { kind: "payment-reminder" }),
+          })
+        );
+      await printMerged(letters);
+    });
+};
+
+export { NoticeDialog, OpeningDebtDialog, useNotices };

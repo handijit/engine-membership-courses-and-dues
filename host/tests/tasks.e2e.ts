@@ -1,6 +1,6 @@
 // The engine's own work, driven in the built host as a user does: a family, a flat's tenant, a
 // period with its groups, a list from Excel and back, papers that come back from a backup.
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -316,7 +316,7 @@ test("a person's papers, kept with the program's backup", async () => {
 
 test("a day of a course: enrol, mark, collect, close the day", async () => {
   test.setTimeout(240_000);
-  const { app, page } = await launchHost();
+  const { app, page, folder } = await launchHost();
   page.setDefaultTimeout(10_000);
   await passFirstStart(page, { company: "Bilgi Kurs", isSample: true });
   const clicks = await countClicks(page);
@@ -385,10 +385,41 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await menu(page, "Adaylar");
     const lead = () => row(page, /Burak Yıldız/);
     await button(lead(), "Deneme dersi ver").click();
-    await dialog(page).getByRole("radio").first().click();
+    await dialog(page).getByRole("combobox", { name: "Ders" }).click();
+    await page.getByRole("option").first().click();
     await button(dialog(page), "Yerini ayır").click();
     await expect(page.getByText(/yer ayrıldı/).first()).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(6);
+  });
+
+  await test.step("O1: an account's statement is printed within three clicks", async () => {
+    await clicks.start();
+    await menu(page, "Borçlar ve tahsilat");
+    await openRow(page, /Şahin Ailesi/);
+    await button(page, "Yazdır").click();
+    await expect(
+      dialog(page)
+        .getByText(/Hesap dökümü/i)
+        .first()
+    ).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(3);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  await test.step("O2: a due is invoiced and its XML saved within five clicks", async () => {
+    await answerDialogs(app, { open: "", save: join(folder, "fatura.xml") });
+    await clicks.start();
+    await menu(page, "Borçlar ve tahsilat");
+    await openRow(page, /Şahin Ailesi/);
+    await button(page, "Fatura kes").click();
+    await button(dialog(page), "Faturayı kes").click();
+    await expect(
+      page.getByText(/numaralı fatura kesildi/).first()
+    ).toBeVisible();
+    await button(page, /XML/).click();
+    await expect.poll(() => existsSync(join(folder, "fatura.xml"))).toBe(true);
+    expect(await clicks.count()).toBeLessThanOrEqual(5);
   });
 
   await test.step("a stay is stopped, then left; the law's sum is seen before", async () => {
@@ -419,13 +450,91 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await menu(page, "Kasa ve giderler");
     await more(page, "Gün sonu");
     await page.getByRole("textbox").first().fill("7500");
-    for (let step = 0; step < 3; step += 1) {
-      const next = button(page, /^İleri$/);
-      if (!(await next.isVisible())) break;
-      await next.click();
-    }
-    await button(page, /günü kapat|Kapat/i).click();
-    await expect(page.getByText(/kapatıldı|kapandı/).first()).toBeVisible();
+    await button(page, "İleri").click();
+    await page.getByRole("textbox", { name: "Fark nedeni" }).fill("Bozuk para");
+    await button(page, "Kasayı kapat").click();
+    await expect(page.getByText("Kasa kapandı.").first()).toBeVisible();
+  });
+  await app.close();
+});
+
+test("a month of a building: dues, payments, late ones, the bank", async () => {
+  test.setTimeout(240_000);
+  const { app, page, folder } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await passFirstStart(page, {
+    company: "Çınar Sitesi",
+    isSample: true,
+    kind: "Site yönetimi",
+  });
+  const clicks = await countClicks(page);
+  const dues = "Borçlar ve tahsilat";
+
+  await test.step("Y1: a month's dues are written to every flat within four clicks", async () => {
+    await clicks.start();
+    await menu(page, dues);
+    await more(page, "Toplu aidat");
+    await button(page, /aidatı yaz$/).click();
+    await expect(
+      page.getByText(/kişiye .* aidatı yazıldı/).first()
+    ).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(4);
+  });
+
+  await test.step("Y4: late compensation is written, the notices printed, within five clicks", async () => {
+    await clicks.start();
+    await menu(page, dues);
+    await more(page, "Gecikme bedeli uygula");
+    await button(page, /borca uygula$/).click();
+    await button(page, "İhtarları yazdır").click();
+    await expect(dialog(page).getByText("AİDAT İHTARI").first()).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(5);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  await test.step("Y2: a flat pays and its receipt is printed within four clicks", async () => {
+    await clicks.start();
+    await menu(page, dues);
+    await button(row(page, /Tolga Er/), "Tahsil et").click();
+    await button(dialog(page), /Tahsil et/).click();
+    await button(page, /Makbuz/).click();
+    await expect(
+      dialog(page)
+        .getByText(/makbuz/i)
+        .first()
+    ).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(4);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  const statement = async (name: string, line: string): Promise<void> => {
+    const file = join(folder, name);
+    writeFileSync(file, `\uFEFFTarih;Açıklama;Tutar\n${line}\n`);
+    await answerDialogs(app, { open: file, save: join(folder, "x.xlsx") });
+    await menu(page, dues);
+    await more(page, "Banka ekstresi");
+    await button(page, "Ekstre yükle").click();
+  };
+  const today = new Date().toLocaleDateString("tr-TR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "Europe/Istanbul",
+  });
+  await test.step("the bank's first file asks its columns once", async () => {
+    await statement("bir.csv", `${today};Kira iadesi;50,00`);
+    await button(page, "Satırları al").click();
+    await expect(page.getByText("1 satır alındı.").first()).toBeVisible();
+    await expect(row(page, /Kira iadesi/)).toContainText("Bekliyor");
+  });
+  await test.step("Y6: the next file is taken in and its payments confirmed within five clicks", async () => {
+    await clicks.start();
+    await statement("iki.csv", `${today};EFT ORHAN ÇELİK aidat;1200,00`);
+    await button(dialog(page), "Tahsilatları yaz").click();
+    await expect(page.getByText("1 tahsilat yazıldı.").first()).toBeVisible();
+    expect(await clicks.count()).toBeLessThanOrEqual(5);
   });
   await app.close();
 });

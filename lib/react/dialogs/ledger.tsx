@@ -17,8 +17,8 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, useEngine, useSave } from "../kit";
-import type { Named } from "../kit";
+import { attempt, DayField, useEngine, useSave } from "../kit";
+import type { Named, Row } from "../kit";
 import { PickTable } from "../pick";
 import { ReasonDialog } from "./reason";
 
@@ -232,7 +232,7 @@ const InvoiceDialog = ({
       onClose={onClose}
       title={`Fatura kes · ${account.name}`}
       description="Faturası kesilmemiş borç satırları."
-      submitLabel="Faturayı hazırla"
+      submitLabel="Faturayı kes"
       isSubmitting={save.isSaving}
       isSubmitDisabled={taken.length === 0}
       submitDisabledReason={
@@ -250,7 +250,17 @@ const InvoiceDialog = ({
             { account: account.id, accruals: taken.map((line) => line.accrual) }
           ));
         });
-        if (isDone) onMade(invoice);
+        if (!isDone) return;
+        // What the invoice still lacks (the buyer's address) is said over its draft, where it is put right.
+        await attempt(async () => {
+          const { version } = await call<Row>("billing.invoice:get", invoice);
+          const { number } = await call<{ number: string }>(
+            "billing.invoice.issue",
+            { invoice, version }
+          );
+          toast.success(`${number} numaralı fatura kesildi.`);
+        });
+        onMade(invoice);
       }}
       // A table of four columns needs the wider dialog.
       size="standard"

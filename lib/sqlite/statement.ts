@@ -41,6 +41,8 @@ type StatementRead = {
     readonly isRequired: boolean;
   }[];
   readonly mapping: ColumnMapping;
+  /** The bank's own columns of last time fit this file: nothing is left to ask. */
+  readonly isRemembered: boolean;
   readonly count: number;
   /** Lines the bank's earlier files brought already. */
   readonly known: number;
@@ -159,7 +161,14 @@ const createStatements = (
           firstRow: header + 2,
         })
       : { lines: [], issues: [] };
-    return { headers, mapping, lines, issues };
+    return {
+      headers,
+      mapping,
+      isRemembered:
+        given === undefined && kept !== undefined && isMapped(mapping),
+      lines,
+      issues,
+    };
   };
 
   /** Who may have sent money: every account with what it owes, the people in it and its flats. */
@@ -240,7 +249,7 @@ const createStatements = (
 
   return {
     read: (file) => {
-      const { headers, mapping, lines, issues } = parse(file);
+      const { headers, mapping, isRemembered, lines, issues } = parse(file);
       const shown =
         lines.length === 0
           ? null
@@ -257,6 +266,7 @@ const createStatements = (
           isRequired: required === true,
         })),
         mapping,
+        isRemembered,
         count: lines.length,
         known: shown?.duplicates.length ?? 0,
         from: shown?.periodFrom ?? null,

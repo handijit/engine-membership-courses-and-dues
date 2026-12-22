@@ -1,6 +1,7 @@
 // The design standard's acceptance gates (TASARIM section 12) on the built host, with
 // @handijitcom/qa: every screen, tab and dialog in both themes and the size set. The report goes
 // to host/qa-report. The engine adds its screens, dialogs and tasks (program-docs ux/) here.
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
@@ -15,7 +16,7 @@ import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { PROGRAM } from "../program";
-import { menu, more as under, openRow, settings } from "./drive";
+import { answerDialogs, menu, more as under, openRow, settings } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 
 /** qa hands its structural page; the program's page is Playwright's. */
@@ -366,12 +367,16 @@ const app = (host: Parameters<typeof electronHooks>[0]) => ({
 for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
   test(`QA gates: ${kind}`, async () => {
     test.setTimeout(30 * 60_000);
-    const { app: host, page } = await launchHost();
+    const { app: host, page, folder } = await launchHost();
     await passFirstStart(page, {
       company: "Demir Ticaret",
       isSample: true,
       kind,
     });
+    // The bank's file, for the screen that asks its columns.
+    const file = join(folder, "ekstre.csv");
+    writeFileSync(file, "\uFEFFTarih;Açıklama;Tutar\n01.12.2026;EFT;50,00\n");
+    await answerDialogs(host, { open: file, save: join(folder, "x.xlsx") });
     const report = await runQa(
       page,
       defineQa({ app: app(host), allow, routes: ROUTES[kind] }),

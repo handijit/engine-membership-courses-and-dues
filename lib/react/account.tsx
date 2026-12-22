@@ -60,9 +60,12 @@ const firstRange = (): StatementRange => {
 /** Hesap: the open debts with their days and every movement of the account. */
 const AccountPanel = ({
   account,
+  onInvoice,
   onChanged,
 }: {
   readonly account: string;
+  /** Opens Fatura kes. */
+  readonly onInvoice: () => void;
   /** A payment or a charge went back: the page around reads its figures again. */
   readonly onChanged: () => void;
 }): ReactElement => {
@@ -96,7 +99,19 @@ const AccountPanel = ({
   return (
     <>
       {debts.length > 0 && (
-        <TableCard title="Açık borçlar">
+        <TableCard
+          title="Açık borçlar"
+          toolbar={
+            <WriteButton
+              type="button"
+              variant={UIVariant.SECONDARY}
+              size={UISize.SMALL}
+              onClick={onInvoice}
+            >
+              Fatura kes
+            </WriteButton>
+          }
+        >
           <DataTable<Debt>
             label="Açık borçlar"
             rows={debts}
@@ -199,6 +214,7 @@ const useAccountActions = (
   readonly actions: readonly RecordAction[];
   /** Opens Tahsil et: the account's next step. */
   readonly collect: () => void;
+  readonly invoice: () => void;
   readonly dialog: ReactElement | null;
 } => {
   const { call, print } = useEngine();
@@ -207,7 +223,7 @@ const useAccountActions = (
     "collect" | "charge" | "deposit" | "invoice" | "debt" | "notice" | null
   >(null);
   if (account === null)
-    return { actions: [], collect: () => undefined, dialog: null };
+    return { actions: [], collect: () => undefined, invoice: () => undefined, dialog: null };
   const letter = (kind: LetterKind) => () =>
     void attempt(async () => {
       await print(
@@ -246,6 +262,7 @@ const useAccountActions = (
   };
   return {
     collect: () => setOpen("collect"),
+    invoice: () => setOpen("invoice"),
     actions: [
       {
         id: "charge",

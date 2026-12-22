@@ -85,7 +85,14 @@ const DuesRunPage = (): ReactElement => {
   const said = useSaid();
   const [month, setMonth] = useState(nextMonth);
   const [dueOn, setDueOn] = useState(`${nextMonth()}-05`);
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [read, setRead] = useState<Preview | null>(null);
+  const [step, setStep] = useState<number | null>(null);
+  // Next month is what is written nearly always: its lines are read before anything is asked.
+  const first = useLoad(
+    () => call<Preview>("billing.run.preview", { month: nextMonth() }),
+    []
+  );
+  const preview = read ?? first.data;
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [reversing, setReversing] = useState<Posted | null>(null);
   const posted = useLoad(() => call<readonly Posted[]>("billing.run.list"), []);
@@ -100,7 +107,12 @@ const DuesRunPage = (): ReactElement => {
         title="Toplu aidat"
         finishLabel={`${String(lines.length)} aidatı yaz`}
         onCancel={toDues}
-        isDirty={preview !== null}
+        isDirty={read !== null || left.size > 0}
+        isLoading={first.isLoading && first.data === null}
+        error={first.error}
+        onRetry={first.reload}
+        stepIndex={step ?? ((first.data?.lines.length ?? 0) > 0 ? 1 : 0)}
+        onStepChange={setStep}
         testId="dues-run"
         steps={[
           {
@@ -190,13 +202,13 @@ const DuesRunPage = (): ReactElement => {
             ),
             validate: async () => {
               if (month === "") return "Ayı seçin.";
-              const read = await call<Preview>("billing.run.preview", {
+              const next = await call<Preview>("billing.run.preview", {
                 month,
               });
-              setPreview(read);
+              setRead(next);
               setLeft(new Set());
-              return read.lines.length === 0
-                ? read.charged > 0
+              return next.lines.length === 0
+                ? next.charged > 0
                   ? `${monthName(month)} aidatı zaten yazılmış.`
                   : "Bu ay aidat yazılacak kimse yok."
                 : null;

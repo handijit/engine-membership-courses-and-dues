@@ -465,6 +465,7 @@ const PersonPage = ({
                   <AccountPanel
                     key={round}
                     account={ownAccount.id}
+                    onInvoice={own.invoice}
                     onChanged={changed}
                   />
                 )}
