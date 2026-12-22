@@ -1,8 +1,8 @@
 // How fast a business with 20.000 people and 500.000 account entries answers, and one with 5.000
 // enrolments and 200.000 marks in its lessons (engine doc S17). It takes minutes, so it runs only
 // when asked for: `SCALE=20000 ENROLLED=5000 npx vitest run __tests__/scale.test.ts --silent=false`.
+import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
 import { initialValues } from "@handijitcom/report";
-import type { ReportDefinition } from "@handijitcom/report";
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "./support/club";
@@ -42,11 +42,8 @@ const timeReports = (
   club: Club,
   time: ReturnType<typeof stopwatch>["time"]
 ): void => {
-  const reports = club
-    .call<readonly { reports: readonly ReportDefinition[] }[]>(
-      "dashboard.report.list"
-    )
-    .flatMap((module) => module.reports);
+  // The whole definitions: the list the screen draws says nothing of their filters.
+  const reports = membershipReports({ term: (key) => key, today: () => TODAY });
   const read = (id: string, request: object): unknown =>
     club.call("dashboard.report.page", {
       id,

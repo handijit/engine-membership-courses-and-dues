@@ -22,7 +22,6 @@ import { createDues } from "./dues";
 import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
 import { createGroups } from "./groups";
-import { useTurkishInputTexts } from "./input-texts";
 import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLeads } from "./leads";
@@ -86,7 +85,6 @@ const createMembershipDataHost = ({
   sector = {},
   now,
 }: MembershipDataHostOptions): DataHost => {
-  useTurkishInputTexts();
   // The modules and the words are read when asked: the kind is chosen while the file is open.
   const program = createLiveProgram(definition);
   return createEngineDataHost({

@@ -358,13 +358,24 @@ const allow = [...DEFAULT_ALLOW, "Kart no", "Kart bas", "Hesap numarası"];
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
 const TARGETS = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
-  "2.400,00 TL borçlu": "Sakinler",
-  "Hesabı kapalı": "Sakinler",
+  "2.400,00 TL borçlu": "Borçlar ve tahsilat",
+  "Hesabı kapalı": "Borçlar ve tahsilat",
   "Cumartesi sabah: yer boşaldı": "Adaylar",
   "1 kaydın bitmesine bir haftadan az kaldı": "Kayıtlar",
   "1 kaydın hakkı azaldı": "Kayıtlar",
   "Kayda çevir": "Yeni kayıt",
 };
+
+/** The screens that only write: their way in is greyed while the program is read-only. */
+const WRITING = [
+  "İçe aktarma",
+  "Yeni kayıt",
+  "Föyden gir",
+  "Toplu aidat",
+  "Gecikme bedeli uygula",
+  "Ekstre yükle",
+  "Gün sonu",
+];
 
 const app = (host: Parameters<typeof electronHooks>[0]) => ({
   name: PROGRAM.name,
@@ -442,8 +453,7 @@ test("QA gates of the read-only program", async () => {
     defineQa({
       app: app(host),
       allow,
-      // No dialog and no import opens: the ways in are greyed.
-      routes: COURSE.filter(({ name }) => name !== "İçe aktarma").map(
+      routes: COURSE.filter(({ name }) => !WRITING.includes(name)).map(
         (route) => ({ ...route, dialogs: [] })
       ),
     }),
