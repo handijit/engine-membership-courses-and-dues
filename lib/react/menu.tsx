@@ -21,6 +21,7 @@ import {
   PersonPlus,
   PersonWalking,
   Tags,
+  Tools,
   Trophy,
   Journals,
   Wallet2,
@@ -140,6 +141,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "meetings" },
     matches: ["meeting", "attendance-roll"],
     icon: <Journals />,
+  },
+  requests: {
+    label: "Arıza ve bakım",
+    term: "facility",
+    route: { view: "facility" },
+    matches: ["fault"],
+    icon: <Tools />,
   },
   equipment: {
     label: "Malzeme",

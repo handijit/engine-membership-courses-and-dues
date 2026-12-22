@@ -19,6 +19,8 @@ import { tableRecord } from "@handijitcom/engine-kit/sqlite";
 const USES: Readonly<Record<ValueListCode, string>> = {
   document_kind:
     "SELECT 1 FROM attachment_document WHERE deleted_at IS NULL AND category = ?",
+  fault_kind:
+    "SELECT 1 FROM workorder_work_order WHERE deleted_at IS NULL AND complaint_category = ?",
 };
 
 type ValueItem = {
@@ -121,8 +123,8 @@ const createLists = (data: DataContext): Lists => {
                 ? newCode(list, label)
                 : (previous["code"] as string),
             label,
-            required: value("required") as boolean,
-            warnDays: value("warn_days") as number,
+            required: value("required") === true,
+            warnDays: (value("warn_days") ?? DEFAULT_WARN_DAYS) as number,
           });
           return previous === null
             ? { ...entry, active: value("active") }

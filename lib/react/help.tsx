@@ -194,6 +194,29 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("requests")
+      ? [
+          {
+            id: "facility",
+            title: "Arızayı yazmak, birine vermek ve kapatmak",
+            summary: `${term("facility")} > Yeni ${term("fault").toLocaleLowerCase("tr-TR")}; sonra Ata ve Kapat.`,
+            body: (
+              <p>
+                Arızanın yerini, türünü ve ne olduğunu yazın; bildireni
+                seçerseniz kimin söylediği de kalır. Ata ile bir görevli seçin
+                ya da çağırdığınız firmayı yazın. İş bitince Kapat deyip ne
+                yapıldığını yazın. Aynı yerde aynı tür arıza 90 günde yeniden
+                çıkarsa arızanın sayfasında görünür. Belli aralıkla bakılanları
+                Bakım planları sekmesine ekleyin; günü yaklaşınca Bugün&apos;de
+                çıkar.
+              </p>
+            ),
+            keywords: ["arıza", "tamir", "bakım", "asansör", "firma"],
+            screens: ["facility", "fault"],
+            route: { view: "facility" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("matches")
       ? [
           {

@@ -13,6 +13,7 @@ export type { MembershipErrorCode } from "./shared/errors";
 export {
   DEFAULT_WARN_DAYS,
   DOCUMENT_KIND,
+  FAULT_KIND,
   VALUE_LIST_RECORDS,
   VALUE_LISTS,
   VALUE_SEEDS,
@@ -72,6 +73,7 @@ export * from "./shared/records/routes";
 export * from "./shared/records/equipment";
 export * from "./shared/records/match";
 export * from "./shared/records/board";
+export * from "./shared/records/facility";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";

@@ -144,6 +144,43 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     followUpOn: daysFrom(today, -2),
   });
   meet({ body: "general_assembly", date: daysFrom(today, 20) });
+
+  // What broke: one waits, one is with a firm, one is done; and what is looked after on time.
+  const kinds = call<{ rows: { id: string; label: string }[] }>(
+    "facility.kind:list",
+    { limit: 50 }
+  ).rows;
+  const fault = (unit: Row, kind: string, detail: string, reporter: Row): Row =>
+    add("facility.request", {
+      unit: unit.id,
+      fault_kind: kinds.find(({ label }) => label === kind)?.id,
+      detail,
+      reporter: reporter.id,
+    });
+  fault(block, "Kapı ve otomatik", "Giriş kapısının kilidi takılıyor.", nermin);
+  const called = fault(
+    block,
+    "Asansör",
+    "Asansör iki kat arasında durdu.",
+    orhan
+  );
+  call("facility.assign", { fault: called.id, vendor: "Yükseliş Asansör" });
+  const mended = fault(
+    second,
+    "Su ve tesisat",
+    "Mutfak gideri tıkalı.",
+    nermin
+  );
+  call("facility.close", {
+    fault: mended.id,
+    workDone: "Gider borusu açıldı.",
+  });
+  add("facility.plan", {
+    name: "Asansör bakımı",
+    unit: block.id,
+    months: 1,
+    starts_on: daysFrom(today, -40),
+  });
   const holders = hold(second, "tenant", tolga, -200);
   const tenancy = holders.find(({ contact }) => contact === tolga.id);
   if (!isSite && tenancy !== undefined) owes(tenancy.account, 2_400, -40);

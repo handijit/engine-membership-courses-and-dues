@@ -44,6 +44,7 @@ type Tiles = {
     readonly isLate?: true;
     readonly enrollments?: "ending" | "low";
     readonly isResolution?: true;
+    readonly isMaintenance?: true;
   }[];
 };
 type Debtor = {
@@ -87,9 +88,11 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
             ? { view: "enrollments", tab: row.enrollments }
             : row.isResolution === true
               ? { view: "meetings", tab: "resolutions" }
-              : row.contact !== null
-                ? { view: "person", id: row.contact }
-                : { view: "bank" };
+              : row.isMaintenance === true
+                ? { view: "facility", tab: "plans" }
+                : row.contact !== null
+                  ? { view: "person", id: row.contact }
+                  : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;
@@ -114,6 +117,7 @@ const TodayPage = (): ReactElement => {
   const hasFlow = profile.menu.includes("flow");
   const hasRoll = profile.menu.includes("attendance");
   const hasLog = profile.menu.includes("logbook") && !hasRoll;
+  const hasFaults = profile.menu.includes("requests");
   const hasGate = profile.menu.includes("gate") && !hasFlow;
   const checklistSeen = useSeen("checklist");
   const [isAdding, setAdding] = useState(false);
@@ -159,6 +163,13 @@ const TodayPage = (): ReactElement => {
         inside: () =>
           hasGate
             ? call<readonly unknown[]>("gate.inside")
+            : Promise.resolve(null),
+        faults: () =>
+          hasFaults
+            ? call<Page>("facility.request:list", {
+                filters: { status: ["open", "assigned"] },
+                limit: 1,
+              })
             : Promise.resolve(null),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
         staff: () => call<Page>("staff.employee:list", { limit: 1 }),
@@ -370,6 +381,17 @@ const TodayPage = (): ReactElement => {
             onOpen: () =>
               navigation.navigate({ view: "people", tab: "missing" }),
           },
+          ...(hasFaults
+            ? [
+                {
+                  id: "faults",
+                  label: `Kapanmamış ${lower("fault")}`,
+                  count: data?.faults?.total ?? 0,
+                  tone: "warning" as const,
+                  onOpen: () => navigation.navigate({ view: "facility" }),
+                },
+              ]
+            : []),
           ...(slots.homeTiles ?? []),
         ]}
         nextUp={waiting}

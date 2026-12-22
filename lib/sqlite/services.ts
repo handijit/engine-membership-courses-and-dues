@@ -45,6 +45,11 @@ import { createStockService } from "@handijitcom/domain-stock/sqlite";
 import { createTreasuryService } from "@handijitcom/domain-treasury/sqlite";
 import type { TreasuryService } from "@handijitcom/domain-treasury/sqlite";
 import { holidaysOn } from "@handijitcom/tr-codes";
+import {
+  compileWorkOrderWorkflows,
+  WORK_ORDER_PERMISSIONS,
+  WORK_ORDER_TYPE,
+} from "@handijitcom/domain-work-order";
 import { createWorkOrderService } from "@handijitcom/domain-work-order/sqlite";
 import type {
   CompanyClock,
@@ -112,6 +117,7 @@ type MembershipServices = {
   readonly routes: ReturnType<typeof createRouteService>;
   readonly products: ReturnType<typeof createProductService>;
   readonly stock: ReturnType<typeof createStockService>;
+  readonly workOrders: ReturnType<typeof createWorkOrderService>;
 };
 
 /** Those of a lesson's list who take no seat in it. */
@@ -287,6 +293,7 @@ const createServices = (
   const workOrders = createWorkOrderService(data, {
     workflow: flow,
     party: party as never,
+    today: clock.today,
   });
   const caseFiles = createCaseFileService(facts, {
     workflow: flow,
@@ -296,13 +303,23 @@ const createServices = (
   const opportunities = createOpportunityService(data, { caseFiles });
   const workflow: ReturnType<typeof createWorkflowService> =
     createWorkflowService(facts, {
-      workflows: [CASE_FILE_WORKFLOW],
-      subjects: { [CASE_FILE_TYPE]: caseFiles.subject },
+      workflows: [CASE_FILE_WORKFLOW, ...compileWorkOrderWorkflows()],
+      subjects: {
+        [CASE_FILE_TYPE]: caseFiles.subject,
+        ...workOrders.workflowParts.subjects,
+      },
+      requirements: workOrders.workflowParts.requirements,
+      // Told of every subject's steps: a lead's are not a work order's.
+      onTransition: (event) => {
+        if (event.record.subjectType === WORK_ORDER_TYPE)
+          workOrders.workflowParts.onTransition(event);
+      },
       // No program has users (ORTAK): whoever is at the computer may do every step.
       permissions: { has: () => true },
       permissionRegistry: mergePermissions(
         WORKFLOW_PERMISSIONS,
-        CASE_FILE_PERMISSIONS
+        CASE_FILE_PERMISSIONS,
+        WORK_ORDER_PERMISSIONS
       ),
     });
   return {
@@ -340,6 +357,7 @@ const createServices = (
     routes,
     products,
     stock,
+    workOrders,
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,
@@ -348,4 +366,10 @@ const createServices = (
 };
 
 export type { MembershipServices };
-export { ACCOUNT_TYPE, CONTACT_TYPE, createServices, SERVICE_TYPE };
+export {
+  ACCOUNT_TYPE,
+  CONTACT_TYPE,
+  createServices,
+  PROGRAM_ACTOR,
+  SERVICE_TYPE,
+};

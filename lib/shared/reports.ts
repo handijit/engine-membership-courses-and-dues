@@ -15,6 +15,7 @@ import { arrivals } from "./reports/handover";
 import { journal } from "./reports/journal";
 import { matchBudget } from "./reports/match";
 import { resolutions } from "./reports/board";
+import { faults } from "./reports/facility";
 import { conversion, waitingList } from "./reports/leads";
 import {
   activeMembers,
@@ -49,6 +50,7 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "exams", label: "Deneme" },
   { id: "match", label: "Maçlar" },
   { id: "board", label: "Kararlar" },
+  { id: "facility", label: "Arıza ve bakım" },
   { id: "equipment", label: "Malzeme" },
   { id: "attachments", label: "Belgeler" },
   { id: "core", label: "Günlük" },
@@ -188,6 +190,7 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
   examTopics(words),
   matchBudget(words),
   resolutions(),
+  faults(words),
   equipmentHeld(words),
   documentExpiry(words),
   journal(words),

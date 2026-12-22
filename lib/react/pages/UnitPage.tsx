@@ -23,6 +23,7 @@ import { useState } from "react";
 
 import { HolderDialog, UnitMoveDialog } from "../dialogs/holder";
 import type { HolderRole } from "../dialogs/holder";
+import { UnitFaults } from "../facility";
 import { Facts } from "../facts";
 import {
   attempt,
@@ -63,7 +64,7 @@ const UnitPage = ({
   readonly id: string;
   readonly tab?: string;
 }): ReactElement => {
-  const { call, lower, term } = useEngine();
+  const { call, lower, profile, term } = useEngine();
   const navigation = useNavigation<Route>();
   const optionOf = useOption();
   const open = useOpen();
@@ -264,6 +265,16 @@ const UnitPage = ({
                 </>
               ),
           },
+          ...(profile.isModuleOn("facility")
+            ? [
+                {
+                  id: "faults",
+                  label: term("fault.plural"),
+                  frame: "cards" as const,
+                  content: row === null ? null : <UnitFaults unit={named} />,
+                },
+              ]
+            : []),
           ...(slots.unitTabs ?? []).map(({ render, ...slot }) => ({
             ...slot,
             frame: "cards" as const,

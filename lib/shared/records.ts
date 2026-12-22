@@ -1,6 +1,6 @@
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 
-import { DOCUMENT_KIND } from "./lists";
+import { DOCUMENT_KIND, FAULT_KIND } from "./lists";
 import { REPORT_TEMPLATE } from "./records/assessment";
 import { EQUIPMENT_ITEM } from "./records/equipment";
 import { EXAM } from "./records/exams";
@@ -12,6 +12,7 @@ import { ENROLLMENT } from "./records/enrollment";
 import { VISITOR } from "./records/gate";
 import { MATCH } from "./records/match";
 import { MEETING } from "./records/board";
+import { FAULT, MAINTENANCE } from "./records/facility";
 import { ROUTE } from "./records/routes";
 import { LEAD, QUEUE_ENTRY } from "./records/leads";
 import { ACCOUNT, CONTACT } from "./records/party";
@@ -48,6 +49,9 @@ const SERVICE_RECORDS = Object.freeze([
   EQUIPMENT_ITEM,
   MATCH,
   MEETING,
+  FAULT,
+  FAULT_KIND,
+  MAINTENANCE,
   INVOICE,
   MONEY_ACCOUNT,
   CASH_CATEGORY,

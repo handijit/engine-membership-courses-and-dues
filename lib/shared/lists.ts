@@ -18,6 +18,14 @@ const SEEDS = {
     { code: "health", label: "Sağlık raporu", warnDays: 30 },
     { code: "other", label: "Diğer" },
   ],
+  fault_kind: [
+    { code: "electric", label: "Elektrik" },
+    { code: "water", label: "Su ve tesisat" },
+    { code: "elevator", label: "Asansör" },
+    { code: "door", label: "Kapı ve otomatik" },
+    { code: "heating", label: "Isıtma" },
+    { code: "other", label: "Diğer" },
+  ],
 } satisfies Readonly<Record<string, readonly ValueSeed[]>>;
 
 /** A value list of `membership_value` by its code. */
@@ -83,10 +91,41 @@ const DOCUMENT_KIND = defineRecord({
   print: false,
 });
 
+/** Arıza türü (`facility.kind`): what a fault is of; one of a kind in one place is a repeat. */
+const FAULT_KIND = defineRecord({
+  id: "fault_kind",
+  module: "facility",
+  class: "main",
+  channel: "facility.kind",
+  terms: { one: "faultKind", many: "faultKind.plural" },
+  fields: {
+    label: {
+      kind: "text",
+      label: "Ad",
+      required: true,
+      search: true,
+      maxLength: 80,
+    },
+    active: { kind: "boolean", label: "Kullanımda", default: true },
+  },
+  title: "label",
+  list: {
+    columns: [{ field: "label" }, { field: "active", sortable: false }],
+    defaultSort: { field: "label", direction: "asc" },
+    filters: [
+      { id: "active", label: "Kullanımda", field: "active", kind: "boolean" },
+    ],
+  },
+  import: false,
+  export: false,
+  print: false,
+});
+
 /** A record per value list. */
 const VALUE_LIST_RECORDS: Readonly<Record<ValueListCode, RecordDefinition>> =
   Object.freeze({
     document_kind: DOCUMENT_KIND as unknown as RecordDefinition,
+    fault_kind: FAULT_KIND as unknown as RecordDefinition,
   });
 
 /** A field that names one value of a list; the engine's tables keep its code. */
@@ -113,6 +152,7 @@ export type { ValueListCode, ValueSeed };
 export {
   DEFAULT_WARN_DAYS,
   DOCUMENT_KIND,
+  FAULT_KIND,
   VALUE_LIST_RECORDS,
   VALUE_LISTS,
   VALUE_SEEDS,

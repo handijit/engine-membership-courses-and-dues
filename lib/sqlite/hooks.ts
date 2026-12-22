@@ -64,6 +64,8 @@ type Waiting = {
   readonly enrollments?: "ending" | "low";
   /** A resolution whose day to be done has come: the book opens instead. */
   readonly isResolution?: true;
+  /** A maintenance that is due: the plans open instead. */
+  readonly isMaintenance?: true;
 };
 
 /**

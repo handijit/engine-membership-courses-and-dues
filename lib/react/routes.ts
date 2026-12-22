@@ -17,6 +17,7 @@ type FlowTab =
 type EquipmentTab = "out" | "collect" | "all" | "items";
 type MatchesTab = "planned" | "played" | "all";
 type MeetingsTab = "planned" | "done" | "resolutions" | "rules";
+type FacilityTab = "open" | "assigned" | "closed" | "all" | "plans" | "kinds";
 type ExamsTab = "current" | "all" | "rules";
 type AssessmentTab = "cards" | "certificates" | "templates";
 type VisitorsTab = "inside" | "today" | "all";
@@ -62,6 +63,8 @@ type Route =
     }
   | { readonly view: "equipment"; readonly tab?: EquipmentTab }
   | { readonly view: "matches"; readonly tab?: MatchesTab }
+  | { readonly view: "facility"; readonly tab?: FacilityTab }
+  | { readonly view: "fault"; readonly id: string }
   | { readonly view: "meetings"; readonly tab?: MeetingsTab }
   | { readonly view: "meeting"; readonly id: string; readonly tab?: string }
   /** The wizard that takes a meeting's attendance. */
@@ -106,6 +109,7 @@ export type {
   CashTab,
   DuesTab,
   EnrollmentsTab,
+  FacilityTab,
   FlowTab,
   GateTab,
   GroupsTab,

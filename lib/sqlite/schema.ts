@@ -572,6 +572,17 @@ const TABLES = {
     search: ["no", "text"],
     index: ["meeting_id", "follow_up_status, follow_up_on"],
   },
+  // facility
+  fault: {
+    columns: {
+      work_order_id: ref("workorder_work_order"),
+      contact_id: optionalRef("party_contact"),
+      staff_id: optionalRef("employee_staff"),
+      vendor: optionalText,
+    },
+    unique: ["work_order_id"],
+    index: ["contact_id", "staff_id"],
+  },
   // fund
   fund: {
     columns: {

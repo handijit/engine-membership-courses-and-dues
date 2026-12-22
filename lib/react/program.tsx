@@ -31,6 +31,8 @@ import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { EnrollmentsPage } from "./pages/EnrollmentsPage";
 import { EarningsPage } from "./pages/EarningsPage";
 import { EnrollPage } from "./pages/EnrollPage";
+import { FacilityPage } from "./pages/FacilityPage";
+import { FaultPage } from "./pages/FaultPage";
 import { FlowPage } from "./pages/FlowPage";
 import { GatePage } from "./pages/GatePage";
 import { GroupPage } from "./pages/GroupPage";
@@ -340,6 +342,17 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
+        );
+      case "facility":
+        return (
+          <FacilityPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "fault":
+        return (
+          <FaultPage key={`${route.id} ${String(imports)}`} id={route.id} />
         );
       case "meetings":
         return (

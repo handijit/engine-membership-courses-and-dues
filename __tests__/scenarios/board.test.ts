@@ -529,6 +529,13 @@ describe("a club's meetings", () => {
     expect(() => paper(club, "proxy-form", meeting.id)).toThrow(
       "vekâletname basılmaz"
     );
+    // One who left the club after the roll was first kept has no line in it any more.
+    const gone = club.person("Ayrılan", { role_member: true });
+    club.call("board.attendance", {
+      meeting: meeting.id,
+      marks: [here(gone.id)],
+    });
+    club.change("party.contact", gone, { role_member: false });
     expect(
       close(club, meeting.id, [here(id(0)), here(id(1)), here(id(2)), without])
         .status
