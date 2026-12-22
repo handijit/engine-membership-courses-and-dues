@@ -38,7 +38,7 @@ type SectorWriter = {
     kind?: string,
     isPrimary?: boolean
   ) => void;
-  /** The account a person pays by. */
+  /** The account a person pays by, as an enrolment chooses it: the family's, if there is one. */
   readonly accountOf: (contact: SectorRow) => string;
   /** A debt from before the program, `days` from the day of the load. */
   readonly owes: (account: string, lira: number, days: number) => void;
@@ -146,12 +146,13 @@ const createSectorWriter = (
         isPrimary,
       });
     },
-    accountOf: (contact) =>
-      (
-        call<{ id: string }[]>("party.accounts", {
-          contact: contact.id,
-        })[0] as { id: string }
-      ).id,
+    accountOf: (contact) => {
+      const accounts = call<{ id: string; kind: string }[]>("party.accounts", {
+        contact: contact.id,
+      });
+      const own = accounts[0] as { id: string };
+      return (accounts.find(({ kind }) => kind === "family") ?? own).id;
+    },
     owes: (account, lira, days) => {
       call("party.openingDebt", {
         account,
