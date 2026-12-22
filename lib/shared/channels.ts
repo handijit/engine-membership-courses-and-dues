@@ -1,3 +1,4 @@
+import { RECORDS_CHANNEL } from "@handijitcom/domain-attachment";
 import { commissionPeriodOperations } from "@handijitcom/domain-commission";
 import {
   ENGINE_KIT_INTERNAL_CHANNELS,
