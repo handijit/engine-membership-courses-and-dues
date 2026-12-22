@@ -21,6 +21,8 @@ type Flow = Named & {
   readonly arrivedAt: string | null;
   readonly pickedUpAt: string | null;
   readonly takenBy: string | null;
+  /** The only one who may take them home. */
+  readonly taker: Named | null;
   readonly state: "expected" | "late" | "arrived" | "picked_up" | "absent";
   readonly lateBy: number | null;
 };
@@ -53,11 +55,26 @@ const FlowPage = ({
     );
   };
   const actionsOf = (row: Flow): ReactElement | null => {
+    const { taker } = row;
     if (row.state === "arrived")
       return (
         <RowButtons>
+          {taker !== null && (
+            <RowButton
+              label={`${taker.name} aldı`}
+              onClick={() =>
+                void attempt(async () => {
+                  await call("handover.pickup", {
+                    contact: row.id,
+                    by: taker.id,
+                  });
+                  await done(`${row.name} teslim edildi.`, row);
+                })
+              }
+            />
+          )}
           <RowButton
-            label="Teslim et"
+            label={taker === null ? "Teslim et" : "Başkası aldı"}
             onClick={() => setDialog({ kind: "pickup", person: row })}
           />
           <RowButton

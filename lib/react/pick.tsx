@@ -32,7 +32,7 @@ const PickTable = <Item,>({
   const found = rows.filter((row) =>
     nameOf(row).toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))
   );
-  const isAll = left.size === 0;
+  const isAll = left.size === 0 && rows.length > 0;
   return (
     <div className="hd-membership-stack">
       {rows.length > DRAWN / 10 && (
@@ -56,6 +56,7 @@ const PickTable = <Item,>({
               <TableCheckbox
                 label="Hepsini seç"
                 checked={isAll}
+                disabled={rows.length === 0}
                 isIndeterminate={!isAll && left.size < rows.length}
                 onChange={() =>
                   onChange(isAll ? new Set(rows.map(keyOf)) : new Set())

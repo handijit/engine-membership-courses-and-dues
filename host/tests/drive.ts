@@ -1,6 +1,6 @@
 // What every host test does: go to a menu item or a settings section, open a row, fill a dialog,
 // answer the file dialogs.
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import type { ElectronApplication, Locator, Page } from "@playwright/test";
 
 /** Answers the system's file dialogs, which no test can click. */
@@ -84,3 +84,43 @@ export const fillDialog = async (
 /** Turns a dialog's switch on or off. */
 export const toggle = (page: Page, name: string): Promise<void> =>
   dialog(page).getByRole("switch", { name, exact: true }).press("Space");
+
+/**
+ * Runs a task of ux section 6 as a step and holds it to its clicks, counted as the page gets them
+ * (a click a label sends on to its control is not another one). `restart` counts from there.
+ */
+export const clickCounter = async (page: Page) => {
+  const set = () =>
+    page.evaluate(() => {
+      document.body.dataset["clicks"] = "0";
+    });
+  await page.evaluate(() => {
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.isTrusted && event.detail > 0)
+          document.body.dataset["clicks"] = String(
+            Number(document.body.dataset["clicks"] ?? 0) + 1
+          );
+      },
+      true
+    );
+  });
+  const task = (
+    code: string,
+    most: number,
+    what: string,
+    run: () => Promise<void>
+  ): Promise<void> =>
+    test.step(`${code}: ${what} within ${String(most)} clicks`, async () => {
+      await set();
+      await run();
+      const count = await page.evaluate(() =>
+        Number(document.body.dataset["clicks"])
+      );
+      expect(count, `${code} took ${String(count)} clicks`).toBeLessThanOrEqual(
+        most
+      );
+    });
+  return Object.assign(task, { restart: set });
+};

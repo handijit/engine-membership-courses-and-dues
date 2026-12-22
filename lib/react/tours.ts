@@ -416,7 +416,7 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
           tab("Geldi"),
           [
             "Teslim",
-            "Akşam Teslim et’e basıp alanı seçin. Listede olmayan biri yalnız velinin onayıyla teslim alır.",
+            "Akşam alanın adına, birden çok kişi alabiliyorsa Teslim et’e basın. Listede olmayan biri yalnız velinin onayıyla teslim alır.",
           ],
           { view: "flow", tab: "arrived" }
         ),

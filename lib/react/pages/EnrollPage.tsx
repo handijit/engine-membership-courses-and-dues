@@ -307,6 +307,7 @@ const EnrollPage = ({
   const [installments, setInstallments] = useState("1");
   const [firstDueOn, setFirstDueOn] = useState(today);
   const [hasContract, setContract] = useState(true);
+  const [hasCard, setCard] = useState(false);
   const [isSure, setSure] = useState(false);
   const opened = useLoad(async () => {
     const [discounts, known, services] = await Promise.all([
@@ -391,7 +392,7 @@ const EnrollPage = ({
     clearLabel: "Seçimi kaldır",
   };
   const finish = async (): Promise<void> => {
-    const done = await call<{ enrollment: string }>(
+    const done = await call<{ enrollment: string; contact: string }>(
       "enrollment.wizard.submit",
       {
         person: givenOf(person),
@@ -419,6 +420,8 @@ const EnrollPage = ({
           }
         : {}),
     });
+    if (hasCard)
+      await print({ output: "card", record: done.contact, layout: "A4" });
   };
   return (
     <Wizard
@@ -632,6 +635,11 @@ const EnrollPage = ({
                 label="Kayıt sözleşmesi hazırla"
                 checked={hasContract}
                 onChange={(event) => setContract(event.target.checked)}
+              />
+              <Checkbox
+                label="Kaydedince kartını bas"
+                checked={hasCard}
+                onChange={(event) => setCard(event.target.checked)}
               />
               <TotalsList
                 items={[

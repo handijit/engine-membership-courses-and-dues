@@ -49,7 +49,13 @@ type Handover = {
     readonly search?: string | undefined;
     readonly limit: number;
     readonly offset: number;
-  }) => { readonly rows: readonly FlowRow[]; readonly total: number };
+  }) => {
+    readonly rows: readonly (FlowRow & {
+      /** The only one they may be handed to, while they are here: no question is left to ask. */
+      readonly taker: Pick<Taker, "id" | "name"> | null;
+    })[];
+    readonly total: number;
+  };
   readonly takers: (contact: string) => readonly Taker[];
   /** `at`: `HH:MM` of today; default now. */
   readonly arrive: (contact: string, at?: string) => void;
@@ -239,7 +245,20 @@ const createHandover = (
             (view === "expected" && state === "late")) &&
           foldTurkish(`${name} ${groups}`).includes(asked)
       );
-      return { rows: rows.slice(offset, offset + limit), total: rows.length };
+      return {
+        rows: rows.slice(offset, offset + limit).map((row) => {
+          const [first, ...others] =
+            row.state === "arrived" ? takers(row.id) : [];
+          return {
+            ...row,
+            taker:
+              first === undefined || others.length > 0
+                ? null
+                : { id: first.id, name: first.name },
+          };
+        }),
+        total: rows.length,
+      };
     },
     takers,
     arrive: (contact, at) => {

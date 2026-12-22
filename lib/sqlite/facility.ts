@@ -133,7 +133,7 @@ const createFacility = ({
     select:
       () => `t.object_id AS unit, o.code AS unit_name, v.id AS fault_kind, v.label AS fault_kind_name,
       t.complaint AS detail, f.contact_id AS reporter, ${nameOf("party_contact", "f.contact_id")} AS reporter_name,
-      t.opened_on AS opened_on, ${STATUS} AS status, f.staff_id AS staff,
+      t.opened_on AS opened_on, ${STATUS} AS status, f.staff_id AS staff, ${nameOf("employee_staff", "f.staff_id")} AS staff_name,
       COALESCE(${nameOf("employee_staff", "f.staff_id")}, f.vendor) AS assignee,
       NULLIF(t.work_done, '') AS work_done, t.completed_on AS completed_on,
       CAST(julianday(COALESCE(t.completed_on, '${clock.today()}')) - julianday(t.opened_on) AS INTEGER) AS days`,
@@ -146,6 +146,18 @@ const createFacility = ({
       kind: (value) => inClause("v.id", value),
     },
   });
+  const assign: Facility["assign"] = (id, { staff, vendor }) => {
+    const { status } = open(id);
+    if ((staff === null) === (vendor === null))
+      throw membershipError(
+        "INVALID",
+        "Bir görevli seçin ya da çağrılan firmayı yazın.",
+        "staff"
+      );
+    const row = rowOf(id);
+    store.update(row.id, row.version, { staff_id: staff, vendor });
+    if (status === "open") step(id, "plan");
+  };
   const faults: RecordService = {
     list: view.list,
     get: view.get,
@@ -167,11 +179,14 @@ const createFacility = ({
         complaintCategory: kind.code,
       };
       const reporter = value("reporter") as string | null;
+      const staff = (value("staff") ?? null) as string | null;
       if (id !== null && version !== null) {
         open(id);
         workOrders.updateWorkOrder({ id, version, ...fields });
         const row = rowOf(id);
         store.update(row.id, row.version, { contact_id: reporter });
+        if (staff !== null && staff !== previous?.["staff"])
+          assign(id, { staff, vendor: null });
         return id;
       }
       const order = workOrders.createWorkOrder({
@@ -180,6 +195,7 @@ const createFacility = ({
         ...fields,
       });
       store.insert({ work_order_id: order.id, contact_id: reporter });
+      if (staff !== null) assign(order.id, { staff, vendor: null });
       return order.id;
     },
     remove: ({ id, version }) => {
@@ -283,18 +299,7 @@ const createFacility = ({
   return {
     faults,
     plans,
-    assign: (id, { staff, vendor }) => {
-      const { status } = open(id);
-      if ((staff === null) === (vendor === null))
-        throw membershipError(
-          "INVALID",
-          "Bir görevli seçin ya da çağrılan firmayı yazın.",
-          "staff"
-        );
-      const row = rowOf(id);
-      store.update(row.id, row.version, { staff_id: staff, vendor });
-      if (status === "open") step(id, "plan");
-    },
+    assign,
     close: (id, workDone) => {
       const { status, version } = open(id);
       workOrders.updateWorkOrder({ id, version, workDone });

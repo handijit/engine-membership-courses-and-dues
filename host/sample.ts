@@ -476,6 +476,12 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   const deniz = person("Deniz Aksoy", "0532 555 14 20", "student", {
     person_no: "104",
   });
+  bond(
+    deniz,
+    person("Hülya Aksoy", "0532 555 14 21", "guardian"),
+    "guardian",
+    true
+  );
   enroll(deniz, { service: lessonPack.id, startsOn: daysFrom(today, -20) });
   enroll(selin, { service: trialPack.id, startsOn: daysFrom(today, -5) });
   enroll(deniz, {

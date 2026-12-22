@@ -10,6 +10,7 @@ type Flow = {
   readonly expectedAt: string | null;
   readonly arrivedAt: string | null;
   readonly takenBy: string | null;
+  readonly taker: { readonly name: string } | null;
   readonly lateBy: number | null;
 };
 type Day = { readonly rows: readonly Flow[]; readonly total: number };
@@ -142,6 +143,19 @@ describe("the day's flow", () => {
     expect(hand({})).toContain("Teslim alanı seçin.");
     expect(hand({ name: "Komşu Ayşe" })).toContain("Velinin onayını yazın");
     expect(hand({ by: uncle.id, at: "08:00" })).toContain("varıştan (08:50)");
+    // One may take the boy: his name is offered at once. Two may take her: who it was is asked.
+    const can = club.person("Can Ak", { role_child: true });
+    club.call("party.link", {
+      contact: can.id,
+      related: uncle.id,
+      kind: "pickup",
+    });
+    club.call("handover.arrive", { contact: can.id });
+    expect(
+      day({ view: "arrived" }).rows.find(({ id }) => id === can.id)?.taker
+    ).toEqual({ id: uncle.id, name: "Ali Şahin" });
+    club.call("handover.takeBack", { contact: can.id });
+    expect(day({ view: "arrived" }).rows[0]?.taker).toBeNull();
     expect(hand({ by: uncle.id })).toBe("");
     expect(day({ view: "picked_up" }).rows[0]?.takenBy).toBe("Ali Şahin");
     expect(hand({ by: uncle.id })).toContain("teslim edildi");

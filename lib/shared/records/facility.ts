@@ -47,6 +47,14 @@ const FAULT = defineRecord({
       display: "name",
       table: "party_contact",
     },
+    staff: {
+      kind: "ref",
+      label: { term: "staff" },
+      record: "employee",
+      display: "name",
+      table: "employee_staff",
+      help: "Kimin bakacağı belliyse; sonra Ata ile de verilir.",
+    },
     opened_on: { kind: "date", label: "Bildirildiği gün", readOnly: true },
     status: {
       kind: "choice",

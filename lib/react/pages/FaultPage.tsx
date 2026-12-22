@@ -234,7 +234,10 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
         <ProgramRecordDialog
           record="fault"
           row={row}
-          fields={formFields(recordOf("fault"))}
+          // Who sees to it is changed by its own step, where a firm may be written too.
+          fields={formFields(recordOf("fault")).filter(
+            (field) => field !== "staff"
+          )}
           title={title}
           onClose={close}
           onSaved={() => {

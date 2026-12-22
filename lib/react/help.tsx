@@ -107,12 +107,13 @@ const helpOf = ({
           {
             id: "flow",
             title: "Varışı almak, teslim etmek",
-            summary: `${term("flow")} > Geldi; giderken Teslim et ve teslim alanı seçin.`,
+            summary: `${term("flow")} > Geldi; giderken alanın adına ya da Teslim et'e basın.`,
             body: (
               <p>
                 Bugün beklenenler listede hazır gelir. Gelince Geldi&apos;ye,
-                giderken Teslim et&apos;e basın. Teslim alan listede yoksa adını
-                ve velinin nasıl onayladığını yazın. Teslim alabilecekleri{" "}
+                giderken alanın adına basın; birden çok kişi alabiliyorsa Teslim
+                et&apos;ten seçin. Teslim alan listede yoksa adını ve velinin
+                nasıl onayladığını yazın. Teslim alabilecekleri{" "}
                 {term("person.gen").toLocaleLowerCase("tr-TR")} kartında Yakın
                 ekle ile belirlersiniz.
               </p>

@@ -32,6 +32,24 @@ const states = (club: Club, status: string): readonly unknown[] =>
     .rows.map((row) => row["detail"]);
 
 describe("faults", () => {
+  it("is given to one of the staff as it is written, and to another later", () => {
+    const club = openClub();
+    const flat = flatOf(club);
+    const employee = (name: string): Row =>
+      club.add("staff.employee", { name, title: "Görevli" });
+    const [hasan, veli] = [employee("Hasan Koç"), employee("Veli Ak")];
+    const known = report(club, flat, { staff: hasan.id });
+    expect(known).toMatchObject({ status: "assigned", assignee: "Hasan Koç" });
+    expect(
+      club.change("facility.request", known, { staff: veli.id })
+    ).toMatchObject({ status: "assigned", assignee: "Veli Ak" });
+    expect(
+      club.change("facility.request", club.get("facility.request", known.id), {
+        detail: "Banyoda su sızıyor",
+      })
+    ).toMatchObject({ assignee: "Veli Ak" });
+  });
+
   it("Y5: is reported, given to one of the staff and closed with what was done", () => {
     const club = openClub();
     const flat = flatOf(club);
