@@ -64,6 +64,7 @@ export * from "./shared/records/gate";
 export * from "./shared/records/leads";
 export * from "./shared/records/party";
 export * from "./shared/records/program";
+export * from "./shared/records/routes";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";

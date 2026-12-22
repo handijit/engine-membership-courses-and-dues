@@ -1,16 +1,17 @@
 import { MessageDialog } from "@handijitcom/app-kit/program-react";
-import { Reference } from "@handijitcom/app-kit/react";
+import { Reference, useNavigation } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "../buttons";
+import { count, name, text } from "../columns";
 import { ArrivalDialog, nowTime, PickupDialog } from "../dialogs/handover";
 import { attempt, useEngine, useOpen, useSaid } from "../kit";
 import type { Named, Page } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { FlowTab } from "../routes";
+import type { FlowTab, Route } from "../routes";
 import { NumberRules } from "../rules";
 
 /** A person's day (`handover.day`). */
@@ -37,7 +38,8 @@ const FlowPage = ({
 }: {
   readonly tab?: FlowTab;
 }): ReactElement => {
-  const { call, lower, profile, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
+  const navigation = useNavigation<Route>();
   const open = useOpen();
   const said = useSaid();
   const [revision, setRevision] = useState(0);
@@ -118,7 +120,11 @@ const FlowPage = ({
       </RowButtons>
     );
   };
-  const flow = (id: Exclude<FlowTab, "rules">, label: string, empty: string) =>
+  const flow = (
+    id: Exclude<FlowTab, "routes" | "rules">,
+    label: string,
+    empty: string
+  ) =>
     listTab<Flow>({
       id,
       label,
@@ -211,6 +217,31 @@ const FlowPage = ({
           flow("arrived", "Geldi", "Şu anda burada olan yok."),
           flow("picked_up", "Teslim edildi", "Henüz teslim edilen yok."),
           flow("absent", "Gelmedi", "Gelmeyen yok."),
+          ...(has("routes")
+            ? [
+                listTab({
+                  id: "routes",
+                  label: term("route.plural"),
+                  source: "routes.route",
+                  record: "route",
+                  noun: lower("route"),
+                  empty: "Henüz güzergâh yok.",
+                  onOpen: ({ id }) =>
+                    navigation.navigate({ view: "route", id }),
+                  add: {
+                    label: "Yeni güzergâh",
+                    onSaved: (id) => navigation.navigate({ view: "route", id }),
+                  },
+                  columns: [
+                    name(),
+                    text("vehicle", "Araç"),
+                    text("driver_name", "Şoför"),
+                    count("stop_count", "Durak"),
+                    count("passengers", "Yolcu"),
+                  ],
+                }),
+              ]
+            : []),
           rulesTab(
             <NumberRules
               label="Varış"

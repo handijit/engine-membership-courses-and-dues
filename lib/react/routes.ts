@@ -13,7 +13,7 @@ type LeadsTab =
   "new" | "contacted" | "trial" | "lost" | "all" | "queue" | "rules";
 type GateTab = "desk" | "today" | "refused" | "all" | "rules";
 type FlowTab =
-  "expected" | "late" | "arrived" | "picked_up" | "absent" | "rules";
+  "expected" | "late" | "arrived" | "picked_up" | "absent" | "routes" | "rules";
 type VisitorsTab = "inside" | "today" | "all";
 type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
 type EnrollmentsTab =
@@ -49,6 +49,7 @@ type Route =
   | { readonly view: "groups"; readonly tab?: GroupsTab }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
   | { readonly view: "flow"; readonly tab?: FlowTab }
+  | { readonly view: "route"; readonly id: string; readonly tab?: string }
   | {
       readonly view: "logbook";
       readonly group?: string;

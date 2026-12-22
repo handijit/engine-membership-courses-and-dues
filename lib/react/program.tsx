@@ -43,6 +43,7 @@ import { LogbookPage } from "./pages/LogbookPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
+import { RoutePage } from "./pages/RoutePage";
 import { SchedulePage } from "./pages/SchedulePage";
 import { ServicePage } from "./pages/ServicePage";
 import { ServicesPage } from "./pages/ServicesPage";
@@ -303,6 +304,14 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
         return (
           <FlowPage
             key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "route":
+        return (
+          <RoutePage
+            key={route.id}
+            id={route.id}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );

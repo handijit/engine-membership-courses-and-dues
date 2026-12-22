@@ -417,6 +417,49 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     ],
   });
 
+  // The school service: one gets off on the way back, one is fetched today.
+  const driver = add("staff.employee", {
+    name: "Hasan Kaya",
+    title: "Şoför",
+    phone: "0533 111 22 33",
+  });
+  const van = add("routes.route", {
+    name: "Moda servisi",
+    vehicle: "34 HD 2026",
+    driver: driver.id,
+    capacity: 16,
+    stops: [
+      { name: "Moda İskelesi", outbound: "07:40", return: "18:30" },
+      { name: "Kadıköy Rıhtım", outbound: "07:55", return: "18:15" },
+      { name: "Kurs", outbound: "08:20", return: "18:00" },
+    ],
+  });
+  const [pier, quay] = call<{ id: string }[]>("routes.stops", {
+    route: van.id,
+  }) as [{ id: string }, { id: string }];
+  for (const [child, stop] of [
+    [ada, pier],
+    [can, pier],
+    [selin, quay],
+  ] as const)
+    call("routes.passenger.set", {
+      route: van.id,
+      contact: child.id,
+      outbound: stop.id,
+      return: stop.id,
+      days: [1, 2, 3, 4, 5, 6, 7],
+    });
+  if (
+    call<{ closed: string | null }>("routes.day", { route: van.id, day: today })
+      .closed === null
+  )
+    call("routes.change", {
+      contact: can.id,
+      day: today,
+      run: "return",
+      kind: "parent_pickup",
+    });
+
   // The cards of two at the door: one is in, the other has no membership.
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });

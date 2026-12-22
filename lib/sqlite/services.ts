@@ -44,6 +44,7 @@ import { createSchedulingService } from "@handijitcom/domain-scheduling/sqlite";
 import { createStockService } from "@handijitcom/domain-stock/sqlite";
 import { createTreasuryService } from "@handijitcom/domain-treasury/sqlite";
 import type { TreasuryService } from "@handijitcom/domain-treasury/sqlite";
+import { holidaysOn } from "@handijitcom/tr-codes";
 import { createWorkOrderService } from "@handijitcom/domain-work-order/sqlite";
 import type {
   CompanyClock,
@@ -106,6 +107,7 @@ type MembershipServices = {
   readonly opportunities: ReturnType<typeof createOpportunityService>;
   readonly matching: ReturnType<typeof createMatchingService>;
   readonly commissions: ReturnType<typeof createCommissionService>;
+  readonly routes: ReturnType<typeof createRouteService>;
 };
 
 /** Those of a lesson's list who take no seat in it. */
@@ -265,7 +267,11 @@ const createServices = (
   const contracts = createContractService(data);
   const assessments = createAssessmentService(data, { forms });
   const exams = createExamAnalysisService(data);
-  const routes = createRouteService(data);
+  const routes = createRouteService(data, {
+    // An eve is worked until noon: the service runs.
+    closedDay: (day) =>
+      holidaysOn(day as never).find(({ halfDay }) => !halfDay)?.name ?? null,
+  });
   const entryControl = createEntryControlService(data);
   const matching = createMatchingService(data, {
     accountType: "treasury.account",
@@ -325,6 +331,7 @@ const createServices = (
     opportunities,
     matching,
     commissions,
+    routes,
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,

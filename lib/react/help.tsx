@@ -123,6 +123,26 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("flow") && isModuleOn("routes")
+      ? [
+          {
+            id: "routes",
+            title: "Servis güzergâhı ve biniş föyü",
+            summary: `${term("flow")} > ${term("route.plural")}: durakları yazın, yolcuları ekleyin, föyü yazdırın.`,
+            body: (
+              <p>
+                Güzergâha durakları saatleriyle yazın, Yolcu ekle ile kimin
+                nerede bindiğini belirleyin. O gün binmeyecek biri olursa Bugün
+                sekmesinde Binmeyecek&apos;e basın: föyden çıkar, şoföre hazır
+                mesaj açılır. Dönen föyü aynı sekmede işaretleyin.
+              </p>
+            ),
+            keywords: ["servis", "şoför", "durak", "föy", "biniş"],
+            screens: ["flow", "route"],
+            route: { view: "flow" as const, tab: "routes" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("logbook")
       ? [
           {

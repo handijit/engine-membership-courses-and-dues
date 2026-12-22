@@ -87,6 +87,7 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     label: "Günün akışı",
     term: "flow",
     route: { view: "flow" },
+    matches: ["route"],
     icon: <ArrowLeftRight />,
   },
   logbook: {

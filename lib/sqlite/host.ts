@@ -47,6 +47,7 @@ import { logbookModule } from "./modules/logbook";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
+import { routesModule } from "./modules/routes";
 import { sampleModule } from "./modules/sample";
 import { scheduleModule } from "./modules/schedule";
 import { shellModule } from "./modules/shell";
@@ -62,6 +63,7 @@ import { installPresets, installUnitTypes } from "./presets";
 import { createQueue } from "./queue";
 import { createRefunds } from "./refunds";
 import { createRosters } from "./roster";
+import { createRoutes } from "./routes";
 import { createSchedule } from "./schedule";
 import { ENGINE } from "./schema";
 import { createStatements } from "./statement";
@@ -175,6 +177,7 @@ const createMembershipDataHost = ({
           createHandover(world, { attendance, people, rosters })
         ),
         ...logbookModule(world, createLogbook(world, people)),
+        ...routesModule(world, createRoutes(world, people)),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),
