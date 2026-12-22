@@ -16,10 +16,22 @@ import { useState } from "react";
 import { day, inUse, money, name, text, yesNo } from "../columns";
 import { DepositDialog } from "../dialogs/collect";
 import { ReasonDialog } from "../dialogs/reason";
-import { LIST_LIMIT, textOf, today, useEngine, useOption } from "../kit";
+import {
+  formFields,
+  LIST_LIMIT,
+  textOf,
+  today,
+  useEngine,
+  useOption,
+} from "../kit";
 import type { Page, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { CashTab, Route } from "../routes";
+import { postedColumns } from "../shares";
+import type { PostedShare } from "../shares";
+import { TakeBackShareDialog } from "./FundPage";
+import type { OpenExpense } from "./SharePage";
+import { useHasFlats } from "./UnitsPage";
 
 /** Money held for an account (`treasury.deposit.list`). */
 type Held = {
@@ -38,6 +50,7 @@ type Act =
   | { readonly kind: "expense"; readonly id: string; readonly name: string }
   | { readonly kind: "deposit"; readonly event: string; readonly name: string }
   | { readonly kind: "refund"; readonly held: Held }
+  | { readonly kind: "share"; readonly share: PostedShare }
   | { readonly kind: "receive" }
   | { readonly kind: "transfer" };
 
@@ -50,11 +63,14 @@ const CashPage = ({
 }: {
   readonly tab?: CashTab;
 }): ReactElement => {
-  const { call, lower, print, term } = useEngine();
+  const { call, lower, print, profile, recordOf, term } = useEngine();
   const navigation = useNavigation<Route>();
   const optionOf = useOption();
   const [act, setAct] = useState<Act | null>(null);
   const [revision, setRevision] = useState(0);
+  const hasFlats = useHasFlats();
+  const isShared = hasFlats && profile.isModuleOn("allocation");
+  const hasFunds = isShared && profile.isModuleOn("fund");
   const accounts = useLoad(
     () => call<Page>("treasury.account:list", { limit: LIST_LIMIT }),
     [revision]
@@ -80,6 +96,31 @@ const CashPage = ({
         revision={revision}
         testId="cash"
         moreActions={[
+          ...(isShared
+            ? [
+                {
+                  id: "share",
+                  label: "Gider dağıt",
+                  isWrite: true,
+                  onSelect: () => navigation.navigate({ view: "share" }),
+                },
+                {
+                  id: "meters",
+                  label: "Sayaç okuma",
+                  isWrite: true,
+                  onSelect: () => navigation.navigate({ view: "meters" }),
+                },
+              ]
+            : []),
+          ...(profile.isModuleOn("allocation")
+            ? [
+                {
+                  id: "budget",
+                  label: "Bütçe",
+                  onSelect: () => navigation.navigate({ view: "budget" }),
+                },
+              ]
+            : []),
           {
             id: "day-end",
             label: "Gün sonu",
@@ -137,6 +178,87 @@ const CashPage = ({
               },
             ],
           }),
+          ...(isShared
+            ? [
+                listTab<OpenExpense>({
+                  id: "unshared",
+                  label: "Dağıtılmadı",
+                  source: ({ search, limit }) =>
+                    call<Page<OpenExpense>>("allocation.expenses", {
+                      limit,
+                      ...(search === undefined ? {} : { search }),
+                    }),
+                  noun: lower("expense"),
+                  empty: `Dağıtılmamış ${lower("expense")} yok.`,
+                  placeholder: "Kime, kalem ya da açıklama",
+                  hint: "Aidatla karşılanan gider dağıtılmaz",
+                  add: {
+                    label: "Gider dağıt",
+                    onClick: () => navigation.navigate({ view: "share" }),
+                  },
+                  columns: [
+                    {
+                      key: "date",
+                      label: "Tarih",
+                      render: (row) => formatDay(row.date),
+                    },
+                    {
+                      key: "category",
+                      label: term("cashCategory"),
+                      isAlwaysVisible: true,
+                      render: (row) => row.category,
+                    },
+                    {
+                      key: "description",
+                      label: "Açıklama",
+                      render: (row) => row.description || "–",
+                    },
+                    {
+                      key: "amount",
+                      label: "Tutar",
+                      isMoney: true,
+                      render: (row) => formatMoney(row.amount),
+                    },
+                    {
+                      key: "act",
+                      srLabel: "İşlemler",
+                      align: "end",
+                      render: (row) =>
+                        small("Dağıt", () =>
+                          navigation.navigate({
+                            view: "share",
+                            expense: row.id,
+                          })
+                        ),
+                    },
+                  ],
+                }),
+                listTab<PostedShare>({
+                  id: "shared",
+                  label: "Dağıtılan",
+                  source: async ({ search, limit }) => {
+                    const rows = (
+                      await call<readonly PostedShare[]>(
+                        "allocation.run.list",
+                        {}
+                      )
+                    ).filter((row) => includes(row.label, search));
+                    return { rows: rows.slice(0, limit), total: rows.length };
+                  },
+                  noun: "dağıtım",
+                  empty: "Henüz dağıtılan gider yok.",
+                  placeholder: "Gider kalemi ya da ay",
+                  columns: postedColumns({
+                    onPrint: (row) =>
+                      void print({
+                        output: "allocation-basis",
+                        record: row.id,
+                      }),
+                    onTakeBack: (share) => setAct({ kind: "share", share }),
+                  }),
+                }),
+              ]
+            : []),
           listTab<Held>({
             id: "deposits",
             label: "Teminatlar",
@@ -203,6 +325,35 @@ const CashPage = ({
               },
             ],
           }),
+          ...(hasFunds
+            ? [
+                listTab({
+                  id: "funds",
+                  label: term("fund.plural"),
+                  source: "fund.fund",
+                  record: "fund",
+                  fields: formFields(recordOf("fund")),
+                  noun: lower("fund"),
+                  empty: `Henüz ${lower("fund")} yok.`,
+                  emptyHint:
+                    "Çatı, asansör, demirbaş gibi aidat dışında toplanan para için bir fon açın.",
+                  add: {
+                    label: `Yeni ${lower("fund")}`,
+                    onSaved: (id: string) =>
+                      navigation.navigate({ view: "fund", id }),
+                  },
+                  onOpen: (row: Row) =>
+                    navigation.navigate({ view: "fund", id: row.id }),
+                  columns: [
+                    name(),
+                    money("asked", "İstenen"),
+                    money("collected", "Toplanan"),
+                    money("spent", "Harcanan"),
+                    money("left", "Kalan"),
+                  ],
+                }),
+              ]
+            : []),
           listTab<CashSession>({
             id: "days",
             label: "Gün sonları",
@@ -298,6 +449,20 @@ const CashPage = ({
               inUse,
             ],
           }),
+          ...(isShared
+            ? [
+                listTab({
+                  id: "keys",
+                  label: term("shareKey.plural"),
+                  source: "allocation.key",
+                  record: "share_key",
+                  noun: lower("shareKey"),
+                  empty: `Henüz ${lower("shareKey")} yok.`,
+                  add: { label: `Yeni ${lower("shareKey")}` },
+                  columns: [name(), text("parts", "Nasıl")],
+                }),
+              ]
+            : []),
         ]}
       />
       {(act?.kind === "expense" || act?.kind === "deposit") && (
@@ -325,6 +490,9 @@ const CashPage = ({
           onClose={close}
           onSaved={again}
         />
+      )}
+      {act?.kind === "share" && (
+        <TakeBackShareDialog share={act.share} onClose={close} onDone={again} />
       )}
       {act?.kind === "transfer" && accounts.data !== null && (
         <TransferDialog

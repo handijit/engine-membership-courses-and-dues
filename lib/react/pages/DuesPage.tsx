@@ -25,6 +25,7 @@ import {
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
+import { useHasFlats } from "./UnitsPage";
 import type { DuesTab, Route } from "../routes";
 
 const STATES: readonly {
@@ -69,6 +70,7 @@ const DuesPage = ({
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const optionOf = useOption();
+  const hasFlats = useHasFlats();
   const notices = useNotices();
   const [revision, setRevision] = useState(0);
   const [collecting, setCollecting] = useState<Named | "ask" | null>(null);
@@ -133,6 +135,16 @@ const DuesPage = ({
             isWrite: true,
             onSelect: () => navigation.navigate({ view: "late" }),
           },
+          ...(profile.isModuleOn("fund") && hasFlats
+            ? [
+                {
+                  id: "levy",
+                  label: "Fon için para iste",
+                  isWrite: true,
+                  onSelect: () => navigation.navigate({ view: "levy" }),
+                },
+              ]
+            : []),
           {
             id: "invoices",
             label: term("invoice.plural"),

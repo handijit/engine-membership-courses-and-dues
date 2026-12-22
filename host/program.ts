@@ -82,6 +82,8 @@ export const PROGRAM = defineMembershipProgram({
           "facility",
           "billing",
           "treasury",
+          "allocation",
+          "fund",
           "outputs",
           "dashboard",
           "transfer",

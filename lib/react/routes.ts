@@ -5,7 +5,16 @@ type PeopleTab =
 type UnitsTab = "debtors" | "rented" | "empty" | "all";
 type GroupsTab = "open" | "planned" | "closed" | "all" | "periods" | "levels";
 type DuesTab = "due" | "overdue" | "all" | "families" | "rules";
-type CashTab = "expenses" | "deposits" | "days" | "accounts" | "categories";
+type CashTab =
+  | "expenses"
+  | "unshared"
+  | "shared"
+  | "deposits"
+  | "funds"
+  | "days"
+  | "accounts"
+  | "categories"
+  | "keys";
 type InvoicesTab = "drafts" | "missing" | "all";
 type BankTab = "waiting" | "matched" | "ignored" | "all";
 type ServicesTab = "active" | "all" | "discounts" | "items";
@@ -91,6 +100,11 @@ type Route =
   | { readonly view: "bank"; readonly tab?: BankTab }
   | { readonly view: "cash"; readonly tab?: CashTab }
   | { readonly view: "day-end" }
+  | { readonly view: "share"; readonly expense?: string }
+  | { readonly view: "meters" }
+  | { readonly view: "budget"; readonly year?: string }
+  | { readonly view: "fund"; readonly id: string }
+  | { readonly view: "levy"; readonly fund?: string }
   | { readonly view: "services"; readonly tab?: ServicesTab }
   | { readonly view: "service"; readonly id: string }
   | { readonly view: "staff"; readonly tab?: StaffTab }

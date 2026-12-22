@@ -86,17 +86,17 @@ export const SAMPLE: SampleScript = (call, { today }) => {
 
   // The building: both kinds of business have it.
   const block = add("units.unit", { name: "A Blok", kind: "block" });
-  const flat = (name: string, share: number): Row =>
+  const flat = (name: string, share: number, people = 3): Row =>
     add("units.unit", {
       name,
       kind: "apartment",
       parent: block.id,
       land_share: share,
       gross_m2: 1_100_000,
-      people_count: 3,
+      people_count: people,
     });
   const [first, second] = [flat("1", 40), flat("2", 40)];
-  flat("3", 55);
+  const third = flat("3", 55, 0);
   const orhan = person("Orhan Çelik", "0532 700 10 01", "owner");
   const nermin = person("Nermin Aydın", "0533 700 10 02", "owner");
   const tolga = person("Tolga Er", "0535 700 10 03", "tenant");
@@ -199,19 +199,18 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     opening_balance: kurus(42_000),
   });
   const spend = (
-    index: number,
+    category: string,
     lira: number,
     days: number,
     of: string
-  ): void => {
+  ): Row =>
     add("treasury.expense", {
-      category: categories[index % categories.length]?.id,
+      category: categories.find(({ name }) => name === category)?.id,
       account: bank.id,
       amount: kurus(lira),
       date: daysFrom(today, days),
       description: of,
     });
-  };
 
   if (isSite) {
     // Flats pay late compensation (KMK md. 20); a course asks for none.
@@ -239,7 +238,78 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       amount: kurus(2_400),
       method: "wire_transfer",
     });
-    spend(0, 450, -3, "Merdiven temizliği");
+    // The third flat was sold not long ago: its dues begin with the next month.
+    hold(third, "owner", person("Sevgi Arslan", null, "owner"), -10);
+
+    // Expenses the dues do not cover: one is shared, one waits; the meters were read twice.
+    const keys = call<{ rows: { id: string; name: string }[] }>(
+      "allocation.key:list",
+      { limit: 50 }
+    ).rows;
+    const keyOf = (name: string): string | undefined =>
+      keys.find((key) => key.name === name)?.id;
+    const flats = [first, second, third];
+    for (const [days, values] of [
+      [-33, [412, 388, 97]],
+      [-3, [421, 402, 104]],
+    ] as const)
+      call("allocation.meter.enter", {
+        kind: "water",
+        on: daysFrom(today, days),
+        rows: values.map((value, index) => ({
+          unit: flats[index]?.id,
+          value: value * 1000,
+        })),
+      });
+    const shared = spend(
+      "Elektrik, su, doğal gaz",
+      2_700,
+      -8,
+      "Ortak elektrik"
+    );
+    const how = {
+      expenses: [shared.id],
+      key: keyOf("Arsa payına göre"),
+      payer: "owner",
+    };
+    call("allocation.run.post", {
+      ...how,
+      token: call<{ token: string }>("allocation.run.preview", how).token,
+      dueOn: daysFrom(today, 10),
+    });
+    spend("Elektrik, su, doğal gaz", 960, -2, "Su faturası");
+    spend("Temizlik", 450, -3, "Merdiven temizliği");
+
+    // A fund for the roof: asked of the owners in three months, one of them paid his first part.
+    const roof = add("treasury.category", { name: "Çatı işleri" });
+    const fund = add("fund.fund", {
+      name: "Çatı yenileme",
+      target: kurus(60_000),
+      expense_items: [roof.id],
+    });
+    const levy = {
+      fund: fund.id,
+      amount: kurus(27_000),
+      key: keyOf("Arsa payına göre"),
+      payer: "owner",
+    };
+    call("fund.levy.post", {
+      ...levy,
+      token: call<{ token: string }>("fund.levy.preview", levy).token,
+      dueOn: daysFrom(today, 5),
+      months: 3,
+    });
+    call("allocation.budget.save", {
+      year: today.slice(0, 4),
+      items: [
+        ["Elektrik, su, doğal gaz", 36_000],
+        ["Temizlik", 9_600],
+        ["Bakım ve onarım", 18_000],
+      ].map(([name, lira]) => ({
+        id: categories.find((each) => each.name === name)?.id,
+        amount: kurus(lira as number),
+      })),
+    });
     const courier = add("gate.visitor", {
       name: "Serkan Uçar",
       unit: second.id,
@@ -686,8 +756,8 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     method: "cash",
     note: "Kitap seti",
   });
-  spend(0, 850, 0, "Kırtasiye");
-  spend(1, 320, -2, "Temizlik malzemesi");
+  spend("Kırtasiye ve malzeme", 850, 0, "Kırtasiye");
+  spend("Temizlik", 320, -2, "Temizlik malzemesi");
   call("messaging.task.add", {
     title: "Deneme sınavı sonucunu konuş",
     dueDate: today,

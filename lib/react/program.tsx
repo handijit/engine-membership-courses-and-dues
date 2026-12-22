@@ -23,6 +23,7 @@ import { MENU, SETTINGS_ITEM } from "./menu";
 import { AccountPage } from "./pages/AccountPage";
 import { AttendancePage } from "./pages/AttendancePage";
 import { BankPage } from "./pages/BankPage";
+import { BudgetPage } from "./pages/BudgetPage";
 import { CashPage } from "./pages/CashPage";
 import { DayEndPage } from "./pages/DayEndPage";
 import { DuesPage } from "./pages/DuesPage";
@@ -33,6 +34,10 @@ import { EarningsPage } from "./pages/EarningsPage";
 import { EnrollPage } from "./pages/EnrollPage";
 import { FacilityPage } from "./pages/FacilityPage";
 import { FaultPage } from "./pages/FaultPage";
+import { FundPage } from "./pages/FundPage";
+import { LevyPage } from "./pages/LevyPage";
+import { MetersPage } from "./pages/MetersPage";
+import { SharePage } from "./pages/SharePage";
 import { FlowPage } from "./pages/FlowPage";
 import { GatePage } from "./pages/GatePage";
 import { GroupPage } from "./pages/GroupPage";
@@ -226,6 +231,29 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
         );
       case "day-end":
         return <DayEndPage />;
+      case "share":
+        return (
+          <SharePage
+            {...(route.expense === undefined ? {} : { expense: route.expense })}
+          />
+        );
+      case "meters":
+        return <MetersPage />;
+      case "budget":
+        return (
+          <BudgetPage
+            key={route.year}
+            {...(route.year === undefined ? {} : { year: route.year })}
+          />
+        );
+      case "fund":
+        return <FundPage key={route.id} id={route.id} />;
+      case "levy":
+        return (
+          <LevyPage
+            {...(route.fund === undefined ? {} : { fund: route.fund })}
+          />
+        );
       case "services":
         return (
           <ServicesPage
