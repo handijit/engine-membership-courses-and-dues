@@ -3,7 +3,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { button, dialog, menu, more, openRow, tab } from "./drive";
+import { dialog, menu, more, openRow, tab } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 /** A cell a value is written in is not narrower than this. */

@@ -140,8 +140,9 @@ it.each(["course", "site"])(
     club.call("core.setup.apply", { kind });
     club.call("sample.load");
     const isOn = club.engine().operations.isModuleOn;
+    let copied = 0;
     for (const { channel, fields, module } of ALL_RECORDS) {
-      if (!isOn(module)) continue;
+      if (channel === undefined || !isOn(module)) continue;
       for (const row of club.page(channel, { limit: 30 }).rows) {
         const values = Object.fromEntries(
           Object.entries(fields)
@@ -153,7 +154,9 @@ it.each(["course", "site"])(
         ) => { ok: boolean; message?: string };
         const said = save({ ...values, id: null, version: null });
         expect(said.ok || (said.message as string).length > 10).toBe(true);
+        copied += 1;
       }
     }
+    expect(copied).toBeGreaterThan(40);
   }
 );
