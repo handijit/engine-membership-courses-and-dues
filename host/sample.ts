@@ -548,6 +548,38 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });
 
+  // A match away next week: its squad, two answers and the bus; one played last week.
+  const match = add("match.match", {
+    opponent: "Yıldız Spor",
+    group: care.id,
+    date: daysFrom(today, 5),
+    time: "14:00",
+    venue: "Kartal Spor Salonu",
+    away: true,
+    budget: kurus(6_000),
+    status: "planned",
+  });
+  add("match.match", {
+    opponent: "Sahil Gençlik",
+    group: care.id,
+    date: daysFrom(today, -8),
+    time: "11:00",
+    venue: "Moda Spor Salonu",
+    away: false,
+    status: "played",
+    result: "2-1",
+  });
+  call("match.squad.save", {
+    match: match.id,
+    players: [
+      { contact: ada.id },
+      { contact: can.id, role: "reserve" },
+      { contact: deniz.id },
+    ],
+  });
+  call("match.answer", { match: match.id, contact: ada.id, answer: "yes" });
+  call("match.answer", { match: match.id, contact: can.id, answer: "maybe" });
+
   // The shirts by size, two handed out; one is with a child who holds a bag too.
   const shirt = add("equipment.item", {
     name: "Forma",

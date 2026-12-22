@@ -70,6 +70,7 @@ export * from "./shared/records/party";
 export * from "./shared/records/program";
 export * from "./shared/records/routes";
 export * from "./shared/records/equipment";
+export * from "./shared/records/match";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";

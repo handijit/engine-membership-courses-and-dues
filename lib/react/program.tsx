@@ -45,6 +45,8 @@ import { ExamPage } from "./pages/ExamPage";
 import { ExamQuestionsPage } from "./pages/ExamQuestionsPage";
 import { ExamsPage } from "./pages/ExamsPage";
 import { LogbookPage } from "./pages/LogbookPage";
+import { MatchesPage } from "./pages/MatchesPage";
+import { MatchPage } from "./pages/MatchPage";
 import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
@@ -327,6 +329,21 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             key={imports}
             {...(route.group === undefined ? {} : { group: route.group })}
             {...(route.day === undefined ? {} : { day: route.day })}
+          />
+        );
+      case "matches":
+        return (
+          <MatchesPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "match":
+        return (
+          <MatchPage
+            key={`${route.id} ${String(imports)}`}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
       case "equipment":

@@ -53,6 +53,7 @@ import { handoverModule } from "./modules/handover";
 import { leadsModule } from "./modules/leads";
 import { assessmentModule } from "./modules/assessment";
 import { logbookModule } from "./modules/logbook";
+import { matchModule } from "./modules/match";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
@@ -66,6 +67,7 @@ import { treasuryModule } from "./modules/treasury";
 import { unitsModule } from "./modules/units";
 import { registerMoneyOutputs } from "./money-outputs";
 import { registerOutputs } from "./outputs";
+import { createMatches } from "./match";
 import { createPeople } from "./people";
 import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
@@ -196,6 +198,7 @@ const createMembershipDataHost = ({
         }),
         ...examsModule(world, createExams(world, { groups, people })),
         ...equipmentModule(world, createEquipment(world, people)),
+        ...matchModule(world, createMatches(world, { people, till })),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

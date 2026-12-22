@@ -21,6 +21,7 @@ import {
   PersonPlus,
   PersonWalking,
   Tags,
+  Trophy,
   Wallet2,
 } from "react-bootstrap-icons";
 
@@ -124,6 +125,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     term: "visitor.plural",
     route: { view: "visitors" },
     icon: <PersonWalking />,
+  },
+  matches: {
+    label: "Maçlar",
+    term: "match.plural",
+    route: { view: "matches" },
+    matches: ["match"],
+    icon: <Trophy />,
   },
   equipment: {
     label: "Malzeme",

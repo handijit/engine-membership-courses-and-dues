@@ -39,6 +39,7 @@ export const PROGRAM = defineMembershipProgram({
           "assessment",
           "exams",
           "gate",
+          "matches",
           "equipment",
           "dues",
           "cash",

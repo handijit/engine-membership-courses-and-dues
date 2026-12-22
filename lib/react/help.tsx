@@ -163,6 +163,28 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("matches")
+      ? [
+          {
+            id: "matches",
+            title: "Maç kadrosu kurmak ve kafileyi yazdırmak",
+            summary: `${term("match.plural")} > maç > Kadroyu kur; sonra Kafile listesi yazdır.`,
+            body: (
+              <p>
+                Takımı seçili maçta Kadroyu kur, o gün takımda olanları getirir;
+                lisansı, vizesi ya da raporu eksik olan adının yanında yazar.
+                Antrenör gibi başkalarını Başka birini ekle ile alın. Davet
+                iletisini gönderdikten sonra gelen yanıtı satırdan seçin. Kafile
+                sekmesinde gitmeyenin işaretini kaldırın. Masraflar kasadan
+                düşer ve bütçeyle karşılaştırılır.
+              </p>
+            ),
+            keywords: ["maç", "kadro", "kafile", "deplasman", "lisans"],
+            screens: ["matches", "match"],
+            route: { view: "matches" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("equipment")
       ? [
           {
