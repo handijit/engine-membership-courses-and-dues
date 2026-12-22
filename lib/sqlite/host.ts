@@ -16,6 +16,7 @@ import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createAttendance } from "./attendance";
 import { createAttendanceBook } from "./attendance-book";
+import { registerContracts } from "./contracts";
 import { createDeposits } from "./deposits";
 import { createDues } from "./dues";
 import { createDuesRuns } from "./dues-run";
@@ -137,6 +138,7 @@ const createMembershipDataHost = ({
       const queue = createQueue(world, people);
       registerOutputs(world, { accounts, letters, people });
       registerLessonOutputs(world, { book, schedule });
+      registerContracts(world, { accounts, dues, enrollments, people });
       registerMoneyOutputs(world, { accounts, invoices });
       const operations = {
         ...coreModule(world),

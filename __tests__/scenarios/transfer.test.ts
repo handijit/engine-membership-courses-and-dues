@@ -90,6 +90,6 @@ describe("bringing a list in and taking it back", () => {
       "transfer.export.tables"
     );
     expect(tables.length).toBeGreaterThan(4);
-    expect(club.call<unknown[]>("transfer.import.kinds").length).toBe(6);
+    expect(club.call<unknown[]>("transfer.import.kinds").length).toBe(7);
   });
 });

@@ -138,7 +138,7 @@ const createLeads = (
                 version: null,
                 values: {
                   ...card,
-                  roles: [world.definition.roles[0] as string],
+                  [`role_${world.definition.roles[0] as string}`]: true,
                 },
               },
               null

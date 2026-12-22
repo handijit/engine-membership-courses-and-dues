@@ -403,10 +403,10 @@ const createEnrollments = (
         version: null,
         values: {
           name: given.name,
-          roles: [given.role ?? role],
+          [`role_${given.role ?? role}`]: true,
           phone: given.phone ?? null,
           birth_date: given.birthDate ?? null,
-          national_id: given.nationalId ?? null,
+          tax_number: given.nationalId ?? null,
         },
       },
       null

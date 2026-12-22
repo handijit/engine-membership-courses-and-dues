@@ -1,23 +1,42 @@
 import { debtorsReport } from "@handijitcom/domain-party";
+import { cashDayReport } from "@handijitcom/domain-treasury";
 import type { ReportDefinition, ReportGroup } from "@handijitcom/report";
 
 import { DEFAULT_WARN_DAYS } from "./lists";
 import { GROUP_STATUSES } from "./records/program";
-
-/** What the reports are written with: the program's words, and today where a report asks it. */
-type ReportWords = {
-  readonly term: (key: string) => string;
-  readonly today: () => string;
-};
+import { lower } from "./reports/common";
+import type { ReportWords } from "./reports/common";
+import { journal } from "./reports/journal";
+import { conversion, waitingList } from "./reports/leads";
+import {
+  activeMembers,
+  attendance,
+  frozen,
+  joinedAndLeft,
+  refunds,
+  rightsLeft,
+} from "./reports/members";
+import {
+  attendanceMoney,
+  chargesAndPayments,
+  discounts,
+  incomeAndExpense,
+  payments,
+  unitDebts,
+} from "./reports/money";
 
 /** Raporlar's headings: the modules that have reports, in order. */
 const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "party", label: "Borçlar" },
+  { id: "billing", label: "Tahsilat" },
+  { id: "treasury", label: "Kasa" },
+  { id: "enrollment", label: "Kayıtlar" },
+  { id: "attendance", label: "Devam" },
   { id: "program", label: "Gruplar" },
+  { id: "leads", label: "Adaylar" },
   { id: "attachments", label: "Belgeler" },
+  { id: "core", label: "Günlük" },
 ]);
-
-const lower = (text: string): string => text.toLocaleLowerCase("tr");
 
 /** Who fills which group and how full it is. */
 const groupFill = ({ term, today }: ReportWords): ReportDefinition => ({
@@ -124,8 +143,28 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
     dueBy: "terms",
     partyLabel: words.term("account"),
   }),
+  unitDebts(words),
+  chargesAndPayments(),
+  payments(words),
+  attendanceMoney(words),
+  cashDayReport({
+    id: "cash-day",
+    group: "treasury",
+    partyLabel: words.term("account"),
+  }),
+  incomeAndExpense(words),
+  activeMembers(words),
+  joinedAndLeft(words),
+  refunds(words),
+  discounts(words),
+  rightsLeft(words),
+  frozen(words),
+  attendance(words),
   groupFill(words),
+  conversion(words),
+  waitingList(words),
   documentExpiry(words),
+  journal(words),
 ];
 
 export type { ReportWords };

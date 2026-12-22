@@ -5,6 +5,7 @@ export {
   MEMBERSHIP_OPERATIONS,
   MEMBERSHIP_OUTPUT_CHANNELS,
 } from "./shared/channels";
+export { COURSE_TERMS, SCHOOL_TERMS } from "./shared/contract-texts";
 export { membershipError } from "./shared/errors";
 export type { MembershipErrorCode } from "./shared/errors";
 export {

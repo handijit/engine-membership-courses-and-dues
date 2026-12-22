@@ -1,0 +1,216 @@
+import type { ReportDefinition } from "@handijitcom/report";
+
+import { PAY_METHODS } from "../payments";
+import { count, during, labelled, lower, money } from "./common";
+import type { ReportWords } from "./common";
+
+/** What was asked for and what was paid, month by month. */
+const chargesAndPayments = (): ReportDefinition => ({
+  id: "charges-and-payments",
+  group: "billing",
+  title: "Borçlandırma ve tahsilat",
+  description: "Ay ay yazılan borç, düşülen, tahsil edilen ve iade edilen.",
+  keywords: "tahakkuk tahsilat özet aylık",
+  source: `SELECT substr(m.date, 1, 7) AS id, substr(m.date, 1, 7) || '-01' AS month,
+      SUM(CASE WHEN m.side = 'debit' AND m.kind NOT IN ('refund', 'opening') THEN m.amount ELSE 0 END) AS charged,
+      SUM(CASE WHEN m.side = 'credit' AND m.kind NOT IN ('collection', 'opening') THEN m.amount ELSE 0 END) AS taken_off,
+      SUM(CASE WHEN m.side = 'credit' AND m.kind = 'collection' THEN m.amount ELSE 0 END) AS collected,
+      SUM(CASE WHEN m.side = 'debit' AND m.kind = 'refund' THEN m.amount ELSE 0 END) AS refunded
+    FROM party_movement m WHERE m.deleted_at IS NULL AND m.reversal_of IS NULL AND m.reversed_by IS NULL
+    GROUP BY substr(m.date, 1, 7)`,
+  rowKey: "id",
+  columns: [
+    { key: "month", label: "Ay başı", kind: "date", sort: true },
+    money("charged", "Borç yazılan"),
+    money("taken_off", "Düşülen"),
+    money("collected", "Tahsil edilen"),
+    money("refunded", "İade edilen"),
+  ],
+  filters: [
+    {
+      key: "period",
+      label: "Tarih",
+      type: "dateRange",
+      column: "month",
+      default: "last365",
+    },
+  ],
+  sort: { key: "month", direction: "desc" },
+});
+
+/** What came in for which item and what money was spent on. */
+const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
+  id: "income-and-expense",
+  group: "treasury",
+  title: "Gelir ve gider",
+  description:
+    "Kalem kalem yazılan gelir ve ödenen gider; geri alınanlar düşülmüştür.",
+  keywords: "kâr zarar kalem gider gelir",
+  source: `SELECT r.id AS id, r.date AS date, 'Gelir' AS side, COALESCE(i.name, 'Diğer') AS item,
+      COALESCE(r.description, '') AS description, CASE r.side WHEN 'debit' THEN r.amount ELSE -r.amount END AS income,
+      0 AS expense
+    FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
+    WHERE r.deleted_at IS NULL AND r.reversal_of IS NULL AND r.reversed_by IS NULL
+    UNION ALL
+    SELECT t.id, t.date, CASE t.kind WHEN 'income' THEN 'Gelir' ELSE 'Gider' END, COALESCE(g.name, 'Diğer'),
+      COALESCE(t.description, ''), CASE t.kind WHEN 'income' THEN t.amount ELSE 0 END,
+      CASE t.kind WHEN 'expense' THEN -t.amount ELSE 0 END
+    FROM treasury_movement t LEFT JOIN treasury_category g ON g.id = t.category_id
+    WHERE t.kind IN ('income', 'expense') AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL
+      AND NOT EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
+        AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)`,
+  rowKey: "id",
+  columns: [
+    { key: "date", label: "Tarih", kind: "date", sort: true },
+    { key: "side", label: "Gelir ya da gider", kind: "text" },
+    { key: "item", label: term("revenueItem"), kind: "text" },
+    { key: "description", label: "Açıklama", kind: "text" },
+    money("income", "Gelir"),
+    money("expense", "Gider"),
+  ],
+  filters: [during()],
+  groupings: [{ key: "item", label: "Kaleme göre", columns: ["side", "item"] }],
+  defaultGrouping: "item",
+  sort: { key: "date", direction: "desc" },
+});
+
+/** Every payment with its receipt. */
+const payments = ({ term }: ReportWords): ReportDefinition => ({
+  id: "payments",
+  group: "billing",
+  title: "Tahsilatlar",
+  description: "Alınan ödemeler, makbuz numarası ve ödeme türüyle.",
+  keywords: "makbuz ödeme nakit kart havale",
+  source: `SELECT t.id AS id, t.date AS date, COALESCE(t.number, '') AS number,
+      COALESCE(t.party_name, '') AS name, ${labelled("t.method", PAY_METHODS, term)} AS method,
+      a.name AS account, COALESCE(t.description, '') AS description, t.amount AS amount
+    FROM treasury_movement t JOIN treasury_account a ON a.id = t.account_id
+    WHERE t.kind = 'collection' AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL
+      AND NOT EXISTS (SELECT 1 FROM treasury_movement k WHERE k.document_ref_type = 'treasury.movement'
+        AND k.document_ref_id = t.id)`,
+  rowKey: "id",
+  columns: [
+    { key: "date", label: "Tarih", kind: "date", sort: true },
+    { key: "number", label: "Makbuz no", kind: "code" },
+    { key: "name", label: term("account"), kind: "text" },
+    { key: "method", label: "Ödeme türü", kind: "text" },
+    { key: "account", label: "Kasa ya da banka", kind: "text" },
+    { key: "description", label: "Açıklama", kind: "text" },
+    money("amount", "Tutar"),
+  ],
+  filters: [during()],
+  groupings: [
+    { key: "method", label: "Ödeme türüne göre", columns: ["method"] },
+    { key: "account", label: "Kasa ve bankaya göre", columns: ["account"] },
+  ],
+  sort: { key: "date", direction: "desc" },
+});
+
+/** Discounts given, by their rule. */
+const discounts = ({ term }: ReportWords): ReportDefinition => ({
+  id: "discounts",
+  group: "enrollment",
+  title: `${term("discount.plural")}`,
+  description: "Kime, hangi kayıtta, hangi indirim yapıldı.",
+  keywords: "kardeş erken kayıt peşin burs",
+  source: `SELECT p.id AS id, e.starts_on AS date, c.name AS name, c.name_sort AS name_sort,
+      e.enrollment_no AS number, s.name AS service, p.rule_name AS discount, p.amount AS amount
+    FROM promotion_applied p JOIN membership_enrollment e ON e.id = p.subject_id AND e.deleted_at IS NULL
+      JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
+    WHERE p.subject_type = 'membership.enrollment' AND p.deleted_at IS NULL AND p.amount > 0
+      AND p.reverses IS NULL AND p.reversed_by IS NULL`,
+  rowKey: "id",
+  columns: [
+    { key: "date", label: "Başlangıç", kind: "date", sort: true },
+    { key: "name", label: term("person"), kind: "text", sort: "name_sort" },
+    { key: "number", label: "Kayıt no", kind: "code" },
+    { key: "service", label: term("service"), kind: "text" },
+    { key: "discount", label: term("discount"), kind: "text" },
+    money("amount", "Tutar"),
+  ],
+  filters: [during("date", "Başlangıç")],
+  groupings: [
+    { key: "discount", label: "İndirime göre", columns: ["discount"] },
+  ],
+  sort: { key: "date", direction: "desc" },
+});
+
+/** The meals not eaten and the half days come, as the next dues took them. */
+const attendanceMoney = ({ term }: ReportWords): ReportDefinition => ({
+  id: "attendance-money",
+  group: "billing",
+  title: "Yemek iadesi ve yarım gün",
+  description: "Gelinmeyen günlerin iadesi, gelinen yarım günlerin ücreti.",
+  keywords: "yemek iade yarım gün devamsızlık",
+  source: `SELECT r.id AS id, r.period || '-01' AS month, c.name AS name, c.name_sort AS name_sort,
+      s.name AS service, COALESCE(r.description, '') AS description,
+      CASE r.side WHEN 'credit' THEN r.amount ELSE 0 END AS refunded,
+      CASE r.side WHEN 'debit' THEN r.amount ELSE 0 END AS charged
+    FROM billingschedule_accrual r JOIN membership_enrollment e ON e.id = r.source_id
+      JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
+    WHERE r.purpose IN ('attendance_refund', 'attendance_charge') AND r.deleted_at IS NULL
+      AND r.reversal_of IS NULL AND r.reversed_by IS NULL`,
+  rowKey: "id",
+  columns: [
+    { key: "month", label: "Ay başı", kind: "date", sort: true },
+    { key: "name", label: term("person"), kind: "text", sort: "name_sort" },
+    { key: "service", label: term("service"), kind: "text" },
+    { key: "description", label: "Açıklama", kind: "text" },
+    money("refunded", "İade"),
+    money("charged", "Ücret"),
+  ],
+  filters: [
+    {
+      key: "period",
+      label: "Ay",
+      type: "dateRange",
+      column: "month",
+      default: "last90",
+    },
+  ],
+  sort: { key: "month", direction: "desc" },
+});
+
+/** Each place with what it owes and how much of it is late compensation. */
+const unitDebts = ({ term, today }: ReportWords): ReportDefinition => ({
+  id: "unit-debts",
+  group: "party",
+  title: `${term("apartment")} bazında borç ve gecikme`,
+  description: `Her ${lower(term("apartment"))} için aidat borcu, gecikmiş kısmı ve gecikme tazminatı.`,
+  keywords: "daire aidat gecikme tazminatı",
+  source: () => ({
+    sql: `SELECT o.id AS id, o.code AS code, o.code_key AS code_key,
+        GROUP_CONCAT(DISTINCT c.name) AS holder, COUNT(*) AS lines,
+        SUM(i.open_amount) AS owed, SUM(CASE WHEN r.due_date < ?1 THEN i.open_amount ELSE 0 END) AS overdue,
+        SUM(CASE WHEN h.id IS NOT NULL THEN i.open_amount ELSE 0 END) AS late,
+        MIN(r.due_date) AS oldest
+      FROM party_open_item i JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id AND r.side = 'debit'
+        LEFT JOIN billingschedule_charge h ON h.accrual_id = r.id AND h.kind = 'late'
+        LEFT JOIN billingschedule_accrual b ON b.id = h.base_id
+        JOIN membership_enrollment e ON e.id = COALESCE(b.source_id, r.source_id)
+        JOIN asset_object o ON o.id = e.unit_object_id
+        JOIN party_account a ON a.id = r.account_id JOIN party_contact c ON c.id = a.contact_id
+      GROUP BY o.id`,
+    params: [today()],
+  }),
+  rowKey: "id",
+  columns: [
+    { key: "code", label: term("apartment"), kind: "text", sort: "code_key" },
+    { key: "holder", label: "Borçlu", kind: "text" },
+    count("lines", "Açık satır"),
+    money("owed", "Borç"),
+    money("overdue", "Gecikmiş"),
+    money("late", "Gecikme tazminatı"),
+    { key: "oldest", label: "En eski vade", kind: "date", sort: true },
+  ],
+  sort: { key: "overdue", direction: "desc" },
+});
+
+export {
+  attendanceMoney,
+  chargesAndPayments,
+  discounts,
+  incomeAndExpense,
+  payments,
+  unitDebts,
+};
