@@ -1,4 +1,7 @@
 import { ALL_RECORDS } from "@handijitcom/engine-membership-courses-and-dues";
+import { moduleTables } from "@handijitcom/engine-kit/sqlite";
+import { auditSampleRemoval } from "@handijitcom/engine-kit/testing";
+import { MEMBERSHIP_MIGRATION_CHAIN } from "@handijitcom/engine-membership-courses-and-dues/sqlite";
 import { describe, expect, it } from "vitest";
 
 import { PROGRAM } from "../../host/program";
@@ -171,7 +174,7 @@ it("a sample group the business uses keeps its timetable, not its sample student
 });
 
 it.each(["course", "site"])(
-  "a copy of any record of a %s is written or refused in a sentence",
+  "a copy of any record of a %s is written or refused in a sentence, and the sample goes from under it whole",
   (kind) => {
     const club = openClub({ program: PROGRAM, sector: { sample: SAMPLE } });
     club.call("core.setup.apply", { kind });
@@ -195,6 +198,31 @@ it.each(["course", "site"])(
       }
     }
     expect(copied).toBeGreaterThan(40);
+    // The business also takes money from everyone the sample left in debt.
+    for (const { id, balance } of club.page("party.account", { limit: 200 })
+      .rows as unknown as { id: string; balance: number }[])
+      if (balance > 0)
+        club.call("billing.collect", {
+          account: id,
+          amount: 100,
+          method: "cash",
+        });
+    expect(
+      auditSampleRemoval({
+        data: club.engine().data,
+        registry: moduleTables(MEMBERSHIP_MIGRATION_CHAIN),
+        clear: () => club.call("sample.clear"),
+        // They stand without who enrolled, asked, played or was paid for them.
+        holders: [
+          "membership_group",
+          "membership_period",
+          "membership_service",
+          "scheduling_session",
+        ],
+        // A flat called "1" is not the search row 1.
+        loose: ["asset_object.name"],
+      })
+    ).toEqual([]);
   }
 );
 
@@ -226,12 +254,24 @@ it.each(["course", "site"])(
             .map((row) => ({ ...(row as object), updated_at: null })),
         ])
       );
+    /** How many records each full-text index answers for. */
+    const indexed = (): unknown[] =>
+      [
+        "asset_object_fts",
+        "attachment_file_fts",
+        "commercialdocument_document_fts",
+        "product_product_fts",
+      ].map((name) =>
+        db.prepare(`SELECT COUNT(*) AS count FROM "${name}"`).get()
+      );
     const before = file();
+    const found = indexed();
     club.call("sample.load");
     now = Date.parse("2027-12-22T09:00:00Z");
     club.call("enrollment.expire");
     club.call("sample.clear");
     expect(file()).toEqual(before);
+    expect(indexed()).toEqual(found);
   }
 );
 

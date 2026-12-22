@@ -26,7 +26,9 @@ const burntOf = ({ db }: MembershipWorld["data"]): readonly string[] =>
 const PARTS: readonly SamplePart[] = [
   ["entitlement_freeze", "owner_id"],
   ["entitlement_makeup", "owner_id"],
+  // A debt under legal follow-up stays under it, and its file with every debt in it.
   ["membership_legal_debt", "file_id"],
+  ["membership_legal_debt", "movement_id"],
   ["membership_match_expense", "match_id"],
   ["membership_match_player", "match_id"],
   ["membership_meeting_attendee", "meeting_id"],
@@ -35,9 +37,6 @@ const PARTS: readonly SamplePart[] = [
   ["membership_resolution", "meeting_id"],
   ["membership_service_window", "service_id"],
   ["membership_usage_rule", "service_id"],
-  // A group is taught by its timetable.
-  ["scheduling_series", "group_id"],
-  ["scheduling_session", "group_id"],
 ];
 
 /** `sample`: the sector's sample through the engine's own operations, removed row by row. */
@@ -64,6 +63,10 @@ const sampleModule = (
       services.party.ledger.rebuildBalances();
       services.stock.rebuild();
       services.scheduling.rebuild();
+      // The full-text indexes hold no mark: the words of what went would answer for a new record.
+      services.assets.objects.rebuildSearch();
+      services.products.search.rebuild();
+      services.attachments.rebuildTextIndex();
     },
   });
 
