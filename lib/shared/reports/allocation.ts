@@ -11,13 +11,15 @@ const budget = ({ term }: ReportWords): ReportDefinition => ({
   description:
     "Kalem kalem bütçeye yazılan, bugüne kadar gerçekleşen ve kalan. Kalan eksiyse bütçe aşılmıştır.",
   keywords: "bütçe işletme projesi gerçekleşen sapma",
+  // "+t.date": a budget is read by the year, and a year is most of the movements. Read in the
+  // table's own order they take a fifth of what looking each up by its day does.
   source: `SELECT x.id AS id, x.date AS date, x.month AS month, CASE g.kind WHEN 'income' THEN 'Gelir' ELSE 'Gider' END AS side,
       g.name AS item, x.budget AS budget, x.actual AS actual, x.budget - x.actual AS left_over
     FROM (SELECT l.id AS id, l.month || '-01' AS date, l.month AS month, l.item_id AS item_id, l.amount AS budget, 0 AS actual
         FROM budget_line l JOIN budget_version v ON v.id = l.version_id AND v.status = 'in_force' AND v.deleted_at IS NULL
         WHERE l.deleted_at IS NULL
       UNION ALL
-      SELECT t.id, t.date, substr(t.date, 1, 7), t.category_id, 0, ABS(t.amount) FROM treasury_movement t
+      SELECT t.id, +t.date, substr(t.date, 1, 7), t.category_id, 0, ABS(t.amount) FROM treasury_movement t
         WHERE ${LIVE_MONEY}) x JOIN treasury_category g ON g.id = x.item_id`,
   rowKey: "id",
   columns: [
