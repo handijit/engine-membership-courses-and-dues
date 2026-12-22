@@ -1,6 +1,3 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-
 import {
   ENGINE_TERMS,
   MEMBERSHIP_CHANNELS,
@@ -10,14 +7,9 @@ import { auditEngineChannels } from "@handijitcom/engine-kit/testing";
 import { expect, it } from "vitest";
 
 import { openClub } from "../support/club";
+import { screens } from "../support/screens";
 
-const SCREENS = join(import.meta.dirname, "../../lib/react");
-
-const pages = Object.fromEntries(
-  readdirSync(SCREENS, { recursive: true, encoding: "utf8" })
-    .filter((path) => /\.tsx?$/u.test(path))
-    .map((path) => [path, readFileSync(join(SCREENS, path), "utf8")])
-);
+const pages = screens();
 
 it("lists, answers and calls the same channels in main, the data process and the screens", () => {
   expect(Object.keys(pages).length).toBeGreaterThan(20);

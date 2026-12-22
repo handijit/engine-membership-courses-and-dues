@@ -6,7 +6,6 @@ import {
   ChipGroup,
   Combobox,
   Field,
-  FormDialog,
   FormGrid,
   FormGridItem,
   Input,
@@ -545,7 +544,8 @@ const SheetDialog = ({
   const [to, setTo] = useState(() => dayAfter(today(), 7));
   const save = useSave(["group", "from", "to"]);
   return (
-    <FormDialog
+    <WriteFormDialog
+      isWrite={false}
       isOpen
       onClose={onClose}
       title={title}
@@ -591,7 +591,7 @@ const SheetDialog = ({
           />
         </FormGridItem>
       </FormGrid>
-    </FormDialog>
+    </WriteFormDialog>
   );
 };
 

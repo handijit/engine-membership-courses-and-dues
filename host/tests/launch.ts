@@ -73,4 +73,6 @@ export const passFirstStart = async (
     .click();
   await page.getByRole("button", { name: /Bitir|Başla/ }).click();
   await page.getByRole("heading", { name: "Bugün" }).first().waitFor();
+  // The general tour is offered once.
+  await page.getByRole("button", { name: "Sonra", exact: true }).click();
 };

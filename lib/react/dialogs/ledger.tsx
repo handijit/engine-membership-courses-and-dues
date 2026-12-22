@@ -6,7 +6,6 @@ import {
   Button,
   Checkbox,
   Field,
-  FormDialog,
   FormGrid,
   FormGridItem,
   formatMoney,
@@ -75,7 +74,8 @@ const PaymentDialog = ({
     ["Durum", data.isTakenBack ? "Geri alındı" : "Geçerli"],
   ];
   return (
-    <FormDialog
+    <WriteFormDialog
+      isWrite={false}
       isOpen
       onClose={onClose}
       title="Tahsilat"
@@ -105,7 +105,7 @@ const PaymentDialog = ({
           </FormGridItem>
         ))}
       </FormGrid>
-    </FormDialog>
+    </WriteFormDialog>
   );
 };
 

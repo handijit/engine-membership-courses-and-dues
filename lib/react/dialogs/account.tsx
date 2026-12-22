@@ -3,7 +3,6 @@ import type { ProgramOutputItem } from "@handijitcom/app-kit";
 import { addDays } from "@handijitcom/date";
 import {
   Field,
-  FormDialog,
   FormGrid,
   FormGridItem,
   Input,
@@ -94,7 +93,8 @@ const NoticeDialog = ({
   const save = useSave(["dueBy", "signer"]);
   // A letter only reads the records: a read-only program prints it too.
   return (
-    <FormDialog
+    <WriteFormDialog
+      isWrite={false}
       isOpen
       onClose={onClose}
       title={`Aidat ihtarı · ${account.name}`}
@@ -141,7 +141,7 @@ const NoticeDialog = ({
           </Field>
         </FormGridItem>
       </FormGrid>
-    </FormDialog>
+    </WriteFormDialog>
   );
 };
 

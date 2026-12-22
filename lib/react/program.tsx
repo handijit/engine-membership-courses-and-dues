@@ -70,6 +70,7 @@ import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { SheetPage } from "./pages/SheetPage";
 import { StaffPage } from "./pages/StaffPage";
+import { toursOf } from "./tours";
 import { TermPage } from "./pages/TermPage";
 import { TodayPage } from "./pages/TodayPage";
 import { UnitPage } from "./pages/UnitPage";
@@ -175,6 +176,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
     [items]
   );
   const help = useMemo(() => helpOf(face), [face]);
+  const tours = useMemo(() => toursOf(face), [face]);
   const lower = (key: string): string =>
     face.term(key).toLocaleLowerCase("tr-TR");
   const screenOf = (route: Route): ReactNode => {
@@ -532,6 +534,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
         />
       }
       help={help}
+      tours={tours}
       helpScreenOf={helpScreenOf}
       firstRun={(done) => (
         <FirstStart

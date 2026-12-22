@@ -456,7 +456,7 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
     assertQaPassed(report);
   });
 
-  test(`QA imports: ${kind}`, async () => {
+  test(`QA guided tours: ${kind}`, async () => {
     test.setTimeout(30 * 60_000);
     const { app: host, page } = await launchHost();
     await passFirstStart(page, {
@@ -472,11 +472,13 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
         routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
         viewports: [{ width: 1280, height: 800 }],
         themes: ["light"],
-        imports: IMPORTS[kind],
+        tours: {
+          open: () => page.getByText("Yardım", { exact: true }).first().click(),
+        },
       }),
       {
-        out: join(import.meta.dirname, `../qa-report/imports-${kind}`),
-        checks: ["imports"],
+        out: join(import.meta.dirname, `../qa-report/tours-${kind}`),
+        checks: ["tours"],
       }
     );
     await host.close();
