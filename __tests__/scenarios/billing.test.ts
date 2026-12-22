@@ -474,6 +474,55 @@ describe("invoices", () => {
     );
   });
 
+  // The third defect of the retail till: what remains is given back after the debt came to nothing.
+  it("cancels a half paid enrolment once, its debt brought to nothing", () => {
+    const club = openClub();
+    const service = monthly(club, {
+      billing_period: "once",
+      duration_days: 31,
+    });
+    const ada = enrol(club, service, "Ada", { startsOn: "2026-12-10" });
+    club.call("billing.collect", {
+      account: ada.account,
+      amount: 100_000,
+      method: "cash",
+    });
+    const cancel = {
+      enrollment: ada.enrollment,
+      on: TODAY,
+      reason: "Vazgeçti",
+      payout: "credit_left",
+    };
+    // Its one line may not go by itself: that is the cancellation's to do.
+    const [line] = club.call<{ accrual: string }[]>("billing.invoice.lines", {
+      account: ada.account,
+    });
+    expect(
+      club.why("billing.charge.reverse", {
+        accrual: line?.accrual,
+        reason: "Yanlış",
+      })
+    ).toContain("kaydından iptal edin");
+    club.call("enrollment.cancel", cancel);
+    // 13 of 31 days: 130.000 is kept, 100.000 of it paid.
+    expect(state(club, ada.account)).toMatchObject({
+      balance: 30_000,
+      debts: [{ open: 30_000 }],
+    });
+    club.call("billing.collect", {
+      account: ada.account,
+      amount: 30_000,
+      method: "cash",
+    });
+    expect(state(club, ada.account)).toMatchObject({ balance: 0, debts: [] });
+    expect(club.refusal("enrollment.cancel", cancel)).toBe("ALREADY_REFUNDED");
+    club.call("enrollment.cancel.reverse", {
+      enrollment: ada.enrollment,
+      reason: "Geri döndü",
+    });
+    expect(balance(club, ada.account)).toBe(180_000);
+  });
+
   it("returns what a cancellation took off, once", () => {
     const club = openClub();
     company(club);

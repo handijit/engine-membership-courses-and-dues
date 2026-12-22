@@ -300,6 +300,72 @@ describe("the day end", () => {
   });
 });
 
+/** Defects found in the till of the retail engine, asked of this one. */
+describe("the day end of an unusual day", () => {
+  const morning = (on: string): number => Date.parse(`${on}T07:00:00Z`);
+
+  it("closes a day that only gave yesterday's money back", () => {
+    let now = morning("2026-12-21");
+    const club = openClub({ now: () => now });
+    const ada = accountOf(club, "Ada");
+    const cash = collect(club, ada, 50_000);
+    const card = collect(club, ada, 30_000, "card");
+    close(club, 50_000, [
+      { label: "Kart", expected: 30_000, reported: 30_000 },
+    ]);
+    now = morning(TODAY);
+    for (const movement of [cash, card])
+      club.call("billing.collect.reverse", { movement, reason: "Vazgeçti" });
+    // The POS's slip has no sales to hold the card's total against.
+    const [open] = day(club) as [Till];
+    expect(open.comparisons).toEqual([]);
+    // A sale and a refund on one day are one sum, as the slip has them.
+    collect(club, ada, 45_000, "card");
+    expect(day(club)[0]?.comparisons).toEqual([
+      { label: "Kart", expected: 15_000 },
+    ]);
+    expect(close(club, 0)[0]?.difference).toBe(0);
+  });
+
+  it("holds the card against the POS of all a till's day, though it went past midnight", () => {
+    let now = morning("2026-12-20");
+    const club = openClub({ now: () => now });
+    const ada = accountOf(club, "Ada");
+    // The first is paid by card, before any cash opened the till.
+    collect(club, ada, 10_000, "card");
+    collect(club, ada, 5_000);
+    now = morning("2026-12-21");
+    collect(club, ada, 20_000, "card");
+    const [open] = day(club) as [Till];
+    expect(open.comparisons).toEqual([{ label: "Kart", expected: 30_000 }]);
+    close(club, 5_000);
+    // What was closed is asked no more, on the same day either.
+    now += 60_000;
+    collect(club, ada, 7_000, "card");
+    expect(day(club)[0]?.comparisons).toEqual([
+      { label: "Kart", expected: 7_000 },
+    ]);
+    now = morning(TODAY);
+    collect(club, ada, 1_000, "card");
+    expect(day(club)[0]?.comparisons).toEqual([
+      { label: "Kart", expected: 8_000 },
+    ]);
+    // The POS's money moved to the bank is no refund.
+    const pos = club
+      .page("treasury.account", { limit: 50 })
+      .rows.find((row) => row["kind"] === "pos") as Row;
+    club.call("treasury.transfer", {
+      from: pos.id,
+      to: bank(club).id,
+      amount: 2_000,
+      date: TODAY,
+    });
+    expect(day(club)[0]?.comparisons).toEqual([
+      { label: "Kart", expected: 8_000 },
+    ]);
+  });
+});
+
 describe("deposits", () => {
   it("holds money that is no payment, gives it back in parts and takes either back", () => {
     const club = openClub();

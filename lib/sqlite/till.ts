@@ -247,6 +247,23 @@ const createTill = ({
     },
   };
 
+  /**
+   * What came by card since a till was last closed, the POS's own slip to be held against it: the
+   * till's day, not the calendar's, for a till may be left open overnight. A payment of an earlier
+   * day written later was on another slip, and a day that only gave money back has none.
+   */
+  const card = (account: string): number =>
+    (
+      data.db
+        .prepare(
+          `SELECT COALESCE(SUM(m.amount), 0) AS sum FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
+           WHERE a.kind = 'pos' AND m.kind IN ('collection', 'payment') AND m.date >= date(m.created_at, '+3 hours', '-1 day')
+             AND m.created_at > COALESCE((SELECT MAX(s.closed_at) FROM treasury_session s
+               WHERE s.account_id = ? AND s.status = 'closed' AND s.deleted_at IS NULL), '')`
+        )
+        .get(account) as { sum: number }
+    ).sum;
+
   return {
     accounts,
     categories,
@@ -254,16 +271,8 @@ const createTill = ({
     open,
     spend,
     day: () => {
-      const today = clock.today();
       // There is a till from the first day on.
       treasury.accountFor({ method: "cash" });
-      const pos = new Set(
-        treasury.listAccounts({ kind: "pos" }).map(({ id }) => id)
-      );
-      const card = treasury
-        .daySummary({ date: today })
-        .rows.filter(({ accountId }) => pos.has(accountId))
-        .reduce((sum, row) => sum + row.in - row.out, 0);
       return {
         tills: treasury.listAccounts({ kind: "cash" }).map(({ id }, index) => {
           open(id);
@@ -272,9 +281,9 @@ const createTill = ({
             accountId: id,
             summary: treasury.sessionSummary(session),
             comparisons:
-              index > 0 || card === 0
+              index > 0 || card(id) <= 0
                 ? []
-                : [{ label: "Kart", expected: card as Kurus }],
+                : [{ label: "Kart", expected: card(id) as Kurus }],
           };
         }),
       };
