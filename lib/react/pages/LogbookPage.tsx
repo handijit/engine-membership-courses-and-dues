@@ -6,10 +6,10 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   PatternState,
   useNavigation,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -182,7 +182,6 @@ const LogbookPage = ({
           : await call<Sheet>("logbook.sheet", { group: group.id, day }),
     };
   }, [asked, day]);
-  useUnsavedWork(typed.size > 0);
   const { groups = [], sheet = null } = load.data ?? {};
   const go = (next: { group?: string; day?: string }): void =>
     navigation.replace({
@@ -278,6 +277,7 @@ const LogbookPage = ({
         </>
       }
     >
+      <LeaveQuestion isDirty={typed.size > 0} />
       <PatternState
         isLoading={load.isLoading && load.data === null}
         error={load.error}

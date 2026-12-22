@@ -1,9 +1,9 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   PatternState,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { UIVariant } from "@handijitcom/ui";
@@ -47,7 +47,6 @@ const ExamQuestionsPage = ({ id }: { readonly id: string }): ReactElement => {
   );
   const exam = load.data;
   const isTyped = drafts.size > 0;
-  useUnsavedWork(isTyped);
   const topicOf = ({ index, topic }: Question): string | null => {
     const draft = drafts.get(index)?.topic;
     return draft === undefined ? topic : draft;
@@ -105,6 +104,7 @@ const ExamQuestionsPage = ({ id }: { readonly id: string }): ReactElement => {
         </WriteButton>
       }
     >
+      <LeaveQuestion isDirty={isTyped} />
       <PatternState
         isLoading={load.isLoading && exam === null}
         error={load.error}

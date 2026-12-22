@@ -1,10 +1,10 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   PatternState,
   useNavigation,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { scoreOutcome } from "@handijitcom/domain-assessment";
@@ -86,7 +86,6 @@ const MarksPage = (asked: {
     [asked.template, asked.group, asked.period]
   );
   const isTyped = drafts.size > 0;
-  useUnsavedWork(isTyped);
   const sheet = load.data;
   const place = {
     template: sheet?.template ?? "",
@@ -264,6 +263,7 @@ const MarksPage = (asked: {
         </>
       }
     >
+      <LeaveQuestion isDirty={isTyped} />
       <PatternState
         isLoading={load.isLoading && sheet === null}
         error={load.error}

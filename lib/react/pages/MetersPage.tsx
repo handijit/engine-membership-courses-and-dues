@@ -2,9 +2,9 @@ import { formatDay, parseDecimal } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   PatternState,
-  useUnsavedWork,
   WriteButton,
   WriteFormDialog,
 } from "@handijitcom/app-kit/react";
@@ -150,7 +150,6 @@ const MetersPage = (): ReactElement => {
   );
   const rows = load.data ?? [];
   const isTyped = drafts.size > 0;
-  useUnsavedWork(isTyped);
   const save = (): Promise<void> =>
     attempt(async () => {
       setSaving(true);
@@ -218,6 +217,7 @@ const MetersPage = (): ReactElement => {
           </>
         }
       >
+        <LeaveQuestion isDirty={isTyped} />
         <PatternState
           isLoading={load.isLoading && load.data === null}
           error={load.error}

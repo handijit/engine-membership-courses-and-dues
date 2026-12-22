@@ -1,10 +1,10 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   PatternState,
   useNavigation,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { parseKurus } from "@handijitcom/app-kit";
@@ -69,7 +69,6 @@ const BudgetPage = ({
   }, [year]);
   const { budget = null, keys = [] } = load.data ?? {};
   const isTyped = drafts.size > 0 || typedNo !== null;
-  useUnsavedWork(isTyped);
   const amountOf = ({ amount, id }: BudgetItem): number | null => {
     const draft = drafts.get(id)?.amount;
     return draft === undefined ? amount : draft;
@@ -186,6 +185,7 @@ const BudgetPage = ({
         </>
       }
     >
+      <LeaveQuestion isDirty={isTyped} />
       <PatternState
         isLoading={load.isLoading && budget === null}
         error={load.error}
