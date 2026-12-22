@@ -6,10 +6,11 @@ import {
 import { companyLetterhead } from "@handijitcom/engine-kit/sqlite";
 import type { LetterKind } from "@handijitcom/engine-membership-courses-and-dues";
 import type { AccountId } from "@handijitcom/domain-party";
-import { formatMoney, formatPhone } from "@handijitcom/tr";
+import { formatPhone } from "@handijitcom/tr";
 
 import type { Accounts, OpenDebt } from "./account";
 import type { People } from "./people";
+import { moneyText } from "./rows";
 import type { MembershipWorld } from "./world";
 
 /** What a letter is asked with, besides its account or its person. */
@@ -38,7 +39,6 @@ type Letters = {
 };
 
 const written = (day: string): string => day.split("-").reverse().join(".");
-const money = (kurus: number): string => formatMoney(kurus as never);
 const totalOf = (debts: readonly OpenDebt[]): number =>
   debts.reduce((sum, { open }) => sum + open, 0);
 
@@ -105,7 +105,7 @@ const createLetters = (
     if (due.length > 0)
       throw membershipError(
         "BLOCKED",
-        `${name} adına vadesi gelmiş ${money(totalOf(due))} borç var; borcu yoktur yazısı verilmez.`
+        `${name} adına vadesi gelmiş ${moneyText(totalOf(due))} borç var; borcu yoktur yazısı verilmez.`
       );
     const whose = flat === undefined ? name : `${name} (${flat.code})`;
     return {
@@ -161,7 +161,7 @@ const createLetters = (
       before: [`${flat.code} için şu aidat ve gider payları ödenmemiştir:`],
       debts,
       after: [
-        `Gecikme tazminatı (${written(today)} gününe kadar, aylık %${String(CONDOMINIUM_LATE_PCT2 / 100)}): ${money(late)}. Toplam: ${money(totalOf(debts) + late)}.`,
+        `Gecikme tazminatı (${written(today)} gününe kadar, aylık %${String(CONDOMINIUM_LATE_PCT2 / 100)}): ${moneyText(late)}. Toplam: ${moneyText(totalOf(debts) + late)}.`,
         `${written(dueBy)} gününe kadar ödemenizi rica ederiz. Ödenmezse 634 sayılı Kanunun 20 ve 22. maddeleri gereğince dava ya da icra yoluna başvurulabilir.`,
         ...(flat.role === "tenant"
           ? [
@@ -184,7 +184,7 @@ const createLetters = (
       before: ["Şu borçların vadesi geçmiştir:"],
       debts,
       after: [
-        `Toplam: ${money(totalOf(debts))}.`,
+        `Toplam: ${moneyText(totalOf(debts))}.`,
         [
           "Ödemenizi yaptıysanız bu yazıyı dikkate almayınız.",
           ...(phone

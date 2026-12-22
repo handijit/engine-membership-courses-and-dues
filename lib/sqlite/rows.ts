@@ -1,3 +1,4 @@
+import { formatMoney } from "@handijitcom/app-kit";
 import type {
   RecordService,
   RecordServiceQuery,
@@ -28,4 +29,7 @@ const pageOf = (
 /** A day as the user reads it: 22.12.2026. */
 const dayText = (day: string): string => day.split("-").reverse().join(".");
 
-export { dayText, nameOf, pageOf };
+/** An amount in kuruş as the screens and the papers write it: 1.800,00 TL. */
+const moneyText = (kurus: number): string => formatMoney(kurus as never);
+
+export { dayText, moneyText, nameOf, pageOf };

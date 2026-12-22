@@ -90,8 +90,8 @@ describe("the contract of an enrolment", () => {
       "01.04.2008",
       "Ayşe Kaya",
       "TR33",
-      "₺16.000,00",
-      "₺1.000,00",
+      "16.000,00 TL",
+      "1.000,00 TL",
       "4. taksit",
       "05.04.2027",
       "Kadıköy / İstanbul Mahkemelerinin",
@@ -172,10 +172,10 @@ describe("the contract of an enrolment", () => {
       "144 giriş",
       "3. Dondurma. Üye 30 güne kadar",
       "ceza ödemeden istediğiniz zaman",
-      "aylık ₺100,00 indirim aldınız; indirimsiz aylık bedel ₺1.000,00",
+      "aylık 100,00 TL indirim aldınız; indirimsiz aylık bedel 1.000,00 TL",
       "Cayma. Sözleşme tarihinden",
       "bilgi@mavi.example adresine e-posta",
-      "Yıllık ₺1.200,00",
+      "Yıllık 1.200,00 TL",
     ])
       expect(long).toContain(part);
     const short = enrol(club, {

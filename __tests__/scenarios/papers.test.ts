@@ -334,7 +334,7 @@ describe("the letters", () => {
     const notice = { dueBy: "2027-01-05", signer: "Naz Tan" };
     const html = letter(club, "dues-notice", owner, notice);
     // 15 days on 1.000,00, 15 days on 600,00 at 5 % a month: 25,00 + 15,00.
-    expect(html).toContain("aylık %5): ₺40,00. Toplam: ₺640,00.");
+    expect(html).toContain("aylık %5): 40,00 TL. Toplam: 640,00 TL.");
     expect(html).toContain("05.01.2027 gününe kadar");
     expect(html).toContain("Yönetici: Naz Tan");
     expect(html).not.toContain("Kiracı olarak");
@@ -377,7 +377,7 @@ describe("the letters", () => {
     ).toBe("BLOCKED");
     club.owe(ada, 10_000, "2026-12-01", "2026-12-10");
     const html = letter(club, "payment-reminder", ada);
-    expect(html).toContain("Toplam: ₺100,00.");
+    expect(html).toContain("Toplam: 100,00 TL.");
     expect(html).not.toContain("numarasından");
     const { version } = club.call<Row>("core.company.get");
     club.call("core.company.save", {
@@ -448,7 +448,7 @@ describe("the printouts", () => {
       "Ada Kaya · Elif Kaya"
     );
     club.owe(club.accountOf(ada.id), 10_000, "2026-12-01", "2027-02-01");
-    expect(print(club, "call-list", "").html).toContain("Borç ₺100,00");
+    expect(print(club, "call-list", "").html).toContain("Borç 100,00 TL");
     expect(
       print(club, "account-statement", club.accountOf(ada.id)).html
     ).toContain("Ada Kaya");

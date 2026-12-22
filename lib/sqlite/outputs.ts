@@ -10,12 +10,12 @@ import {
   membershipError,
   OUTPUT_NAMES,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import { formatMoney } from "@handijitcom/tr";
 
 import { DUE_BY } from "./account";
 import type { Accounts } from "./account";
 import type { LetterAsk, Letters } from "./letters";
 import type { People } from "./people";
+import { moneyText } from "./rows";
 import type { MembershipWorld } from "./world";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -160,7 +160,7 @@ const registerOutputs = (
       .rows.map((row) => ({
         account: row.name,
         phone: people.need(row.contactId).phoneE164 || null,
-        title: `Borç ${formatMoney(row.balance)}`,
+        title: `Borç ${moneyText(row.balance)}`,
         dueOn: row.dueDate,
       }));
   };

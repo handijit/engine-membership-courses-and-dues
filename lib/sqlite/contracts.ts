@@ -11,13 +11,14 @@ import {
   SCHOOL_TERMS,
   SERVICE,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import { formatMoney, formatPhone } from "@handijitcom/tr";
+import { formatPhone } from "@handijitcom/tr";
 
 import type { Accounts } from "./account";
 import type { Dues } from "./dues";
 import { ENROLLMENT_TYPE } from "./dues";
 import type { Enrollments } from "./enrollment";
 import type { People } from "./people";
+import { moneyText } from "./rows";
 import type { MembershipWorld } from "./world";
 
 type Company = ReturnType<typeof companyLetterhead>;
@@ -72,7 +73,6 @@ ${SIGNS}
 const BLANK = "................................";
 const written = (day: string | null): string =>
   day === null || day === "" ? BLANK : day.split("-").reverse().join(".");
-const money = (kurus: number): string => formatMoney(kurus as never);
 const fact = (label: string, value: string | null | undefined): Fact => ({
   label,
   value: value === null || value === undefined || value === "" ? BLANK : value,
@@ -180,18 +180,20 @@ const registerContracts = (
       id: row.id,
     });
     return [
-      fact("İlan edilen ücret", money(list)),
+      fact("İlan edilen ücret", moneyText(list)),
       ...(discounts.length === 0
         ? []
         : [
             fact(
               "İndirim",
               discounts
-                .map(({ ruleName, amount: off }) => `${ruleName} ${money(off)}`)
+                .map(
+                  ({ ruleName, amount: off }) => `${ruleName} ${moneyText(off)}`
+                )
                 .join(", ")
             ),
           ]),
-      fact("Ödenecek toplam (KDV dahil)", money(amount)),
+      fact("Ödenecek toplam (KDV dahil)", moneyText(amount)),
     ];
   };
   const bankFact = (): Fact =>
@@ -271,7 +273,7 @@ const registerContracts = (
               : [
                   fact(
                     "İlan edilen ders saati ücreti",
-                    money(Math.round(loaded.list / units))
+                    moneyText(Math.round(loaded.list / units))
                   ),
                 ]),
             ...priceFacts(loaded),
@@ -310,8 +312,8 @@ const registerContracts = (
             fact("Hizmet", service["name"] as string),
             fact("Başlangıç", written(startsOn)),
             fact("Bitiş", written(endsOn)),
-            fact("İlan edilen aylık ücret", money(loaded.list)),
-            fact("Aylık ücret (KDV dahil)", money(loaded.amount)),
+            fact("İlan edilen aylık ücret", moneyText(loaded.list)),
+            fact("Aylık ücret (KDV dahil)", moneyText(loaded.amount)),
           ],
         },
       ],
@@ -389,7 +391,7 @@ const registerContracts = (
         `Bildirim ve iade. Yazılı bildirim${mail ? ` ya da ${mail} adresine e-posta` : ""} yeterlidir. Üyelik en geç 7 gün içinde sonlandırılır. Kullanılmayan döneme düşen ödemeniz, sonraki 15 gün içinde iade edilir.`,
         ...(endsOn !== null && amount < list
           ? [
-              `Taahhüt. ${written(endsOn)} tarihine kadar üye kalma karşılığında aylık ${money(Math.round((list - amount) / months))} indirim aldınız; indirimsiz aylık bedel ${money(Math.round(list / months))}'dir. Erken ayrılırsanız yalnız o güne kadar yararlandığınız indirim toplamı istenir. Bu tutar, kalan ayların bedelinden fazlaysa kalan ayların bedeli esas alınır. Yerleşim yeriniz değişir ve hizmet orada aynı nitelikte sunulamazsa hiçbir bedel istenmez.`,
+              `Taahhüt. ${written(endsOn)} tarihine kadar üye kalma karşılığında aylık ${moneyText(Math.round((list - amount) / months))} indirim aldınız; indirimsiz aylık bedel ${moneyText(Math.round(list / months))}'dir. Erken ayrılırsanız yalnız o güne kadar yararlandığınız indirim toplamı istenir. Bu tutar, kalan ayların bedelinden fazlaysa kalan ayların bedeli esas alınır. Yerleşim yeriniz değişir ve hizmet orada aynı nitelikte sunulamazsa hiçbir bedel istenmez.`,
             ]
           : []),
         ...(plan.length > 1
