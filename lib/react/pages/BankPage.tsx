@@ -508,7 +508,7 @@ const BankPage = ({
           }
           description={
             act.kind === "ignore"
-              ? "Satır hiçbir hesaba yazılmaz; Geri getir ile döner."
+              ? "Satır hiçbir borca yazılmaz; Geri getir ile döner."
               : "Bu satırla yazılan tahsilat ya da gider ters kayıtla geri alınır."
           }
           submitLabel={act.kind === "ignore" ? "Dışarıda bırak" : "Geri al"}

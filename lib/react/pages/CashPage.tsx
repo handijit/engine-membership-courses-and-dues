@@ -307,7 +307,7 @@ const CashPage = ({
               ? `Gideri geri al · ${act.name}`
               : `Teminat işlemini geri al · ${act.name}`
           }
-          description="Para, çıktığı ya da girdiği hesaba ters kayıtla döner."
+          description="Para, çıktığı ya da girdiği kasaya veya bankaya ters kayıtla döner."
           submitLabel="Geri al"
           onClose={close}
           onSubmit={async (reason) => {
