@@ -58,7 +58,7 @@ const treasuryModule = (
       input: z.object({ expense: id, reason }),
       write: true,
       run: ({ expense, reason: why }) => {
-        treasury.takeBack(expense as never, { reason: why });
+        till.takeBack(expense, why);
       },
     }),
     "treasury.transfer": operation({

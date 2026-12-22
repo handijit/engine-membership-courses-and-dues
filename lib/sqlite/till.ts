@@ -44,6 +44,8 @@ type Till = {
   readonly open: (account: string) => TreasuryAccountId;
   /** Money that left, by what it was for; an income category brings it in. */
   readonly spend: (spent: SpentOn) => Movement;
+  /** Reverses a written expense: its money is back where it left. */
+  readonly takeBack: (expense: string, why: string) => void;
   /** The tills with what each should hold, their days opened. */
   readonly day: () => {
     readonly tills: readonly {
@@ -200,6 +202,10 @@ const createTill = ({
     });
   };
 
+  const takeBack: Till["takeBack"] = (expense, why) => {
+    treasury.takeBack(expense as never, { reason: why });
+  };
+
   const { list, get } = tableView(data, {
     table: TREASURY_TABLES.movement,
     select: `t.date AS date, t.category_id AS category, ABS(t.amount) AS amount, t.account_id AS account,
@@ -245,6 +251,9 @@ const createTill = ({
         "Yazılmış gider silinmez; geri alın."
       );
     },
+    undoInsert: ({ id }) => {
+      takeBack(id, "İçe aktarma geri alındı");
+    },
   };
 
   /**
@@ -270,6 +279,7 @@ const createTill = ({
     expenses,
     open,
     spend,
+    takeBack,
     day: () => {
       // There is a till from the first day on.
       treasury.accountFor({ method: "cash" });

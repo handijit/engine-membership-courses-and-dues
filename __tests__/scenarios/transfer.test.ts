@@ -106,6 +106,26 @@ describe("bringing a list in and taking it back", () => {
     expect(club.page("leads.opportunity").total).toBe(0);
   });
 
+  // A written expense is never removed: taking the file back reverses it, as its own page does.
+  it("writes the expenses, and brings their money back to the till", () => {
+    const club = openClub();
+    const till = club.add("treasury.account", { name: "Banka", kind: "bank" });
+    const batch = commit(club, "treasury.expense", {
+      fileName: "giderler.xlsx",
+      rows: [["22.12.2026", "Kira", 3400, "Banka", "Ece Ak"]],
+      mapping: { date: 0, category: 1, amount: 2, account: 3, party_name: 4 },
+    });
+    expect(club.get("treasury.account", till.id)["balance"]).toBe(-340_000);
+    expect(club.call("treasury.expense:import-undo", batch)).toMatchObject({
+      done: 1,
+      skipped: [],
+    });
+    expect(club.get("treasury.account", till.id)["balance"]).toBe(0);
+    expect(club.page("treasury.expense").rows).toMatchObject([
+      { party_name: "Ece Ak", is_taken_back: true },
+    ]);
+  });
+
   it("gives every record that is exported as a table", () => {
     const club = openClub();
     club.person("Ada");
