@@ -82,6 +82,30 @@ describe("bringing a list in and taking it back", () => {
     expect(club.page("program.group").total).toBe(0);
   });
 
+  // A lead's phone is looked for among those there: twice the same one is asked about.
+  it("writes those who asked, and tells one who is there already", () => {
+    const club = openClub();
+    const leads = {
+      fileName: "adaylar.csv",
+      rows: [["Ece Ak", "0535 444 55 66", "Tavsiye"]],
+      mapping: { name: 0, phone: 1, source: 2 },
+    };
+    expect(club.call("leads.opportunity:import-preview", leads)).toMatchObject({
+      createCount: 1,
+      errorCount: 0,
+      rows: [{ candidates: [] }],
+    });
+    const batch = commit(club, "leads.opportunity", leads);
+    expect(club.page("leads.opportunity").rows).toMatchObject([
+      { name: "Ece Ak", source: "referral", stage: "new" },
+    ]);
+    expect(club.call("leads.opportunity:import-preview", leads)).toMatchObject({
+      rows: [{ candidates: [{ fields: ["phone"] }] }],
+    });
+    club.answer("leads.opportunity:import-undo", batch);
+    expect(club.page("leads.opportunity").total).toBe(0);
+  });
+
   it("gives every record that is exported as a table", () => {
     const club = openClub();
     club.person("Ada");

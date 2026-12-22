@@ -46,12 +46,12 @@ describe("a program on the engine", () => {
       { modules: MODULE_LIST.filter((module) => module !== "messaging") },
       // The groups are a menu item of the module that keeps them.
       {
-        menu: ["today", "groups"],
+        menu: ["today", "groups", "reports"],
         modules: MODULE_LIST.filter((module) => module !== "program"),
       },
       // Nothing needs the leads, yet their menu item cannot stand without them.
       {
-        menu: ["today", "leads"],
+        menu: ["today", "leads", "reports"],
         modules: MODULE_LIST.filter((module) => module !== "leads"),
       },
       { roles: [] },
