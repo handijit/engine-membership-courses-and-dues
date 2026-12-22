@@ -28,6 +28,7 @@ export type { MembershipModule } from "./shared/modules";
 export { omit } from "./shared/omit";
 export { LETTER_KINDS, OUTPUT_NAMES } from "./shared/outputs";
 export type { LetterKind } from "./shared/outputs";
+export * from "./shared/payments";
 export { ENGINE_PRESETS, mergePresets } from "./shared/presets";
 export type {
   DiscountSeed,
@@ -51,12 +52,14 @@ export {
   SERVICE_RECORDS,
 } from "./shared/records";
 export * from "./shared/records/attachments";
+export * from "./shared/records/billing";
 export * from "./shared/records/catalog";
 export * from "./shared/records/common";
 export * from "./shared/records/enrollment";
 export * from "./shared/records/party";
 export * from "./shared/records/program";
 export * from "./shared/records/staff";
+export * from "./shared/records/treasury";
 export * from "./shared/records/units";
 export { membershipReports, REPORT_GROUPS } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";

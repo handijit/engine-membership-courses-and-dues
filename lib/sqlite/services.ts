@@ -1,4 +1,5 @@
 import { mergePermissions } from "@handijitcom/access";
+import { readCompany } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import { createAssessmentService } from "@handijitcom/domain-assessment/sqlite";
 import { createAssetService } from "@handijitcom/domain-asset/sqlite";
@@ -14,7 +15,10 @@ import {
 } from "@handijitcom/domain-case-file";
 import { createCaseFileService } from "@handijitcom/domain-case-file/sqlite";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
-import { createCommercialDocumentService } from "@handijitcom/domain-commercial-document/sqlite";
+import {
+  createCommercialDocumentService,
+  createSalesInvoices,
+} from "@handijitcom/domain-commercial-document/sqlite";
 import { createCommissionService } from "@handijitcom/domain-commission/sqlite";
 import { createContractService } from "@handijitcom/domain-contract/sqlite";
 import { createDynamicFormService } from "@handijitcom/domain-dynamic-form/sqlite";
@@ -67,7 +71,11 @@ const PROGRAM_ACTOR = "program";
 const CONTACT_TYPE = "party.contact";
 const ACCOUNT_TYPE = "party.account";
 
-const ACCOUNT_REFERENCES = referencesTo(MEMBERSHIP_TABLES, "party_account");
+const ACCOUNT_REFERENCES = [
+  ...referencesTo(MEMBERSHIP_TABLES, "party_account"),
+  // A deposit is held for an account without standing on it.
+  { table: "treasury_deposit", column: "source_id" },
+];
 
 /** What is settled against a bank statement's lines: the treasury's live movements. */
 const SETTLED_SQL = `SELECT statement_line_id AS line_id, amount FROM treasury_movement
@@ -79,6 +87,7 @@ type MembershipServices = {
   readonly party: PartyStore;
   readonly treasury: TreasuryService;
   readonly billingSchedule: BillingScheduleService;
+  readonly invoices: ReturnType<typeof createSalesInvoices>;
   readonly documents: ReturnType<typeof createCommercialDocumentService>;
   readonly employee: EmployeeService;
   readonly assets: AssetService;
@@ -139,10 +148,13 @@ const createServices = (
     clock,
     hooks,
     settings,
+    words,
   }: {
     readonly clock: CompanyClock;
     readonly hooks: MembershipHooks;
     readonly settings: SettingStore;
+    /** The program's words, of the kind chosen at the first start. */
+    readonly words: (key: string) => string;
   }
 ): MembershipServices => {
   const onEvent = events.emit;
@@ -282,6 +294,19 @@ const createServices = (
     treasury,
     billingSchedule,
     documents,
+    invoices: createSalesInvoices(documents, {
+      contactOf,
+      company: () => readCompany(data),
+      eInvoice: true,
+      customer: {
+        get name() {
+          return words("account");
+        },
+        get of() {
+          return words("account.gen");
+        },
+      },
+    }),
     employee,
     assets,
     attachments,

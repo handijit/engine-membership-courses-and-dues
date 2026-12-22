@@ -59,6 +59,8 @@ type Dues = {
       readonly month: string;
       readonly on: string;
       readonly dueOn: string;
+      /** Left out: the month, which marks the lines of a run. */
+      readonly reference?: string;
     }
   ) => Accrual;
   /** Every live line of an enrolment: its plan's instalments, its dues and what was sold beside. */
@@ -118,7 +120,7 @@ const createDues = ({
     payer,
     frozen,
     lineOf,
-    charge: (who, line, { month, on, dueOn }) =>
+    charge: (who, line, { month, on, dueOn, reference = month }) =>
       billingSchedule.accrue({
         accountId: who.account as AccountId,
         amount: line.amount as never,
@@ -126,6 +128,7 @@ const createDues = ({
         dueDate: dueOn,
         key: duesKey(who.id, line.key),
         period: month,
+        reference,
         sourceType: ENROLLMENT_TYPE,
         sourceId: who.id,
         revenueItemId: who.revenueItem as RevenueItemId,

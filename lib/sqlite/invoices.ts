@@ -1,0 +1,218 @@
+import type { AccrualId } from "@handijitcom/domain-billing-schedule";
+import { ACCRUAL_SOURCE_TYPE } from "@handijitcom/domain-billing-schedule";
+import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
+import type { CommercialDocument } from "@handijitcom/domain-commercial-document";
+import { documentRecordService } from "@handijitcom/domain-commercial-document/sqlite";
+import type { RecordService } from "@handijitcom/engine-kit";
+import {
+  membershipError,
+  omit,
+} from "@handijitcom/engine-membership-courses-and-dues";
+
+import type { MembershipWorld } from "./world";
+
+const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
+
+/** A charge that may go into an invoice. */
+type InvoiceableLine = {
+  readonly accrual: string;
+  readonly label: string;
+  readonly date: string;
+  readonly dueOn: string;
+  /** What is asked for it now: less what a freeze, an absence or a cancellation took off. */
+  readonly amount: number;
+  readonly vatPct2: number;
+};
+
+type Invoices = {
+  readonly record: RecordService;
+  readonly need: (id: string) => CommercialDocument;
+  readonly isReturn: (document: CommercialDocument) => boolean;
+  /** A sale's invoice that was given: what a return may be made of. */
+  readonly isIssued: (document: CommercialDocument) => boolean;
+  /** The rows of the account's ledger these charges are, as its statement names them. */
+  readonly movementsOf: (accruals: readonly string[]) => readonly string[];
+  /** The account's charges no invoice stands for. */
+  readonly invoiceable: (account: string) => readonly InvoiceableLine[];
+  readonly draft: (
+    account: string,
+    accruals: readonly string[]
+  ) => { readonly id: string; readonly version: number };
+  /** The lines of an invoice whose charge asks for less now: what its return gives back. */
+  readonly returnable: (id: string) => readonly {
+    readonly line: string;
+    readonly label: string;
+    readonly amount: number;
+  }[];
+  readonly returnDraft: (id: string) => {
+    readonly id: string;
+    readonly version: number;
+  };
+  readonly issue: (
+    id: string,
+    version: number
+  ) => { readonly id: string; readonly number: string };
+};
+
+/** What a charge asks for: its amount less what a credit of the programme's own closed of it. */
+const NET_SQL = `r.amount - COALESCE((SELECT SUM(x.amount) FROM party_allocation x
+    JOIN billingschedule_accrual k ON k.party_movement_id = x.credit_id AND k.side = 'credit'
+  WHERE x.debit_id = r.party_movement_id AND k.reversal_of IS NULL AND k.reversed_by IS NULL
+    AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL), 0)`;
+
+/** VAT of a charge: its service's, else its revenue item's. */
+const VAT_SQL = `COALESCE((SELECT s.vat_pct2 FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
+    WHERE e.id = r.source_id OR (r.plan_id IS NOT NULL AND e.billing_plan_id = r.plan_id) LIMIT 1),
+  (SELECT i.vat_pct FROM billingschedule_revenue_item i WHERE i.id = r.revenue_item_id), 0)`;
+
+const createInvoices = ({
+  clock,
+  data,
+  services: { documents, invoices },
+}: MembershipWorld): Invoices => {
+  const rowsOf = (where: string, ...params: string[]): InvoiceableLine[] =>
+    data.db
+      .prepare(
+        `SELECT * FROM (SELECT r.id AS accrual, COALESCE(NULLIF(r.description, ''), i.name, 'Borç') AS label, r.date,
+           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount, ${VAT_SQL} AS vatPct2
+         FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
+         WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
+      )
+      .all(...params) as InvoiceableLine[];
+  const isInvoiced = (accrual: string): boolean =>
+    invoices.liveInvoices({
+      origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual },
+    }).length > 0;
+  const invoiceable: Invoices["invoiceable"] = (account) =>
+    rowsOf("r.account_id = ? AND r.reversed_by IS NULL", account).filter(
+      ({ accrual, amount }) => amount > 0 && !isInvoiced(accrual)
+    );
+  const need: Invoices["need"] = (id) => {
+    const document = documents.get(id);
+    if (
+      document === null ||
+      !(SALES_INVOICE_TYPES as readonly string[]).includes(document.type)
+    )
+      throw membershipError("NOT_FOUND", "Fatura bulunamadı.");
+    return document;
+  };
+  const isIssued: Invoices["isIssued"] = ({ finalizedAt, type }) =>
+    type === SALES_INVOICE && finalizedAt !== null;
+  const priceOf = (amount: number) =>
+    ({ quantity: 10_000, unitPrice: amount * 100 }) as never as {
+      quantity: never;
+      unitPrice: never;
+    };
+  const returnable: Invoices["returnable"] = (id) => {
+    const invoice = need(id);
+    if (!isIssued(invoice))
+      throw membershipError(
+        "WRONG_STATUS",
+        "İade faturası kesilmiş bir satış faturasından hazırlanır."
+      );
+    const left = new Map(
+      documents
+        .remaining(id, SALES_RETURN)
+        .map(({ lineId, remaining }) => [lineId, remaining])
+    );
+    return invoice.lines.flatMap((line) => {
+      if (line.origin === null || left.get(line.id) === 0) return [];
+      const [now] = rowsOf("r.id = ?", line.origin.id);
+      const amount = line.grossAmount - (now?.amount ?? 0);
+      return amount <= 0
+        ? []
+        : [{ line: line.id, label: line.description, amount }];
+    });
+  };
+
+  invoices.ensureSeries();
+  return {
+    need,
+    isIssued,
+    isReturn: ({ type }) => type === SALES_RETURN,
+    movementsOf: (accruals) => [
+      ...accruals,
+      ...(
+        data.db
+          .prepare(
+            "SELECT party_movement_id AS id FROM billingschedule_accrual WHERE id IN (SELECT value FROM json_each(?))"
+          )
+          .all(JSON.stringify(accruals)) as { id: string }[]
+      ).map(({ id }) => id),
+    ],
+    invoiceable,
+    returnable,
+    // Without a restore: a removed draft is prepared again from charges another invoice may have by then.
+    record: omit(
+      documentRecordService(documents, {
+        types: [...SALES_INVOICE_TYPES],
+        row: ({ finalizedAt, eDocumentNumber }) => ({
+          lacks_e_document: finalizedAt !== null && eDocumentNumber === null,
+        }),
+        filters: {
+          "no-e-document": (row, value) =>
+            (row as Record<string, unknown>)["lacks_e_document"] === value,
+        },
+      }),
+      "restore"
+    ) as unknown as RecordService,
+    draft: (account, accruals) => {
+      const lines = new Map(
+        invoiceable(account).map((line) => [line.accrual, line])
+      );
+      const { id, version } = documents.createDraft({
+        type: SALES_INVOICE,
+        date: clock.today(),
+        accountId: account,
+        pricesIncludeVat: true,
+        lines: [...new Set(accruals)].map((accrual) => {
+          const line = lines.get(accrual);
+          if (line === undefined)
+            throw membershipError(
+              "CONFLICT",
+              "Seçilen satırlardan birinin faturası var ya da borcu kalkmış; listeyi yenileyin."
+            );
+          return {
+            description: line.label,
+            ...priceOf(line.amount),
+            vatRate: line.vatPct2 as never,
+            origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual as AccrualId },
+          };
+        }),
+      });
+      return { id, version };
+    },
+    returnDraft: (id) => {
+      const back = returnable(id);
+      if (back.length === 0)
+        throw membershipError(
+          "WRONG_STATUS",
+          "Bu faturada iade edilecek bir şey yok: borçları olduğu gibi duruyor."
+        );
+      const amounts = new Map(back.map(({ line, amount }) => [line, amount]));
+      const draft = invoices.returnDraft(id, {
+        date: clock.today(),
+        lines: back.map(({ line }) => ({ line, quantity: 10_000 as never })),
+      });
+      const written = documents.updateDraft(draft.id, draft.version, {
+        lines: draft.lines.map((line) => ({
+          id: line.id,
+          description: line.description,
+          ...priceOf(amounts.get(line.sourceLineId as string) as number),
+          vatRate: line.vatRate,
+          sourceLineId: line.sourceLineId,
+          origin: line.origin,
+        })),
+      } as never);
+      return { id: written.id, version: written.version };
+    },
+    issue: (id, version) => {
+      need(id);
+      const issued = invoices.issue(id, version);
+      return { id: issued.id, number: issued.number as string };
+    },
+  };
+};
+
+export type { InvoiceableLine, Invoices };
+export { createInvoices, SALES_INVOICE, SALES_RETURN };

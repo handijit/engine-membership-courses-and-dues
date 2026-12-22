@@ -1,0 +1,259 @@
+import type {
+  Accrual,
+  AccrualId,
+  ChargeId,
+  RevenueItemId,
+} from "@handijitcom/domain-billing-schedule";
+import { ACCRUAL_SOURCE_TYPE } from "@handijitcom/domain-billing-schedule";
+import type { AccountId } from "@handijitcom/domain-party";
+import type {
+  Movement,
+  MovementId,
+  MovementListRow,
+  TreasuryAccountId,
+} from "@handijitcom/domain-treasury";
+import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
+import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
+
+import type { Accounts } from "./account";
+import type { MembershipWorld } from "./world";
+
+type LateLine = {
+  /** The debt it is worked out from. */
+  readonly base: string;
+  readonly account: string;
+  readonly name: string;
+  readonly debt: string;
+  readonly dueOn: string;
+  readonly daysLate: number;
+  readonly open: number;
+  readonly amount: number;
+};
+
+/** A payment as its row opens it. */
+type PaymentView = {
+  readonly id: string;
+  readonly number: string | null;
+  readonly kind: string;
+  readonly method: string | null;
+  readonly amount: number;
+  readonly currency: string;
+  readonly date: string;
+  readonly accountName: string;
+  readonly undo: MovementListRow["undo"];
+  readonly isTakenBack: boolean;
+};
+
+type Billing = {
+  /** A charge written by hand: a book, a broken locker, what an old notebook said. */
+  readonly charge: (given: {
+    readonly account: string;
+    readonly item: string;
+    readonly amount: number;
+    readonly dueOn: string;
+    readonly description: string;
+  }) => { readonly id: string };
+  /** Takes a charge back; one a plan or an enrolment wrote goes by its own way. */
+  readonly takeBack: (accrual: string, reason: string) => void;
+  readonly late: (
+    on: string,
+    accounts?: readonly string[]
+  ) => readonly LateLine[];
+  readonly applyLate: (
+    on: string,
+    bases: readonly string[]
+  ) => { readonly count: number; readonly total: number };
+  readonly setDue: (movement: string, dueOn: string) => void;
+  readonly collect: (given: {
+    readonly account: string;
+    readonly amount: number;
+    readonly method: PayMethod;
+    readonly on?: string;
+    /** The till or bank it goes to; left out, the one of its method. */
+    readonly into?: string;
+    readonly receiptNo?: number | null;
+    readonly series?: string | null;
+    /** The number is right although the paper book does not follow. */
+    readonly isSure?: boolean;
+    readonly statementLine?: string;
+    readonly description?: string;
+  }) => Movement;
+  /** Takes a payment back; answers the movements written for it. */
+  readonly reversePayment: (
+    movement: string,
+    reason: string
+  ) => readonly Movement[];
+  readonly payment: (movement: string) => PaymentView;
+};
+
+const createBilling = (
+  {
+    clock,
+    data,
+    services: { billingSchedule, invoices, party, treasury },
+  }: Pick<MembershipWorld, "clock" | "data" | "services">,
+  accounts: Accounts
+): Billing => {
+  const needAccount = (id: string): AccountId => {
+    if (party.accounts.get(id as AccountId) === null)
+      throw membershipError(
+        "NOT_FOUND",
+        "Hesap bulunamadı; silinmiş olabilir."
+      );
+    return id as AccountId;
+  };
+  const accrualOf = (id: string): Accrual => {
+    const known = data.db
+      .prepare("SELECT 1 FROM billingschedule_accrual WHERE id = ?")
+      .get(id);
+    if (known === undefined)
+      throw membershipError("NOT_FOUND", "Borç satırı bulunamadı.");
+    return billingSchedule.getAccrual(id as AccrualId);
+  };
+  const late: Billing["late"] = (on, only) => {
+    const names = data.db.prepare(
+      `SELECT c.name, (SELECT COALESCE(NULLIF(m.description, ''), m.reference) FROM party_movement m WHERE m.id = ?2) AS debt
+       FROM party_account a JOIN party_contact c ON c.id = a.contact_id WHERE a.id = ?1`
+    );
+    const asked = only === undefined ? null : new Set(only);
+    return billingSchedule
+      .previewLateCharges({ asOf: on })
+      .filter(({ accountId }) => asked === null || asked.has(accountId))
+      .map((line) => ({
+        base: line.baseId,
+        account: line.accountId,
+        dueOn: line.dueDate,
+        daysLate: line.daysLate,
+        open: line.open,
+        amount: line.amount,
+        ...(names.get(line.accountId, line.movementId) as {
+          name: string;
+          debt: string;
+        }),
+      }));
+  };
+
+  return {
+    charge: ({ account, item, amount, dueOn, description }) => {
+      const accountId = needAccount(account);
+      const { id } = billingSchedule.accrue({
+        accountId,
+        amount: amount as never,
+        date: clock.today(),
+        dueDate: dueOn,
+        revenueItemId: item as RevenueItemId,
+        description,
+      });
+      accounts.settle(account);
+      return { id };
+    },
+    takeBack: (id, reason) => {
+      const accrual = accrualOf(id);
+      if (accrual.reversedBy !== null || accrual.reversalOf !== null)
+        throw membershipError("WRONG_STATUS", "Bu satır zaten geri alınmış.");
+      if (accrual.planId !== null || (accrual.key ?? "").startsWith("refund:"))
+        throw membershipError(
+          "WRONG_STATUS",
+          "Bu satır bir kaydın parçası; kaydından iptal edin."
+        );
+      if (
+        invoices.liveInvoices({
+          origin: { type: ACCRUAL_SOURCE_TYPE, id },
+        }).length > 0
+      )
+        throw membershipError(
+          "BLOCKED",
+          "Bu satırın faturası var; önce iade faturasını kesin."
+        );
+      const late = data.db
+        .prepare(
+          "SELECT id FROM billingschedule_charge WHERE accrual_id = ? AND kind = 'late'"
+        )
+        .get(id) as { id: ChargeId } | undefined;
+      if (late === undefined)
+        billingSchedule.reverseAccrual(accrual.id, reason);
+      else billingSchedule.reverseCharges({ chargeIds: [late.id], reason });
+      accounts.settle(accrual.accountId);
+    },
+    late,
+    applyLate: (on, bases) => {
+      const written = billingSchedule.applyLateCharges({
+        asOf: on,
+        baseIds: bases,
+      });
+      if (written.length === 0)
+        throw membershipError("INVALID", "Uygulanacak gecikme bedeli yok.");
+      for (const account of new Set(written.map(({ accountId }) => accountId)))
+        accounts.settle(account);
+      return {
+        count: written.length,
+        total: written.reduce((sum, { amount }) => sum + amount, 0),
+      };
+    },
+    setDue: (movement, dueOn) => {
+      party.ledger.setDue({ movementId: movement as never, dueOn });
+    },
+    collect: ({
+      account,
+      amount,
+      method,
+      on = clock.today(),
+      into,
+      receiptNo = null,
+      series = null,
+      isSure = false,
+      statementLine,
+      description,
+    }) => {
+      const accountId = needAccount(account);
+      const movement = treasury.recordReceipt({
+        accountId: (into ??
+          treasury.accountFor({ method }).id) as TreasuryAccountId,
+        amount: amount as never,
+        date: on,
+        method,
+        partyAccountId: accountId as never,
+        ...(receiptNo === null
+          ? {}
+          : {
+              printedSeries: series ?? "",
+              printedNo: receiptNo,
+              acceptSequenceWarning: isSure,
+            }),
+        ...(statementLine === undefined
+          ? {}
+          : { statementLineId: statementLine }),
+        ...(description === undefined ? {} : { description }),
+      });
+      accounts.settle(account);
+      return movement;
+    },
+    reversePayment: (id, reason) => {
+      const movement = treasury.getMovement(id as MovementId);
+      const back = treasury.takeBack(movement.id, { reason });
+      if (movement.partyAccountId !== null)
+        accounts.settle(movement.partyAccountId);
+      return back;
+    },
+    payment: (id) => {
+      const [row] = treasury.movements({ ids: [id as MovementId] }).rows;
+      if (row === undefined)
+        throw membershipError("NOT_FOUND", "Tahsilat bulunamadı.");
+      return {
+        id: row.id,
+        number: row.number,
+        kind: row.kind,
+        method: row.method,
+        amount: row.amount,
+        currency: row.currency,
+        date: row.date,
+        accountName: row.accountName,
+        undo: row.undo,
+        isTakenBack: row.reversedBy !== null || row.takenBackBy !== null,
+      };
+    },
+  };
+};
+
+export type { Billing, LateLine, PaymentView };
+export { createBilling };

@@ -105,7 +105,12 @@ const createWorld = (
       stylesheet,
     }),
     hooks,
-    services: createServices(context, { clock, hooks, settings }),
+    services: createServices(context, {
+      clock,
+      hooks,
+      settings,
+      words: (key) => program.term(key),
+    }),
     lists: createLists(data),
     bridge: (id, service) => {
       records.set(id, service);

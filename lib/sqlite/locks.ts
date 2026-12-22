@@ -63,10 +63,33 @@ const closedPeriodGuard =
     }
   };
 
+/**
+ * The closed day's lock: a closing stays as it was counted, whoever writes. Its money needs no
+ * lock of its own: a till's movement is a ledger row, taken back only by a row of an open day.
+ */
+const closedDayGuard: WriteGuard = ({ previous, table }) => {
+  if (table.name === "treasury_session" && previous?.["status"] === "closed")
+    throw membershipError(
+      "PERIOD_LOCKED",
+      "Bu günün kasası kapandı; kapanmış gün değişmez.",
+      undefined,
+      { lock: "treasury_session" }
+    );
+};
+
+/** What stands before every write of the file: a closed period's lock and a closed day's. */
+const writeGuard = (db: Pick<DataContext["db"], "prepare">): WriteGuard => {
+  const period = closedPeriodGuard(db);
+  return (event) => {
+    period(event);
+    closedDayGuard(event);
+  };
+};
+
 /** For two cards made one: a closed period's rows then name the card that stays, nothing else. */
 const pastLocks = (data: DataContext): DataContext => ({
   ...data,
   beforeWrite: () => undefined,
 });
 
-export { closedPeriodGuard, pastLocks };
+export { pastLocks, writeGuard };

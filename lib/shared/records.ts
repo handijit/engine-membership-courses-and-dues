@@ -2,11 +2,13 @@ import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import { DOCUMENT_KIND } from "./lists";
 import { DOCUMENT } from "./records/attachments";
+import { INVOICE } from "./records/billing";
 import { DISCOUNT, LATE_RULE, REVENUE_ITEM, SERVICE } from "./records/catalog";
 import { ENROLLMENT } from "./records/enrollment";
 import { ACCOUNT, CONTACT } from "./records/party";
 import { GROUP, LEVEL, PERIOD } from "./records/program";
 import { EMPLOYEE, SKILL } from "./records/staff";
+import { CASH_CATEGORY, EXPENSE, MONEY_ACCOUNT } from "./records/treasury";
 import { UNIT } from "./records/units";
 
 /** The records engine-kit keeps itself (their tables come from the definition). */
@@ -27,6 +29,10 @@ const SERVICE_RECORDS = Object.freeze([
   LEVEL,
   GROUP,
   ENROLLMENT,
+  INVOICE,
+  MONEY_ACCOUNT,
+  CASH_CATEGORY,
+  EXPENSE,
   DOCUMENT_KIND,
   DOCUMENT,
 ] as unknown as readonly RecordDefinition[]);

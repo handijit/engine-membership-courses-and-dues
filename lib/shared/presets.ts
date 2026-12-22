@@ -37,6 +37,8 @@ type Presets = {
   readonly lateRules?: readonly LateRuleSeed[];
   /** Put in unused: the business sets the rate it gives before it switches one on. */
   readonly discounts?: readonly DiscountSeed[];
+  /** What money is spent on (`treasury.category`). */
+  readonly expenseCategories?: readonly string[];
   /** Branches (`staff.skill`). */
   readonly skills?: readonly string[];
 };
@@ -51,6 +53,18 @@ const ENGINE_PRESETS: FullPresets = Object.freeze({
   lateRules: [],
   discounts: [],
   skills: [],
+  expenseCategories: [
+    "Kira",
+    "Maaş ve ücret",
+    "Elektrik, su, doğal gaz",
+    "İnternet ve telefon",
+    "Temizlik",
+    "Kırtasiye ve malzeme",
+    "Bakım ve onarım",
+    "Vergi ve SGK",
+    "Banka masrafı",
+    "Diğer gider",
+  ],
   revenueItems: [
     { code: "fee", name: "Kayıt ücreti" },
     { code: "dues", name: "Aidat" },

@@ -2,12 +2,24 @@ import {
   UNIT_KINDS,
   VALUE_LISTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import type { LateRuleId } from "@handijitcom/domain-billing-schedule";
+import type {
+  LateRuleId,
+  RevenueItemId,
+} from "@handijitcom/domain-billing-schedule";
 
 import type { MembershipWorld } from "./world";
 
 /** The setting that remembers what was put in once: an entry the user removed stays removed. */
 const INSTALLED = "setup.presets";
+
+/** A late charge counts from its debt's own due day, whenever the rule was written down. */
+const LATE_SINCE = "2000-01-01";
+
+/** What a late charge is entered as: the item the program came with, while it is kept. */
+const lateItem = ({
+  listRevenueItems,
+}: MembershipWorld["services"]["billingSchedule"]): RevenueItemId | null =>
+  listRevenueItems().find(({ code }) => code === "late")?.id ?? null;
 
 /** The kinds of place, as domain-asset keeps them; their own fields are the dues' keys. */
 const installUnitTypes = ({
@@ -33,12 +45,13 @@ const installUnitTypes = ({
  */
 const installPresets = (world: MembershipWorld): void => {
   const { lists, program, services, settings } = world;
-  const { billingSchedule, employee, promotions } = services;
+  const { billingSchedule, employee, promotions, treasury } = services;
   const {
     lists: values,
     revenueItems,
     lateRules,
     discounts,
+    expenseCategories,
     skills,
   } = program.face().presets;
   const entry = settings.entry(INSTALLED);
@@ -54,30 +67,40 @@ const installPresets = (world: MembershipWorld): void => {
       once(`${list}:${seed.code}`, () => {
         lists.install(list, [seed]);
       });
+  for (const { code, name } of revenueItems)
+    once(`revenue_item:${code}`, () => {
+      billingSchedule.saveRevenueItem({ code, name });
+    });
   for (const { code, name, ratePct2, graceDays = 0 } of lateRules)
     once(`late_rule:${code}`, () => {
       billingSchedule.saveLateRule({
         name,
         ratePct: ratePct2 as never,
         graceDays,
+        startsOn: LATE_SINCE,
+        revenueItemId: lateItem(billingSchedule),
       });
     });
   /** The rule a seed names, unless the user renamed or removed it since. */
-  const ruleOf = (code: string | undefined): LateRuleId | null => {
+  const ruleOf = (code: string): LateRuleId | null => {
     const seed = lateRules.find((rule) => rule.code === code);
     const rule = billingSchedule
       .listLateRules()
       .find(({ name }) => name === seed?.name);
     return rule?.id ?? null;
   };
-  for (const { code, name, lateRule } of revenueItems)
-    once(`revenue_item:${code}`, () => {
-      billingSchedule.saveRevenueItem({
-        code,
-        name,
-        lateRuleId: ruleOf(lateRule),
+  for (const { code, lateRule } of revenueItems)
+    if (lateRule !== undefined)
+      once(`revenue_item.rule:${code}`, () => {
+        const item = billingSchedule
+          .listRevenueItems()
+          .find((each) => each.code === code);
+        if (item !== undefined)
+          billingSchedule.saveRevenueItem({
+            ...item,
+            lateRuleId: ruleOf(lateRule),
+          });
       });
-    });
   discounts.forEach(({ code, name, ratePct2, when, until }, index) => {
     once(`discount:${code}`, () => {
       promotions.rules.save({
@@ -94,6 +117,10 @@ const installPresets = (world: MembershipWorld): void => {
       });
     });
   });
+  for (const name of expenseCategories)
+    once(`expense:${name}`, () => {
+      treasury.createCategory({ kind: "expense", name });
+    });
   for (const name of skills)
     once(`skill:${name}`, () => {
       employee.skills.save({ name });
@@ -106,4 +133,4 @@ const installPresets = (world: MembershipWorld): void => {
     );
 };
 
-export { installPresets, installUnitTypes };
+export { LATE_SINCE, lateItem, installPresets, installUnitTypes };

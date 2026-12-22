@@ -1,4 +1,5 @@
 import { uniqueKey } from "@handijitcom/data";
+import { addDays } from "@handijitcom/date";
 import { createSequences } from "@handijitcom/data/sqlite";
 import type {
   LateRule,
@@ -27,6 +28,7 @@ import { z } from "zod";
 
 import { day, id } from "../input";
 import type { Pricing } from "../pricing";
+import { LATE_SINCE, lateItem } from "../presets";
 import { nameOf, pageOf, replaceChildren, tableRecord } from "../table-record";
 import type { MembershipWorld } from "../world";
 
@@ -270,6 +272,7 @@ const revenueItemRecord = ({
 };
 
 const lateRuleRecord = ({
+  clock,
   data,
   services: { billingSchedule },
 }: MembershipWorld): RecordService => {
@@ -277,19 +280,43 @@ const lateRuleRecord = ({
     billingSchedule.listLateRules().map((rule: LateRule) => ({
       ...metaOf(rule),
       name: rule.name,
-      rate_pct2: rule.ratePct,
+      rate_pct2: rule.rates.at(-1)?.ratePct ?? rule.ratePct,
       grace_days: rule.graceDays,
       active: rule.isActive,
     }));
   return shortRecord(rows, {
     save: ({ id: key, version, values }, previous) => {
       const value = fieldOf(values, previous);
+      const rate = value("rate_pct2") as never;
+      const current =
+        key === null ? null : billingSchedule.getLateRule(key as LateRuleId);
+      const isCharged =
+        data.db
+          .prepare(
+            "SELECT 1 FROM billingschedule_charge WHERE rule_id = ? AND status <> 'reversed'"
+          )
+          .get(key) !== undefined;
+      const today = clock.today();
       return billingSchedule.saveLateRule({
         ...(key === null
           ? {}
           : { id: key as LateRuleId, version: version as number }),
         name: value("name") as string,
-        ratePct: value("rate_pct2") as never,
+        // What was charged stays at its rate; another rate works from the next day on.
+        ...(current === null || !isCharged
+          ? { ratePct: rate }
+          : {
+              ratePct: current.ratePct,
+              rates:
+                previous?.["rate_pct2"] === rate
+                  ? current.rates
+                  : [
+                      ...current.rates.filter(({ from }) => from <= today),
+                      { from: addDays(today, 1), ratePct: rate },
+                    ],
+            }),
+        startsOn: LATE_SINCE,
+        revenueItemId: lateItem(billingSchedule),
         graceDays: value("grace_days") as number,
         isActive: value("active") as boolean,
       }).id;

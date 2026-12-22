@@ -534,6 +534,7 @@ const createEnrollments = (
           month,
           on: today,
           dueOn: startsOn > today ? startsOn : today,
+          reference: payer.number,
         });
     }
     join(enrollment, contact, group, startsOn, isSure);

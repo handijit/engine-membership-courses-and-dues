@@ -1,0 +1,285 @@
+import { uniqueKey } from "@handijitcom/data";
+import type { Kurus, Pct2 } from "@handijitcom/decimal";
+import type {
+  AccountKind,
+  CashSession,
+  Category,
+  CategoryId,
+  CategoryKind,
+  Movement,
+  TreasuryAccountId,
+} from "@handijitcom/domain-treasury";
+import { accountRecord } from "@handijitcom/domain-treasury/sqlite";
+import { fieldOf } from "@handijitcom/engine-kit/sqlite";
+import type { RecordService } from "@handijitcom/engine-kit";
+import {
+  membershipError,
+  MONEY_ACCOUNT_KINDS,
+} from "@handijitcom/engine-membership-courses-and-dues";
+
+import { inClause } from "@handijitcom/engine-kit/sqlite";
+import { listing, rangeClause } from "./table-record";
+import type { MembershipWorld } from "./world";
+
+const KINDS = MONEY_ACCOUNT_KINDS.map(({ value }) => value) as AccountKind[];
+
+type SpentOn = {
+  readonly account: string;
+  readonly category: string;
+  readonly amount: number;
+  readonly date: string;
+  readonly vatRate?: number | null;
+  readonly partyName?: string | null;
+  readonly documentRef?: string | null;
+  readonly description?: string | null;
+  readonly statementLine?: string;
+};
+
+type Till = {
+  readonly accounts: RecordService;
+  readonly categories: RecordService;
+  readonly expenses: RecordService;
+  /** An account money is about to move in or out of; a till's day is opened when it is closed. */
+  readonly open: (account: string) => TreasuryAccountId;
+  /** Money that left, by what it was for; an income category brings it in. */
+  readonly spend: (spent: SpentOn) => Movement;
+  /** The tills with what each should hold, their days opened. */
+  readonly day: () => {
+    readonly tills: readonly {
+      readonly accountId: string;
+      readonly summary: ReturnType<
+        MembershipWorld["services"]["treasury"]["sessionSummary"]
+      >;
+      readonly comparisons: readonly {
+        readonly label: string;
+        readonly expected: Kurus;
+      }[];
+    }[];
+  };
+};
+
+const createTill = ({
+  clock,
+  data,
+  services: { treasury },
+}: Pick<MembershipWorld, "clock" | "data" | "services">): Till => {
+  const base = accountRecord(treasury, { kinds: KINDS, today: clock.today });
+  const accounts = {
+    ...base,
+    save: (given: Parameters<typeof base.save>[0], previous: never) =>
+      base.save(
+        {
+          ...given,
+          // The program sees only what is written into it: a bank may hold more than it knows.
+          values:
+            previous === null && given.values["kind"] === "bank"
+              ? { allow_negative: true, ...given.values }
+              : given.values,
+        },
+        previous
+      ),
+  } as unknown as RecordService;
+
+  const open: Till["open"] = (id) => {
+    const account = treasury
+      .listAccounts({ includeInactive: true })
+      .find((each) => each.id === id);
+    if (account === undefined)
+      throw membershipError(
+        "NOT_FOUND",
+        "Kasa ya da banka bulunamadı.",
+        "account"
+      );
+    if (!account.isActive)
+      throw membershipError(
+        "WRONG_STATUS",
+        `${account.name} kullanımda değil.`,
+        "account"
+      );
+    if (account.kind === "cash" && treasury.currentSession(account.id) === null)
+      treasury.openSession({ accountId: account.id, date: clock.today() });
+    return account.id;
+  };
+
+  const categoryRow = (category: Category) => ({
+    id: category.id as string,
+    version: category.version,
+    created_at: category.createdAt,
+    updated_at: category.updatedAt,
+    deleted_at: null,
+    name: category.name,
+    kind: category.kind,
+  });
+  const categories: RecordService = {
+    list: ({ filters, limit, offset, search }) => {
+      const wanted = uniqueKey(search);
+      const kinds = (filters["kind"] ?? []) as readonly string[];
+      const rows = treasury
+        .listCategories()
+        .filter(
+          ({ kind, name }) =>
+            uniqueKey(name).includes(wanted) &&
+            (kinds.length === 0 || kinds.includes(kind))
+        );
+      return {
+        rows: rows.slice(offset, offset + limit).map(categoryRow),
+        total: rows.length,
+      };
+    },
+    get: (id) => {
+      const found = treasury.listCategories().find((each) => each.id === id);
+      return found === undefined ? null : categoryRow(found);
+    },
+    save: ({ id, values, version }, previous) => {
+      const value = fieldOf(values, previous);
+      const kind = value("kind") as CategoryKind;
+      const name = (value("name") as string).trim();
+      if (id !== null) {
+        if (previous?.["kind"] !== kind)
+          throw membershipError(
+            "INVALID",
+            "Gelir ya da gider olduğu sonradan değişmez.",
+            "kind"
+          );
+        return treasury.updateCategory(id as CategoryId, version as number, {
+          name,
+        }).id;
+      }
+      // One removed before comes back with the movements it had.
+      const gone = treasury
+        .listCategories({ includeInactive: true })
+        .find(
+          (each) =>
+            !each.isActive &&
+            each.kind === kind &&
+            uniqueKey(each.name) === uniqueKey(name)
+        );
+      return gone === undefined
+        ? treasury.createCategory({ kind, name }).id
+        : treasury.updateCategory(gone.id, gone.version, {
+            name,
+            isActive: true,
+          }).id;
+    },
+    // Its movements keep its name: it only stops being offered.
+    remove: ({ id, version }) => {
+      treasury.updateCategory(id as CategoryId, version, { isActive: false });
+    },
+  };
+
+  const spend: Till["spend"] = ({
+    account,
+    category,
+    amount,
+    date,
+    vatRate = null,
+    partyName = null,
+    documentRef = null,
+    description = null,
+    statementLine,
+  }) => {
+    if (date > clock.today())
+      throw membershipError("INVALID", "Gün bugünden sonra olamaz.", "date");
+    const known = treasury.listCategories().find(({ id }) => id === category);
+    if (known === undefined)
+      throw membershipError("INVALID", "Bir kalem seçin.", "category");
+    return treasury.recordMovement({
+      accountId: open(account),
+      kind: known.kind,
+      amount: amount as Kurus,
+      date,
+      categoryId: known.id,
+      vatRate: vatRate as Pct2 | null,
+      partyName,
+      documentRef,
+      description: description ?? known.name,
+      ...(statementLine === undefined
+        ? {}
+        : { statementLineId: statementLine }),
+    });
+  };
+
+  const { list, get } = listing(data, {
+    table: "treasury_movement",
+    select: `t.date AS date, t.category_id AS category, ABS(t.amount) AS amount, t.account_id AS account,
+      t.vat_rate AS vat_rate, t.party_name AS party_name, t.document_ref AS document_ref,
+      t.description AS description, g.name AS category_name, a.name AS account_name,
+      (t.reversed_by IS NOT NULL OR EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
+        AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)) AS is_taken_back`,
+    joins:
+      "JOIN treasury_account a ON a.id = t.account_id LEFT JOIN treasury_category g ON g.id = t.category_id",
+    where: "t.kind = 'expense' AND t.reversal_of IS NULL",
+    booleans: ["is_taken_back"],
+    sorts: { date: "t.date", amount: "ABS(t.amount)" },
+    filters: {
+      date: (value) => rangeClause("t.date", value),
+      category: (value) => inClause("t.category_id", value),
+      account: (value) => inClause("t.account_id", value),
+    },
+    name: "t.created_at DESC",
+  });
+  const expenses: RecordService = {
+    list,
+    get,
+    save: ({ id, values }) => {
+      if (id !== null)
+        throw membershipError(
+          "WRONG_STATUS",
+          "Yazılmış gider değişmez; geri alıp yeniden yazın."
+        );
+      return spend({
+        account: values["account"] as string,
+        category: values["category"] as string,
+        amount: values["amount"] as number,
+        date: values["date"] as string,
+        vatRate: (values["vat_rate"] ?? null) as number | null,
+        partyName: (values["party_name"] ?? null) as string | null,
+        documentRef: (values["document_ref"] ?? null) as string | null,
+        description: (values["description"] ?? null) as string | null,
+      }).id;
+    },
+    remove: () => {
+      throw membershipError(
+        "WRONG_STATUS",
+        "Yazılmış gider silinmez; geri alın."
+      );
+    },
+  };
+
+  return {
+    accounts,
+    categories,
+    expenses,
+    open,
+    spend,
+    day: () => {
+      const today = clock.today();
+      // There is a till from the first day on.
+      treasury.accountFor({ method: "cash" });
+      const pos = new Set(
+        treasury.listAccounts({ kind: "pos" }).map(({ id }) => id)
+      );
+      const card = treasury
+        .daySummary({ date: today })
+        .rows.filter(({ accountId }) => pos.has(accountId))
+        .reduce((sum, row) => sum + row.in - row.out, 0);
+      return {
+        tills: treasury.listAccounts({ kind: "cash" }).map(({ id }, index) => {
+          open(id);
+          const { id: session } = treasury.currentSession(id) as CashSession;
+          return {
+            accountId: id,
+            summary: treasury.sessionSummary(session),
+            comparisons:
+              index > 0 || card === 0
+                ? []
+                : [{ label: "Kart", expected: card as Kurus }],
+          };
+        }),
+      };
+    },
+  };
+};
+
+export type { SpentOn, Till };
+export { createTill };

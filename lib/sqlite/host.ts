@@ -12,19 +12,24 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 
 import { createAccounts } from "./account";
+import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createAttendance } from "./attendance";
 import { createAttendanceBook } from "./attendance-book";
+import { createDeposits } from "./deposits";
 import { createDues } from "./dues";
+import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
 import { createGroups } from "./groups";
+import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLetters } from "./letters";
-import { closedPeriodGuard } from "./locks";
+import { writeGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
 import { attachmentsModule } from "./modules/attachments";
 import { attendanceModule } from "./modules/attendance";
 import { catalogModule } from "./modules/catalog";
+import { billingModule } from "./modules/billing";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
@@ -36,7 +41,9 @@ import { scheduleModule } from "./modules/schedule";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
+import { treasuryModule } from "./modules/treasury";
 import { unitsModule } from "./modules/units";
+import { registerMoneyOutputs } from "./money-outputs";
 import { registerOutputs } from "./outputs";
 import { createPeople } from "./people";
 import { createPricing } from "./pricing";
@@ -45,6 +52,8 @@ import { createRefunds } from "./refunds";
 import { createRosters } from "./roster";
 import { createSchedule } from "./schedule";
 import { ENGINE } from "./schema";
+import { createStatements } from "./statement";
+import { createTill } from "./till";
 import { createUnits } from "./units";
 import { createWorld } from "./world";
 import type { MembershipWorld } from "./world";
@@ -85,7 +94,7 @@ const createMembershipDataHost = ({
     ...(sector.modules === undefined
       ? {}
       : { sector: { modules: sector.modules } }),
-    beforeWrite: closedPeriodGuard,
+    beforeWrite: writeGuard,
     operations: (engine) => {
       const world = createWorld(engine, { definition, program, stylesheet });
       engine.context.transaction(() => {
@@ -115,8 +124,15 @@ const createMembershipDataHost = ({
       const letters = createLetters(world, { accounts, people });
       const schedule = createSchedule(world, { people, rosters });
       const book = createAttendanceBook(world, rosters);
+      const billing = createBilling(world, accounts);
+      const invoices = createInvoices(world);
+      const runs = createDuesRuns(world, { accounts, dues });
+      const till = createTill(world);
+      const deposits = createDeposits(world);
+      const statements = createStatements(world, { accounts, billing, till });
       registerOutputs(world, { accounts, letters, people });
       registerLessonOutputs(world, { book, schedule });
+      registerMoneyOutputs(world, { accounts, invoices });
       const operations = {
         ...coreModule(world),
         ...partyModule(world, { accounts, people }),
@@ -135,6 +151,8 @@ const createMembershipDataHost = ({
           attendance,
           book,
         }),
+        ...billingModule(world, { billing, invoices, runs }),
+        ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world),
         ...dashboardModule(world),
         ...transferModule(world),

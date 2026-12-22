@@ -1,0 +1,203 @@
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import {
+  INVOICE,
+  PAY_METHODS,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
+import { z } from "zod";
+
+import type { Billing } from "../billing";
+import type { DuesRuns } from "../dues-run";
+import { day, id, kurus, nothing, reason } from "../input";
+import type { Invoices } from "../invoices";
+import type { MembershipWorld } from "../world";
+
+const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ay seçin.");
+const method = z.enum(
+  PAY_METHODS.map(({ value }) => value) as [PayMethod, ...PayMethod[]]
+);
+const query = { month, services: z.array(id).optional() };
+const invoice = z.object({ invoice: id });
+
+/** `billing`: the month's dues, late charges, payments with their receipts, and invoices. */
+const billingModule = (
+  { bridge, operations, outputs, services }: MembershipWorld,
+  {
+    billing,
+    invoices,
+    runs,
+  }: {
+    readonly billing: Billing;
+    readonly invoices: Invoices;
+    readonly runs: DuesRuns;
+  }
+): OperationTable => ({
+  ...bridge(INVOICE.id, invoices.record),
+  ...operationTable(operations, "billing", {
+    "billing.run.preview": operation({
+      input: z.object(query),
+      run: runs.preview,
+    }),
+    "billing.run.post": operation({
+      input: z.object({
+        ...query,
+        token: id,
+        dueOn: day,
+        exclude: z.array(id).default([]),
+      }),
+      write: true,
+      run: runs.post,
+    }),
+    "billing.run.list": operation({ input: nothing, run: runs.list }),
+    "billing.run.reverse": operation({
+      input: z.object({ month, on: day, reason }),
+      write: true,
+      run: runs.reverse,
+    }),
+    "billing.charge": operation({
+      input: z.object({
+        account: id,
+        item: id,
+        amount: kurus,
+        dueOn: day,
+        description: z.string().trim().min(1, "Açıklama yazın.").max(300),
+      }),
+      write: true,
+      run: billing.charge,
+    }),
+    "billing.charge.reverse": operation({
+      input: z.object({ accrual: id, reason }),
+      write: true,
+      run: ({ accrual, reason: why }) => {
+        billing.takeBack(accrual, why);
+      },
+    }),
+    "billing.late.preview": operation({
+      input: z.object({ on: day, accounts: z.array(id).optional() }),
+      run: ({ on, accounts }) => billing.late(on, accounts),
+    }),
+    "billing.late.apply": operation({
+      input: z.object({
+        on: day,
+        bases: z.array(id).min(1, "En az bir satır seçin."),
+      }),
+      write: true,
+      run: ({ on, bases }) => billing.applyLate(on, bases),
+    }),
+    "billing.setDue": operation({
+      input: z.object({ movement: id, dueOn: day }),
+      write: true,
+      run: ({ movement, dueOn }) => {
+        billing.setDue(movement, dueOn);
+      },
+    }),
+    "billing.collect": operation({
+      input: z.object({
+        account: id,
+        amount: kurus,
+        method,
+        // A paper receipt book's own number; its next one is offered (section 6).
+        receiptNo: z
+          .number()
+          .int()
+          .min(1)
+          .max(999_999_999)
+          .nullable()
+          .default(null),
+        series: z.string().trim().max(10).nullable().default(null),
+        isSure: z.boolean().default(false),
+      }),
+      write: true,
+      run: (given) => {
+        const { id: movement, number } = billing.collect(given);
+        outputs.render({ output: "payment", record: movement });
+        return { movement, number };
+      },
+    }),
+    "billing.collect.reverse": operation({
+      input: z.object({ movement: id, reason }),
+      write: true,
+      run: ({ movement, reason: why }) => {
+        const back = billing.reversePayment(movement, why);
+        // A payment of a closed day goes back with a receipt of its own.
+        for (const row of back)
+          if (row.number !== null)
+            outputs.render({ output: "payment", record: row.id });
+        return { movements: back.map((row) => row.id) };
+      },
+    }),
+    "billing.payment.detail": operation({
+      input: z.object({ movement: id }),
+      run: ({ movement }) => billing.payment(movement),
+    }),
+
+    "billing.invoice.lines": operation({
+      input: z.object({ account: id }),
+      run: ({ account }) => invoices.invoiceable(account),
+    }),
+    "billing.invoice.draft": operation({
+      input: z.object({
+        account: id,
+        accruals: z.array(id).min(1, "En az bir satır seçin."),
+      }),
+      write: true,
+      run: ({ account, accruals }) => invoices.draft(account, accruals),
+    }),
+    "billing.invoice.return": operation({
+      input: invoice,
+      write: true,
+      run: ({ invoice: document }) => invoices.returnDraft(document),
+    }),
+    "billing.invoice.issue": operation({
+      input: z.object({ invoice: id, version: z.number().int().min(1) }),
+      write: true,
+      run: ({ invoice: document, version }) => {
+        const issued = invoices.issue(document, version);
+        outputs.render({ output: "invoice", record: issued.id });
+        return issued;
+      },
+    }),
+    "billing.invoice.detail": operation({
+      input: invoice,
+      run: ({ invoice: documentId }) => {
+        const document = invoices.need(documentId);
+        return {
+          document,
+          related: services.invoices.related(documentId),
+          canReturn:
+            invoices.isIssued(document) &&
+            invoices.returnable(documentId).length > 0,
+        };
+      },
+    }),
+    "billing.invoice.eInvoice.check": operation({
+      input: invoice,
+      run: ({ invoice: document }) => services.invoices.check(document),
+    }),
+    "billing.invoice.eInvoice": operation({
+      input: invoice,
+      run: ({ invoice: document }) => services.invoices.file(document),
+    }),
+    "billing.invoice.eArchive.portal": operation({
+      input: invoice,
+      run: ({ invoice: document }) => services.invoices.portal(document),
+    }),
+    "billing.invoice.eDocument": operation({
+      input: z.object({
+        invoice: id,
+        number: z.string().trim().max(40),
+        uuid: z.string().trim().max(40),
+      }),
+      write: true,
+      run: ({ invoice: document, number, uuid }) => {
+        services.invoices.recordEDocument(document, {
+          number: number === "" ? null : number,
+          uuid: uuid === "" ? null : uuid,
+        } as never);
+      },
+    }),
+  }),
+});
+
+export { billingModule };
