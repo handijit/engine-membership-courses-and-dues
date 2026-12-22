@@ -1,7 +1,9 @@
 // The parts every program shares, driven in the built host as a user does.
+import { readdirSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 
-import { menu, settings } from "./drive";
+import { heading, menu, openRow, settings, tab } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 
 test("the shared parts work in the built host", async () => {
@@ -33,6 +35,19 @@ test("the shared parts work in the built host", async () => {
   await app.close();
 });
 
+// A day's work is in a backup however the program is closed.
+test("closing the program takes a backup", async () => {
+  const { app, page, folder } = await launchHost();
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: false });
+  const backups = (): string[] =>
+    readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) =>
+      /backups[\\/][^\\/]+\.zip$/.test(name)
+    );
+  const before = backups().length;
+  await app.close();
+  expect(backups().length).toBeGreaterThan(before);
+});
+
 // ORTAK section 11: without a valid license every write is greyed and says why; reading, printing,
 // exports and backups stay open. The engine adds its own writes here: a write without `isWrite`
 // on a page's action, or a dialog that is not `WriteFormDialog`, stays open and fails.
@@ -46,6 +61,68 @@ test("the program is read-only while its license is not valid", async () => {
   await settings(page, "Yedekleme");
   await expect(
     page.getByRole("button", { name: "Şimdi yedek al" })
+  ).toBeEnabled();
+  // By its words: a greyed button may draw its reason beside them, which joins its name.
+  const greyed = (name: string) =>
+    expect(
+      page.getByRole("button").filter({ hasText: name }).first()
+    ).toBeDisabled();
+  const greyedUnderMore = async (...names: readonly string[]) => {
+    await page.getByRole("button", { name: "Diğer işlemler" }).click();
+    for (const name of names)
+      await expect(
+        page.getByRole("menuitem").filter({ hasText: name })
+      ).toBeDisabled();
+    await page.keyboard.press("Escape");
+  };
+  await menu(page, "Bugün");
+  await greyed("Yeni öğrenci");
+  await greyed("Yapıldı");
+  await menu(page, "Öğrenciler");
+  await greyed("Yeni öğrenci");
+  await openRow(page, /Ada Şahin/);
+  await heading(page, "Ada Şahin");
+  await greyedUnderMore(
+    "Yakın ekle",
+    "Hatırlatma ekle",
+    "Aynı kişiyi birleştir",
+    "Öğrenciyi sil"
+  );
+  await tab(page, /^Gruplar/);
+  await greyed("Değiştir");
+  await greyed("Çıkar");
+  await tab(page, /^Belgeler/);
+  await greyed("Ekle");
+  await menu(page, "Yerler");
+  await greyed("Yeni yer");
+  await openRow(page, /Orhan Çelik/);
+  await greyed("Kiracı ekle");
+  await greyedUnderMore("Düzenle", "Malik değiştir", "Yeri sil");
+  await menu(page, "Gruplar");
+  await greyed("Yeni grup");
+  await openRow(page, /Cumartesi sabah/);
+  await greyed("Öğrenci ekle");
+  await greyedUnderMore("Düzenle", "Grubu sil");
+  for (const [section, add] of [
+    ["Eğitmenler", "Eğitmen ekle"],
+    ["Hizmetler", "Hizmet ekle"],
+    ["Ücretler ve gecikme", "Ücret kalemi ekle"],
+    ["İndirimler", "İndirim ekle"],
+    ["Dönemler ve seviyeler", "Dönem ekle"],
+    ["Branşlar", "Branş ekle"],
+    ["Belge türleri", "Belge türü ekle"],
+  ] as const) {
+    await settings(page, section);
+    await greyed(add);
+  }
+  // Reading and printing stay open.
+  await menu(page, "Öğrenciler");
+  await page.getByRole("button", { name: "Diğer işlemler" }).click();
+  await page.getByRole("menuitem", { name: "Aileler ve borçlar" }).click();
+  await greyed("Yeni aile");
+  await openRow(page, /Şahin Ailesi/);
+  await expect(
+    page.getByRole("button", { name: /yazdır/i }).first()
   ).toBeEnabled();
   await app.close();
 });

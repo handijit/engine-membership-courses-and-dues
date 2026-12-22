@@ -231,7 +231,18 @@ describe("the places", () => {
     const { club, flat, hold } = openSite();
     const one = flat("1");
     hold(one.id, "owner", club.person("Ali Er").id, "2026-02-01");
-    club.engine().undo.undo();
-    expect(club.call("units.history", { unit: one.id })).toEqual([]);
+    const undo = (step: number) => ({ step });
+    const first = club.call<{ step: number; label: string }>("core.undo.peek");
+    expect(first.label).toBe("Daire değişikliği");
+    hold(one.id, "tenant", club.person("Can Su").id, "2026-03-01");
+    // Not the last one any more: its message takes nothing back.
+    expect(club.refusal("core.undo", undo(first.step))).toBe("WRONG_STATUS");
+    const last = club.call<{ step: number }>("core.undo.peek");
+    expect(club.call("core.undo", undo(last.step))).toEqual({
+      label: "Daire değişikliği",
+    });
+    expect(club.call("units.history", { unit: one.id })).toMatchObject([
+      { role: "owner", name: "Ali Er", to: null },
+    ]);
   });
 });

@@ -6,50 +6,205 @@ import {
   ImportPage,
   ProgramFrame,
   ProgramSearch,
+  useEngine,
+  useLoad,
 } from "@handijitcom/app-kit/program-react";
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
-import { ALL_RECORDS } from "@handijitcom/engine-membership-courses-and-dues";
+import { PatternState, useNavigation } from "@handijitcom/app-kit/react";
+import type { SearchHit } from "@handijitcom/app-kit/react";
+import { SETUP_KIND } from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { useMemo, useState } from "react";
-import type { FC, ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { FC, ReactElement, ReactNode } from "react";
 
-import { HELP } from "./help";
+import { createDocuments, DocumentsContext } from "./documents";
+import { helpOf } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
+import { AccountPage } from "./pages/AccountPage";
+import { AccountsPage } from "./pages/AccountsPage";
+import { GroupPage } from "./pages/GroupPage";
+import { GroupsPage } from "./pages/GroupsPage";
+import { PeoplePage } from "./pages/PeoplePage";
+import { PersonPage } from "./pages/PersonPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
+import { ServicePage } from "./pages/ServicePage";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { TodayPage } from "./pages/TodayPage";
+import { UnitPage } from "./pages/UnitPage";
+import { UnitsPage } from "./pages/UnitsPage";
 import type { Route } from "./routes";
+import { SlotsContext } from "./slots";
+import type { MembershipSlots } from "./slots";
 
 type MembershipProgramProps = {
   readonly program: MembershipProgramDefinition;
   /** The page's `window.desktop` as a client (`createClient()` of electron/renderer). */
   readonly bridge: ProgramBridge;
+  /** What the sector adds to the engine's screens. */
+  readonly slots?: MembershipSlots;
+};
+
+const NO_SLOTS: MembershipSlots = {};
+
+/** The page of what the search found (`shell.search`). */
+const routeOf = ({ kind, id }: SearchHit): Route | null =>
+  kind === "contact"
+    ? { view: "person", id: String(id) }
+    : kind === "unit" || kind === "group"
+      ? { view: kind, id: String(id) }
+      : null;
+
+/**
+ * Reads the kind of business the file was set up as before any screen is drawn: the menu and the
+ * words are that kind's, and so is the page the program opens on.
+ */
+const KindGate = ({
+  program,
+  kind,
+  onKind,
+  children,
+}: {
+  readonly program: MembershipProgramDefinition;
+  /** Undefined until it is read; null when the program is of one kind. */
+  readonly kind: string | null | undefined;
+  readonly onKind: (kind: string | null) => void;
+  readonly children: ReactNode;
+}): ReactElement => {
+  const { call } = useEngine();
+  const navigation = useNavigation<Route>();
+  const stored = useLoad(
+    () =>
+      call<Readonly<Record<string, { readonly value: unknown }>>>(
+        "core.settings.get",
+        { keys: [SETUP_KIND] }
+      ),
+    []
+  );
+  const { data } = stored;
+  useEffect(() => {
+    if (data === null || kind !== undefined) return;
+    const chosen = (data[SETUP_KIND]?.value ?? null) as string | null;
+    onKind(chosen);
+    const { start } = program.forKind(chosen);
+    if (start !== "today") navigation.replace(MENU[start].route);
+  }, [data, kind, navigation, onKind, program]);
+  return (
+    <PatternState
+      isLoading={kind === undefined}
+      error={stored.error}
+      onRetry={stored.reload}
+    >
+      {children}
+    </PatternState>
+  );
 };
 
 /** A whole program on the engine: app-kit's frame with the program's menu and screens. */
-const MembershipProgram: FC<MembershipProgramProps> = ({ program, bridge }) => {
+const MembershipProgram: FC<MembershipProgramProps> = ({
+  program,
+  bridge,
+  slots = NO_SLOTS,
+}) => {
   const glyph = program.glyph as ProgramFrameProps<Route>["glyph"];
+  const [kind, setKind] = useState<string | null | undefined>(undefined);
   // An import may be taken back from its message while another screen is open: that screen is
   // then drawn again and reads what is left.
   const [imports, setImports] = useState(0);
+  const documents = useMemo(() => createDocuments(bridge), [bridge]);
+  const face = useMemo(
+    () => ({ ...program, ...program.forKind(kind ?? null) }),
+    [program, kind]
+  );
   const items = useMemo(
-    () => program.menu.map((id) => ({ id, ...MENU[id] })),
-    [program]
+    () =>
+      face.menu.map((id) => {
+        const { term, label, ...item } = MENU[id];
+        return {
+          id,
+          ...item,
+          label: term === undefined ? label : face.term(term),
+        };
+      }),
+    [face]
   );
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
     [items]
   );
+  const help = useMemo(() => helpOf(face), [face]);
+  const lower = (key: string): string =>
+    face.term(key).toLocaleLowerCase("tr-TR");
   const screenOf = (route: Route): ReactNode => {
     switch (route.view) {
       case "today":
         return <TodayPage key={imports} />;
+      case "people":
+        return (
+          <PeoplePage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "person":
+        return (
+          <PersonPage
+            key={route.id}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "accounts":
+        return (
+          <AccountsPage
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "account":
+        return <AccountPage key={route.id} id={route.id} />;
+      case "units":
+        return (
+          <UnitsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "unit":
+        return (
+          <UnitPage
+            key={route.id}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "groups":
+        return (
+          <GroupsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "group":
+        return (
+          <GroupPage
+            key={route.id}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "service":
+        return <ServicePage key={route.id} id={route.id} />;
       case "reports":
         return <ReportsScreen />;
       case "report":
         return <ReportDetailScreen key={route.id} id={route.id} />;
       case "import":
-        return <ImportPage onDone={() => setImports((count) => count + 1)} />;
+        return (
+          <ImportPage
+            onDone={(outcome) => {
+              if (outcome !== "cancelled") setImports((count) => count + 1);
+            }}
+          />
+        );
       case "settings":
         // Not keyed by the section: a screen drawn anew would lose its unsaved fields.
         return (
@@ -60,6 +215,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({ program, bridge }) => {
         );
     }
   };
+  const { setup } = program;
   return (
     <ProgramFrame<Route>
       name={program.name}
@@ -68,25 +224,53 @@ const MembershipProgram: FC<MembershipProgramProps> = ({ program, bridge }) => {
       initial={{ view: "today" }}
       items={items}
       settings={SETTINGS_ITEM}
-      search={<ProgramSearch<Route> routeOf={() => null} />}
-      help={HELP}
+      search={
+        <ProgramSearch<Route>
+          routeOf={routeOf}
+          placeholder={`${face.term("person")} ya da ${lower(face.menu.includes("groups") ? "group" : "unit")} ara`}
+          kindLabels={{
+            contact: face.term("person"),
+            unit: face.term("unit"),
+            group: face.term("group"),
+          }}
+        />
+      }
+      help={help}
       helpScreenOf={helpScreenOf}
       firstRun={(done) => (
         <FirstStart
           name={program.name}
           glyph={glyph}
-          objects="kayıtlar"
+          objects={`${lower("person.plural")} ve ${lower("group.plural")}`}
           done={done}
+          {...(setup === null || setup === undefined
+            ? {}
+            : {
+                setup: {
+                  label: setup.label,
+                  options: setup.kinds.map(({ value, label, description }) => ({
+                    value,
+                    label,
+                    ...(description === undefined ? {} : { description }),
+                  })),
+                  save: ([chosen], call) =>
+                    call("core.setup.apply", { kind: chosen }),
+                },
+              })}
         />
       )}
     >
       {(route) => (
         <EngineProvider
-          profile={program}
-          terms={program.lookup}
-          records={ALL_RECORDS}
+          profile={face}
+          terms={face.lookup}
+          records={face.records}
         >
-          {screenOf(route)}
+          <KindGate program={program} kind={kind} onKind={setKind}>
+            <DocumentsContext value={documents}>
+              <SlotsContext value={slots}>{screenOf(route)}</SlotsContext>
+            </DocumentsContext>
+          </KindGate>
         </EngineProvider>
       )}
     </ProgramFrame>

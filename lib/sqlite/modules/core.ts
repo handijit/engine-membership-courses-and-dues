@@ -50,8 +50,16 @@ const outputItem = z.object({
 
 /** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
 const coreModule = (world: MembershipWorld): OperationTable => {
-  const { bridge, definition, lists, operations, outputs, program, settings } =
-    world;
+  const {
+    bridge,
+    definition,
+    lists,
+    operations,
+    outputs,
+    program,
+    settings,
+    undo,
+  } = world;
   return {
     ...bridge(DOCUMENT_KIND.id, lists.record("document_kind")),
     ...settingsOps(operations, { settings, schemaOf }),
@@ -79,6 +87,29 @@ const coreModule = (world: MembershipWorld): OperationTable => {
           program.become(kind);
           installPresets(world);
           return { kind, start: program.face().start };
+        },
+      }),
+      // The last change that can be taken back; `step` is what `core.undo` is asked with.
+      "core.undo.peek": operation({
+        input: nothing,
+        run: () => {
+          const last = undo.peek();
+          return last === null ? null : { step: last.to, label: last.label };
+        },
+      }),
+      "core.undo": operation({
+        input: z.object({ step: z.number().int() }),
+        write: true,
+        run: ({ step }) => {
+          const last = undo.peek();
+          // Another change came after the one the message names: taking that back would surprise.
+          if (last?.to !== step)
+            throw membershipError(
+              "WRONG_STATUS",
+              "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
+            );
+          undo.undo();
+          return { label: last.label };
         },
       }),
       "outputs.render": operation({ input: outputItem, run: outputs.render }),

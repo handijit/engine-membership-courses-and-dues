@@ -55,11 +55,17 @@ export const launchReadOnlyHost = async (
   return again;
 };
 
-/** The first start: the company's name, then the sample or an empty program. */
+/** The first start: the kind of business, the company's name, then the sample or an empty program. */
 export const passFirstStart = async (
   page: Page,
-  { company, isSample }: { company: string; isSample: boolean }
+  {
+    company,
+    isSample,
+    kind = "Kurs",
+  }: { company: string; isSample: boolean; kind?: string }
 ): Promise<void> => {
+  await page.getByText(kind, { exact: true }).click();
+  await page.getByRole("button", { name: "İleri" }).click();
   await page.getByRole("textbox", { name: /Firma adı/ }).fill(company);
   await page.getByRole("button", { name: "İleri" }).click();
   await page

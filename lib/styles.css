@@ -5,3 +5,11 @@
 @import "@handijitcom/app-kit/program.css";
 @import "@handijitcom/ui/calendar.css";
 @import "@handijitcom/report/styles.css";
+@import "@handijitcom/domain-attachment/styles.css";
+
+/* Buttons side by side in a row of a table. */
+.hd-membership-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--hd-space-2);
+}

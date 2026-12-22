@@ -186,6 +186,10 @@ const tableRecord = (
   };
 };
 
+/** The name of the record a column refers to, beside its id: `<field>_name` in the row. */
+const nameOf = (table: string, id: string): string =>
+  `(SELECT n.name FROM ${table} n WHERE n.id = ${id})`;
+
 /** The page a list asks for out of a short list a package answers whole. */
 const pageOf = (
   rows: readonly RecordServiceRow[],
@@ -241,6 +245,7 @@ export type { ListingSpec, TableChange, TableRecordSpec };
 export {
   flagClause,
   listing,
+  nameOf,
   pageOf,
   rangeClause,
   replaceChildren,

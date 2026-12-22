@@ -1,0 +1,195 @@
+import {
+  ProgramRecordDialog,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import {
+  RecordPage,
+  TableCard,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
+import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
+import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { Facts } from "../facts";
+import { attempt, capital, numberOf, useEngine, useOption } from "../kit";
+import type { Row } from "../kit";
+import type { Route } from "../routes";
+
+const PARTS = {
+  price: [
+    "name",
+    "kind",
+    "price",
+    "vat_pct2",
+    "revenue_item",
+    "billing_period",
+    "max_installments",
+  ],
+  right: [
+    "duration_days",
+    "entitlement_unit",
+    "entitlement_amount",
+    "expires_after_days",
+    "freeze_allowance_days",
+    "freeze_allowance_count",
+    "cancel_window_min",
+  ],
+  use: [
+    "unit_type",
+    "level",
+    "refund_regime",
+    "absence_credit",
+    "arrival_charge",
+    "windows",
+  ],
+  sale: ["code", "valid_from", "valid_to", "active"],
+} as const;
+
+type Part = keyof typeof PARTS;
+type Window = {
+  readonly weekday: string;
+  readonly starts_at: string;
+  readonly ends_at: string;
+};
+
+/** Hizmet: its price, what it gives and for how long, where and when it is used. */
+const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
+  const { call, lower, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const optionOf = useOption();
+  const [dialog, setDialog] = useState<Part | "remove" | null>(null);
+  const load = useLoad(() => call<Row>("catalog.service:get", id), [id]);
+  const row = load.data;
+  const name = row === null ? term("service") : String(row["name"]);
+  const toList = (): void =>
+    navigation.navigate({ view: "settings", section: "services" });
+  const card = (title: string, part: Exclude<Part, "use">): ReactElement => (
+    <Facts
+      title={title}
+      record="service"
+      row={row as Row}
+      fields={PARTS[part].filter((field) => field !== "name")}
+      onEdit={() => setDialog(part)}
+    />
+  );
+  return (
+    <>
+      <RecordPage
+        title={name}
+        {...(row === null
+          ? {}
+          : {
+              status:
+                row["active"] === true
+                  ? { label: "Satışta", tone: "info" as const }
+                  : { label: "Satışta değil", tone: "neutral" as const },
+              meta: `${optionOf("service", "kind", row["kind"])} · ${formatMoney(numberOf(row, "price"))} · ${optionOf("service", "billing_period", row["billing_period"])}`,
+            })}
+        back={{ label: term("service.plural"), onClick: toList }}
+        actions={[
+          {
+            id: "remove",
+            label: `${capital(lower("service.acc"))} sil`,
+            isDanger: true,
+            isWrite: true,
+            onSelect: () => setDialog("remove"),
+          },
+        ]}
+        isLoading={load.isLoading && row === null}
+        error={load.error}
+        onRetry={load.reload}
+        testId="service"
+        tabs={[
+          {
+            id: "summary",
+            label: "Özet",
+            frame: "cards",
+            content:
+              row === null ? null : (
+                <>
+                  {card("Fiyat ve ödeme", "price")}
+                  {card("Süre ve haklar", "right")}
+                  <Facts
+                    title="Kullanım ve iade"
+                    record="service"
+                    row={row}
+                    fields={PARTS.use.slice(0, -1)}
+                    onEdit={() => setDialog("use")}
+                  />
+                  {(row["windows"] as readonly Window[]).length > 0 && (
+                    <TableCard title="Giriş saatleri">
+                      <DataTable<Window>
+                        label="Giriş saatleri"
+                        rows={row["windows"] as readonly Window[]}
+                        getRowKey={(each) =>
+                          `${each.weekday} ${each.starts_at}`
+                        }
+                        columns={[
+                          {
+                            key: "day",
+                            label: "Gün",
+                            isAlwaysVisible: true,
+                            render: (each) =>
+                              WEEKDAYS.find(
+                                ({ value }) => value === each.weekday
+                              )?.label ?? "",
+                          },
+                          {
+                            key: "from",
+                            label: "Başlangıç",
+                            render: (each) => each.starts_at,
+                          },
+                          {
+                            key: "to",
+                            label: "Bitiş",
+                            render: (each) => each.ends_at,
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
+                  {card("Satış", "sale")}
+                </>
+              ),
+          },
+        ]}
+      />
+      {row === null || dialog === null ? null : dialog === "remove" ? (
+        <ConfirmDialog
+          isOpen
+          variant="destructive"
+          title={`${name} silinsin mi?`}
+          description="Listeden kalkar. Kullanılan hizmet silinmez; satışını durdurun."
+          confirmLabel="Sil"
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            attempt(async () => {
+              await call("catalog.service:remove", {
+                id,
+                version: row.version,
+              });
+              toList();
+              toast.success(`${name} silindi.`);
+            })
+          }
+        />
+      ) : (
+        <ProgramRecordDialog
+          record="service"
+          row={row}
+          fields={PARTS[dialog]}
+          title={name}
+          onClose={() => setDialog(null)}
+          onSaved={() => {
+            setDialog(null);
+            load.reload();
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+export { ServicePage };

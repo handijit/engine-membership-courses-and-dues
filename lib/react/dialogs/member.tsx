@@ -1,0 +1,235 @@
+import { useLoad } from "@handijitcom/app-kit/program-react";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import {
+  Checkbox,
+  Combobox,
+  Field,
+  FormGrid,
+  FormGridItem,
+  Input,
+} from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import {
+  DayField,
+  RecordChoice,
+  today,
+  useEngine,
+  useSaid,
+  useSave,
+} from "../kit";
+import type { Named } from "../kit";
+
+/** An open group as it suits a person (`program.group.suggest`). */
+type Suggestion = {
+  readonly id: string;
+  readonly name: string;
+  readonly members: number;
+  readonly capacity: number | null;
+  readonly misfits: readonly string[];
+};
+
+const MISFITS: Readonly<Record<string, string>> = {
+  birth_year: "yaşı uymuyor",
+  level: "seviyesi farklı",
+  full: "dolu",
+};
+
+const suggestionText = ({
+  name,
+  members,
+  capacity,
+  misfits,
+}: Suggestion): string =>
+  [
+    name,
+    capacity === null
+      ? `${String(members)} kişi`
+      : `${String(members)} / ${String(capacity)}`,
+    ...misfits.map((each) => MISFITS[each] ?? ""),
+  ].join(" · ");
+
+/** The open groups for a person, those that suit first. */
+const GroupChoice = ({
+  person,
+  value,
+  onChange,
+  exclude,
+  error,
+}: {
+  readonly person: string;
+  readonly value: string | null;
+  readonly onChange: (group: string | null) => void;
+  readonly exclude: string | null;
+  readonly error: string | undefined;
+}): ReactElement => {
+  const { call, term } = useEngine();
+  const groups = useLoad(
+    () =>
+      call<readonly Suggestion[]>("program.group.suggest", { contact: person }),
+    [person]
+  );
+  return (
+    <Field label={term("group")} isRequired error={error}>
+      {({ id, ...aria }) => (
+        <Combobox<string>
+          {...aria}
+          id={id}
+          label={term("group")}
+          options={(groups.data ?? [])
+            .filter((each) => each.id !== exclude)
+            .map((each) => ({ value: each.id, label: suggestionText(each) }))}
+          value={value}
+          onChange={onChange}
+          isLoading={groups.isLoading}
+          labels={{
+            placeholder: "Seçin",
+            searchPlaceholder: "Ad",
+            emptyMessage: "Uygun açık grup yok.",
+            clearLabel: "Seçimi kaldır",
+          }}
+        />
+      )}
+    </Field>
+  );
+};
+
+type MemberDialogProps = {
+  /** The person; null: chosen in the dialog (from a group's page). */
+  readonly person: Named | null;
+  /** The group left; null: the person joins from none. */
+  readonly from: Named | null;
+  /** The group joined, when the page is its own; null: chosen, or left for none (`isLeaving`). */
+  readonly to: Named | null;
+  readonly isLeaving?: boolean;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+};
+
+/** Gruba ekle, grubunu değiştir, gruptan çıkar: from a day on; the days before stay as they were. */
+const MemberDialog = ({
+  person: given,
+  from,
+  to,
+  isLeaving = false,
+  onClose,
+  onSaved,
+}: MemberDialogProps): ReactElement => {
+  const { call, term, lower } = useEngine();
+  const [person, setPerson] = useState(given);
+  const [group, setGroup] = useState<string | null>(to?.id ?? null);
+  const [on, setOn] = useState(today);
+  const [reason, setReason] = useState("");
+  const [isSure, setSure] = useState(false);
+  const said = useSaid();
+  const save = useSave(["contact", "to", "on", "reason"]);
+  const isReady = person !== null && (isLeaving || group !== null);
+  const verb = isLeaving
+    ? "Gruptan çıkar"
+    : from === null
+      ? "Gruba ekle"
+      : "Grubu değiştir";
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title={[verb, to?.name ?? given?.name].filter(Boolean).join(" · ")}
+      submitLabel={isLeaving ? "Çıkar" : from === null ? "Ekle" : "Değiştir"}
+      isSubmitting={save.isSaving}
+      isSubmitDisabled={!isReady}
+      submitDisabledReason={
+        person === null ? "Kişiyi seçin." : `${term("group")} seçin.`
+      }
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(() =>
+          call("program.member.move", {
+            contact: person?.id,
+            from: from?.id ?? null,
+            to: isLeaving ? null : group,
+            on,
+            reason,
+            isSure,
+          })
+        );
+        if (!isDone) return;
+        onSaved();
+        await said(
+          isLeaving
+            ? "Gruptan çıkarıldı."
+            : from === null
+              ? "Gruba eklendi."
+              : "Grubu değişti.",
+          onSaved
+        );
+      }}
+      size="compact"
+      testId="member-dialog"
+    >
+      <FormGrid>
+        {given === null && (
+          <FormGridItem span={12}>
+            <RecordChoice
+              channel="party.contact"
+              label={term("person")}
+              value={person}
+              onChange={setPerson}
+              filters={{ status: ["active"] }}
+              error={save.fieldError("contact") ?? save.fieldError("to")}
+              isRequired
+            />
+          </FormGridItem>
+        )}
+        {!isLeaving && to === null && person !== null && (
+          <FormGridItem span={12}>
+            <GroupChoice
+              person={person.id}
+              value={group}
+              onChange={setGroup}
+              exclude={from?.id ?? null}
+              error={save.fieldError("to")}
+            />
+          </FormGridItem>
+        )}
+        <FormGridItem span={12}>
+          <DayField
+            label={
+              isLeaving
+                ? "Gelmediği ilk gün"
+                : `Yeni ${lower("group")} başlangıcı`
+            }
+            value={on}
+            onChange={setOn}
+            error={save.fieldError("on")}
+          />
+        </FormGridItem>
+        {from !== null && (
+          <FormGridItem span={12}>
+            <Field label="Neden" error={save.fieldError("reason")}>
+              {(props) => (
+                <Input
+                  {...props}
+                  maxLength={300}
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                />
+              )}
+            </Field>
+          </FormGridItem>
+        )}
+        {(isSure || save.code === "BLOCKED") && (
+          <FormGridItem span={12}>
+            <Checkbox
+              label="Uymasa da ekle"
+              checked={isSure}
+              onChange={(event) => setSure(event.target.checked)}
+            />
+          </FormGridItem>
+        )}
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
+export { MemberDialog };

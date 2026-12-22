@@ -18,6 +18,8 @@ const MEMBERSHIP_OUTPUT_CHANNELS = Object.freeze([
 const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
   Object.freeze({
     "core.setup.apply": "write",
+    "core.undo": "write",
+    "core.undo.peek": "read",
     "party.bonds": "read",
     "party.link": "write",
     "party.unlink": "write",

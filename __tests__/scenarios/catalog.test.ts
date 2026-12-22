@@ -104,9 +104,6 @@ describe("what is sold", () => {
       );
       return found.map(({ field }) => field);
     };
-    expect(fields({ billing_period: "installments" })).toEqual([
-      "max_installments",
-    ]);
     expect(fields({ kind: "entitlement_pack" })).toEqual([
       "entitlement_amount",
     ]);

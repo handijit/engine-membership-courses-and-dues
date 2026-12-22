@@ -1,0 +1,336 @@
+import {
+  fieldError,
+  ProgramRefusalError,
+  todayIso,
+} from "@handijitcom/app-kit";
+import {
+  sayError,
+  useEngine as useProgramEngine,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import type { Engine } from "@handijitcom/app-kit/program-react";
+import { useOpen as useOpenRoute } from "@handijitcom/app-kit/react";
+import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
+import { Combobox, DateField, Field, toast } from "@handijitcom/ui";
+import type { StatusTone } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import type { Route } from "./routes";
+
+/** A row of a record's list or its page, by its fields. */
+type Row = Readonly<Record<string, unknown>> & {
+  readonly id: string;
+  readonly version: number;
+};
+/** A record list's page as `<record>:list` answers it. */
+type Page<Item = Row> = {
+  readonly rows: readonly Item[];
+  readonly total: number;
+};
+type Named = { readonly id: string; readonly name: string };
+
+/** The most rows a list draws; past it the search narrows. */
+const LIST_LIMIT = 200;
+
+/** The screens' context, with the program's own definition. */
+const useEngine = (): Engine<MembershipProgramDefinition> =>
+  useProgramEngine<MembershipProgramDefinition>();
+
+/** What opens a record's page, for a `Reference`; nothing without an id. */
+const useOpen = (): ReturnType<typeof useOpenRoute<Route>> =>
+  useOpenRoute<Route>();
+
+const textOf = (row: Row, field: string): string | null =>
+  (row[field] as string | null | undefined) ?? null;
+const numberOf = (row: Row, field: string): number | null =>
+  (row[field] as number | null | undefined) ?? null;
+
+/** A sentence's first letter made capital: a term's case ("öğrenciyi") starting a button. */
+const capital = (text: string): string =>
+  text.charAt(0).toLocaleUpperCase("tr-TR") + text.slice(1);
+
+/** A person's account of theirs, and those they are in (`party.accounts`). */
+type AccountRow = {
+  readonly id: string;
+  readonly kind: "person" | "family" | "unit";
+  readonly name: string;
+  readonly payer: string;
+  readonly isTheirs: boolean;
+  readonly balance: number;
+  readonly overdue: number;
+  readonly dueDate: string | null;
+};
+
+/** A person's stay in a group, seen from either side. */
+type Stay = {
+  readonly id: string;
+  readonly contact: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly birthDate: string | null;
+  readonly group: string;
+  readonly groupName: string;
+  readonly from: string;
+  readonly to: string | null;
+  readonly reason: string | null;
+  readonly isNow: boolean;
+};
+
+const GROUP_TONES: Readonly<Record<string, StatusTone>> = {
+  planned: "warning",
+  open: "info",
+  closed: "neutral",
+};
+
+/** The label of a field's option, as the record's definition says it. */
+const useOption = (): ((
+  record: string,
+  field: string,
+  value: unknown
+) => string) => {
+  const { profile, recordOf } = useEngine();
+  return (record, field, value) => {
+    const definition = recordOf(record)?.fields[field];
+    const options =
+      definition !== undefined && "options" in definition
+        ? definition.options
+        : [];
+    const option = options.find((each) => each.value === value);
+    return option === undefined ? "" : profile.text(option.label);
+  };
+};
+
+/**
+ * A form's save: busy while it runs, a refusal said on its field (`fields`, those the form
+ * draws) or else over the buttons; `run` answers whether it was saved.
+ */
+const useSave = (
+  fields: readonly string[] = []
+): {
+  readonly isSaving: boolean;
+  readonly error: string | null;
+  readonly fieldError: (field: string) => string | undefined;
+  /** The engine's code of the last refusal (`BLOCKED`: it asks to be sure). */
+  readonly code: string | null;
+  readonly run: (work: () => Promise<unknown>) => Promise<boolean>;
+} => {
+  const [isSaving, setSaving] = useState(false);
+  const [failure, setFailure] = useState<unknown>(null);
+  const isOnField =
+    failure instanceof ProgramRefusalError &&
+    failure.fields.some((issue) => fields.includes(issue.field));
+  return {
+    isSaving,
+    error: failure === null || isOnField ? null : sayError(failure),
+    code: failure instanceof ProgramRefusalError ? failure.code : null,
+    fieldError: (field) =>
+      failure === null ? undefined : fieldError(failure, field),
+    run: async (work) => {
+      setSaving(true);
+      setFailure(null);
+      try {
+        await work();
+        return true;
+      } catch (cause) {
+        setFailure(cause);
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    },
+  };
+};
+
+/** The message whose "Geri al" still works: only the last change is taken back. */
+let offered: number | null = null;
+
+/**
+ * Says a change is done with "Geri al" beside it, which takes back that change and no other;
+ * `onUndone` reads the page again.
+ */
+const useSaid = (): ((text: string, onUndone: () => void) => Promise<void>) => {
+  const { call } = useEngine();
+  return async (text, onUndone) => {
+    const last = await call<{ step: number } | null>("core.undo.peek");
+    if (offered !== null) toast.dismiss(offered);
+    offered = toast.success(
+      text,
+      last === null
+        ? {}
+        : {
+            action: {
+              label: "Geri al",
+              onClick: () =>
+                void attempt(async () => {
+                  const { label } = await call<{ label: string }>("core.undo", {
+                    step: last.step,
+                  });
+                  toast.success(`Geri alındı: ${label}.`);
+                  onUndone();
+                }),
+            },
+          }
+    );
+  };
+};
+
+/** Does a thing asked by one click; a refusal is said in a message. */
+const attempt = async (work: () => Promise<unknown>): Promise<void> => {
+  try {
+    await work();
+  } catch (cause) {
+    toast.error(sayError(cause));
+  }
+};
+
+/** A record picked by searching its list. */
+const RecordChoice = ({
+  channel,
+  label,
+  value,
+  onChange,
+  filters,
+  nameOf = (row) => String(row["name"]),
+  placeholder = "Ad ya da telefon",
+  exclude,
+  error,
+  hint,
+  isRequired = false,
+}: {
+  /** The record's channels ("party.contact"). */
+  readonly channel: string;
+  readonly label: string;
+  readonly value: Named | null;
+  readonly onChange: (row: Named | null) => void;
+  readonly filters?: Readonly<Record<string, unknown>>;
+  readonly nameOf?: (row: Row) => string;
+  readonly placeholder?: string;
+  /** A record that is not offered (the one already open). */
+  readonly exclude?: string;
+  readonly error?: string | undefined;
+  readonly hint?: string;
+  readonly isRequired?: boolean;
+}): ReactElement => {
+  const { call } = useEngine();
+  const [search, setSearch] = useState("");
+  const page = useLoad(
+    () =>
+      call<Page>(`${channel}:list`, {
+        ...(search === "" ? {} : { search }),
+        ...(filters === undefined ? {} : { filters }),
+        limit: 20,
+      }),
+    [channel, search]
+  );
+  const rows = (page.data?.rows ?? []).filter((row) => row.id !== exclude);
+  const options = rows.map((row) => {
+    const phone = textOf(row, "phone");
+    return {
+      value: row.id,
+      label:
+        phone === null ? nameOf(row) : `${nameOf(row)} · ${phone.slice(-4)}`,
+    };
+  });
+  const chosen =
+    value === null || options.some((option) => option.value === value.id)
+      ? options
+      : [{ value: value.id, label: value.name }, ...options];
+  return (
+    <Field
+      label={label}
+      isRequired={isRequired}
+      error={error}
+      {...(hint === undefined ? {} : { hint })}
+    >
+      {({ id, ...aria }) => (
+        <Combobox<string>
+          {...aria}
+          id={id}
+          label={label}
+          options={chosen}
+          value={value?.id ?? null}
+          onChange={(picked) => {
+            const row = rows.find((each) => each.id === picked);
+            onChange(
+              row === undefined ? null : { id: row.id, name: nameOf(row) }
+            );
+          }}
+          onSearch={setSearch}
+          isLoading={page.isLoading}
+          labels={{
+            placeholder: "Seçin",
+            searchPlaceholder: placeholder,
+            emptyMessage: "Bulunamadı.",
+            clearLabel: "Seçimi kaldır",
+          }}
+        />
+      )}
+    </Field>
+  );
+};
+
+/** The day a change counts from, today when a form opens. */
+const DayField = ({
+  label,
+  value,
+  onChange,
+  error,
+  hint,
+  min,
+  max,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (day: string) => void;
+  readonly error?: string | undefined;
+  readonly hint?: string;
+  readonly min?: string;
+  readonly max?: string;
+}): ReactElement => (
+  <Field
+    label={label}
+    isRequired
+    error={error}
+    {...(hint === undefined ? {} : { hint })}
+  >
+    {(props) => (
+      <DateField
+        {...props}
+        {...(min === undefined ? {} : { min })}
+        {...(max === undefined ? {} : { max })}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )}
+  </Field>
+);
+
+const today = (): string => todayIso();
+
+/** "12 öğrenci", or how many of them are drawn when the list is longer. */
+const countText = (page: Page<unknown> | null, noun: string): string =>
+  page === null
+    ? ""
+    : page.total > page.rows.length
+      ? `${String(page.total)} ${noun}; ilk ${String(page.rows.length)} gösteriliyor, aramayla daraltın`
+      : `${String(page.total)} ${noun}`;
+
+export type { AccountRow, Named, Page, Row, Stay };
+export {
+  attempt,
+  capital,
+  countText,
+  DayField,
+  GROUP_TONES,
+  LIST_LIMIT,
+  numberOf,
+  RecordChoice,
+  textOf,
+  today,
+  useEngine,
+  useOpen,
+  useOption,
+  useSaid,
+  useSave,
+};

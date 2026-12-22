@@ -52,10 +52,6 @@ const serviceIssues = (
   const hasUnit = row["entitlement_unit"] !== null;
   const hasAmount = row["entitlement_amount"] !== null;
   return [
-    ...(row["billing_period"] === "installments" &&
-    row["max_installments"] === null
-      ? [issue("max_installments", "En çok kaç taksit olacağını yazın.")]
-      : []),
     ...(row["kind"] === "entitlement_pack" && !hasAmount
       ? [issue("entitlement_amount", "Kaç hak verildiğini yazın.")]
       : []),
@@ -137,6 +133,7 @@ const SERVICE = defineRecord({
       label: "En çok taksit",
       min: 1,
       max: 60,
+      help: "Boşsa sınır yoktur.",
     },
     duration_days: {
       kind: "integer",

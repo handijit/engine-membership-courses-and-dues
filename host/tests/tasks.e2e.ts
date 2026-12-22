@@ -1,0 +1,269 @@
+// The engine's own work, driven in the built host as a user does: a family, a flat's tenant, a
+// period with its groups, a list from Excel and back, papers that come back from a backup.
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { expect, test } from "@playwright/test";
+
+import {
+  answerDialogs,
+  button,
+  dialog,
+  fillDialog,
+  heading,
+  menu,
+  more,
+  openRow,
+  pick,
+  row,
+  settings,
+  tab,
+  toggle,
+} from "./drive";
+import { launchHost, passFirstStart } from "./launch";
+
+test("a course: a family, a period and its groups, two cards made one", async () => {
+  test.setTimeout(180_000);
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(8_000);
+  await passFirstStart(page, { company: "Bilgi Kurs", isSample: false });
+
+  await test.step("a student and the parent are written and bound", async () => {
+    await menu(page, "Öğrenciler");
+    await button(page, "Yeni öğrenci").click();
+    await toggle(page, "Öğrenci");
+    await toggle(page, "Veli");
+    await fillDialog(
+      page,
+      { Ad: "Fatma Kaya", Telefon: "0542 318 90 12" },
+      "Kaydet"
+    );
+    await heading(page, "Fatma Kaya");
+    await menu(page, "Öğrenciler");
+    await button(page, "Yeni öğrenci").click();
+    await fillDialog(page, { Ad: "Ada Kaya" }, "Kaydet");
+    await heading(page, "Ada Kaya");
+    await button(page, "Yakın ekle").click();
+    await pick(page, /Kişi/, "Fatma");
+    await button(dialog(page), "Ekle").click();
+    await expect(row(page, /Fatma Kaya/)).toContainText("Veli · önce aranır");
+  });
+
+  await test.step("the family's account holds the old debt", async () => {
+    await menu(page, "Öğrenciler");
+    await more(page, "Aileler ve borçlar");
+    await button(page, "Yeni aile").click();
+    await dialog(page).getByLabel("Ad", { exact: false }).first().fill("Kaya");
+    await pick(page, /Ödeyen/, "Fatma");
+    await dialog(page)
+      .getByRole("combobox", { name: /Öğrenciler/ })
+      .click();
+    await page.keyboard.type("Ada");
+    await page.getByRole("option", { name: /Ada Kaya/ }).click();
+    await button(dialog(page), "Kaydet").click();
+    await heading(page, "Kaya");
+    await more(page, "Önceki borcunu yaz");
+    await fillDialog(page, { Tutar: "750" }, "Kaydet");
+    await expect(page.getByText("750,00 TL").first()).toBeVisible();
+    await menu(page, "Öğrenciler");
+    await tab(page, /^Borçlu/);
+    await expect(row(page, /Ada Kaya/)).toContainText("750,00 TL borçlu");
+  });
+
+  await test.step("a period and two groups; the student changes group", async () => {
+    await settings(page, "Dönemler ve seviyeler");
+    await button(page, "Dönem ekle").click();
+    await fillDialog(
+      page,
+      { Ad: "Güz", Başlangıç: "2026-09-01", Bitiş: "2027-06-30" },
+      "Kaydet"
+    );
+    await expect(row(page, /Güz/)).toBeVisible();
+    for (const name of ["Sabah", "Akşam"]) {
+      await menu(page, "Gruplar");
+      await button(page, "Yeni grup").click();
+      await fillDialog(page, { Ad: name, Kontenjan: "1" }, "Kaydet");
+      await heading(page, name);
+    }
+    await menu(page, "Öğrenciler");
+    await openRow(page, /Ada Kaya/);
+    await button(page, "Grup seç").click();
+    await pick(page, /Grup/, "Sabah");
+    await button(dialog(page), "Ekle").click();
+    await tab(page, /^Gruplar/);
+    await expect(row(page, /Sabah/)).toContainText("Sürüyor");
+    await button(row(page, /Sabah/), "Değiştir").click();
+    await pick(page, /Grup/, "Akşam");
+    await button(dialog(page), "Değiştir").click();
+    await expect(row(page, /Akşam/)).toContainText("Sürüyor");
+    await menu(page, "Gruplar");
+    await expect(row(page, /Akşam/)).toContainText("1 / 1");
+  });
+
+  await test.step("a full group warns, and takes one more when the user is sure", async () => {
+    await openRow(page, /Akşam/);
+    await button(page, "Öğrenci ekle").click();
+    await pick(page, /Öğrenci/, "Fatma");
+    await button(dialog(page), "Ekle").click();
+    await expect(dialog(page).getByText(/yer yok/)).toBeVisible();
+    await dialog(page).getByLabel("Uymasa da ekle").check();
+    await button(dialog(page), "Ekle").click();
+    await expect(row(page, /Fatma Kaya/)).toBeVisible();
+  });
+
+  await test.step("two cards of one person become one", async () => {
+    await menu(page, "Öğrenciler");
+    await button(page, "Yeni öğrenci").click();
+    await fillDialog(page, { Ad: "Ada Kaya" }, "Kaydet");
+    await heading(page, "Ada Kaya");
+    await more(page, "Aynı kişiyi birleştir");
+    // The only likely card comes chosen.
+    await expect(
+      dialog(page).getByRole("combobox", { name: /Birleştirilecek kayıt/ })
+    ).toContainText("Ada Kaya");
+    await button(dialog(page), "Birleştir").click();
+    await expect(page.getByText("İki kayıt birleştirildi.")).toBeVisible();
+    await expect(row(page, /Fatma Kaya/)).toBeVisible();
+    await menu(page, "Öğrenciler");
+    await expect(page.getByText("2 öğrenci", { exact: true })).toBeVisible();
+  });
+  await app.close();
+});
+
+test("a building: the kind chosen at the first start, a flat, its tenants", async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(8_000);
+  await passFirstStart(page, {
+    company: "Çınar Sitesi",
+    isSample: false,
+    kind: "Site yönetimi",
+  });
+
+  await test.step("the words and the menu are the building's", async () => {
+    await expect(
+      page.getByRole("link", { name: "Daireler", exact: true }).first()
+    ).toBeVisible();
+    await expect(page.getByRole("link", { name: "Gruplar" })).toHaveCount(0);
+  });
+
+  await test.step("a flat, its owner and a tenant who leaves for another", async () => {
+    for (const [name, role] of [
+      ["Orhan Çelik", "Malik"],
+      ["Tolga Er", "Kiracı"],
+      ["Derya Us", "Kiracı"],
+    ] as const) {
+      await menu(page, "Sakinler");
+      await button(page, "Yeni sakin").click();
+      await toggle(page, "Öğrenci");
+      await toggle(page, role);
+      await fillDialog(page, { Ad: name }, "Kaydet");
+      await heading(page, name);
+    }
+    await menu(page, "Daireler");
+    await button(page, "Yeni daire").click();
+    await dialog(page).getByLabel("Tür").first().click();
+    await page.getByRole("option", { name: "Daire", exact: true }).click();
+    await fillDialog(page, { Ad: "12", "Arsa payı": "40" }, "Kaydet");
+    await heading(page, "12");
+    await button(page, "Malik ekle").click();
+    await pick(page, /Yeni malik/, "Orhan");
+    await fillDialog(page, { Başlangıç: "2025-01-01" }, "Kaydet");
+    await button(page, "Kiracı ekle").click();
+    await pick(page, /Yeni kiracı/, "Tolga");
+    await fillDialog(page, { Başlangıç: "2026-01-01" }, "Kaydet");
+    await button(page, "Kiracı değiştir").click();
+    await pick(page, /Yeni kiracı/, "Derya");
+    await fillDialog(page, { Başlangıç: "2026-06-01" }, "Kaydet");
+    await expect(row(page, /Derya Us/)).toContainText("Sürüyor");
+    await expect(row(page, /Tolga Er/)).toContainText("31.05.2026");
+    await menu(page, "Daireler");
+    await tab(page, /^Kiracılı/);
+    await expect(row(page, /Orhan Çelik/)).toContainText("Derya Us");
+  });
+
+  await test.step("the change is taken back from its message", async () => {
+    await openRow(page, /Orhan Çelik/);
+    await button(page, "Kiracı değiştir").click();
+    await pick(page, /Yeni kiracı/, "Tolga");
+    await fillDialog(page, { Başlangıç: "2026-12-01" }, "Kaydet");
+    await expect(row(page, /Tolga Er/)).toContainText("Sürüyor");
+    await button(page, "Geri al").click();
+    await expect(page.getByText(/^Geri alındı/).first()).toBeVisible();
+    await expect(row(page, /Derya Us/)).toContainText("Sürüyor");
+    await expect(row(page, /Tolga Er/)).toContainText("31.05.2026");
+  });
+  await app.close();
+});
+
+test("a list from a file is written, and taken back in one step", async () => {
+  test.setTimeout(120_000);
+  const { app, page, folder } = await launchHost();
+  page.setDefaultTimeout(8_000);
+  await passFirstStart(page, { company: "Bilgi Kurs", isSample: false });
+  const file = join(folder, "liste.csv");
+  writeFileSync(
+    file,
+    "\uFEFFAd Soyad;Cep;Doğum Tarihi;Borç\nEce Ak;0532 111 22 33;12.04.2015;500\nEfe Ak;0533 111 22 33;01.02.2014;0\n"
+  );
+  await answerDialogs(app, { open: file, save: join(folder, "x.xlsx") });
+  await settings(page, "İçe ve dışa aktarma");
+  await button(page, "İçe aktarmayı başlat").click();
+  await button(page, "Dosya seç").click();
+  for (let step = 0; step < 4; step += 1) {
+    const commit = page.getByRole("button", { name: /^İçe aktar$/ });
+    const go = page.getByRole("button", { name: /^(İleri|Denetle)$/ });
+    await expect(commit.or(go).first()).toBeEnabled();
+    if (await commit.isVisible()) {
+      await commit.click();
+      break;
+    }
+    await go.first().click();
+  }
+  await expect(page.getByText(/aktarıldı/).first()).toBeVisible();
+  await menu(page, "Öğrenciler");
+  await expect(row(page, /Ece Ak/)).toContainText("500,00 TL borçlu");
+  await button(page, "Geri al").click();
+  await expect(row(page, /Ece Ak/)).toHaveCount(0);
+  await app.close();
+});
+
+test("a person's papers, kept with the program's backup", async () => {
+  test.setTimeout(120_000);
+  const files = mkdtempSync(join(tmpdir(), "belge-"));
+  const paper = join(files, "saglik.txt");
+  writeFileSync(paper, "Sağlık raporu");
+  const { app, page, folder } = await launchHost();
+  page.setDefaultTimeout(8_000);
+  await passFirstStart(page, { company: "Bilgi Kurs", isSample: false });
+  await answerDialogs(app, { open: paper, save: join(folder, "x.zip") });
+  await menu(page, "Öğrenciler");
+  await button(page, "Yeni öğrenci").click();
+  await fillDialog(page, { Ad: "Ada Kaya" }, "Kaydet");
+  await tab(page, /^Belgeler/);
+  await button(page, /Ekle|Dosya/).click();
+  await expect(page.getByText(/saglik/).first()).toBeVisible();
+
+  await test.step("the backup brings it back after it was deleted", async () => {
+    await settings(page, "Yedekleme");
+    await button(page, "Şimdi yedek al").click();
+    await expect(page.getByText(/Yedek alındı/).first()).toBeVisible();
+    await menu(page, "Öğrenciler");
+    await openRow(page, /Ada Kaya/);
+    await more(page, "Öğrenciyi sil");
+    await button(dialog(page), "Sil").click();
+    await expect(row(page, /Ada Kaya/)).toHaveCount(0);
+    await settings(page, "Yedekleme");
+    await button(page, "Geri yükle").click();
+    await button(dialog(page), /geri yükle/i).click();
+    await expect(page.getByText(/geri yüklendi/).first()).toBeVisible({
+      timeout: 30_000,
+    });
+    await menu(page, "Öğrenciler");
+    await openRow(page, /Ada Kaya/);
+    await tab(page, /^Belgeler/);
+    await expect(page.getByText(/saglik/).first()).toBeVisible();
+  });
+  await app.close();
+});

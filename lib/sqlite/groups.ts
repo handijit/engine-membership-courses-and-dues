@@ -11,7 +11,7 @@ import { sortKeyTr } from "@handijitcom/tr";
 
 import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
-import { tableRecord } from "./table-record";
+import { nameOf, tableRecord } from "./table-record";
 import type { MembershipWorld } from "./world";
 
 const LAST_DAY = "9999-12-31";
@@ -115,6 +115,12 @@ const createGroups = (
       return `t.code AS code, ${COPIED.map((column) => `t.${column} AS ${column}`).join(", ")},
         t.period_id AS period, t.service_id AS service, t.level_id AS level,
         t.instructor_id AS instructor, t.room_object_id AS room, t.scope_value AS skill,
+        ${nameOf("membership_period", "t.period_id")} AS period_name,
+        ${nameOf("membership_service", "t.service_id")} AS service_name,
+        ${nameOf("membership_level", "t.level_id")} AS level_name,
+        ${nameOf("employee_staff", "t.instructor_id")} AS instructor_name,
+        ${nameOf("asset_object", "t.room_object_id")} AS room_name,
+        ${nameOf("employee_skill", "t.scope_value")} AS skill_name,
         ${count} AS members,
         CASE WHEN t.capacity IS NULL THEN CAST(${count} AS TEXT) ELSE ${count} || ' / ' || t.capacity END AS fill`;
     },

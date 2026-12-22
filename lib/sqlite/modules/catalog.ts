@@ -29,7 +29,7 @@ import { z } from "zod";
 
 import { day, id } from "../input";
 import type { People } from "../people";
-import { pageOf, replaceChildren, tableRecord } from "../table-record";
+import { nameOf, pageOf, replaceChildren, tableRecord } from "../table-record";
 import type { MembershipWorld } from "../world";
 
 const SERVICE_TYPE = "membership.service";
@@ -103,6 +103,8 @@ const serviceRecord = ({
     table: "service",
     select: `t.code AS code, ${COPIED.map((column) => `t.${column} AS ${column}`).join(", ")},
       t.revenue_item_id AS revenue_item, t.unit_type_code AS unit_type, t.level_id AS level,
+      ${nameOf("billingschedule_revenue_item", "t.revenue_item_id")} AS revenue_item_name,
+      ${nameOf("membership_level", "t.level_id")} AS level_name,
       ${rule("refund", "refund_regime")} AS refund_regime,
       ${rule("credit", "unit_amount")} AS absence_credit,
       ${rule("charge", "unit_amount")} AS arrival_charge`,
@@ -220,16 +222,22 @@ const revenueItemRecord = ({
   data,
   services: { billingSchedule },
 }: MembershipWorld): RecordService => {
-  const rows = (): RecordServiceRow[] =>
-    billingSchedule
+  const rows = (): RecordServiceRow[] => {
+    const rules = new Map(
+      billingSchedule.listLateRules().map(({ id, name }) => [id, name])
+    );
+    return billingSchedule
       .listRevenueItems({ includeInactive: true })
       .map((item: RevenueItem) => ({
         ...metaOf(item),
         name: item.name,
         vat_pct2: item.vatPct,
         late_rule: item.lateRuleId,
+        late_rule_name:
+          item.lateRuleId === null ? null : rules.get(item.lateRuleId),
         active: item.isActive,
       }));
+  };
   return shortRecord(rows, {
     save: ({ id: key, version, values }, previous) => {
       const value = fieldOf(values, previous);

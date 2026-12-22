@@ -17,7 +17,6 @@ const EMPLOYEE = defineRecord({
     skills: { ...STAFF_FIELDS.skills, label: { term: "skill.plural" } },
     hired_on: STAFF_FIELDS.hired_on,
     left_on: STAFF_FIELDS.left_on,
-    note: STAFF_FIELDS.note,
     active: STAFF_FIELDS.active,
   },
   title: "name",

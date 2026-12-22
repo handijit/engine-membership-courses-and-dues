@@ -1,4 +1,9 @@
-import type { AccountId, ContactId, LinkId } from "@handijitcom/domain-party";
+import type {
+  Account,
+  AccountId,
+  ContactId,
+  LinkId,
+} from "@handijitcom/domain-party";
 import { contactRecordService } from "@handijitcom/domain-party/sqlite";
 import { createStore } from "@handijitcom/data/sqlite";
 import type {
@@ -26,6 +31,7 @@ import { missingClause } from "../documents";
 import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
+import { nameOf } from "../table-record";
 import type { MembershipWorld } from "../world";
 
 /** A yes or no filter over a condition. */
@@ -99,7 +105,8 @@ const contactRecord = ({
           (SELECT r.value FROM json_each(c.roles) r ORDER BY CASE r.value ${roles
             .map((role, index) => `WHEN '${role}' THEN ${index}`)
             .join(" ")} ELSE ${roles.length} END LIMIT 1) AS role,
-          ${groupSql(today)} AS "group", ${unitsSql(today)} AS units,
+          ${groupSql(today)} AS "group", ${nameOf("membership_group", groupSql(today))} AS group_name,
+          ${unitsSql(today)} AS units,
           ${owedSql(today)} AS owed, ${debtorSql(today)} AS is_debtor,
           ${missingClause(lists.items("document_kind"), today)} AS is_missing_document`;
       },
@@ -183,17 +190,27 @@ const accountRecord = ({
     extension: {
       from: "",
       get select() {
-        return `c.id AS contact, ${LAST_PAYMENT} AS last_payment,
-          (SELECT json_group_array(m.contact_id) FROM party_account_member m
-            WHERE m.account_id = a.id AND ${memberSql(clock.today())}) AS members`;
+        return `c.id AS contact, c.name AS contact_name, ${LAST_PAYMENT} AS last_payment,
+          (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m
+            JOIN party_contact p ON p.id = m.contact_id
+            WHERE m.account_id = a.id AND ${memberSql(clock.today())}) AS people`;
       },
-      read: (row) => ({
-        members: JSON.parse(row["members"] as string) as string[],
-      }),
+      read: (row) => {
+        const members = JSON.parse(row["people"] as string) as {
+          id: string;
+          name: string;
+        }[];
+        return {
+          people: members,
+          members: members.map(({ id: each }) => each),
+        };
+      },
       save: ({ accountId }, { values }) => {
         if (!Object.hasOwn(values, "members")) return;
         const account = accountId as AccountId;
         const wanted = new Set(values["members"] as readonly string[]);
+        // Who pays is in the account already.
+        wanted.delete((party.accounts.get(account) as Account).contactId);
         for (const member of party.members.list(account))
           if (!wanted.delete(member.contactId))
             party.members.remove(member.id, member.version);

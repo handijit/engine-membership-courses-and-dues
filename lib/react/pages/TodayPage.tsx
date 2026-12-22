@@ -1,24 +1,285 @@
-import { HomePage, useNavigation } from "@handijitcom/app-kit/react";
-import type { FC } from "react";
+import { formatDay } from "@handijitcom/app-kit";
+import {
+  loadTiles,
+  useLoad,
+  useSeen,
+} from "@handijitcom/app-kit/program-react";
+import {
+  HomePage,
+  StartChecklist,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
+import type { HomeListItem } from "@handijitcom/app-kit/react";
+import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
+import { formatMoney } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
 
+import { NewPersonDialog } from "../dialogs/person";
+import { attempt, today, useEngine, useSaid } from "../kit";
+import type { Page } from "../kit";
 import type { Route } from "../routes";
+import { useSlots } from "../slots";
 
-/** Bugün (TASARIM section 3): what to do now and the one main action. */
-const TodayPage: FC = () => {
+/** `dashboard.tiles`. */
+type Tiles = {
+  readonly day: string;
+  readonly people: number;
+  readonly groups: number;
+  readonly receivables: {
+    readonly amount: number;
+    readonly count: number;
+    readonly overdue: { readonly amount: number; readonly count: number };
+  };
+  readonly tasks: number;
+  readonly waiting: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly detail: string;
+    readonly contact: string | null;
+  }[];
+};
+type Debtor = {
+  readonly id: string;
+  readonly accountId: string;
+  readonly contactId: string;
+  readonly name: string;
+  readonly balance: number;
+  readonly overdueDays: number;
+};
+type Lacking = {
+  readonly contact: string;
+  readonly name: string;
+  readonly missing: readonly string[];
+  readonly ending: readonly {
+    readonly label: string;
+    readonly expiresOn: string;
+    readonly isOver: boolean;
+  }[];
+};
+type Task = {
+  readonly id: string;
+  readonly version: number;
+  readonly title: string;
+  readonly dueDate: string | null;
+  readonly target: { readonly id: string } | null;
+};
+
+/** How many of each kind stand in the waiting list. */
+const WAITING = 4;
+
+const lackText = ({ missing, ending }: Lacking): string =>
+  [
+    ...missing.map((label) => `${label} yok`),
+    ...ending.map(({ label, expiresOn, isOver }) =>
+      isOver
+        ? `${label} süresi ${formatDay(expiresOn)} günü bitti`
+        : `${label} ${formatDay(expiresOn)} günü bitiyor`
+    ),
+  ].join(" · ");
+
+/** Bugün: what is to be done today, whose papers and payments wait, and the one main action. */
+const TodayPage = (): ReactElement => {
+  const { call, has, lower, term } = useEngine();
+  const said = useSaid();
   const navigation = useNavigation<Route>();
+  const slots = useSlots();
+  const checklistSeen = useSeen("checklist");
+  const [isAdding, setAdding] = useState(false);
+  const load = useLoad(
+    () =>
+      loadTiles({
+        tiles: () => call<Tiles>("dashboard.tiles"),
+        tasks: () =>
+          call<{ items: readonly Task[] }>("messaging.task.list", {
+            dueBefore: tomorrow(),
+            limit: WAITING,
+          }),
+        lacking: () =>
+          call<Page<Lacking>>("attachments.missing", { limit: WAITING }),
+        late: () =>
+          call<Page<Debtor>>("party.account.debtors", {
+            overdue: true,
+            limit: WAITING,
+          }),
+        services: () => call<Page>("catalog.service:list", { limit: 1 }),
+        staff: () => call<Page>("staff.employee:list", { limit: 1 }),
+        everyone: () => call<Page>("party.contact:list", { limit: 1 }),
+        company: () =>
+          call<{ address: string | null; phone: string | null }>(
+            COMPANY_CHANNELS.get
+          ),
+      }),
+    []
+  );
+  const data = load.data;
+  const tiles = data?.tiles ?? null;
+  const toPerson = (id: string, tab?: string) => (): void =>
+    navigation.navigate({
+      view: "person",
+      id,
+      ...(tab === undefined ? {} : { tab }),
+    });
+  const waiting: HomeListItem[] = [
+    ...(data?.tasks?.items ?? []).map((task): HomeListItem => {
+      const target = task.target;
+      return {
+        id: task.id,
+        title: task.title,
+        ...(task.dueDate === null ? {} : { meta: formatDay(task.dueDate) }),
+        status: { label: "Hatırlatma", tone: "info" },
+        onOpen: target === null ? () => undefined : toPerson(target.id),
+        action: {
+          label: "Yapıldı",
+          isWrite: true,
+          onClick: () =>
+            void attempt(async () => {
+              await call("messaging.task.complete", {
+                id: task.id,
+                version: task.version,
+              });
+              load.reload();
+              await said("Hatırlatma kapatıldı.", load.reload);
+            }),
+        },
+      };
+    }),
+    ...(data?.late?.rows ?? []).map((row): HomeListItem => ({
+      id: row.accountId,
+      title: row.name,
+      meta: `${formatMoney(row.balance)} borç · ${String(row.overdueDays)} gün gecikti`,
+      status: { label: "Gecikmiş", tone: "danger" },
+      onOpen: toPerson(row.contactId, "account"),
+    })),
+    ...(data?.lacking?.rows ?? []).map((row): HomeListItem => ({
+      id: `${row.contact} documents`,
+      title: row.name,
+      meta: lackText(row),
+      status: { label: "Belge", tone: "warning" },
+      onOpen: toPerson(row.contact, "documents"),
+    })),
+    ...(tiles?.waiting ?? []).map((row): HomeListItem => ({
+      id: row.id,
+      title: row.text,
+      meta: row.detail,
+      onOpen: row.contact === null ? () => undefined : toPerson(row.contact),
+    })),
+  ];
+  const checklist = [
+    {
+      id: "company",
+      label: "Firma bilgilerinizi girin",
+      hint: "Yazılarda ve belgelerde adınız, adresiniz yazar.",
+      isDone: data?.company?.address != null || data?.company?.phone != null,
+      onSelect: () =>
+        navigation.navigate({ view: "settings", section: "company" }),
+    },
+    {
+      id: "services",
+      label: `${term("service.plural")} ve fiyatlarını yazın`,
+      hint: `Ayarlar › ${term("service.plural")}.`,
+      isDone: (data?.services?.total ?? 0) > 0,
+      onSelect: () =>
+        navigation.navigate({ view: "settings", section: "services" }),
+    },
+    {
+      id: "staff",
+      label: `${term("staff.plural")} ekleyin`,
+      hint: `Ayarlar › ${term("staff.plural")}.`,
+      isDone: (data?.staff?.total ?? 0) > 0,
+      onSelect: () =>
+        navigation.navigate({ view: "settings", section: "staff" }),
+    },
+    {
+      id: "people",
+      label: `İlk ${lower("person.acc")} ekleyin`,
+      hint: "Excel listeniz varsa Ayarlar › İçe ve dışa aktarma'dan alın.",
+      isDone: (data?.everyone?.total ?? 0) > 0,
+      onSelect: () => setAdding(true),
+    },
+  ];
+  const isStarting =
+    data !== null &&
+    checklistSeen.isSeen === false &&
+    checklist.some((item) => !item.isDone);
   return (
-    <HomePage
-      primaryAction={{
-        label: "Firma bilgilerini aç",
-        isWrite: false,
-        onClick: () =>
-          navigation.navigate({ view: "settings", section: "company" }),
-      }}
-      tiles={[]}
-      nextUp={[]}
-      emptyNextUp={{ text: "Bekleyen iş yok." }}
-    />
+    <>
+      <HomePage
+        {...(tiles === null ? {} : { subtitle: formatDay(tiles.day) })}
+        primaryAction={{
+          label: `Yeni ${lower("person")}`,
+          isWrite: true,
+          onClick: () => setAdding(true),
+        }}
+        tiles={[
+          {
+            id: "people",
+            label: `Aktif ${lower("person")}`,
+            count: tiles?.people ?? 0,
+            tone: "info",
+            onOpen: () =>
+              navigation.navigate({ view: "people", tab: "active" }),
+          },
+          ...(has("program")
+            ? [
+                {
+                  id: "groups",
+                  label: `Açık ${lower("group")}`,
+                  count: tiles?.groups ?? 0,
+                  tone: "info" as const,
+                  onOpen: () =>
+                    navigation.navigate({ view: "groups", tab: "open" }),
+                },
+              ]
+            : []),
+          {
+            id: "late",
+            label: "Gecikmiş borç",
+            count: tiles?.receivables.overdue.count ?? 0,
+            tone: "danger",
+            onOpen: () =>
+              navigation.navigate({ view: "accounts", tab: "overdue" }),
+          },
+          {
+            id: "missing",
+            label: "Belgesi eksik",
+            count: data?.lacking?.total ?? 0,
+            tone: "warning",
+            onOpen: () =>
+              navigation.navigate({ view: "people", tab: "missing" }),
+          },
+          ...(slots.homeTiles ?? []),
+        ]}
+        nextUp={waiting}
+        nextUpTitle="Bekleyenler"
+        emptyNextUp={{
+          text: "Bekleyen iş yok.",
+          tip: "Hatırlatmalar, gecikmiş borçlar ve süresi biten belgeler burada görünür.",
+        }}
+        {...(isStarting
+          ? {
+              checklist: (
+                <StartChecklist
+                  items={checklist}
+                  onDismiss={() => void checklistSeen.markSeen()}
+                />
+              ),
+            }
+          : {})}
+        isLoading={load.isLoading && data === null}
+        error={load.error}
+        onRetry={load.reload}
+        testId="today"
+      />
+      {isAdding && <NewPersonDialog onClose={() => setAdding(false)} />}
+    </>
   );
 };
+
+/** The day after today: what is due before it is today's work. */
+const tomorrow = (): string =>
+  new Date(Date.parse(`${today()}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 
 export { TodayPage };

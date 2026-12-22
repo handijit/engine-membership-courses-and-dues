@@ -1,0 +1,215 @@
+import {
+  ProgramRecordDialog,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
+import {
+  AccountState,
+  ContentCard,
+  RecordPage,
+  Reference,
+  TableCard,
+  useAccountStatus,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
+import { ConfirmDialog, DataTable, formatPhone, toast } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { AccountPanel, useAccountActions } from "../account";
+import {
+  attempt,
+  numberOf,
+  textOf,
+  today,
+  useEngine,
+  useOpen,
+  useOption,
+} from "../kit";
+import type { Named, Row } from "../kit";
+import type { Route } from "../routes";
+
+const INVOICE_FIELDS = [
+  "tax_number",
+  "tax_office",
+  "address",
+  "district",
+  "city",
+] as const;
+
+type State = {
+  readonly balance: number;
+  readonly overdue: number;
+  readonly dueDate: string | null;
+};
+
+/** Aile ya da daire hesabı: who pays, for whom, and every movement. */
+const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
+  const { call, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const open = useOpen();
+  const optionOf = useOption();
+  const [dialog, setDialog] = useState<"edit" | "invoice" | "remove" | null>(
+    null
+  );
+  const [round, setRound] = useState(0);
+  const load = useLoad(
+    async () => ({
+      row: await call<Row>("party.account:get", id),
+      state: await call<State>("party.account.state", { account: id }),
+    }),
+    [id, round]
+  );
+  const { row = null, state = null } = load.data ?? {};
+  const name = row === null ? term("account") : String(row["name"]);
+  const balance = {
+    balance: state?.balance ?? 0,
+    dueDate: state?.dueDate ?? null,
+    today: today(),
+  };
+  const status = useAccountStatus(balance);
+  const changed = (): void => {
+    setDialog(null);
+    setRound((value) => value + 1);
+  };
+  const isFlat = row?.["kind"] === "unit";
+  const own = useAccountActions(
+    row === null ? null : { id, name, isFlat },
+    changed
+  );
+  const members = (row?.["people"] ?? []) as readonly Named[];
+  const phone = row === null ? null : textOf(row, "phone");
+  return (
+    <>
+      <RecordPage
+        title={name}
+        {...(row === null
+          ? {}
+          : { status, meta: optionOf("account", "kind", row["kind"]) })}
+        back={{
+          label: `${term("account.plural")} ve borçlar`,
+          onClick: () => navigation.navigate({ view: "accounts" }),
+        }}
+        actions={[
+          {
+            id: "edit",
+            label: "Düzenle",
+            isWrite: true,
+            onSelect: () => setDialog("edit"),
+          },
+          {
+            id: "invoice",
+            label: "Fatura bilgileri",
+            isWrite: true,
+            onSelect: () => setDialog("invoice"),
+          },
+          ...own.actions,
+          // A flat's account goes with the flat's own history.
+          ...(isFlat || (row !== null && numberOf(row, "balance") !== 0)
+            ? []
+            : [
+                {
+                  id: "remove",
+                  label: "Sil",
+                  isDanger: true,
+                  isWrite: true,
+                  onSelect: () => setDialog("remove"),
+                },
+              ]),
+        ]}
+        isLoading={load.isLoading && load.data === null}
+        error={load.error}
+        onRetry={load.reload}
+        testId="account"
+        tabs={[
+          {
+            id: "account",
+            label: "Hesap",
+            frame: "cards",
+            content:
+              row === null ? null : (
+                <>
+                  <ContentCard title="Güncel borç" testId="account-balance">
+                    <AccountState balance={balance} />
+                  </ContentCard>
+                  <TableCard title="Kimler için">
+                    <DataTable<Named & { readonly detail: string }>
+                      label="Kimler için"
+                      rows={[
+                        {
+                          id: String(row["contact"]),
+                          name: String(row["contact_name"]),
+                          detail:
+                            phone === null
+                              ? "Ödeyen"
+                              : `Ödeyen · ${formatPhone(phone)}`,
+                        },
+                        ...members.map((member) => ({
+                          ...member,
+                          detail: term("person"),
+                        })),
+                      ]}
+                      getRowKey={(each) => each.id}
+                      columns={[
+                        {
+                          key: "name",
+                          label: "Ad",
+                          isAlwaysVisible: true,
+                          render: (each) => (
+                            <Reference
+                              text={each.name}
+                              onOpen={open("person", each.id)}
+                            />
+                          ),
+                        },
+                        {
+                          key: "detail",
+                          label: "Hesaptaki yeri",
+                          render: (each) => each.detail,
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                  <AccountPanel key={round} account={id} />
+                </>
+              ),
+          },
+        ]}
+      />
+      {own.dialog}
+      {row === null || dialog === null ? null : dialog === "remove" ? (
+        <ConfirmDialog
+          isOpen
+          variant="destructive"
+          title={`${name} silinsin mi?`}
+          description="Hesap listeden kalkar; kişiler ve hareketler kayıtlarda durur."
+          confirmLabel="Sil"
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            attempt(async () => {
+              await call("party.account:remove", { id, version: row.version });
+              navigation.navigate({ view: "accounts" });
+              toast.success(`${name} silindi.`);
+            })
+          }
+        />
+      ) : (
+        <ProgramRecordDialog
+          record="account"
+          row={row}
+          fields={
+            dialog === "invoice"
+              ? INVOICE_FIELDS
+              : isFlat
+                ? ["name", "members"]
+                : ["name", "contact", "members"]
+          }
+          title={dialog === "invoice" ? `Fatura bilgileri · ${name}` : name}
+          onClose={() => setDialog(null)}
+          onSaved={changed}
+        />
+      )}
+    </>
+  );
+};
+
+export { AccountPage };
