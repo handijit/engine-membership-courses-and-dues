@@ -210,16 +210,14 @@ const accountRecord = ({
         due: (value) =>
           value === true
             ? {
-                sql: `a.id IN (SELECT i.account_id FROM party_open_item i JOIN party_movement m ON m.id = i.movement_id
-                  WHERE m.due_date <= ?)`,
+                sql: `a.id IN (SELECT i.account_id FROM party_open_item i WHERE i.due_date <= ?)`,
                 params: [addDays(clock.today(), DUE_DAYS)],
               }
             : null,
       },
       get select() {
         return `c.id AS contact, c.name AS contact_name, ${LAST_PAYMENT} AS last_payment,
-          EXISTS (SELECT 1 FROM party_open_item i JOIN party_movement m ON m.id = i.movement_id
-            WHERE i.account_id = a.id AND m.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
+          EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id AND i.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
           (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m
             JOIN party_contact p ON p.id = m.contact_id
             WHERE m.account_id = a.id AND ${memberSql(clock.today())}) AS people`;

@@ -210,16 +210,13 @@ const createStatements = (
       data.db
         .prepare(
           `SELECT COALESCE(i.movement_id, 'account:' || a.id) AS id, a.id AS party, c.name, i.open_amount AS amount,
-             m.due_date AS date
+             i.due_date AS date
            FROM party_account a JOIN party_contact c ON c.id = a.contact_id
-             LEFT JOIN party_open_item i ON i.account_id = a.id
-               AND EXISTS (SELECT 1 FROM party_movement d WHERE d.id = i.movement_id AND d.side = 'debit')
-             LEFT JOIN party_movement m ON m.id = i.movement_id
+             LEFT JOIN party_open_item i ON i.account_id = a.id AND i.side = 'debit'
            WHERE a.deleted_at IS NULL AND a.status = 'active' AND (i.movement_id IS NOT NULL OR NOT EXISTS (
-             SELECT 1 FROM party_account o JOIN party_open_item w ON w.account_id = o.id
-               JOIN party_movement d ON d.id = w.movement_id AND d.side = 'debit'
+             SELECT 1 FROM party_account o JOIN party_open_item w ON w.account_id = o.id AND w.side = 'debit'
              WHERE o.contact_id = a.contact_id AND o.id <> a.id AND o.deleted_at IS NULL AND o.status = 'active'))
-           ORDER BY m.due_date, i.movement_id`
+           ORDER BY i.due_date, i.movement_id`
         )
         .all() as {
         id: string;
