@@ -7,6 +7,7 @@ import {
   sayError,
   useEngine as useProgramEngine,
   useLoad,
+  useTakenBack,
 } from "@handijitcom/app-kit/program-react";
 import type { Engine } from "@handijitcom/app-kit/program-react";
 import {
@@ -209,7 +210,7 @@ let offered: number | null = null;
 
 /**
  * Says a change is done with "Geri al" beside it, which takes back that change and no other;
- * `onUndone` reads the page again. What the ledgers wrote is taken back by its own operation
+ * `onUndone` reads the page again; once the user has left it, the open screen is told instead. What the ledgers wrote is taken back by its own operation
  * (`reverse`); the rest by the undo of the last step.
  */
 const useSaid = (): ((
@@ -218,6 +219,8 @@ const useSaid = (): ((
   reverse?: () => Promise<unknown>
 ) => Promise<void>) => {
   const { call } = useEngine();
+  const isOnScreen = useOnScreen();
+  const takenBack = useTakenBack();
   return async (text, onUndone, reverse) => {
     const last =
       reverse === undefined
@@ -238,7 +241,8 @@ const useSaid = (): ((
                 void attempt(async () => {
                   await back();
                   toast.success("Geri alındı.");
-                  onUndone();
+                  if (isOnScreen()) onUndone();
+                  else takenBack();
                 }),
             },
           }

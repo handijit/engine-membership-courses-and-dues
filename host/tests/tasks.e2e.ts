@@ -231,6 +231,16 @@ test("a building: the kind chosen at the first start, a flat, its tenants", asyn
     await expect(page.getByText(/^Geri alındı/).first()).toBeVisible();
     await expect(row(page, /Derya Us/)).toContainText("Sürüyor");
     await expect(row(page, /Tolga Er/)).toContainText("31.05.2026");
+    // From another screen too: what is open there reads again.
+    await button(page, "Kiracı değiştir").click();
+    await pick(page, /Yeni kiracı/, "Tolga");
+    await fillDialog(page, { Başlangıç: "2026-12-01" }, "Kaydet");
+    await expect(row(page, /Tolga Er/)).toContainText("Sürüyor");
+    await menu(page, "Daireler");
+    await tab(page, /^Kiracılı/);
+    await expect(row(page, /Orhan Çelik/)).toContainText("Tolga Er");
+    await button(page, "Geri al").click();
+    await expect(row(page, /Orhan Çelik/)).toContainText("Derya Us");
   });
   await app.close();
 });

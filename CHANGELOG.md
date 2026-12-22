@@ -18,7 +18,7 @@ All notable changes to this package are documented here. The format follows
 - The kind of business chosen at the first start (`setup`), its words, menu and ready lists.
 - The rules of price, payment plan, distribution, lateness, rights, freezing, refund, clash and gate as pure
   functions of the main entry.
-- "Geri al" in the done message (`core.undo`); a closed period's groups change by no way.
+- "Geri al" in the done message (`core.undo`), which reads the open screen again wherever the user is by then; a closed period's groups change by no way.
 - Enrolment: the wizard with its discounts and payment plan, the contract kept as it was printed, right packs,
   freezing, cancelling with the refund the law asks and its reversal.
 - Lessons and their marks, makeups, the printed sheet and its return; leads with a trial lesson and the queue.

@@ -262,7 +262,7 @@ const DuesRunPage = (): ReactElement => {
                       label: term("service"),
                       render: (row) => row.service,
                     },
-                    { key: "why", label: "Hesabı", render: whyOf },
+                    { key: "why", label: "Nasıl hesaplandı", render: whyOf },
                     {
                       key: "total",
                       label: "Tutar",
