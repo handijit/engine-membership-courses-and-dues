@@ -38,17 +38,17 @@ const BondDialog = ({
       submitLabel="Ekle"
       isSubmitting={save.isSaving}
       isDirty={related !== null}
-      isSubmitDisabled={related === null}
-      submitDisabledReason="Kişiyi seçin."
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() =>
-          call("party.link", {
-            contact: person.id,
-            related: related?.id,
-            kind,
-            isPrimary: kind === "guardian" && isPrimary,
-          })
+        const isDone = await save.run(
+          () =>
+            call("party.link", {
+              contact: person.id,
+              related: related?.id,
+              kind,
+              isPrimary: kind === "guardian" && isPrimary,
+            }),
+          { related: related === null && "Kişiyi seçin." }
         );
         if (!isDone) return;
         onSaved();

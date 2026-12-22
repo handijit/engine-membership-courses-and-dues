@@ -257,6 +257,37 @@ describe("the periods, the levels and the groups", () => {
     );
   });
 
+  it("takes nothing back in a period closed since, but still makes two cards one", () => {
+    const { club, period } = openCourse();
+    const group = club.add("program.group", {
+      name: "Minikler",
+      period: period.id,
+    });
+    const [ada, twin] = [club.person("Ada Ak"), club.person("Ada Ak")];
+    move(club, { contact: ada.id, to: group.id, on: "2026-10-01" });
+    move(club, { contact: twin.id, to: group.id, on: "2026-11-01" });
+    const last = club.call<{ step: number }>("core.undo.peek");
+    club
+      .engine()
+      .data.db.exec(
+        "UPDATE membership_period SET closed_at = '2026-12-01T00:00:00.000Z'"
+      );
+    expect(club.refusal("core.undo", { step: last.step })).toBe(
+      "PERIOD_LOCKED"
+    );
+    // The finder gives the version the merge checks.
+    const [{ version }] = club.call<[{ version: number }]>(
+      "party.duplicates.find",
+      { name: "Ada Ak", exclude: ada.id }
+    );
+    club.call("party.duplicates.merge", {
+      keep: ada.id,
+      merge: twin.id,
+      version,
+    });
+    expect(club.get("program.group", group.id)["members"]).toBe(1);
+  });
+
   it("offers the groups that suit first and asks before one that does not", () => {
     const { club, a1, a2 } = openCourse();
     const full = club.add("program.group", { name: "Dolu", capacity: 1 });

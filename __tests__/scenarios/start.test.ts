@@ -183,6 +183,9 @@ describe("Bugün, the search and the reports", () => {
       },
     });
     const ada = club.person("Ada Kaya", { phone: "05321112233" });
+    // A guardian and a teacher are not counted among the students.
+    club.person("Fatma Kaya", { role_student: false, role_guardian: true });
+    club.add("staff.employee", { name: "Ali Er", title: "Eğitmen" });
     club.add("program.group", { name: "Ada takımı" });
     club.add("units.unit", { name: "Ada salonu", kind: "hall" });
     club.owe(club.accountOf(ada.id), 30_000, "2026-12-01", "2026-12-10");
@@ -284,6 +287,7 @@ describe("the invitations and the things to do", () => {
       club.call<{ items: Row[]; total: number }>("messaging.task.list", query);
     const { items: rows } = list({ contact: ada.id });
     expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ person: ada["name"] });
     club.call("messaging.task.complete", {
       id: rows[0]?.id,
       version: rows[0]?.version,
@@ -293,8 +297,12 @@ describe("the invitations and the things to do", () => {
       id: rows[1]?.id,
       version: rows[1]?.version,
     });
-    expect(list().total).toBe(1);
+    expect(list()).toMatchObject({ total: 1, items: [{ person: null }] });
     expect(list({ status: "all" }).total).toBe(3);
     expect(list({ status: "all", dueBefore: "2027-01-01" }).total).toBe(1);
+  });
+
+  it("has nothing to take back in a new file", () => {
+    expect(openClub().call("core.undo.peek")).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "engine-membership-courses-and-dues-host",
-  "productName": "Han Dijit Membership Host",
+  "productName": "Han Dijit Üyelik",
   "version": "0.1.0",
   "private": true,
   "description": "The engine's host program: every module on, a local licence. Not part of the npm package.",

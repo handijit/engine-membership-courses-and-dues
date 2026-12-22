@@ -1,5 +1,7 @@
 import { addDays } from "@handijitcom/date";
 import {
+  activePeople,
+  CONTACT,
   membershipReports,
   REPORT_GROUPS,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -19,10 +21,12 @@ import type { MembershipWorld } from "../world";
 const dashboardModule = ({
   clock,
   db,
+  definition,
   hooks,
   operations,
   outputs,
   program,
+  record,
   services: { party, tasks },
 }: MembershipWorld): OperationTable => {
   registerReportFunctions(db.raw);
@@ -48,9 +52,13 @@ const dashboardModule = ({
           (db.raw.prepare(sql).get() as { count: number }).count;
         return {
           day: today,
-          people: count(
-            "SELECT COUNT(*) AS count FROM party_contact WHERE deleted_at IS NULL AND status = 'active'"
-          ),
+          people: record(CONTACT.id).list({
+            search: "",
+            filters: activePeople(definition.roles),
+            sort: { field: "name", direction: "asc" },
+            offset: 0,
+            limit: 1,
+          }).total,
           groups: count(
             "SELECT COUNT(*) AS count FROM membership_group WHERE deleted_at IS NULL AND status = 'open'"
           ),

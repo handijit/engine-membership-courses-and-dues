@@ -56,17 +56,17 @@ const HolderDialog = ({
       submitLabel="Kaydet"
       isSubmitting={save.isSaving}
       isDirty={person !== null || isEmpty}
-      isSubmitDisabled={person === null && !isEmpty}
-      submitDisabledReason={`Yeni ${word} seçin.`}
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() =>
-          call("units.owner.change", {
-            unit: unit.id,
-            role,
-            contact: isEmpty ? null : person?.id,
-            on,
-          })
+        const isDone = await save.run(
+          () =>
+            call("units.owner.change", {
+              unit: unit.id,
+              role,
+              contact: isEmpty ? null : person?.id,
+              on,
+            }),
+          { contact: person === null && !isEmpty && `Yeni ${word} seçin.` }
         );
         if (!isDone) return;
         onSaved();
@@ -143,12 +143,17 @@ const UnitMoveDialog = ({
       submitLabel="Taşı"
       isSubmitting={save.isSaving}
       isDirty={to !== null}
-      isSubmitDisabled={to === null}
-      submitDisabledReason={`Yeni ${lower("apartment")} seçin.`}
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() =>
-          call("units.move", { contact: person, from: unit.id, to: to?.id, on })
+        const isDone = await save.run(
+          () =>
+            call("units.move", {
+              contact: person,
+              from: unit.id,
+              to: to?.id,
+              on,
+            }),
+          { to: to === null && `Yeni ${lower("apartment")} seçin.` }
         );
         if (!isDone) return;
         onSaved();

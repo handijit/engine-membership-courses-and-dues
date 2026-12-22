@@ -91,6 +91,14 @@ const contactRecord = ({
   );
   const cardFields: FieldMap = {
     ...card,
+    // The words of the list's tabs.
+    status: {
+      ...card["status"],
+      options: [
+        { value: "active", label: "Aktif" },
+        { value: "passive", label: "Ayrıldı" },
+      ],
+    } as FieldMap[string],
     [`role_${roles[0] as string}`]: {
       ...card[`role_${roles[0] as string}`],
       default: true,
@@ -214,7 +222,7 @@ const ACCOUNT_FIELDS: FieldMap = {
     record: "contact",
     display: "name",
     table: "party_contact",
-    help: "Borcu bu hesaba yazılanlar.",
+    help: "Borcu birlikte izlenenler.",
   },
   last_payment: { kind: "date", label: "Son tahsilat", readOnly: true },
 };
@@ -268,7 +276,15 @@ const BOND_KINDS = Object.freeze([
   { value: "emergency", label: "Acil durumda aranır" },
 ] as const);
 
+/** The filter of those the business counts as its own: here now, and more than another's guardian. */
+const activePeople = (
+  roles: readonly PersonRole[]
+): { status: string[]; role: string[] } => ({
+  status: ["active"],
+  role: roles.filter((role) => role !== "guardian"),
+});
+
 type BondKind = (typeof BOND_KINDS)[number]["value"];
 
 export type { BondKind, ContactOptions, PersonRole };
-export { ACCOUNT, BOND_KINDS, CONTACT, contactRecord, ROLES };
+export { ACCOUNT, activePeople, BOND_KINDS, CONTACT, contactRecord, ROLES };

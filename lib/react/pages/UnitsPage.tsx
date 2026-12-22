@@ -119,7 +119,7 @@ const UnitsPage = ({
             }
           : {})}
         search={{ value: search, onChange: setSearch, placeholder: "Ad" }}
-        footer={{ count: countText(list.data, lower("unit")) }}
+        footer={{ count: countText(list.data, "kayıt") }}
         isLoading={list.isLoading && list.data === null}
         error={list.error}
         onRetry={list.reload}

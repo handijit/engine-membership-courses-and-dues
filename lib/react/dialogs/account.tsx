@@ -38,12 +38,11 @@ const OpeningDebtDialog = ({
       submitLabel="Kaydet"
       isSubmitting={save.isSaving}
       isDirty={amount !== null}
-      isSubmitDisabled={amount === null}
-      submitDisabledReason="Tutarı yazın."
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() =>
-          call("party.openingDebt", { account: account.id, amount, on })
+        const isDone = await save.run(
+          () => call("party.openingDebt", { account: account.id, amount, on }),
+          { amount: amount === null && "Tutarı yazın." }
         );
         if (!isDone) return;
         onSaved();

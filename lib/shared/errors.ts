@@ -12,10 +12,12 @@ type MembershipErrorCode =
 const membershipError = (
   code: MembershipErrorCode,
   message: string,
-  field?: string
+  field?: string,
+  details?: Readonly<Record<string, string>>
 ): EngineError<MembershipErrorCode> =>
   new EngineError<MembershipErrorCode>(message, code, {
     fields: field === undefined ? [] : [{ field, message }],
+    ...(details === undefined ? {} : { details }),
   });
 
 export type { MembershipErrorCode };

@@ -51,6 +51,7 @@ import { WORKFLOW_PERMISSIONS } from "@handijitcom/workflow";
 import { createWorkflowService } from "@handijitcom/workflow/sqlite";
 
 import type { MembershipHooks } from "./hooks";
+import { pastLocks } from "./locks";
 import {
   createCardMove,
   mergePeople,
@@ -142,7 +143,7 @@ const createServices = (
         .find((why) => why !== null) ?? null,
     onContactMerge: (from, to) => {
       moveCard(CONTACT_TYPE, from, to);
-      mergePeople(data, from, to);
+      mergePeople(pastLocks(data), from, to);
     },
     onAccountMerge: (from, to) => {
       moveCard(ACCOUNT_TYPE, from, to);

@@ -11,6 +11,7 @@ import {
 } from "@handijitcom/app-kit/react";
 import type { HomeListItem } from "@handijitcom/app-kit/react";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
+import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
 import { formatMoney } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -63,6 +64,7 @@ type Task = {
   readonly title: string;
   readonly dueDate: string | null;
   readonly target: { readonly id: string } | null;
+  readonly person: string | null;
 };
 
 /** How many of each kind stand in the waiting list. */
@@ -80,7 +82,7 @@ const lackText = ({ missing, ending }: Lacking): string =>
 
 /** Bugün: what is to be done today, whose papers and payments wait, and the one main action. */
 const TodayPage = (): ReactElement => {
-  const { call, has, lower, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
   const said = useSaid();
   const navigation = useNavigation<Route>();
   const slots = useSlots();
@@ -104,7 +106,11 @@ const TodayPage = (): ReactElement => {
           }),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
         staff: () => call<Page>("staff.employee:list", { limit: 1 }),
-        everyone: () => call<Page>("party.contact:list", { limit: 1 }),
+        everyone: () =>
+          call<Page>("party.contact:list", {
+            filters: activePeople(profile.roles),
+            limit: 1,
+          }),
         company: () =>
           call<{ address: string | null; phone: string | null }>(
             COMPANY_CHANNELS.get
@@ -126,7 +132,12 @@ const TodayPage = (): ReactElement => {
       return {
         id: task.id,
         title: task.title,
-        ...(task.dueDate === null ? {} : { meta: formatDay(task.dueDate) }),
+        meta: [
+          task.person,
+          task.dueDate === null ? null : formatDay(task.dueDate),
+        ]
+          .filter(Boolean)
+          .join(" · "),
         status: { label: "Hatırlatma", tone: "info" },
         onOpen: target === null ? () => undefined : toPerson(target.id),
         action: {
@@ -176,7 +187,7 @@ const TodayPage = (): ReactElement => {
     },
     {
       id: "services",
-      label: `${term("service.plural")} ve fiyatlarını yazın`,
+      label: `${term("service")} ve fiyat ekleyin`,
       hint: `Ayarlar › ${term("service.plural")}.`,
       isDone: (data?.services?.total ?? 0) > 0,
       onSelect: () =>
@@ -184,7 +195,7 @@ const TodayPage = (): ReactElement => {
     },
     {
       id: "staff",
-      label: `${term("staff.plural")} ekleyin`,
+      label: `${term("staff")} ekleyin`,
       hint: `Ayarlar › ${term("staff.plural")}.`,
       isDone: (data?.staff?.total ?? 0) > 0,
       onSelect: () =>

@@ -124,7 +124,6 @@ const MemberDialog = ({
   const [isSure, setSure] = useState(false);
   const said = useSaid();
   const save = useSave(["contact", "to", "on", "reason"]);
-  const isReady = person !== null && (isLeaving || group !== null);
   const verb = isLeaving
     ? "Gruptan çıkar"
     : from === null
@@ -137,21 +136,22 @@ const MemberDialog = ({
       title={[verb, to?.name ?? given?.name].filter(Boolean).join(" · ")}
       submitLabel={isLeaving ? "Çıkar" : from === null ? "Ekle" : "Değiştir"}
       isSubmitting={save.isSaving}
-      isSubmitDisabled={!isReady}
-      submitDisabledReason={
-        person === null ? "Kişiyi seçin." : `${term("group")} seçin.`
-      }
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() =>
-          call("program.member.move", {
-            contact: person?.id,
-            from: from?.id ?? null,
-            to: isLeaving ? null : group,
-            on,
-            reason,
-            isSure,
-          })
+        const isDone = await save.run(
+          () =>
+            call("program.member.move", {
+              contact: person?.id,
+              from: from?.id ?? null,
+              to: isLeaving ? null : group,
+              on,
+              reason,
+              isSure,
+            }),
+          {
+            contact: person === null && "Kişiyi seçin.",
+            to: !isLeaving && group === null && `${term("group")} seçin.`,
+          }
         );
         if (!isDone) return;
         onSaved();

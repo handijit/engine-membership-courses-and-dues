@@ -27,6 +27,9 @@ const messagingModule = (
   people: People
 ): OperationTable => {
   const invitations = createStore(data, MEMBERSHIP_TABLE.invitation);
+  const names = data.db.prepare("SELECT name FROM party_contact WHERE id = ?");
+  const nameOfContact = (contact: string): string =>
+    (names.get(contact) as { name: string }).name;
   const listed = (about: z.infer<typeof subject>) =>
     data.db
       .prepare(
@@ -92,14 +95,23 @@ const messagingModule = (
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(200).default(50),
       }),
-      run: ({ contact, dueBefore, ...query }) =>
-        tasks.listTasks({
+      run: ({ contact, dueBefore, ...query }) => {
+        const page = tasks.listTasks({
           ...query,
           ...(contact === undefined
             ? {}
             : { target: { type: CONTACT_TYPE, id: contact } }),
           ...(dueBefore === undefined ? {} : { dueBefore }),
-        }),
+        });
+        return {
+          ...page,
+          /** `person`: the name of the one it is about. */
+          items: page.items.map((task) => ({
+            ...task,
+            person: task.target === null ? null : nameOfContact(task.target.id),
+          })),
+        };
+      },
     }),
     "messaging.task.add": operation({
       input: z.object({

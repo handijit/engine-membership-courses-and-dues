@@ -131,10 +131,7 @@ const createGroups = (
       instructor: "t.instructor_id",
     },
     sorts: { code: "t.code_key" },
-    write: ({ value, previous }) => {
-      needOpenPeriod(value("period") as string | null);
-      if (previous !== null)
-        needOpenPeriod(previous["period"] as string | null);
+    write: ({ value }) => {
       const code =
         (value("code") as string | null) ??
         numbers.next("membership.group", { prefix: "G", width: 3 }).text;
@@ -159,16 +156,6 @@ const createGroups = (
         );
     },
   });
-
-  /** A closed period's groups stay as they were (invariant 4). */
-  const needOpenPeriod = (periodId: string | null): void => {
-    if (periodId === null) return;
-    const row = data.db
-      .prepare("SELECT closed_at FROM membership_period WHERE id = ?")
-      .get(periodId) as { closed_at: string | null };
-    if (row.closed_at !== null)
-      throw membershipError("PERIOD_LOCKED", "Kapatılmış dönem değişmez.");
-  };
 
   const rows = (where: string, on: string, ...params: string[]): GroupRow[] =>
     data.db
@@ -262,7 +249,7 @@ const createGroups = (
     move: ({ contact, from, to, on, reason, isSure }) => {
       people.need(contact);
       if (from !== null) {
-        needOpenPeriod(need(from, on).period_id);
+        need(from, on);
         const [stay] = staysFrom(contact, from, on);
         if (stay === undefined || (stay["starts_on"] as string) > on)
           throw membershipError(
@@ -281,7 +268,6 @@ const createGroups = (
       }
       if (to !== null) {
         const group = need(to, on);
-        needOpenPeriod(group.period_id);
         if (group.status === "closed")
           throw membershipError(
             "WRONG_STATUS",

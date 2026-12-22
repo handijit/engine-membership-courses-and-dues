@@ -143,7 +143,7 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     starts_on: daysFrom(today, -90),
     ends_on: daysFrom(today, 60),
   });
-  const [a1, a2] = ["A1", "A2"].map((name, index) =>
+  const [a1, a2] = ["Başlangıç", "Orta"].map((name, index) =>
     add("program.level", {
       track: "İngilizce",
       order_no: index + 1,

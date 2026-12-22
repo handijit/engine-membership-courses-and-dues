@@ -103,8 +103,7 @@ const UnitPage = ({
   const owed = row === null ? 0 : (numberOf(row, "owed") ?? 0);
   const fields = [
     "kind",
-    "capacity",
-    ...(isFlat ? ["land_share", "gross_m2", "people_count"] : []),
+    ...(isFlat ? ["land_share", "gross_m2", "people_count"] : ["capacity"]),
     "note",
   ];
   const first = changeOf(holderOf("owner") === null ? "owner" : "tenant");

@@ -8,7 +8,6 @@ import {
   Reference,
   TableCard,
   useNavigation,
-  WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
   ConfirmDialog,
@@ -16,7 +15,6 @@ import {
   formatPhone,
   StatusBadge,
   toast,
-  UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -151,20 +149,7 @@ const GroupPage = ({
             count: stays.filter(({ isNow }) => isNow).length,
             frame: "cards",
             content: (
-              <TableCard
-                {...(isClosed
-                  ? {}
-                  : {
-                      toolbar: (
-                        <WriteButton
-                          variant={UIVariant.SECONDARY}
-                          onClick={add.onClick}
-                        >
-                          {add.label}
-                        </WriteButton>
-                      ),
-                    })}
-              >
+              <TableCard>
                 <DataTable<Stay>
                   label={term("person.plural")}
                   rows={stays}

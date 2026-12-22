@@ -113,7 +113,7 @@ const AccountsPage = ({
               }),
           },
         ]}
-        footer={{ count: countText(list.data, "hesap") }}
+        footer={{ count: countText(list.data, "kayıt") }}
         isLoading={list.isLoading && list.data === null}
         error={list.error}
         onRetry={list.reload}

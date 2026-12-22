@@ -15,6 +15,7 @@ import { createAccounts } from "./account";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createGroups } from "./groups";
 import { createLetters } from "./letters";
+import { closedPeriodGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
 import { attachmentsModule } from "./modules/attachments";
 import { catalogModule } from "./modules/catalog";
@@ -72,6 +73,7 @@ const createMembershipDataHost = ({
     ...(sector.modules === undefined
       ? {}
       : { sector: { modules: sector.modules } }),
+    beforeWrite: closedPeriodGuard,
     operations: (engine) => {
       const world = createWorld(engine, { definition, program, stylesheet });
       engine.context.transaction(() => {

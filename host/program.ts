@@ -3,7 +3,7 @@ import { defineMembershipProgram } from "@handijitcom/engine-membership-courses-
 /** The host's program: every module of the engine on, with a choice at the first start. */
 export const PROGRAM = defineMembershipProgram({
   id: "engine-membership-courses-and-dues-host",
-  name: "Han Dijit Membership Host",
+  name: "Han Dijit Üyelik",
   glyph: "program-frame",
   roles: ["student", "guardian", "owner", "tenant"],
   personMark: "öğrenci",

@@ -5,6 +5,7 @@ import {
   Reference,
   useNavigation,
 } from "@handijitcom/app-kit/react";
+import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
 import { DataTable, formatPhone, StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -25,9 +26,10 @@ import type { PeopleTab, Route } from "../routes";
 const TABS: readonly {
   readonly id: PeopleTab;
   readonly label: string;
-  readonly filters: Readonly<Record<string, unknown>>;
+  readonly filters: object;
 }[] = [
-  { id: "active", label: "Aktif", filters: { status: ["active"] } },
+  // Read with `activePeople`, as the tile of Bugün counts them.
+  { id: "active", label: "Aktif", filters: {} },
   { id: "debtors", label: "Borçlu", filters: { debtor: true } },
   {
     id: "missing",
@@ -58,11 +60,15 @@ const PeoplePage = ({
   const optionOf = useOption();
   const [search, setSearch] = useState("");
   const [isAdding, setAdding] = useState(false);
+  const filtersOf = (id: PeopleTab): object =>
+    id === "active"
+      ? activePeople(profile.roles)
+      : (TABS.find((each) => each.id === id)?.filters ?? {});
   const counts = useLoad(
     () =>
       Promise.all(
-        TABS.map(({ filters }) =>
-          call<Page>("party.contact:list", { filters, limit: 1 })
+        TABS.map(({ id }) =>
+          call<Page>("party.contact:list", { filters: filtersOf(id), limit: 1 })
         )
       ).then((pages) => pages.map(({ total }) => total)),
     []
@@ -70,7 +76,7 @@ const PeoplePage = ({
   const list = useLoad(
     () =>
       call<Page>("party.contact:list", {
-        filters: TABS.find(({ id }) => id === tab)?.filters ?? {},
+        filters: filtersOf(tab),
         limit: LIST_LIMIT,
         ...(search === "" ? {} : { search }),
       }),

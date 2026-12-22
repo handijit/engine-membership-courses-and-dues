@@ -113,7 +113,11 @@ const useSave = (
   readonly fieldError: (field: string) => string | undefined;
   /** The engine's code of the last refusal (`BLOCKED`: it asks to be sure). */
   readonly code: string | null;
-  readonly run: (work: () => Promise<unknown>) => Promise<boolean>;
+  /** `missing`: what must be chosen first, by its field; the work is then not begun. */
+  readonly run: (
+    work: () => Promise<unknown>,
+    missing?: Readonly<Record<string, string | false>>
+  ) => Promise<boolean>;
 } => {
   const [isSaving, setSaving] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
@@ -126,7 +130,22 @@ const useSave = (
     code: failure instanceof ProgramRefusalError ? failure.code : null,
     fieldError: (field) =>
       failure === null ? undefined : fieldError(failure, field),
-    run: async (work) => {
+    run: async (work, missing = {}) => {
+      const empty = Object.entries(missing).flatMap(([field, message]) =>
+        message === false ? [] : [{ field, message }]
+      );
+      const [first] = empty;
+      if (first !== undefined) {
+        setFailure(
+          new ProgramRefusalError({
+            ok: false,
+            code: "INVALID",
+            message: first.message,
+            fields: empty,
+          })
+        );
+        return false;
+      }
       setSaving(true);
       setFailure(null);
       try {

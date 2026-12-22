@@ -333,7 +333,7 @@ const PersonPage = ({
                     onEdit={() => setDialog({ kind: "other" })}
                   />
                   <Facts
-                    title={roles.length > 0 ? "Rolü ve kartı" : "Kartı"}
+                    title={roles.length > 0 ? "Rolü ve numarası" : "Numarası"}
                     record="contact"
                     row={row}
                     fields={[...roles, ...NUMBER_FIELDS]}
@@ -681,12 +681,11 @@ const OtherAccounts = ({
 }: {
   readonly accounts: readonly AccountRow[];
 }): ReactElement | null => {
-  const { term } = useEngine();
   const navigation = useNavigation<Route>();
   return accounts.length === 0 ? null : (
-    <TableCard title="Birlikte olduğu hesaplar">
+    <TableCard title="Birlikte ödenen borçlar">
       <DataTable<AccountRow>
-        label="Birlikte olduğu hesaplar"
+        label="Birlikte ödenen borçlar"
         rows={accounts}
         getRowKey={(row) => row.id}
         onRowActivate={(row) =>
@@ -695,7 +694,7 @@ const OtherAccounts = ({
         columns={[
           {
             key: "name",
-            label: term("account"),
+            label: "Ad",
             isAlwaysVisible: true,
             render: (row) => row.name,
           },
