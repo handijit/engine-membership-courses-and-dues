@@ -1,9 +1,22 @@
+import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import { CommissionPeriodsCard } from "@handijitcom/domain-commission/react";
+import { UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
-import { inUse, name, phone, text, yesNo } from "../columns";
-import { useEngine } from "../kit";
-import { ListScreen, listTab } from "../list";
-import type { StaffTab } from "../routes";
+import {
+  badge,
+  inUse,
+  money,
+  name,
+  percent,
+  phone,
+  text,
+  yesNo,
+} from "../columns";
+import { Earnings } from "../earnings";
+import { useEngine, useOption } from "../kit";
+import { ListScreen, listTab, rulesTab } from "../list";
+import type { Route, StaffTab } from "../routes";
 
 /** Eğitmenler, öğretmenler, görevliler: who works here, and what they teach. */
 const StaffPage = ({
@@ -11,7 +24,9 @@ const StaffPage = ({
 }: {
   readonly tab?: StaffTab;
 }): ReactElement => {
-  const { lower, term } = useEngine();
+  const { has, lower, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const optionOf = useOption();
   const people = {
     source: "staff.employee",
     record: "employee",
@@ -62,6 +77,58 @@ const StaffPage = ({
           add: { label: `Yeni ${lower("skill")}` },
           columns: [name(), inUse],
         }),
+        ...(has("commission")
+          ? [
+              {
+                ...rulesTab(
+                  <Earnings>
+                    <CommissionPeriodsCard
+                      onOpen={({ startsOn }) =>
+                        navigation.navigate({
+                          view: "earnings",
+                          month: startsOn.slice(0, 7),
+                        })
+                      }
+                      toolbar={
+                        <WriteButton
+                          type="button"
+                          variant={UIVariant.SECONDARY}
+                          onClick={() =>
+                            navigation.navigate({ view: "earnings" })
+                          }
+                        >
+                          Ayın hakedişini hesapla
+                        </WriteButton>
+                      }
+                    />
+                  </Earnings>
+                ),
+                id: "earnings",
+                label: "Hakediş",
+              },
+              listTab({
+                id: "rules",
+                label: "Kurallar",
+                source: "commission.rule",
+                record: "pay_rule",
+                noun: lower("payRule"),
+                empty: "Henüz ücret kuralı yok.",
+                emptyHint:
+                  "Ders, saat ya da kişi başına ne ödendiğini yazın; ay sonunda hakediş buradan hesaplanır.",
+                add: { label: `Yeni ${lower("payRule")}` },
+                columns: [
+                  name(),
+                  badge("method", "Nasıl", {}, (value) =>
+                    optionOf("pay_rule", "method", value)
+                  ),
+                  money("amount", "Tutar"),
+                  percent("rate", "Oran"),
+                  text("employee_name", term("staff")),
+                  inUse,
+                ],
+              }),
+            ]
+          : []),
       ]}
     />
   );

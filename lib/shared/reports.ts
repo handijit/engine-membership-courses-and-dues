@@ -6,6 +6,7 @@ import { DEFAULT_WARN_DAYS } from "./lists";
 import { GROUP_STATUSES } from "./records/program";
 import { lower } from "./reports/common";
 import type { ReportWords } from "./reports/common";
+import { lessonsGiven } from "./reports/commission";
 import { entries } from "./reports/gate";
 import { journal } from "./reports/journal";
 import { conversion, waitingList } from "./reports/leads";
@@ -35,6 +36,7 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "attendance", label: "Devam" },
   { id: "program", label: "Gruplar" },
   { id: "leads", label: "Adaylar" },
+  { id: "commission", label: "Hakediş" },
   { id: "gate", label: "Girişler" },
   { id: "attachments", label: "Belgeler" },
   { id: "core", label: "Günlük" },
@@ -165,6 +167,7 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
   groupFill(words),
   conversion(words),
   waitingList(words),
+  lessonsGiven(words),
   entries(words),
   documentExpiry(words),
   journal(words),

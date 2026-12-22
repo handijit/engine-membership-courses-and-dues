@@ -29,6 +29,7 @@ import { DuesPage } from "./pages/DuesPage";
 import { DuesRunPage } from "./pages/DuesRunPage";
 import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { EnrollmentsPage } from "./pages/EnrollmentsPage";
+import { EarningsPage } from "./pages/EarningsPage";
 import { EnrollPage } from "./pages/EnrollPage";
 import { GatePage } from "./pages/GatePage";
 import { GroupPage } from "./pages/GroupPage";
@@ -221,6 +222,12 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <StaffPage
             key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "earnings":
+        return (
+          <EarningsPage
+            {...(route.month === undefined ? {} : { month: route.month })}
           />
         );
       case "enrollments":

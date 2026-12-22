@@ -81,6 +81,27 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(isModuleOn("commission")
+      ? [
+          {
+            id: "earnings",
+            title: "Hakediş hesaplamak ve ödemek",
+            summary: `${term("staff.plural")} > Hakediş > Ayın hakedişini hesapla.`,
+            body: (
+              <p>
+                Önce Kurallar sekmesine ders, saat ya da kişi başına ne
+                ödediğinizi yazın. Ay bitince Hakediş sekmesinde ayı hesaplayın,
+                derslere bakıp onaylayın; onaylanan ay değişmez. Öde&apos;ye
+                basınca tutar kasadan gider olarak çıkar. Yalnız yoklaması
+                kapanmış dersler sayılır.
+              </p>
+            ),
+            keywords: ["hakediş", "ücret", "eğitmen", "maaş", "ders ücreti"],
+            screens: ["staff"],
+            route: { view: "staff" as const, tab: "earnings" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("gate")
       ? [
           {

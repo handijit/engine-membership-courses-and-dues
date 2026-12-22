@@ -357,6 +357,18 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     call("attendance.close", { session: id });
   }
 
+  // The teacher is paid by the lesson; the month is counted, not approved.
+  add("commission.rule", {
+    name: "Ders ücreti",
+    method: "per_session",
+    amount: kurus(900),
+  });
+  const month = today.slice(0, 7);
+  call("commission.period.compute", {
+    startsOn: `${month}-01`,
+    endsOn: daysFrom(`${daysFrom(`${month}-01`, 31).slice(0, 7)}-01`, -1),
+  });
+
   // Those who asked, and one who waits for a place in the full group.
   const asks = (name: string, phone: string, source: string): Row =>
     add("leads.opportunity", { name, phone, source, service: course.id });

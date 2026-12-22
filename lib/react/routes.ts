@@ -16,7 +16,7 @@ type VisitorsTab = "inside" | "today" | "all";
 type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
 type EnrollmentsTab =
   "active" | "ending" | "low" | "frozen" | "over" | "all" | "rules";
-type StaffTab = "active" | "left" | "all" | "skills";
+type StaffTab = "active" | "left" | "all" | "skills" | "earnings" | "rules";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */
 type Route =
@@ -60,6 +60,7 @@ type Route =
   | { readonly view: "services"; readonly tab?: ServicesTab }
   | { readonly view: "service"; readonly id: string }
   | { readonly view: "staff"; readonly tab?: StaffTab }
+  | { readonly view: "earnings"; readonly month?: string }
   | { readonly view: "reports" }
   | { readonly view: "report"; readonly id: string }
   | { readonly view: "import" }

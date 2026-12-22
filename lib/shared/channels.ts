@@ -1,4 +1,4 @@
-import { RECORDS_CHANNEL } from "@handijitcom/domain-attachment";
+import { commissionPeriodOperations } from "@handijitcom/domain-commission";
 import {
   ENGINE_KIT_INTERNAL_CHANNELS,
   ENGINE_KIT_OPERATIONS,
@@ -88,6 +88,7 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "leads.convert": "read",
     "leads.queue.offer": "write",
     "leads.queue.answer": "write",
+    ...commissionPeriodOperations("commission", { pay: true }),
     "gate.enter": "write",
     "gate.override": "write",
     "gate.pass.reverse": "write",

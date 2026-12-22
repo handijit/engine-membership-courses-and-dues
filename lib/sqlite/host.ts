@@ -16,6 +16,7 @@ import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createAttendance } from "./attendance";
 import { createAttendanceBook } from "./attendance-book";
+import { createCommission } from "./commission";
 import { registerContracts } from "./contracts";
 import { createDeposits } from "./deposits";
 import { createDues } from "./dues";
@@ -33,6 +34,7 @@ import { attachmentsModule } from "./modules/attachments";
 import { attendanceModule } from "./modules/attendance";
 import { catalogModule } from "./modules/catalog";
 import { billingModule } from "./modules/billing";
+import { commissionModule } from "./modules/commission";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
@@ -162,6 +164,7 @@ const createMembershipDataHost = ({
           book,
         }),
         ...leadsModule(world, { leads, queue }),
+        ...commissionModule(world, createCommission(world, { rosters, till })),
         ...gateModule(world, gate),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),

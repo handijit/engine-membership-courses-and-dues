@@ -50,7 +50,10 @@ import type {
   EngineContext,
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
-import { DISCOUNT_FACTS } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  DISCOUNT_FACTS,
+  EARNING_TEXTS,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { createMatchingService } from "@handijitcom/matching/sqlite";
 import { WORKFLOW_PERMISSIONS } from "@handijitcom/workflow";
 import { createWorkflowService } from "@handijitcom/workflow/sqlite";
@@ -102,6 +105,7 @@ type MembershipServices = {
   readonly scheduling: ReturnType<typeof createSchedulingService>;
   readonly opportunities: ReturnType<typeof createOpportunityService>;
   readonly matching: ReturnType<typeof createMatchingService>;
+  readonly commissions: ReturnType<typeof createCommissionService>;
 };
 
 /** Those of a lesson's list who take no seat in it. */
@@ -254,6 +258,7 @@ const createServices = (
     seats: ({ id }, rows) => seatsOf(data, id, rows, hooks.seating.contact),
   });
   const commissions = createCommissionService(data, {
+    texts: EARNING_TEXTS,
     staff: employee.staff,
     onEvent,
   });
@@ -319,6 +324,7 @@ const createServices = (
     scheduling,
     opportunities,
     matching,
+    commissions,
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,

@@ -118,6 +118,7 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     label: "Eğitmenler",
     term: "staff.plural",
     route: { view: "staff" },
+    matches: ["earnings"],
     icon: <PersonBadge />,
   },
   reports: {

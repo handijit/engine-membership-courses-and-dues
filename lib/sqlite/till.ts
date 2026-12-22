@@ -44,8 +44,8 @@ type Till = {
   readonly open: (account: string) => TreasuryAccountId;
   /** Money that left, by what it was for; an income category brings it in. */
   readonly spend: (spent: SpentOn) => Movement;
-  /** Reverses a written expense: its money is back where it left. */
-  readonly takeBack: (expense: string, why: string) => void;
+  /** The expense group of a name, made when the business has none. */
+  readonly expenseOf: (name: string) => string;
   /** The tills with what each should hold, their days opened. */
   readonly day: () => {
     readonly tills: readonly {
@@ -276,6 +276,14 @@ const createTill = ({
   return {
     accounts,
     categories,
+    expenseOf: (name) =>
+      treasury
+        .listCategories()
+        .find((each) => each.kind === "expense" && each.name === name)?.id ??
+      categories.save(
+        { id: null, version: null, values: { kind: "expense", name } },
+        null
+      ),
     expenses,
     open,
     spend,

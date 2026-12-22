@@ -16,6 +16,7 @@ const MODULE_LIST = [
   "schedule",
   "attendance",
   "leads",
+  "commission",
   "gate",
   "billing",
   "treasury",
@@ -32,7 +33,14 @@ type MembershipModule = (typeof MODULE_LIST)[number];
 const BASE_MODULES: readonly MembershipModule[] = Object.freeze(
   MODULE_LIST.filter(
     (module) =>
-      !["program", "schedule", "attendance", "leads", "gate"].includes(module)
+      ![
+        "program",
+        "schedule",
+        "attendance",
+        "leads",
+        "commission",
+        "gate",
+      ].includes(module)
   )
 );
 
@@ -49,6 +57,7 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   schedule: "program",
   attendance: "schedule",
   leads: "attendance",
+  commission: "attendance",
   gate: "enrollment",
   billing: "enrollment",
   treasury: "billing",
