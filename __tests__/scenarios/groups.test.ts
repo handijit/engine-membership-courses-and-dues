@@ -320,6 +320,15 @@ describe("the periods, the levels and the groups", () => {
       ["Gençler", ["birth_year"]],
       ["İleri", ["level"]],
     ]);
+    // Someone not written yet, known by a birthday alone.
+    expect(
+      club
+        .call<{ name: string }[]>("program.group.suggest", {
+          birthDate: "2016-05-01",
+        })
+        .map(({ name }) => name)
+    ).toContain("Temel");
+    expect(club.call("program.group.suggest", {})).toHaveLength(4);
     const into = { contact: ada.id, to: full.id, on: TODAY };
     expect(() => move(club, into)).toThrow(/Dolu: yer yok\./);
     expect(move(club, { ...into, isSure: true })).toMatchObject([

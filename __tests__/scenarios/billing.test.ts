@@ -538,4 +538,31 @@ describe("invoices", () => {
       club.call("billing.invoice.detail", { invoice: draft.id })
     ).toMatchObject({ canReturn: false });
   });
+
+  it("lists what falls due this week, and opens a payment from its line", () => {
+    const club = openClub();
+    const [soon, later] = ["Ada", "Ece"].map((name) =>
+      club.accountOf(club.person(name).id)
+    ) as [string, string];
+    club.owe(soon, 100_000, "2026-12-01", "2026-12-28");
+    club.owe(later, 100_000, "2026-12-01", "2026-12-29");
+    const due = (filters: object): string[] =>
+      club.page("party.account", { filters }).rows.map(({ id }) => id);
+    expect(due({ due: true })).toEqual([soon]);
+    expect(due({ due: false })).toHaveLength(2);
+    const { movement } = collect(club, soon, 40_000);
+    const { rows } = club.call<{
+      rows: { side: string; payment: string | null }[];
+    }>("party.account.statement", { account: soon });
+    expect(rows.map(({ payment }) => payment)).toEqual([null, movement]);
+  });
+
+  it("asks a course under the MEB rules to be paid through a bank", () => {
+    const club = openClub();
+    const course = monthly(club, { refund_regime: "meb" });
+    const { account } = enrol(club, course, "Ada");
+    expect(state(club, account)).toMatchObject({ isBankOnly: true });
+    const other = enrol(club, monthly(club, { name: "Kulüp" }), "Ece");
+    expect(state(club, other.account)).toMatchObject({ isBankOnly: false });
+  });
 });

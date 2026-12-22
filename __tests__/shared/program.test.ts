@@ -44,6 +44,11 @@ describe("a program on the engine", () => {
     for (const spec of [
       { modules: MODULE_LIST.filter((module) => module !== "core") },
       { modules: MODULE_LIST.filter((module) => module !== "messaging") },
+      // The groups are a menu item of the module that keeps them.
+      {
+        menu: ["today", "groups"],
+        modules: MODULE_LIST.filter((module) => module !== "program"),
+      },
       { roles: [] },
       { unitKinds: [] },
       { personFields: { name: { kind: "text", label: "Ad" } } },
