@@ -224,8 +224,12 @@ const ROUTES = { Kurs: COURSE, "Site yönetimi": BUILDING };
 /** The number on a member's own card (qa's word for a part or a service is another thing). */
 const allow = [...DEFAULT_ALLOW, "Kart no", "Kart bas"];
 
-/** Where a reminder of Bugün lands: the page of the person it is about. */
-const TARGETS = { "Deneme sınavı sonucunu konuş": "Öğrenciler" };
+/** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
+const TARGETS = {
+  "Deneme sınavı sonucunu konuş": "Öğrenciler",
+  "2.400,00 TL borçlu": "Sakinler",
+  "Hesabı kapalı": "Sakinler",
+};
 
 const app = (host: Parameters<typeof electronHooks>[0]) => ({
   name: PROGRAM.name,
@@ -299,8 +303,10 @@ test("QA gates of the read-only program", async () => {
     defineQa({
       app: app(host),
       allow,
-      // No dialog opens: the ways in are greyed.
-      routes: COURSE.map((route) => ({ ...route, dialogs: [] })),
+      // No dialog and no import opens: the ways in are greyed.
+      routes: COURSE.filter(({ name }) => name !== "İçe aktarma").map(
+        (route) => ({ ...route, dialogs: [] })
+      ),
     }),
     {
       out: join(import.meta.dirname, "../qa-report/read-only"),

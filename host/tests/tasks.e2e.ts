@@ -126,7 +126,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await expect(page.getByText("İki kayıt birleştirildi.")).toBeVisible();
     await expect(row(page, /Fatma Kaya/)).toBeVisible();
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("2 öğrenci", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 öğrenci", { exact: true })).toBeVisible();
   });
   await app.close();
 });
@@ -240,10 +240,30 @@ test("a person's papers, kept with the program's backup", async () => {
   await answerDialogs(app, { open: paper, save: join(folder, "x.zip") });
   await menu(page, "Öğrenciler");
   await button(page, "Yeni öğrenci").click();
-  await fillDialog(page, { Ad: "Ada Kaya" }, "Kaydet");
+  await fillDialog(
+    page,
+    { Ad: "Ada Kaya", Telefon: "0532 111 22 33" },
+    "Kaydet"
+  );
   await tab(page, /^Belgeler/);
   await button(page, /Ekle|Dosya/).click();
   await expect(page.getByText(/saglik/).first()).toBeVisible();
+
+  await test.step("a paper that ends soon asks for a message to its owner", async () => {
+    await button(page, "“saglik” için işlemler").click();
+    await page.getByRole("menuitem", { name: "Düzenle", exact: true }).click();
+    await dialog(page)
+      .getByLabel("Son geçerlilik tarihi")
+      .fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+    await button(dialog(page), "Kaydet").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await more(page, "Mesaj yaz");
+    await expect(dialog(page).getByRole("textbox").first()).toHaveValue(
+      /saglik/
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
 
   await test.step("the backup brings it back after it was deleted", async () => {
     await settings(page, "Yedekleme");

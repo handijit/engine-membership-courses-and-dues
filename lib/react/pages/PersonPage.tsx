@@ -729,7 +729,7 @@ const Documents = ({
       }),
     []
   );
-  const [count, setCount] = useState<number | null>(null);
+  const [seen, setSeen] = useState<string | null>(null);
   return (
     <AttachmentPanel
       api={api}
@@ -740,9 +740,12 @@ const Documents = ({
       }))}
       hasOpenButton
       onChange={(documents) => {
-        // The first reading changes nothing; one after it was added or removed.
-        if (count !== null && count !== documents.length) onChanged();
-        setCount(documents.length);
+        // The first reading changes nothing; one after a paper came, went or was corrected does.
+        const now = documents
+          .map(({ id, version }) => `${id} ${String(version)}`)
+          .join();
+        if (seen !== null && seen !== now) onChanged();
+        setSeen(now);
       }}
     />
   );
