@@ -6,6 +6,7 @@ import { DEFAULT_WARN_DAYS } from "./lists";
 import { GROUP_STATUSES } from "./records/program";
 import { certificates, evaluations } from "./reports/assessment";
 import { budget, shares } from "./reports/allocation";
+import { buildingHandover } from "./reports/building-handover";
 import { funds } from "./reports/fund";
 import { equipmentHeld } from "./reports/equipment";
 import { examResults, examTopics } from "./reports/exams";
@@ -54,7 +55,7 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "exams", label: "Deneme" },
   { id: "match", label: "Maçlar" },
   { id: "board", label: "Kararlar" },
-  { id: "facility", label: "Arıza ve bakım" },
+  { id: "facility", label: "Bina yönetimi" },
   { id: "equipment", label: "Malzeme" },
   { id: "attachments", label: "Belgeler" },
   { id: "core", label: "Günlük" },
@@ -198,6 +199,7 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
   matchBudget(words),
   resolutions(),
   faults(words),
+  buildingHandover(words),
   equipmentHeld(words),
   documentExpiry(words),
   journal(words),

@@ -24,5 +24,11 @@ All notable changes to this package are documented here. The format follows
 - Lessons and their marks, makeups, the printed sheet and its return; leads with a trial lesson and the queue.
 - The month's dues seen before they are written and taken back whole, late charges, payments with their
   receipts, invoices with their e-invoice file; the till, the day's end, expenses, deposits, the bank's file.
+- Instructors' earnings; the gate with its visitors; the day's flow, logs and school service; report cards, levels and
+  certificates; mock exams with their analysis; equipment, matches and squads; assemblies with their roll and book.
+- Faults and maintenance, contracts of sponsors and firms, shares of an expense with its meters, the budget and funds;
+  the closing of a period; late debts pursued at law; the report a manager hands over.
+- Guided tours of the program and of each main task.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.12.0, @handijitcom/app-kit ^8.4.0 and @handijitcom/data ^2.14.0.
+- Requires @handijitcom/engine-kit ^2.13.0, @handijitcom/app-kit ^8.4.1, @handijitcom/data ^2.14.0 and
+  @handijitcom/domain-party ^1.12.0.

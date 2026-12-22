@@ -1,5 +1,8 @@
 import { defineRecord } from "@handijitcom/engine-kit";
 
+/** A pursuit's kind of file; its stages are `LEGAL_STAGES`. */
+const LEGAL_FILE = "membership_legal";
+
 /** Where a debt's pursuit stands; the last two close its file. */
 const LEGAL_STAGES = Object.freeze([
   { value: "opened", label: "Dosya açıldı" },
@@ -102,4 +105,4 @@ const LEGAL = defineRecord({
 });
 
 export type { LegalStage };
-export { LEGAL, LEGAL_STAGES };
+export { LEGAL, LEGAL_FILE, LEGAL_STAGES };

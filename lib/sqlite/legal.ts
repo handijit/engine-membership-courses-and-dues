@@ -9,6 +9,7 @@ import {
   tableView,
 } from "@handijitcom/engine-kit/sqlite";
 import {
+  LEGAL_FILE,
   LEGAL_STAGES,
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -18,8 +19,6 @@ import { MEMBERSHIP_TABLE } from "./schema";
 import { ACCOUNT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
-/** A pursuit's kind of file; its stages are `LEGAL_STAGES`. */
-const LEGAL_FILE = "membership_legal";
 const isClosing = (stage: string): boolean =>
   ["settled", "dropped"].includes(stage);
 
