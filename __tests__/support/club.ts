@@ -83,7 +83,18 @@ const openClub = ({
       },
     },
   });
-  onTestFinished(world.close);
+  onTestFinished(({ task }) => {
+    // "Geri al" keeps its word: what every scenario offers at its end is taken back.
+    const last =
+      task.result?.state === "fail"
+        ? null
+        : world.call<{ step: number } | null>("core.undo.peek");
+    try {
+      if (last !== null) world.call("core.undo", { step: last.step });
+    } finally {
+      world.close();
+    }
+  });
   const opened = (): MembershipWorld => engine as MembershipWorld;
   const get = (record: string, id: string): Row =>
     world.call<Row>(`${record}:get`, id);

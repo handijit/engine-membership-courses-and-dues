@@ -189,7 +189,7 @@ const createMembershipDataHost = ({
       registerFundOutputs(world, funds);
       registerMoneyOutputs(world, { accounts, invoices });
       const operations = {
-        ...coreModule(world),
+        ...coreModule(world, sector.modules),
         ...partyModule(world, { accounts, people }),
         ...staffModule(world),
         ...catalogModule(world, { pricing }),

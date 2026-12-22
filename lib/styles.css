@@ -88,6 +88,7 @@
 /* The pickers over a grid: the group and the day side by side. */
 .hd-membership-pickers {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(3, minmax(160px, 260px));
   gap: var(--hd-space-3);
 }

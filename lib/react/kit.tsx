@@ -207,6 +207,8 @@ const useSave = (
 
 /** The message whose "Geri al" still works: only the last change is taken back. */
 let offered: number | null = null;
+/** The step it takes back: a save that changed nothing offers no earlier one again. */
+let offeredStep = -1;
 
 /**
  * Says a change is done with "Geri al" beside it, which takes back that change and no other;
@@ -229,7 +231,10 @@ const useSaid = (): ((
     if (offered !== null) toast.dismiss(offered);
     const back =
       reverse ??
-      (last === null ? null : () => call("core.undo", { step: last.step }));
+      (last === null || last.step === offeredStep
+        ? null
+        : () => call("core.undo", { step: last.step }));
+    offeredStep = last?.step ?? offeredStep;
     offered = toast.success(
       text,
       back === null

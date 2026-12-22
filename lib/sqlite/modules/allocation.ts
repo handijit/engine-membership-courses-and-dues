@@ -98,12 +98,13 @@ const allocationModule = (
             .min(1, "En az bir okuma yazın.")
             .max(10_000),
         }),
-        undo: "Sayaç okuma",
+        // A reading is a ledger row: the same day's again corrects it.
+        write: true,
         run: (given) => meters.read(given),
       }),
       "allocation.meter.replace": operation({
         input: z.object({ kind, unit: id, on: day, last: value, first: value }),
-        undo: "Sayaç değişimi",
+        write: true,
         run: (given) => {
           meters.replace(given);
         },

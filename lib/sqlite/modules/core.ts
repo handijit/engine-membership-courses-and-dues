@@ -3,7 +3,10 @@ import {
   operationTable,
   settingsOps,
 } from "@handijitcom/engine-kit/sqlite";
-import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import type {
+  EngineModule,
+  OperationTable,
+} from "@handijitcom/engine-kit/sqlite";
 import {
   DOCUMENT_KIND,
   membershipError,
@@ -14,6 +17,7 @@ import { z } from "zod";
 
 import { nothing } from "../input";
 import { installPresets } from "../presets";
+import { createTakeBack } from "../undo";
 import type { MembershipWorld } from "../world";
 
 /** A message text of Ayarlar › Mesaj metinleri: never empty. */
@@ -51,7 +55,11 @@ const outputItem = z.object({
 });
 
 /** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
-const coreModule = (world: MembershipWorld): OperationTable => {
+const coreModule = (
+  world: MembershipWorld,
+  sector?: readonly EngineModule[]
+): OperationTable => {
+  const takeBack = createTakeBack(world, sector);
   const {
     bridge,
     definition,
@@ -92,12 +100,14 @@ const coreModule = (world: MembershipWorld): OperationTable => {
           return { kind, start: program.face().start };
         },
       }),
-      // The last change that can be taken back; `step` is what `core.undo` is asked with.
+      // The last change when it can be taken back, else nothing: a screen then offers no "Geri al"; `step` is what `core.undo` is asked with.
       "core.undo.peek": operation({
         input: nothing,
         run: () => {
           const last = undo.peek();
-          return last === null ? null : { step: last.to, label: last.label };
+          return last === null || !takeBack.isOpen(last)
+            ? null
+            : { step: last.to, label: last.label };
         },
       }),
       "core.undo": operation({
@@ -112,6 +122,7 @@ const coreModule = (world: MembershipWorld): OperationTable => {
               "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
             );
           undo.undo();
+          takeBack.done(last);
           for (const refresh of hooks.undone) refresh();
           return { label: last.label };
         },
