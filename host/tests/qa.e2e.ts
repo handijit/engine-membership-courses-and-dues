@@ -251,7 +251,7 @@ const COURSE = [
     name: "Yoklama",
     open: { menu: "Yoklama" },
     tabs: ["Bugün", "Kapanmamış", "Tümü", "Telafi bekleyenler"],
-    dialogs: [more("Föy yazdır")],
+    dialogs: [dialog("Föy yazdır")],
   },
   listTab("Yoklama", "Kurallar"),
   {
