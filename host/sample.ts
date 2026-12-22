@@ -1,67 +1,25 @@
 import type { SampleScript } from "@handijitcom/engine-kit/sqlite";
-
-type Row = { readonly id: string; readonly version: number };
-
-/** `day` moved by whole days. */
-const daysFrom = (day: string, count: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + count * 86_400_000)
-    .toISOString()
-    .slice(0, 10);
-const kurus = (lira: number): number => lira * 100;
+import {
+  createSectorWriter,
+  daysFrom,
+  kurus,
+} from "@handijitcom/engine-membership-courses-and-dues/sqlite";
+import type { SectorRow as Row } from "@handijitcom/engine-membership-courses-and-dues/sqlite";
 
 /** The host's sample: a small course and a building, so that no screen opens empty. */
 export const SAMPLE: SampleScript = (call, { today }) => {
-  const add = (channel: string, values: Record<string, unknown>): Row =>
-    call<{ row: Row }>(`${channel}:save`, values).row;
-  const income = call<{ rows: (Row & { name: string })[] }>(
-    "catalog.revenue-item:list",
-    { limit: 50 }
-  ).rows.find(({ name }) => name === "Aidat") as Row;
-  const settings = call<Record<string, { value: unknown }>>(
-    "core.settings.get",
-    { keys: ["setup.kind"] }
-  );
-  const isSite = settings["setup.kind"]?.value === "site";
-
-  const person = (
-    name: string,
-    phone: string | null,
-    role: string,
-    more: Record<string, unknown> = {}
-  ): Row =>
-    add("party.contact", {
-      name,
-      ...(phone === null ? {} : { phone }),
-      role_student: role === "student",
-      [`role_${role}`]: true,
-      ...more,
-    });
-  const bond = (
-    contact: Row,
-    related: Row,
-    kind: string,
-    isPrimary = false
-  ): void => {
-    call("party.link", {
-      contact: contact.id,
-      related: related.id,
-      kind,
-      isPrimary,
-    });
-  };
-  const ownAccount = (contact: Row): string =>
-    (
-      call<{ id: string }[]>("party.accounts", { contact: contact.id })[0] as {
-        id: string;
-      }
-    ).id;
-  const owes = (account: string, lira: number, days: number): void => {
-    call("party.openingDebt", {
-      account,
-      amount: kurus(lira),
-      on: daysFrom(today, days),
-    });
-  };
+  const {
+    accountOf: ownAccount,
+    add,
+    bond,
+    enroll,
+    kind,
+    owes,
+    person,
+    service,
+    spend: spendFrom,
+  } = createSectorWriter(call, { today, role: "student" });
+  const isSite = kind() === "site";
 
   const rule = add("catalog.late-rule", {
     name: "Aylık %5",
@@ -73,17 +31,6 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     vat_pct2: 2_000,
     late_rule: rule.id,
   });
-  const service = (name: string, lira: number, more = {}): Row =>
-    add("catalog.service", {
-      name,
-      kind: "dues",
-      price: kurus(lira),
-      vat_pct2: 1_000,
-      revenue_item: income.id,
-      billing_period: "monthly",
-      ...more,
-    });
-
   // The building: both kinds of business have it.
   const block = add("units.unit", { name: "A Blok", kind: "block" });
   const flat = (name: string, share: number, people = 3): Row =>
@@ -207,19 +154,8 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     kind: "bank",
     opening_balance: kurus(42_000),
   });
-  const spend = (
-    category: string,
-    lira: number,
-    days: number,
-    of: string
-  ): Row =>
-    add("treasury.expense", {
-      category: categories.find(({ name }) => name === category)?.id,
-      account: bank.id,
-      amount: kurus(lira),
-      date: daysFrom(today, days),
-      description: of,
-    });
+  const spend = (category: string, lira: number, days: number, of: string) =>
+    spendFrom(category, bank, lira, days, of);
 
   if (isSite) {
     // Flats pay late compensation (KMK md. 20); a course asks for none.
@@ -454,12 +390,6 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   });
   owes(family.id, 3_500, -25);
   owes(ownAccount(selin), 1_750, 0);
-  const enroll = (member: Row, given: Record<string, unknown>): string =>
-    call<{ enrollment: string }>("enrollment.wizard.submit", {
-      person: { id: member.id },
-      isSure: true,
-      ...given,
-    }).enrollment;
   for (const [member, to, days] of [
     [ada, saturday, -60],
     [can, sunday, -60],
