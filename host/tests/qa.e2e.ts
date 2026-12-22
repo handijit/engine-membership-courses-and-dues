@@ -16,11 +16,24 @@ import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { PROGRAM } from "../program";
-import { answerDialogs, menu, more as under, openRow, settings } from "./drive";
+import {
+  answerDialogs,
+  menu as press,
+  more as under,
+  openRow,
+  settings,
+} from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 
 /** qa hands its structural page; the program's page is Playwright's. */
 const asPage = (page: QaPage): Page => page as unknown as Page;
+
+/** A menu item; a screen left with something entered on it (a chosen file) asks first. */
+const menu = async (page: Page, item: string): Promise<void> => {
+  await press(page, item);
+  const leave = page.getByRole("button", { name: "Kaydetmeden devam et" });
+  if (await leave.isVisible()) await leave.click();
+};
 
 const section = (name: string) => ({
   name: `Ayarlar: ${name}`,
