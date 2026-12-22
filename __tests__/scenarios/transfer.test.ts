@@ -100,7 +100,7 @@ describe("bringing a list in and taking it back", () => {
       { name: "Ece Ak", source: "referral", stage: "new" },
     ]);
     expect(club.call("leads.opportunity:import-preview", leads)).toMatchObject({
-      rows: [{ candidates: [{ fields: ["phone"] }] }],
+      rows: [{ candidates: [{ fields: ["phone", "name"] }] }],
     });
     club.answer("leads.opportunity:import-undo", batch);
     expect(club.page("leads.opportunity").total).toBe(0);
@@ -110,11 +110,16 @@ describe("bringing a list in and taking it back", () => {
   it("writes the expenses, and brings their money back to the till", () => {
     const club = openClub();
     const till = club.add("treasury.account", { name: "Banka", kind: "bank" });
-    const batch = commit(club, "treasury.expense", {
+    const expenses = {
       fileName: "giderler.xlsx",
       rows: [["22.12.2026", "Kira", 3400, "Banka", "Ece Ak"]],
       mapping: { date: 0, category: 1, amount: 2, account: 3, party_name: 4 },
-    });
+    };
+    const batch = commit(club, "treasury.expense", expenses);
+    // The same file again: its row is told to be there.
+    expect(
+      club.call("treasury.expense:import-preview", expenses)
+    ).toMatchObject({ rows: [{ isLikelySame: true }] });
     expect(club.get("treasury.account", till.id)["balance"]).toBe(-340_000);
     expect(club.call("treasury.expense:import-undo", batch)).toMatchObject({
       done: 1,
