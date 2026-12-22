@@ -13,6 +13,7 @@ import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { tableRecord } from "@handijitcom/engine-kit/sqlite";
 import { nameOf } from "./rows";
+import { codeOf, holderOf } from "./taken";
 import type { MembershipWorld } from "./world";
 
 const LAST_DAY = "9999-12-31";
@@ -144,10 +145,22 @@ const createGroups = (
       instructor: "t.instructor_id",
     },
     sorts: { code: "t.code_key" },
-    write: ({ value }) => {
-      const code =
-        (value("code") as string | null) ??
-        numbers.next("membership.group", { prefix: "G", width: 3 }).text;
+    write: ({ value, previous }) => {
+      const code = codeOf(
+        value("code") as string | null,
+        () => numbers.next("membership.group", { prefix: "G", width: 3 }).text,
+        // A code is one of its period's.
+        (given) =>
+          holderOf(
+            data,
+            "membership_group",
+            {
+              period_id: value("period") as string | null,
+              code_key: uniqueKey(given),
+            },
+            previous?.id
+          )
+      );
       return {
         ...Object.fromEntries(COPIED.map((column) => [column, value(column)])),
         code,

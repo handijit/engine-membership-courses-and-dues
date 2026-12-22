@@ -30,9 +30,14 @@ All notable changes to this package are documented here. The format follows
   the closing of a period; late debts pursued at law; the report a manager hands over.
 - "e-Fatura mükellefi" among an account's invoice details; a field no window writes is read-only or gone from its record
   (an account's phone and e-mail; an invoice's day, due day and note).
+- A paper's number and first day are written on the person's Belgeler tab.
+- What ran out by today ends before the first screen counts it, and with the sample.
+- A sample record the business uses (its till, a group its own student joined) stays when the sample goes; balances
+  are worked out again.
+- A service's or a group's code, a period's name and a level's order that another record has are refused in a sentence.
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.15.2, @handijitcom/app-kit ^8.6.1, @handijitcom/data ^2.15.0 and
+- Requires @handijitcom/engine-kit ^2.15.2, @handijitcom/app-kit ^8.7.0, @handijitcom/data ^2.15.0 and
   @handijitcom/domain-party ^1.12.0.

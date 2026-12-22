@@ -208,4 +208,63 @@ describe("what a teacher earns", () => {
     );
     expect(report.rows.length).toBeGreaterThan(0);
   });
+
+  it("is paid by the bank under the same heading, a guest's part of a lesson nothing", () => {
+    const club = openClub();
+    const { group, hold } = school(club);
+    const bank = club.add("treasury.account", { name: "Banka", kind: "bank" });
+    // The heading was given another name: it is opened again.
+    const wages = club
+      .page("treasury.category")
+      .rows.find((row) => row["name"] === "Maaş ve ücret") as Row;
+    club.change("treasury.category", wages, { name: "Ücretler" });
+    const share = rule(club, { method: "percent", rate: 1_000 });
+    // The way it is paid by stays when only the name is written.
+    expect(
+      club.change("commission.rule", share, { name: "Onda bir" })
+    ).toMatchObject({ method: "percent", rate: 1_000, amount: null });
+    const before = earned(club) as number;
+    club.change("program.group", club.get("program.group", group.id), {
+      skill: null,
+    });
+    const loose = club.call<{ id: string }>("schedule.session.save", {
+      group: group.id,
+      startsAt: "2026-12-10T10:00",
+      duration: 60,
+    }).id;
+    const guest = club.person("Ece Su");
+    club.call("schedule.book", { session: loose, contact: guest.id });
+    hold(loose);
+    // Its own two came too: a third lesson of the same fee, the guest adds none.
+    expect(earned(club)).toBeGreaterThan(before);
+    club.call("commission.period.compute", {
+      startsOn: "2026-11-01",
+      endsOn: "2026-11-30",
+    });
+    const november = club.call<Month>("commission.month", {
+      month: "2026-11",
+    });
+    expect(
+      club.why("outputs.render", {
+        output: "commission-statement",
+        record: november.period?.id,
+      })
+    ).toContain("Bu dönemde hakediş yok");
+    const { period } = compute(club) as {
+      period: { id: string; version: number };
+    };
+    club.call("commission.period.approve", period);
+    const { id, version } = club.call<Month>("commission.month", {
+      month: MONTH,
+    }).period as { id: string; version: number };
+    club.call("commission.period.pay", {
+      id,
+      version,
+      paidOn: "2026-12-22",
+      method: "transfer",
+    });
+    expect(club.page("treasury.expense").rows).toMatchObject([
+      { account: bank.id, category_name: "Maaş ve ücret" },
+    ]);
+  });
 });

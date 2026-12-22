@@ -9,7 +9,7 @@ import { EARNING_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { ENROLLMENT_TYPE } from "./dues";
 import { GROUP_TYPE, SESSION_TYPE } from "./roster";
-import type { Rosters } from "./roster";
+import type { Lesson, Rosters } from "./roster";
 import type { Till } from "./till";
 import type { MembershipWorld } from "./world";
 
@@ -135,13 +135,12 @@ const createCommission = (
       facts: heldIn(days).map((lesson) => factOf(lesson, rules)),
     }),
     sourceOf: ({ jobId }) => {
-      const lesson = jobId === null ? null : rosters.lesson(jobId);
-      return lesson === null
-        ? null
-        : {
-            reference: `${lesson.name} · ${lesson.startsAt.slice(8, 10)}.${lesson.startsAt.slice(5, 7)} ${lesson.startsAt.slice(11, 16)}`,
-            recordId: lesson.id,
-          };
+      // Every line is of a closed lesson, and a closed lesson is never removed.
+      const { id, name, startsAt } = rosters.lesson(jobId as string) as Lesson;
+      return {
+        reference: `${name} · ${startsAt.slice(8, 10)}.${startsAt.slice(5, 7)} ${startsAt.slice(11, 16)}`,
+        recordId: id,
+      };
     },
     money: {
       post: ({ amount, category, date, description, method, partyName }) =>

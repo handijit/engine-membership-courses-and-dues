@@ -275,7 +275,7 @@ const createFacility = ({
       return store.count({ where: "contact_id = ?", params: [id] }) > 0
         ? "Arıza bildirmiş kişi silinmez; durumunu Pasif yapın."
         : null;
-    if (type !== "units.unit") return null;
+    // A contact or a place: nothing else is asked of.
     return workOrders.listWorkOrders({
       objectType: OBJECT_TYPE,
       objectId: id,

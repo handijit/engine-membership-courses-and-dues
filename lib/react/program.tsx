@@ -1,6 +1,7 @@
 import type { ProgramBridge } from "@handijitcom/app-kit";
 import {
   createHelpScreenOf,
+  DayStart,
   EngineProvider,
   FirstStart,
   ImportPage,
@@ -567,7 +568,12 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
         >
           <KindGate program={program} kind={kind} onKind={setKind}>
             <DocumentsContext value={documents}>
-              <SlotsContext value={slots}>{screenOf(route)}</SlotsContext>
+              <SlotsContext value={slots}>
+                {/* What ran out by today ends before the first screen counts it. */}
+                <DayStart channel="enrollment.expire">
+                  {screenOf(route)}
+                </DayStart>
+              </SlotsContext>
             </DocumentsContext>
           </KindGate>
         </EngineProvider>

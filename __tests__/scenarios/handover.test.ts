@@ -1,3 +1,4 @@
+import { MODULE_LIST } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 import { openClub } from "../support/club";
@@ -224,4 +225,19 @@ describe("the day's flow", () => {
     at("2026-12-23T08:00");
     expect(day().total).toBe(0);
   });
+});
+
+it("a program without the day's flow waits for nobody", () => {
+  const club = openClub({
+    now: () => Date.parse("2026-12-22T09:35:00+03:00"),
+    spec: {
+      modules: MODULE_LIST.filter(
+        (module) => !["handover", "routes", "logbook"].includes(module)
+      ),
+    },
+  });
+  join(club, classOf(club), "Ada Şahin");
+  expect(
+    club.call<{ waiting: readonly unknown[] }>("dashboard.tiles").waiting
+  ).toEqual([]);
 });

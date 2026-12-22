@@ -33,6 +33,7 @@ import { replaceChildren, tableRecord } from "@handijitcom/engine-kit/sqlite";
 import { nameOf, pageOf } from "../rows";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { SERVICE_TYPE } from "../services";
+import { codeOf, holderOf } from "../taken";
 import type { MembershipWorld } from "../world";
 
 type Meta = {
@@ -126,10 +127,20 @@ const serviceRecord = ({
       active: "t.active",
     },
     filters: { kind: "t.kind", active: "t.active" },
-    write: ({ value }) => {
-      const code =
-        (value("code") as string | null) ??
-        numbers.next("membership.service", { prefix: "H", width: 3 }).text;
+    write: ({ value, previous }) => {
+      const holder = (code: string): string | null =>
+        holderOf(
+          data,
+          "membership_service",
+          { code_key: uniqueKey(code) },
+          previous?.id
+        );
+      const code = codeOf(
+        value("code") as string | null,
+        () =>
+          numbers.next("membership.service", { prefix: "H", width: 3 }).text,
+        holder
+      );
       return {
         ...Object.fromEntries(COPIED.map((column) => [column, value(column)])),
         code,

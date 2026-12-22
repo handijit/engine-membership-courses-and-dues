@@ -553,7 +553,13 @@ const PersonPage = ({
             id: "documents",
             label: term("document.plural"),
             count: data?.documents.length ?? 0,
-            content: <Documents person={id} onChanged={load.reload} />,
+            content: (
+              <Documents
+                person={id}
+                papers={data?.documents ?? []}
+                onChanged={load.reload}
+              />
+            ),
           },
         ]}
       />
@@ -982,12 +988,17 @@ const OtherAccounts = ({
   );
 };
 
-/** Belgeler: the person's papers with their files, their kinds and their last days. */
+/** What a paper says of itself: its number and the days it holds between. */
+const PAPER_FIELDS = ["number", "issued_on", "expires_on"] as const;
+
+/** Belgeler: the person's papers with their files, their kinds, numbers and days. */
 const Documents = ({
   person,
+  papers,
   onChanged,
 }: {
   readonly person: string;
+  readonly papers: readonly Row[];
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call } = useEngine();
@@ -1001,25 +1012,71 @@ const Documents = ({
     []
   );
   const [seen, setSeen] = useState<string | null>(null);
+  const [edited, setEdited] = useState<Row | null>(null);
+  const [round, setRound] = useState(0);
   return (
-    <AttachmentPanel
-      api={api}
-      entity={{ type: "party.contact", id: person }}
-      categories={(kinds.data?.rows ?? []).map((row) => ({
-        value: String(row["code"]),
-        label: String(row["label"]),
-      }))}
-      hasOpenButton
-      isAddPrimary={false}
-      onChange={(documents) => {
-        // The first reading changes nothing; one after a paper came, went or was corrected does.
-        const now = documents
-          .map(({ id, version }) => `${id} ${String(version)}`)
-          .join();
-        if (seen !== null && seen !== now) onChanged();
-        setSeen(now);
-      }}
-    />
+    <>
+      <AttachmentPanel
+        // A paper corrected below has a new version: the panel reads it again.
+        key={round}
+        api={api}
+        entity={{ type: "party.contact", id: person }}
+        categories={(kinds.data?.rows ?? []).map((row) => ({
+          value: String(row["code"]),
+          label: String(row["label"]),
+        }))}
+        hasOpenButton
+        isAddPrimary={false}
+        onChange={(documents) => {
+          // The first reading changes nothing; one after a paper came, went or was corrected does.
+          const now = documents
+            .map(({ id, version }) => `${id} ${String(version)}`)
+            .join();
+          if (seen !== null && seen !== now) onChanged();
+          setSeen(now);
+        }}
+      />
+      {papers.length === 0 ? null : (
+        <TableCard title="Belge no ve tarihleri">
+          <DataTable<Row>
+            label="Belge no ve tarihleri"
+            rows={papers}
+            getRowKey={(row) => row.id}
+            columns={[
+              name("Belge", "title"),
+              text("number", "Belge no"),
+              day("issued_on", "Başlangıç"),
+              day("expires_on", "Bitiş"),
+              {
+                key: "actions",
+                srLabel: "İşlemler",
+                isPrintHidden: true,
+                render: (row) => (
+                  <WriteButton
+                    type="button"
+                    variant={UIVariant.SECONDARY}
+                    size={UISize.XSMALL}
+                    onClick={() => setEdited(row)}
+                  >
+                    Düzenle
+                  </WriteButton>
+                ),
+              },
+            ]}
+          />
+        </TableCard>
+      )}
+      {edited === null ? null : (
+        <ProgramRecordDialog
+          record="document"
+          row={edited}
+          fields={PAPER_FIELDS}
+          title={String(edited["title"])}
+          onClose={() => setEdited(null)}
+          onSaved={() => setRound(round + 1)}
+        />
+      )}
+    </>
   );
 };
 

@@ -98,9 +98,8 @@ describe("the school service", () => {
     });
     const van = route(club, { driver: driver.id, vehicle: "34 HD 1" });
     const [pier, market] = stopsOf(club, van) as [Stop, Stop];
-    const [ada, can] = ["Ada Şahin", "Can Ak"].map((name) =>
-      club.person(name)
-    ) as [Row, Row];
+    const ada = club.person("Ada Şahin");
+    const can = club.person("Can Ak", { phone: "05321112233" });
     club.call("routes.passenger.set", {
       route: van.id,
       contact: can.id,
@@ -143,6 +142,7 @@ describe("the school service", () => {
       ).html;
     expect(sheet()).toContain("Binmeyecek: Ada Şahin");
     expect(sheet()).toContain("☐");
+    expect(sheet()).toContain("0532 111 22 33");
     club.call("routes.boarding.enter", {
       route: van.id,
       day: TODAY,

@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { ALL_RECORDS } from "@handijitcom/engine-membership-courses-and-dues";
+import { describe, expect, it } from "vitest";
 
 import { PROGRAM } from "../../host/program";
 import { SAMPLE } from "../../host/sample";
@@ -55,3 +56,104 @@ it("the handover report of a building leaves nothing out", () => {
     { name: "Yükseliş Asansör", detail: "Asansör bakımı" },
   ]);
 });
+
+describe.each(["course", "site"])(
+  "the sample of a %s and the business",
+  (kind) => {
+    const open = () => {
+      const club = openClub({ program: PROGRAM, sector: { sample: SAMPLE } });
+      club.call("core.setup.apply", { kind });
+      return club;
+    };
+    /** The business's own payer gives cash over its till. */
+    const takeCash = (club: ReturnType<typeof open>, name: string): string => {
+      const account = club.accountOf(club.person(name).id);
+      club.owe(account, 50_000, TODAY);
+      club.call("billing.collect", { account, amount: 50_000, method: "cash" });
+      return account;
+    };
+    const inTill = (club: ReturnType<typeof open>): number =>
+      club.engine().services.treasury.accountFor({ method: "cash" }).balance;
+
+    it("loads beside money the business took, and leaves it when it goes", () => {
+      const club = open();
+      const own = takeCash(club, "Kendi Kişim");
+      club.call("sample.load");
+      expect(club.page("party.contact").total).toBeGreaterThan(3);
+      club.call("sample.clear");
+      expect(club.page("party.contact").rows.map(({ name }) => name)).toEqual([
+        "Kendi Kişim",
+      ]);
+      expect(club.get("party.account", own)["balance"]).toBe(0);
+      expect(inTill(club)).toBe(50_000);
+    });
+
+    it("goes when the business took money beside it, and comes again", () => {
+      const club = open();
+      club.call("sample.load");
+      club.call("enrollment.expire");
+      takeCash(club, "Kendi Kişim");
+      club.call("sample.clear");
+      expect(club.page("party.contact").rows.map(({ name }) => name)).toEqual([
+        "Kendi Kişim",
+      ]);
+      expect(inTill(club)).toBe(50_000);
+      club.call("sample.load");
+      club.call("sample.clear");
+      expect(club.page("party.contact").total).toBe(1);
+      expect(inTill(club)).toBe(50_000);
+    });
+  }
+);
+
+it("a sample group the business's own student joined stays, with what it stands on", () => {
+  const club = openClub({ program: PROGRAM, sector: { sample: SAMPLE } });
+  club.call("core.setup.apply", { kind: "course" });
+  club.call("sample.load");
+  const group = club.page("program.group").rows[0] as { id: string };
+  const own = club.person("Kendi Öğrencim");
+  club.call("program.member.move", {
+    contact: own.id,
+    to: group.id,
+    on: TODAY,
+    isSure: true,
+  });
+  club.call("sample.clear");
+  expect(club.page("program.group").rows.map(({ id }) => id)).toEqual([
+    group.id,
+  ]);
+  // The group's teacher stays with it.
+  expect(club.page("party.contact").rows.map(({ name }) => name)).toEqual([
+    "Elif Demir",
+    "Kendi Öğrencim",
+  ]);
+  expect(club.get("party.contact", own.id)["group"]).toBe(group.id);
+  // What stayed is the business's own now: a second sample says what it runs into.
+  expect(club.why("sample.load")).toContain("Başka bir");
+  expect(club.page("program.group").total).toBe(1);
+});
+
+it.each(["course", "site"])(
+  "a copy of any record of a %s is written or refused in a sentence",
+  (kind) => {
+    const club = openClub({ program: PROGRAM, sector: { sample: SAMPLE } });
+    club.call("core.setup.apply", { kind });
+    club.call("sample.load");
+    const isOn = club.engine().operations.isModuleOn;
+    for (const { channel, fields, module } of ALL_RECORDS) {
+      if (!isOn(module)) continue;
+      for (const row of club.page(channel, { limit: 30 }).rows) {
+        const values = Object.fromEntries(
+          Object.entries(fields)
+            .filter(([, { readOnly }]) => readOnly !== true)
+            .map(([name]) => [name, row[name]])
+        );
+        const save = club.engine().ops[`${channel}:save`] as (
+          input: unknown
+        ) => { ok: boolean; message?: string };
+        const said = save({ ...values, id: null, version: null });
+        expect(said.ok || (said.message as string).length > 10).toBe(true);
+      }
+    }
+  }
+);

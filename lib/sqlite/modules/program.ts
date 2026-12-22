@@ -18,6 +18,7 @@ import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { tableRecord } from "@handijitcom/engine-kit/sqlite";
+import { holderOf } from "../taken";
 import type { MembershipWorld } from "../world";
 
 const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
@@ -48,6 +49,9 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
       if (previous?.["state"] === "closed")
         throw membershipError("PERIOD_LOCKED", "Kapatılmış dönem değişmez.");
       const name = value("name") as string;
+      const held = { name_key: uniqueKey(name) };
+      if (holderOf(data, "membership_period", held, previous?.id) !== null)
+        throw membershipError("CONFLICT", "Bu adda bir dönem var.", "name");
       return {
         name,
         name_key: uniqueKey(name),
@@ -77,9 +81,24 @@ const levelRecord = ({ data }: MembershipWorld): RecordService =>
     select: `t.track AS track, t.order_no AS order_no, t.name AS name,
       t.pass_score AS pass_score, t.min_attendance_pct2 AS min_attendance_pct2`,
     name: "t.track_key, t.order_no",
-    write: ({ value }) => {
+    write: ({ value, previous }) => {
       const track = value("track") as string;
       const name = value("name") as string;
+      const holder = holderOf(
+        data,
+        "membership_level",
+        {
+          track_key: uniqueKey(track),
+          order_no: value("order_no") as number,
+        },
+        previous?.id
+      );
+      if (holder !== null)
+        throw membershipError(
+          "CONFLICT",
+          `Bu sırada “${holder}” var. Başka bir sıra yazın.`,
+          "order_no"
+        );
       return {
         track,
         track_key: uniqueKey(track),
