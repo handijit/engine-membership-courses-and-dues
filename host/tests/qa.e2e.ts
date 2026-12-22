@@ -655,8 +655,16 @@ const TARGETS = {
   "2.400,00 TL borçlu": "Borçlar ve tahsilat",
   "Hesabı kapalı": "Borçlar ve tahsilat",
   "Cumartesi sabah: yer boşaldı": "Adaylar",
-  "1 kaydın bitmesine bir haftadan az kaldı": "Kayıtlar",
-  "1 kaydın hakkı azaldı": "Kayıtlar",
+  // Whatever the number is by then: it follows the day and what was pressed before.
+  ...Object.fromEntries(
+    ["kaydın bitmesine bir haftadan az kaldı", "kaydın hakkı azaldı"].flatMap(
+      (line) =>
+        Array.from({ length: 100 }, (_, count) => [
+          `${String(count)} ${line}`,
+          "Kayıtlar",
+        ])
+    )
+  ),
   "Kayda çevir": "Yeni kayıt",
   "Yaz dönemi bitti, kapatılmadı": "Dönemi kapat",
 };
