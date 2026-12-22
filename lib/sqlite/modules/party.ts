@@ -492,14 +492,20 @@ const partyModule = (
             ...(from === undefined ? {} : { from }),
             ...(to === undefined ? {} : { to }),
           });
+          const payments = new Map(
+            (
+              data.db
+                .prepare(
+                  "SELECT party_movement_id AS movement, id FROM treasury_movement WHERE party_account_id = ? AND kind = 'collection'"
+                )
+                .all(account) as { movement: string; id: string }[]
+            ).map(({ movement, id: payment }) => [movement, payment])
+          );
           return {
             ...statement,
             rows: statement.rows.map((row) => ({
               ...row,
-              payment: idBy(
-                "SELECT id FROM treasury_movement WHERE party_movement_id = ? AND kind = 'collection'",
-                row.id
-              ),
+              payment: payments.get(row.id) ?? null,
             })),
           };
         },
