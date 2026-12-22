@@ -163,6 +163,28 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("assessment")
+      ? [
+          {
+            id: "assessment",
+            title: "Not girmek, karne ve belge vermek",
+            summary: `${term("assessment")} > Not gir: puanları yazın, Kaydet; sonra Hepsini yazdır.`,
+            body: (
+              <p>
+                Şablonlar sekmesinde neye not vereceğinizi bir kez yazın. Not
+                gir&apos;de her satır bir {person}, her sütun bir ölçüt;
+                ortalama ve sonuç kendiliğinden çıkar. Seviyesi olan{" "}
+                {group.toLocaleLowerCase("tr-TR")} için Seviye geçişi kimin
+                geçebileceğini gösterir. Verdiğiniz belgeyi doğrulama kodunu
+                arayarak bulursunuz.
+              </p>
+            ),
+            keywords: ["not", "karne", "sertifika", "seviye", "puan"],
+            screens: ["assessment", "marks"],
+            route: { view: "assessment" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("gate")
       ? [
           {

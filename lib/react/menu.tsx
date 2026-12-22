@@ -2,6 +2,7 @@ import type { MenuItemId } from "@handijitcom/engine-membership-courses-and-dues
 import type { ReactNode } from "react";
 import {
   ArrowLeftRight,
+  Award,
   BarChart,
   Building,
   Calendar3,
@@ -95,6 +96,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     term: "logbook",
     route: { view: "logbook" },
     icon: <JournalText />,
+  },
+  assessment: {
+    label: "Değerlendirme",
+    term: "assessment",
+    route: { view: "assessment" },
+    matches: ["marks"],
+    icon: <Award />,
   },
   gate: {
     label: "Giriş",

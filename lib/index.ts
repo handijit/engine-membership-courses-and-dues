@@ -1,3 +1,5 @@
+export { CERTIFICATE_KINDS, EVALUATION_RESULTS } from "./shared/assessment";
+export type { CertificateKind } from "./shared/assessment";
 export * from "./shared/attendance";
 export { ATTACHMENTS_CHANNEL } from "./shared/bridge";
 export {
@@ -54,6 +56,7 @@ export {
   RECORDS,
   SERVICE_RECORDS,
 } from "./shared/records";
+export * from "./shared/records/assessment";
 export * from "./shared/records/attachments";
 export * from "./shared/records/billing";
 export * from "./shared/records/catalog";

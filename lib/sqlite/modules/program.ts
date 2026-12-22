@@ -60,6 +60,13 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
     canRemove: ({ id: periodId }) => {
       if (groups.count({ where: "period_id = ?", params: [periodId] }) > 0)
         throw membershipError("CONFLICT", "Grubu olan dönem silinmez.");
+      const evaluated = data.db
+        .prepare(
+          "SELECT 1 FROM assessment_evaluation WHERE period_id = ? AND deleted_at IS NULL LIMIT 1"
+        )
+        .get(periodId);
+      if (evaluated !== undefined)
+        throw membershipError("CONFLICT", "Notu girilmiş dönem silinmez.");
     },
   });
 };

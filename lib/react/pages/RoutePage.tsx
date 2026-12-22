@@ -33,7 +33,15 @@ import { RowButton, RowButtons } from "../buttons";
 import { ChangeDialog, PassengerDialog } from "../dialogs/route";
 import type { Notice, Passenger, RouteStop } from "../dialogs/route";
 import { Facts } from "../facts";
-import { attempt, textOf, today, useEngine, useOpen, useSaid } from "../kit";
+import {
+  attempt,
+  formFields,
+  textOf,
+  today,
+  useEngine,
+  useOpen,
+  useSaid,
+} from "../kit";
 import type { Named, Row } from "../kit";
 import type { Route } from "../routes";
 
@@ -231,7 +239,7 @@ const RoutePage = ({
   readonly id: string;
   readonly tab?: string;
 }): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, print, recordOf, term } = useEngine();
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const said = useSaid();
@@ -493,6 +501,7 @@ const RoutePage = ({
         <ProgramRecordDialog
           record="route"
           row={row}
+          fields={formFields(recordOf("route"))}
           title={name}
           onClose={close}
           onSaved={changed}

@@ -33,6 +33,8 @@ import {
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+import { ReportCards } from "../cards";
+import { CertificateDialog } from "../dialogs/assessment";
 import { useState } from "react";
 
 import { AccountPanel, useAccountActions } from "../account";
@@ -126,6 +128,7 @@ type Dialog =
         | "task"
         | "collect"
         | "message"
+        | "certificate"
         | "remove";
     }
   | { readonly kind: "move" | "leave"; readonly stay: Stay };
@@ -333,6 +336,17 @@ const PersonPage = ({
             onSelect: () =>
               void print({ output: "card", record: id, layout: "A4" }),
           },
+          ...(profile.menu.includes("assessment") &&
+          profile.certificateKinds.length > 0
+            ? [
+                {
+                  id: "certificate",
+                  label: `${term("certificate")} bas`,
+                  isWrite: true,
+                  onSelect: () => setDialog({ kind: "certificate" }),
+                },
+              ]
+            : []),
           ...own.actions,
           {
             id: "merge",
@@ -469,6 +483,18 @@ const PersonPage = ({
                 },
               ]
             : []),
+          ...(profile.menu.includes("assessment")
+            ? [
+                {
+                  id: "assessment",
+                  label: term("reportCard.plural"),
+                  frame: "cards" as const,
+                  content: (
+                    <ReportCards key={round} person={id} onChanged={changed} />
+                  ),
+                },
+              ]
+            : []),
           ...(slots.personTabs ?? []).map(({ render, ...slot }) => ({
             ...slot,
             frame: "cards" as const,
@@ -559,6 +585,8 @@ const PersonPage = ({
             onCollected={changed}
           />
         )
+      ) : dialog.kind === "certificate" ? (
+        <CertificateDialog person={named} onClose={close} onSaved={changed} />
       ) : dialog.kind === "message" ? (
         <MessageDialog
           texts={MESSAGE_TEXTS}

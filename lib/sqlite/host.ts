@@ -14,8 +14,10 @@ import type {
 import { createAccounts } from "./account";
 import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
+import { createAssessments } from "./assessment";
 import { createAttendance } from "./attendance";
 import { createAttendanceBook } from "./attendance-book";
+import { createCertificates } from "./certificates";
 import { createCommission } from "./commission";
 import { registerContracts } from "./contracts";
 import { createDeposits } from "./deposits";
@@ -29,6 +31,7 @@ import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLeads } from "./leads";
 import { createLetters } from "./letters";
+import { createLevels } from "./levels";
 import { createLogbook } from "./logbook";
 import { writeGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
@@ -43,6 +46,7 @@ import { enrollmentModule } from "./modules/enrollment";
 import { gateModule } from "./modules/gate";
 import { handoverModule } from "./modules/handover";
 import { leadsModule } from "./modules/leads";
+import { assessmentModule } from "./modules/assessment";
 import { logbookModule } from "./modules/logbook";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
@@ -147,6 +151,7 @@ const createMembershipDataHost = ({
       const leads = createLeads(world, { attendance, people, rosters });
       const gate = createGate(world, { accounts, attendance, people, rosters });
       const queue = createQueue(world, people);
+      const assessments = createAssessments(world, people);
       registerOutputs(world, { accounts, letters, people });
       registerLessonOutputs(world, { book, schedule });
       registerContracts(world, { accounts, dues, enrollments, people });
@@ -178,6 +183,11 @@ const createMembershipDataHost = ({
         ),
         ...logbookModule(world, createLogbook(world, people)),
         ...routesModule(world, createRoutes(world, people)),
+        ...assessmentModule(world, {
+          assessments,
+          certificates: createCertificates(world, people),
+          levels: createLevels(world, assessments),
+        }),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

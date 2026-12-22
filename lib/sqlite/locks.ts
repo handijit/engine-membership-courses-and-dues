@@ -22,6 +22,9 @@ const PERIOD_OF: ReadonlyMap<
     },
   ],
   [MEMBERSHIP_TABLE.enrollment.name, { column: "period_id", period: "?" }],
+  ...[MEMBERSHIP_TABLE.level_move.name, "assessment_evaluation"].map(
+    (table) => [table, { column: "period_id", period: "?" }] as const
+  ),
   // A lesson names its group by a plain id: a group's id is no other thing's.
   ...["scheduling_series", "scheduling_session"].map(
     (table) => [table, { column: "group_id", period: GROUP_PERIOD }] as const

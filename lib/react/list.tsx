@@ -8,7 +8,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
-import { countText, LIST_LIMIT, textOf, useEngine } from "./kit";
+import { countText, formFields, LIST_LIMIT, textOf, useEngine } from "./kit";
 import type { Page, Row } from "./kit";
 import type { Route } from "./routes";
 
@@ -194,7 +194,7 @@ const ListScreen = ({
         <ProgramRecordDialog
           record={record}
           row={dialog.row}
-          {...(tab.fields === undefined ? {} : { fields: tab.fields })}
+          fields={tab.fields ?? formFields(recordOf(record))}
           title={
             dialog.row === null
               ? (add?.label ?? "")

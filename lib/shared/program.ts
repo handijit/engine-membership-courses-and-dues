@@ -6,6 +6,8 @@ import type {
   TextRef,
 } from "@handijitcom/engine-kit";
 
+import { CERTIFICATE_KINDS } from "./assessment";
+import type { CertificateKind } from "./assessment";
 import { VALUE_LISTS } from "./lists";
 import { LOG_KINDS } from "./logbook";
 import type { LogKind } from "./logbook";
@@ -31,6 +33,7 @@ const MENU_ITEMS = Object.freeze([
   "groups",
   "flow",
   "logbook",
+  "assessment",
   "gate",
   "visitors",
   "dues",
@@ -51,6 +54,7 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     groups: "program",
     flow: "handover",
     logbook: "logbook",
+    assessment: "assessment",
     gate: "gate",
     visitors: "gate",
   });
@@ -102,6 +106,8 @@ type MembershipProgramSpec = {
   readonly presets?: Presets;
   /** The columns of its day log (meals, sleep, homework); default the engine's. */
   readonly logKinds?: readonly LogKind[];
+  /** The certificates it gives, by their values; default every one the engine has. */
+  readonly certificateKinds?: readonly string[];
   /** The choice of the first start, made once (ORTAK section 8); none: the program is one kind. */
   readonly setup?: {
     readonly label: string;
@@ -135,6 +141,7 @@ type MembershipProgramDefinition = ProgramFace & {
   readonly glyph: string;
   readonly roles: readonly PersonRole[];
   readonly personMark: string;
+  readonly certificateKinds: readonly CertificateKind[];
   readonly setup: MembershipProgramSpec["setup"] | null;
   /** The program of a kind chosen at the first start; before that, and without a choice, itself. */
   readonly forKind: (kind: string | null) => ProgramFace;
@@ -158,6 +165,7 @@ const defineMembershipProgram = (
     terms = {},
     presets = {},
     logKinds = LOG_KINDS,
+    certificateKinds = CERTIFICATE_KINDS.map(({ value }) => value),
     setup,
   } = spec;
   if (roles.length === 0 || unitKinds.length === 0)
@@ -252,6 +260,9 @@ const defineMembershipProgram = (
     glyph,
     roles,
     personMark,
+    certificateKinds: CERTIFICATE_KINDS.filter(({ value }) =>
+      certificateKinds.includes(value)
+    ),
     setup: setup ?? null,
     forKind: (kind: string | null) =>
       kind === null ? base : (kinds.get(kind) ?? base),

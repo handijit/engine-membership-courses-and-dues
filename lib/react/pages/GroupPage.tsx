@@ -65,7 +65,7 @@ const GroupPage = ({
   readonly id: string;
   readonly tab?: string;
 }): ReactElement => {
-  const { call, has, lower, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
   const placeFields = [
     ...PLACE_FIELDS,
     ...(has("handover") ? ["arrives_at"] : []),
@@ -130,6 +130,16 @@ const GroupPage = ({
             isWrite: true,
             onSelect: () => setDialog({ kind: "place" }),
           },
+          ...(profile.menu.includes("assessment")
+            ? [
+                {
+                  id: "marks",
+                  label: "Not gir",
+                  onSelect: () =>
+                    navigation.navigate({ view: "marks", group: id }),
+                },
+              ]
+            : []),
           {
             id: "remove",
             label: `${capital(lower("group.acc"))} sil`,

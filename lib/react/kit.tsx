@@ -10,6 +10,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import type { Engine } from "@handijitcom/app-kit/program-react";
 import { useOpen as useOpenRoute } from "@handijitcom/app-kit/react";
+import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 import { Combobox, DateField, Field, toast } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
@@ -82,6 +83,15 @@ const GROUP_TONES: Readonly<Record<string, StatusTone>> = {
   open: "info",
   closed: "neutral",
 };
+
+/**
+ * What a record's form asks: every field that is written, the lists of rows among them (app-kit
+ * leaves those out unless they are named, and a required one could then never be filled).
+ */
+const formFields = (record: RecordDefinition | undefined): readonly string[] =>
+  Object.entries(record?.fields ?? {}).flatMap(([field, { readOnly }]) =>
+    readOnly === true ? [] : [field]
+  );
 
 /** The label of a field's option, as the record's definition says it. */
 const useOption = (): ((
@@ -346,6 +356,7 @@ const countText = (page: Page<unknown> | null, noun: string): string =>
 
 export type { AccountRow, Named, Page, Row, Stay };
 export {
+  formFields,
   attempt,
   capital,
   countText,

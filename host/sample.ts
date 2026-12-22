@@ -388,6 +388,36 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     priority: 0,
   });
 
+  // The end of the level: three criteria, one marked and given their paper.
+  const card = add("assessment.template", {
+    name: "Kur sonu karnesi",
+    criteria: [
+      { label: "Okuma ve anlama", section: "Dil becerileri", weight: 2 },
+      { label: "Yazma", section: "Dil becerileri", weight: 1 },
+      { label: "Konuşma", section: "Dil becerileri", weight: 1 },
+      { label: "Derse katılım", section: "Tutum", weight: 1 },
+    ],
+    pass_pct2: 6000,
+    levels: [
+      { from: 0, label: "Geliştirilmeli" },
+      { from: 60, label: "İyi" },
+      { from: 85, label: "Çok iyi" },
+    ],
+  });
+  call("assessment.enter", {
+    template: card.id,
+    group: saturday.id,
+    period: year.id,
+    rows: [
+      {
+        contact: ada.id,
+        scores: { k1: 85, k2: 70, k3: 90, k4: 95 },
+        comment: "Konuşurken çekinmiyor; yazarken acele ediyor.",
+      },
+      { contact: selin.id, scores: { k1: 60, k2: 45, k3: 55, k4: 70 } },
+    ],
+  });
+
   // After-school care: one is here, one was fetched, two are waited for on a weekday.
   const care = add("program.group", {
     name: "Etüt",

@@ -39,7 +39,9 @@ import { InvoicePage, InvoicesPage } from "./pages/InvoicePages";
 import { LatePage } from "./pages/LatePage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { LessonPage } from "./pages/LessonPage";
+import { AssessmentPage } from "./pages/AssessmentPage";
 import { LogbookPage } from "./pages/LogbookPage";
+import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
@@ -321,6 +323,24 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             key={imports}
             {...(route.group === undefined ? {} : { group: route.group })}
             {...(route.day === undefined ? {} : { day: route.day })}
+          />
+        );
+      case "assessment":
+        return (
+          <AssessmentPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "marks":
+        return (
+          <MarksPage
+            key={imports}
+            {...(route.template === undefined
+              ? {}
+              : { template: route.template })}
+            {...(route.group === undefined ? {} : { group: route.group })}
+            {...(route.period === undefined ? {} : { period: route.period })}
           />
         );
       case "gate":
