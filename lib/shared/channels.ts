@@ -1,3 +1,4 @@
+import { RECORDS_CHANNEL } from "@handijitcom/domain-attachment";
 import {
   ENGINE_KIT_INTERNAL_CHANNELS,
   ENGINE_KIT_OPERATIONS,
@@ -7,8 +8,9 @@ import type { ChannelAccess } from "@handijitcom/engine-kit";
 
 import { RECORDS, SERVICE_RECORDS } from "./records";
 
-/** The outputs main asks the data process for, never a page. */
-const MEMBERSHIP_OUTPUT_CHANNELS = Object.freeze([
+/** What main asks the data process for, never a page: the outputs and the documents' records. */
+const MEMBERSHIP_INTERNAL_CHANNELS = Object.freeze([
+  RECORDS_CHANNEL,
   "outputs.render",
   "outputs.merge",
   "outputs.excel",
@@ -133,11 +135,11 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
 const MEMBERSHIP_CHANNELS = engineChannels({
   records: [...RECORDS, ...SERVICE_RECORDS],
   operations: { ...ENGINE_KIT_OPERATIONS, ...MEMBERSHIP_OPERATIONS },
-  internal: [...ENGINE_KIT_INTERNAL_CHANNELS, ...MEMBERSHIP_OUTPUT_CHANNELS],
+  internal: [...ENGINE_KIT_INTERNAL_CHANNELS, ...MEMBERSHIP_INTERNAL_CHANNELS],
 });
 
 export {
   MEMBERSHIP_CHANNELS,
   MEMBERSHIP_OPERATIONS,
-  MEMBERSHIP_OUTPUT_CHANNELS,
+  MEMBERSHIP_INTERNAL_CHANNELS,
 };

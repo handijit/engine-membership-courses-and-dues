@@ -3,7 +3,7 @@ export { ATTACHMENTS_CHANNEL } from "./shared/bridge";
 export {
   MEMBERSHIP_CHANNELS,
   MEMBERSHIP_OPERATIONS,
-  MEMBERSHIP_OUTPUT_CHANNELS,
+  MEMBERSHIP_INTERNAL_CHANNELS,
 } from "./shared/channels";
 export { COURSE_TERMS, SCHOOL_TERMS } from "./shared/contract-texts";
 export { membershipError } from "./shared/errors";

@@ -1,9 +1,9 @@
 import { formatDay } from "@handijitcom/app-kit";
 import {
   EditableGrid,
+  LeaveQuestion,
   Page as Screen,
   useNavigation,
-  useUnsavedWork,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -58,7 +58,6 @@ const SheetPage = (): ReactElement => {
   );
   const [isSaving, setSaving] = useState(false);
   const back = (): void => navigation.navigate({ view: "attendance" });
-  useUnsavedWork(typed.size > 0);
   if (sheet === null)
     return (
       <Screen title="Föyden gir" testId="sheet">
@@ -123,6 +122,7 @@ const SheetPage = (): ReactElement => {
         </>
       }
     >
+      <LeaveQuestion isDirty={typed.size > 0} />
       <EditableGrid<SheetRow>
         label={`${sheet.name} yoklama föyü`}
         rows={sheet.people}
