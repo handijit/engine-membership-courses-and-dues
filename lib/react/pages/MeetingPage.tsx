@@ -507,7 +507,7 @@ const MeetingPage = ({
                   title={
                     uncalled.length === 0
                       ? "Çağrılanlar"
-                      : `${String(uncalled.length)} kişi henüz çağrılmadı`
+                      : `${String(uncalled.length)} kişi ${isPlanned ? "henüz " : ""}çağrılmadı`
                   }
                   toolbar={
                     <>

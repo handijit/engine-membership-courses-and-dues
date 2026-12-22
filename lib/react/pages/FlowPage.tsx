@@ -28,7 +28,11 @@ type Flow = Named & {
 };
 type Recipient = { readonly name: string; readonly phone: string | null };
 type Dialog =
-  | { readonly kind: "arrive"; readonly person?: Named }
+  | {
+      readonly kind: "arrive";
+      /** One who came already: the hour is corrected. */
+      readonly came?: { readonly person: Named; readonly at: string };
+    }
   | { readonly kind: "pickup"; readonly person: Named }
   | { readonly kind: "message"; readonly recipient: Recipient };
 
@@ -84,7 +88,12 @@ const FlowPage = ({
           />
           <RowButton
             label="Saati düzelt"
-            onClick={() => setDialog({ kind: "arrive", person: row })}
+            onClick={() =>
+              setDialog({
+                kind: "arrive",
+                came: { person: row, at: row.arrivedAt as string },
+              })
+            }
           />
         </RowButtons>
       );
@@ -292,9 +301,19 @@ const FlowPage = ({
       )}
       {dialog?.kind === "arrive" && (
         <ArrivalDialog
-          {...(dialog.person === undefined ? {} : { person: dialog.person })}
+          {...dialog.came}
           onClose={close}
-          onSaved={(person) => void done(`${person.name} geldi.`, person)}
+          onSaved={(person) => {
+            const { came } = dialog;
+            if (came === undefined) {
+              void done(`${person.name} geldi.`, person);
+              return;
+            }
+            again();
+            void said("Varış saati düzeltildi.", again, () =>
+              call("handover.arrive", { contact: person.id, at: came.at })
+            );
+          }}
         />
       )}
       {dialog?.kind === "message" && (

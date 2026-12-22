@@ -161,24 +161,27 @@ const PickupDialog = ({
 /** Varış al: one who is not on today's list, or who came at another hour than now. */
 const ArrivalDialog = ({
   person: given,
+  at: written,
   onClose,
   onSaved,
 }: {
-  /** The one whose hour is written; none: they are chosen. */
+  /** The one whose hour is corrected; none: they are chosen. */
   readonly person?: Named;
+  /** The hour written before. */
+  readonly at?: string;
   readonly onClose: () => void;
   readonly onSaved: (person: Named) => void;
 }): ReactElement => {
   const { call, profile, term } = useEngine();
   const [person, setPerson] = useState<Named | null>(given ?? null);
-  const [at, setAt] = useState(nowTime);
+  const [at, setAt] = useState(() => written ?? nowTime());
   const save = useSave(["contact", "at"]);
   return (
     <WriteFormDialog
       isOpen
       onClose={onClose}
       title={given === undefined ? "Varış al" : `Varış saati · ${given.name}`}
-      submitLabel="Geldi"
+      submitLabel={given === undefined ? "Geldi" : "Kaydet"}
       isSubmitting={save.isSaving}
       error={save.error}
       onSubmit={async () => {

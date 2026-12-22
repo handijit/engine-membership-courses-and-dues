@@ -9,15 +9,18 @@ import type { Named } from "../kit";
 /** Hatırlatma ekle: something to do about a person; it waits on Bugün from its day on. */
 const TaskDialog = ({
   person,
+  title: given = "",
   onClose,
   onSaved,
 }: {
   readonly person: Named;
+  /** What is most likely to be done, ready to be changed. */
+  readonly title?: string;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const [title, setTitle] = useState("");
+  const [title, setTitle] = useState(given);
   const [dueDate, setDueDate] = useState(today);
   const save = useSave(["title", "dueDate"]);
   return (
@@ -27,7 +30,7 @@ const TaskDialog = ({
       title={`Hatırlatma ekle · ${person.name}`}
       submitLabel="Ekle"
       isSubmitting={save.isSaving}
-      isDirty={title !== ""}
+      isDirty={title !== given}
       error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(() =>

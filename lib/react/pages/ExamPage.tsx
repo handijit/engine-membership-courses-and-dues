@@ -612,7 +612,12 @@ const ExamPage = ({
           onSaved={() => changed("Sonuç kaydedildi.")}
         />
       ) : dialog.kind === "task" ? (
-        <TaskDialog person={dialog.person} onClose={close} onSaved={close} />
+        <TaskDialog
+          person={dialog.person}
+          title={`${name} sonucunu konuş`}
+          onClose={close}
+          onSaved={close}
+        />
       ) : (
         <ConfirmDialog
           isOpen

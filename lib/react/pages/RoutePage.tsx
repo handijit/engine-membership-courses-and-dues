@@ -385,6 +385,7 @@ const RoutePage = ({
             id: "passengers",
             label: "Yolcular",
             count: passengers.length,
+            frame: "cards",
             content: (
               <DataTable<Passenger & { readonly id: string }>
                 label="Yolcular"

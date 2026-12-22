@@ -330,6 +330,7 @@ const MatchPage = ({
             id: "travel",
             label: "Kafile",
             count: going,
+            frame: "cards",
             content: (
               <DataTable<Player>
                 label="Kafile"
