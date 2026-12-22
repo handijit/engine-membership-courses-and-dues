@@ -53,6 +53,7 @@ const coreModule = (world: MembershipWorld): OperationTable => {
   const {
     bridge,
     definition,
+    hooks,
     lists,
     operations,
     outputs,
@@ -109,6 +110,7 @@ const coreModule = (world: MembershipWorld): OperationTable => {
               "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
             );
           undo.undo();
+          for (const refresh of hooks.undone) refresh();
           return { label: last.label };
         },
       }),

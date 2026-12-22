@@ -543,6 +543,12 @@ const createEnrollments = (
       kind: "join",
       occurred_on: startsOn,
     });
+    if (rights !== null)
+      hooks.events.emit({
+        type: "membership.rights.added",
+        enrollment,
+        contactId: contact,
+      });
     accounts.settle(account);
     return { enrollment, contact, account };
   };
@@ -854,6 +860,11 @@ const createEnrollments = (
         startsOn: row["starts_on"] as string,
         endsOn: row["ends_on"] as string | null,
         event,
+      });
+      hooks.events.emit({
+        type: "membership.rights.added",
+        enrollment,
+        contactId: row["contact"] as string,
       });
     },
     takeBackExtra: (eventId, reason) => {

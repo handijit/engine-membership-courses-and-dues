@@ -44,6 +44,7 @@ import { createWorkOrderService } from "@handijitcom/domain-work-order/sqlite";
 import type {
   CompanyClock,
   EngineContext,
+  SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
 import { DISCOUNT_FACTS } from "@handijitcom/engine-membership-courses-and-dues";
 import { createMatchingService } from "@handijitcom/matching/sqlite";
@@ -93,11 +94,56 @@ type MembershipServices = {
   readonly matching: ReturnType<typeof createMatchingService>;
 };
 
+/** Those of a lesson's list who take no seat in it. */
+const SEATLESS: ReadonlySet<string> = new Set([
+  "waiting",
+  "offer_expired",
+  "cancelled_on_time",
+  "cancelled_late",
+  "excused",
+  "sick",
+]);
+
+/**
+ * The seats of a lesson that are taken: its group's people of that day but those who said they
+ * will not come, and its guests. `except` is the one a seat is asked for.
+ */
+const seatsOf = (
+  data: DataContext,
+  session: string,
+  rows: readonly { readonly contactId: string; readonly status: string }[],
+  except: string | null
+): number => {
+  const seated = new Set(
+    (
+      data.db
+        .prepare(
+          `SELECT m.contact_id AS id FROM scheduling_session s JOIN membership_group_member m ON m.group_id = s.group_id
+           WHERE s.id = ? AND m.deleted_at IS NULL AND m.makeup = 0 AND m.starts_on <= substr(s.starts_at, 1, 10)
+             AND (m.ends_on IS NULL OR m.ends_on >= substr(s.starts_at, 1, 10))`
+        )
+        .all(session) as { id: string }[]
+    ).map(({ id }) => id)
+  );
+  for (const { contactId, status } of rows)
+    if (SEATLESS.has(status)) seated.delete(contactId);
+    else seated.add(contactId);
+  if (except !== null) seated.delete(except);
+  return seated.size;
+};
+
 /** Makes the domain packages' services over the file, each told what the others need. */
 const createServices = (
   { data, events }: EngineContext,
-  clock: CompanyClock,
-  hooks: MembershipHooks
+  {
+    clock,
+    hooks,
+    settings,
+  }: {
+    readonly clock: CompanyClock;
+    readonly hooks: MembershipHooks;
+    readonly settings: SettingStore;
+  }
 ): MembershipServices => {
   const onEvent = events.emit;
   // Whose moments are business facts (a till's day, a file's stage): they read the company's
@@ -188,7 +234,12 @@ const createServices = (
     facts: DISCOUNT_FACTS,
     onEvent,
   });
-  const scheduling = createSchedulingService(data, { onEvent });
+  const scheduling = createSchedulingService(data, {
+    onEvent,
+    // Read when the file is opened.
+    offers: { minutes: settings.read("waitlist.offer_min") as number },
+    seats: ({ id }, rows) => seatsOf(data, id, rows, hooks.seating.contact),
+  });
   const commissions = createCommissionService(data, {
     staff: employee.staff,
     onEvent,

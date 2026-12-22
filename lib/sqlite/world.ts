@@ -83,6 +83,13 @@ const createWorld = (
     transaction,
   };
   const clock = createCompanyClock(data);
+  const settings = createSettingStore(data, {
+    table: SETTING_TABLE,
+    defaults: {
+      ...SETTING_DEFAULTS,
+      ...messageDefaults(definition.personMark),
+    },
+  });
   return {
     ...engine,
     definition,
@@ -90,13 +97,7 @@ const createWorld = (
     data,
     operations,
     clock,
-    settings: createSettingStore(data, {
-      table: SETTING_TABLE,
-      defaults: {
-        ...SETTING_DEFAULTS,
-        ...messageDefaults(definition.personMark),
-      },
-    }),
+    settings,
     outputs: createOutputs({
       data,
       store: createDocTemplateStore(data),
@@ -104,7 +105,7 @@ const createWorld = (
       stylesheet,
     }),
     hooks,
-    services: createServices(context, clock, hooks),
+    services: createServices(context, { clock, hooks, settings }),
     lists: createLists(data),
     bridge: (id, service) => {
       records.set(id, service);

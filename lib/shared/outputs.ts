@@ -4,6 +4,8 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   "call-list": "Arama listesi",
   letter: "Yazı",
   card: "Kart",
+  timetable: "Ders programı",
+  "attendance-sheet": "Yoklama föyü",
 });
 
 /** The letters made from the records (`attachments.letter`). */

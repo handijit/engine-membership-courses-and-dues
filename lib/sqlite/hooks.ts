@@ -30,6 +30,12 @@ type MembershipEvent =
       readonly from: string | null;
       readonly to: string | null;
       readonly on: string;
+    }
+  /** An enrolment has more rights than before: lessons that found none may take theirs now. */
+  | {
+      readonly type: "membership.rights.added";
+      readonly enrollment: string;
+      readonly contactId: string;
     };
 
 /** What waits on Bugün, from a module or a sector. */
@@ -39,6 +45,8 @@ type Waiting = {
   readonly detail: string;
   /** Whose page it opens. */
   readonly contact: string | null;
+  /** The lesson whose attendance it opens instead. */
+  readonly lesson?: string;
 };
 
 /**
@@ -50,12 +58,21 @@ type MembershipHooks = {
   /** Why a person's card, a group or a unit may not go; null when it may. */
   readonly inUse: ((type: string, id: string) => string | null)[];
   readonly waiting: (() => readonly Waiting[])[];
+  /** Run after "Geri al": what a package works out from its rows is worked out anew. */
+  readonly undone: (() => void)[];
+  /**
+   * Who is being given a seat: one of the group already has theirs, so they are not counted
+   * against themselves.
+   */
+  readonly seating: { contact: string | null };
 };
 
 const createHooks = (events: EventBus): MembershipHooks => ({
   events: events as unknown as EventBus<MembershipEvent>,
   inUse: [],
   waiting: [],
+  undone: [],
+  seating: { contact: null },
 });
 
 export type { MembershipEvent, MembershipHooks, Waiting };

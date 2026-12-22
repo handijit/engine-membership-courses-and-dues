@@ -3,7 +3,7 @@ import {
   migrateModules,
 } from "@handijitcom/engine-kit/sqlite";
 import {
-  MODULE_LIST,
+  BASE_MODULES,
   defineMembershipProgram,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import {
@@ -124,7 +124,7 @@ describe("the data process", () => {
         name: "Az",
         glyph: "program-frame",
         menu: ["today", "people", "reports"],
-        modules: MODULE_LIST.filter((module) => module !== "program"),
+        modules: BASE_MODULES,
       }),
     });
     expect(world.refusal("program.group.members", { group: "1" })).toBe(

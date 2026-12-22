@@ -1,3 +1,4 @@
+export * from "./shared/attendance";
 export { ATTACHMENTS_CHANNEL } from "./shared/bridge";
 export {
   MEMBERSHIP_CHANNELS,

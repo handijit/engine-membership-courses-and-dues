@@ -13,13 +13,17 @@ import type {
 
 import { createAccounts } from "./account";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
+import { createAttendance } from "./attendance";
+import { createAttendanceBook } from "./attendance-book";
 import { createDues } from "./dues";
 import { createEnrollments } from "./enrollment";
 import { createGroups } from "./groups";
+import { registerLessonOutputs } from "./lesson-outputs";
 import { createLetters } from "./letters";
 import { closedPeriodGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
 import { attachmentsModule } from "./modules/attachments";
+import { attendanceModule } from "./modules/attendance";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
@@ -28,6 +32,7 @@ import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
 import { sampleModule } from "./modules/sample";
+import { scheduleModule } from "./modules/schedule";
 import { shellModule } from "./modules/shell";
 import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
@@ -37,6 +42,8 @@ import { createPeople } from "./people";
 import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
 import { createRefunds } from "./refunds";
+import { createRosters } from "./roster";
+import { createSchedule } from "./schedule";
 import { ENGINE } from "./schema";
 import { createUnits } from "./units";
 import { createWorld } from "./world";
@@ -103,8 +110,13 @@ const createMembershipDataHost = ({
         units,
       });
       const refunds = createRefunds(world, { accounts, dues, enrollments });
+      const rosters = createRosters(world);
+      const attendance = createAttendance(world, rosters);
       const letters = createLetters(world, { accounts, people });
+      const schedule = createSchedule(world, { people, rosters });
+      const book = createAttendanceBook(world, rosters);
       registerOutputs(world, { accounts, letters, people });
+      registerLessonOutputs(world, { book, schedule });
       const operations = {
         ...coreModule(world),
         ...partyModule(world, { accounts, people }),
@@ -115,6 +127,14 @@ const createMembershipDataHost = ({
         ...attachmentsModule(world, { letters, people }),
         ...programModule(world, { groups, people }),
         ...enrollmentModule(world, { dues, enrollments, refunds }),
+        ...scheduleModule(world, {
+          attendance,
+          schedule,
+        }),
+        ...attendanceModule(world, {
+          attendance,
+          book,
+        }),
         ...shellModule(world),
         ...dashboardModule(world),
         ...transferModule(world),

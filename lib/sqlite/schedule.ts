@@ -1,0 +1,335 @@
+import type {
+  Conflict,
+  ResourceId,
+  SeriesInput,
+  WriteOptions,
+} from "@handijitcom/domain-scheduling";
+import { addDays } from "@handijitcom/date";
+import {
+  GROUP,
+  membershipError,
+  UNIT,
+} from "@handijitcom/engine-membership-courses-and-dues";
+
+import type { People, Recipient } from "./people";
+import { GROUP_TYPE } from "./roster";
+import type { Rosters } from "./roster";
+import type { MembershipWorld } from "./world";
+
+/** What holds a lesson: who gives it, where, and the group itself, which cannot be in two. */
+const RESOURCE_KINDS = Object.freeze({
+  instructor: "employee.staff",
+  place: "asset.object",
+  group: GROUP_TYPE,
+});
+type ResourceKind = keyof typeof RESOURCE_KINDS;
+
+/** What of a group's lessons a day holds; null takes the group's own. */
+type LessonPlace = {
+  readonly instructor?: string | null;
+  readonly room?: string | null;
+};
+
+type SeriesPlan = LessonPlace & {
+  readonly group: string;
+  /** `startsAt`: `HH:MM`; the days with one hour and length are one series. */
+  readonly slots: readonly {
+    readonly weekday: number;
+    readonly startsAt: string;
+    readonly duration: number;
+  }[];
+  readonly from: string;
+  readonly until: string;
+};
+
+type LessonInput = LessonPlace & {
+  readonly id: string | null;
+  readonly version?: number;
+  readonly group: string;
+  readonly startsAt: string;
+  readonly duration: number;
+};
+
+/** A lesson of the board. */
+type BoardLesson = {
+  readonly id: string;
+  readonly version: number;
+  readonly title: string;
+  readonly group: string | null;
+  readonly startsAt: string;
+  readonly endsAt: string;
+  readonly duration: number;
+  readonly status: string;
+  readonly isClosed: boolean;
+  readonly instructor: string | null;
+  readonly instructorName: string | null;
+  readonly room: string | null;
+  readonly roomName: string | null;
+  readonly people: number;
+  readonly capacity: number | null;
+};
+
+type Clash = { readonly startsAt: string; readonly text: string };
+
+type Schedule = {
+  readonly preview: (plan: SeriesPlan) => {
+    readonly count: number;
+    readonly clashes: readonly Clash[];
+  };
+  /** `reason`: the user saw what clashes and goes on (rule 9). */
+  readonly create: (
+    plan: SeriesPlan,
+    reason: string | null
+  ) => { readonly count: number };
+  /** Takes the lessons of a group's series from a day on, those not held yet. */
+  readonly end: (group: string, from: string) => { readonly count: number };
+  readonly saveLesson: (lesson: LessonInput, reason: string | null) => string;
+  readonly cancelLesson: (
+    session: string,
+    reason: string
+  ) => readonly (Recipient & { readonly person: string })[];
+  readonly board: (query: {
+    readonly from: string;
+    readonly to: string;
+    readonly group?: string;
+    readonly instructor?: string;
+    readonly room?: string;
+  }) => readonly BoardLesson[];
+};
+
+/** Holds the lesson's place on the board, as SQL over `scheduling_session s`. */
+const held = (kind: ResourceKind, column: string): string =>
+  `(SELECT r.${column} FROM json_each(s.resources) j JOIN scheduling_resource r
+      ON r.id = json_extract(j.value, '$.resourceId') WHERE r.kind = '${kind}' LIMIT 1)`;
+
+const createSchedule = (
+  world: MembershipWorld,
+  { people, rosters }: { readonly people: People; readonly rosters: Rosters }
+): Schedule => {
+  const {
+    data,
+    hooks,
+    services: { scheduling },
+  } = world;
+  for (const [kind, subject] of Object.entries(RESOURCE_KINDS))
+    scheduling.resources.register(kind, { subjectTypes: [subject] });
+  // The board's holdings are worked out from the lessons: a lesson taken back takes them along.
+  hooks.undone.push(() => scheduling.rebuild());
+
+  /** The board's resource of a person, a place or a group; opened when it is first used. */
+  const resourceOf = (
+    kind: ResourceKind,
+    id: string,
+    name: string
+  ): ResourceId => {
+    const known = data.db
+      .prepare(
+        "SELECT id, version, name FROM scheduling_resource WHERE kind = ? AND subject_id = ? AND deleted_at IS NULL"
+      )
+      .get(kind, id) as
+      { id: ResourceId; version: number; name: string } | undefined;
+    if (known?.name === name) return known.id;
+    return scheduling.resources.save({
+      ...(known === undefined ? {} : { id: known.id, version: known.version }),
+      kind,
+      name,
+      subjectType: RESOURCE_KINDS[kind],
+      subjectId: id,
+    }).id;
+  };
+  const nameIn = (record: string, id: string): string => {
+    const row = world.record(record).get(id);
+    if (row === null)
+      throw membershipError(
+        "NOT_FOUND",
+        "Kayıt bulunamadı; silinmiş olabilir."
+      );
+    return row["name"] as string;
+  };
+  /** A group's lesson as the package keeps it: who and where from the group unless said. */
+  const fieldsOf = (groupId: string, place: LessonPlace, duration: number) => {
+    const group = world.record(GROUP.id).get(groupId);
+    if (group === null)
+      throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
+    const name = group["name"] as string;
+    const instructor =
+      place.instructor === undefined ? group["instructor"] : place.instructor;
+    const room = place.room === undefined ? group["room"] : place.room;
+    const window = data.db
+      .prepare(
+        "SELECT cancel_window_min AS minutes FROM membership_service WHERE id = ?"
+      )
+      .get(group["service"] as string | null) as
+      { minutes: number | null } | undefined;
+    return {
+      kind: "lesson",
+      groupType: GROUP_TYPE,
+      groupId,
+      groupName: name,
+      durationMin: duration,
+      capacity: group["capacity"] as number | null,
+      cancelWindowMin: window?.minutes ?? null,
+      resources: [
+        { resourceId: resourceOf("group", groupId, name) },
+        ...(typeof instructor === "string"
+          ? [
+              {
+                resourceId: resourceOf(
+                  "instructor",
+                  instructor,
+                  nameIn("employee", instructor)
+                ),
+              },
+            ]
+          : []),
+        ...(typeof room === "string"
+          ? [{ resourceId: resourceOf("place", room, nameIn(UNIT.id, room)) }]
+          : []),
+      ],
+    };
+  };
+  const seriesOf = ({
+    group,
+    slots,
+    from,
+    until,
+    ...place
+  }: SeriesPlan): SeriesInput[] => {
+    if (until < from)
+      throw membershipError(
+        "INVALID",
+        "Bitiş başlangıçtan önce olamaz.",
+        "until"
+      );
+    const alike = new Map<string, (typeof slots)[number][]>();
+    for (const slot of slots) {
+      const key = `${slot.startsAt}|${slot.duration}`;
+      alike.set(key, [...(alike.get(key) ?? []), slot]);
+    }
+    return [...alike.values()].map((days) => {
+      const { startsAt, duration } = days[0] as (typeof slots)[number];
+      return {
+        ...fieldsOf(group, place, duration),
+        rule: {
+          schema: 1,
+          frequency: "weekly",
+          start: from,
+          time: startsAt,
+          weekdays: [...new Set(days.map(({ weekday }) => weekday))].sort(),
+        },
+        until,
+      };
+    });
+  };
+  const optionsOf = (reason: string | null): WriteOptions =>
+    reason === null ? {} : { override: { reason } };
+  const textOf = ({ resourceName, item, reason }: Conflict): string => {
+    const other =
+      item === null
+        ? (reason ?? "çalışma saati dışında")
+        : ((item.visible ? item.title : null) ??
+          item.groupName ??
+          "başka bir kayıt");
+    return `${resourceName}: ${other}`;
+  };
+
+  return {
+    preview: (plan) => {
+      const occurrences = seriesOf(plan).flatMap((series) =>
+        scheduling.sessions.previewSeries(series)
+      );
+      return {
+        count: occurrences.length,
+        clashes: occurrences.flatMap(({ startsAt, conflicts }) =>
+          conflicts.map((conflict) => ({ startsAt, text: textOf(conflict) }))
+        ),
+      };
+    },
+    create: (plan, reason) => {
+      let count = 0;
+      for (const series of seriesOf(plan))
+        count += scheduling.sessions.saveSeries(series, optionsOf(reason))
+          .created.length;
+      if (count === 0)
+        throw membershipError(
+          "INVALID",
+          "Bu günlerde ders oluşmuyor.",
+          "slots"
+        );
+      return { count };
+    },
+    end: (group, from) => {
+      const open = data.db
+        .prepare(
+          `SELECT s.id, s.version FROM scheduling_session s WHERE s.group_type = '${GROUP_TYPE}' AND s.group_id = ?
+             AND s.series_id IS NOT NULL AND s.status = 'planned' AND s.deleted_at IS NULL AND s.starts_at >= ?
+             AND NOT EXISTS (SELECT 1 FROM scheduling_attendance a WHERE a.session_id = s.id AND a.deleted_at IS NULL)`
+        )
+        .all(group, from) as { id: string; version: number }[];
+      for (const { id, version } of open)
+        scheduling.sessions.remove(id, version);
+      return { count: open.length };
+    },
+    saveLesson: (
+      { id, version, group, startsAt, duration, ...place },
+      reason
+    ) => {
+      if (id !== null && rosters.lesson(id)?.status !== "planned")
+        throw membershipError(
+          "WRONG_STATUS",
+          "Yapılmış ya da iptal edilmiş ders değişmez."
+        );
+      return scheduling.sessions.save(
+        {
+          ...(id === null ? {} : { id, version: version as number }),
+          ...fieldsOf(group, place, duration),
+          startsAt,
+        },
+        optionsOf(reason)
+      ).id;
+    },
+    cancelLesson: (session, reason) => {
+      const lesson = rosters.lesson(session);
+      if (lesson === null)
+        throw membershipError("NOT_FOUND", "Ders bulunamadı.");
+      const called = rosters.of(lesson);
+      if (called.some(({ status }) => status !== null && status !== "enrolled"))
+        throw membershipError(
+          "WRONG_STATUS",
+          "Yoklaması alınmış ders iptal edilmez."
+        );
+      scheduling.sessions.cancel(session, reason);
+      return called.map(({ contact, name }) => ({
+        ...people.recipient(contact),
+        person: name,
+      }));
+    },
+    board: ({ from, to, group = null, instructor = null, room = null }) =>
+      (
+        data.db
+          .prepare(
+            `SELECT * FROM (SELECT s.id, s.version, COALESCE(s.title, s.group_name, 'Ders') AS title, s.group_id AS "group",
+               s.starts_at AS startsAt, strftime('%Y-%m-%dT%H:%M', s.starts_at, '+' || s.duration_min || ' minutes') AS endsAt,
+               s.duration_min AS duration, s.status, s.attendance_closed_at IS NOT NULL AS isClosed,
+               ${held("instructor", "subject_id")} AS instructor, ${held("instructor", "name")} AS instructorName,
+               ${held("place", "subject_id")} AS room, ${held("place", "name")} AS roomName,
+               (SELECT COUNT(*) FROM (SELECT m.contact_id FROM membership_group_member m WHERE m.group_id = s.group_id
+                    AND m.deleted_at IS NULL AND m.makeup = 0 AND m.starts_on <= substr(s.starts_at, 1, 10)
+                    AND (m.ends_on IS NULL OR m.ends_on >= substr(s.starts_at, 1, 10))
+                  UNION SELECT a.contact_id FROM scheduling_attendance a WHERE a.session_id = s.id AND a.deleted_at IS NULL
+                    AND a.status NOT IN ('waiting', 'offer_expired', 'cancelled_on_time', 'cancelled_late'))) AS people,
+               s.capacity
+             FROM scheduling_session s WHERE s.deleted_at IS NULL AND s.starts_at >= ?1 AND s.starts_at < ?2
+               AND (?3 IS NULL OR s.group_id = ?3)) b
+             WHERE (?4 IS NULL OR b.instructor = ?4) AND (?5 IS NULL OR b.room = ?5) ORDER BY b.startsAt, b.title, b.id`
+          )
+          .all(from, addDays(to, 1), group, instructor, room) as (Omit<
+          BoardLesson,
+          "isClosed"
+        > & { isClosed: number })[]
+      ).map((lesson) => ({ ...lesson, isClosed: lesson.isClosed === 1 })),
+  };
+};
+
+export type { BoardLesson, Clash, LessonInput, Schedule, SeriesPlan };
+export { createSchedule };

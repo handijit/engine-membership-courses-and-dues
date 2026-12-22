@@ -1,0 +1,370 @@
+import { addDays, daysBetween } from "@handijitcom/date";
+import type { StatusRule } from "@handijitcom/domain-scheduling";
+import {
+  ATTENDANCE_MARKS,
+  membershipError,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { AttendanceMark } from "@handijitcom/engine-membership-courses-and-dues";
+
+import { ENROLLMENT_TYPE } from "./dues";
+import { ownerOf } from "./enrollment";
+import { SESSION_TYPE } from "./roster";
+import type { Lesson, RosterRow, Rosters } from "./roster";
+import { CONTACT_TYPE } from "./services";
+import type { MembershipWorld } from "./world";
+
+type MarkSource = "manual" | "sheet";
+type Mark = {
+  readonly contact: string;
+  readonly status: AttendanceMark;
+  readonly note?: string | null;
+};
+
+type LessonList = {
+  readonly lesson: Lesson;
+  readonly people: readonly RosterRow[];
+};
+
+type Makeup = {
+  readonly id: string;
+  readonly contact: string;
+  readonly name: string;
+  readonly phone: string | null;
+  readonly enrollment: string;
+  readonly lesson: string;
+  readonly startsAt: string;
+};
+
+type Attendance = {
+  readonly list: (session: string) => LessonList;
+  readonly mark: (
+    session: string,
+    marks: readonly Mark[],
+    source: MarkSource
+  ) => void;
+  /** Marks everyone who has no mark yet. */
+  readonly markRest: (session: string, status: AttendanceMark) => void;
+  readonly close: (session: string) => void;
+  /** Whether nobody of a lesson waits for a mark. */
+  readonly isComplete: (session: string) => boolean;
+  /** Keeps a place in a lesson for one who is not of its group; a full lesson puts them in line. */
+  readonly book: (
+    session: string,
+    contact: string
+  ) => { readonly status: string };
+  /** A person told they will not come: in time it takes no right, late it does (rule 6). */
+  readonly sayNo: (
+    session: string,
+    contact: string
+  ) => { readonly status: string };
+  readonly makeups: () => readonly Makeup[];
+  readonly useMakeup: (makeup: string, session: string) => void;
+};
+
+/** The statuses a person who is not coming has. */
+const NOT_COMING = ["excused", "sick"];
+
+const createAttendance = (
+  world: MembershipWorld,
+  rosters: Rosters
+): Attendance => {
+  const {
+    clock,
+    data,
+    hooks,
+    settings,
+    services: { entitlements, scheduling, tasks },
+  } = world;
+  const { attendance } = scheduling;
+
+  const need = (session: string): Lesson => {
+    const lesson = rosters.lesson(session);
+    if (lesson === null)
+      throw membershipError("NOT_FOUND", "Ders bulunamadı; silinmiş olabilir.");
+    return lesson;
+  };
+  const rules = (): ReadonlyMap<string, StatusRule> =>
+    new Map(scheduling.statusRules.list().map((rule) => [rule.status, rule]));
+  const personIn = (lesson: Lesson, contact: string): RosterRow => {
+    const [row] = rosters.of(lesson, contact);
+    if (row === undefined)
+      throw membershipError("NOT_FOUND", "Bu kişi bu dersin listesinde değil.");
+    return row;
+  };
+
+  /** The live use of a person's right by a lesson, whichever enrolment it was taken from. */
+  const useOf = (session: string, contact: string): string | null =>
+    (
+      data.db
+        .prepare(
+          `SELECT v.operation_id AS id FROM entitlement_movement v JOIN entitlement_package k ON k.id = v.package_id
+             JOIN membership_enrollment e ON e.id = k.owner_id
+           WHERE v.source_type = '${SESSION_TYPE}' AND v.source_id = ? AND v.kind = 'consume'
+             AND v.reversed_by IS NULL AND v.reverses_id IS NULL AND k.owner_type = '${ENROLLMENT_TYPE}'
+             AND e.contact_id = ? LIMIT 1`
+        )
+        .get(session, contact) as { id: string } | undefined
+    )?.id ?? null;
+  const makeupOf = (session: string, contact: string) =>
+    data.db
+      .prepare(
+        `SELECT m.id, m.version, m.status FROM entitlement_makeup m JOIN membership_enrollment e ON e.id = m.owner_id
+         WHERE m.source_type = '${SESSION_TYPE}' AND m.source_id = ? AND m.owner_type = '${ENROLLMENT_TYPE}'
+           AND e.contact_id = ? AND m.status <> 'cancelled' AND m.deleted_at IS NULL`
+      )
+      .get(session, contact) as
+      { id: string; version: number; status: string } | undefined;
+
+  /** The company's wall time a number of minutes ago. */
+  const wallOf = (now: string, minutes: number): string =>
+    new Date(Date.parse(now) - minutes * 60_000)
+      .toLocaleString("sv-SE", { timeZone: "Europe/Istanbul" })
+      .slice(0, 16)
+      .replace(" ", "T");
+
+  /** A seat in a lesson; one of its group is not counted against themselves. */
+  const seat = (session: string, contact: string, isMakeup: boolean) => {
+    hooks.seating.contact = contact;
+    try {
+      return attendance.enroll(session, contact, { makeup: isMakeup });
+    } finally {
+      hooks.seating.contact = null;
+    }
+  };
+
+  /**
+   * Rule 6: a mark that takes a right takes one, and a corrected mark gives it back by a reversed
+   * row. Where none is left the mark stands and the right is taken when more are bought.
+   */
+  const settle = (lesson: Lesson, contact: string): void => {
+    const row = personIn(lesson, contact);
+    const rule = row.status === null ? undefined : rules().get(row.status);
+    const used = useOf(lesson.id, contact);
+    const takes = rule?.deducts === true && !row.isMakeup;
+    if (!takes && used !== null)
+      entitlements.ledger.reverse(used as never, {
+        reason: "Yoklama düzeltildi",
+      });
+    if (takes && used === null && row.isShort) {
+      const amount =
+        entitlements.packages.list({
+          owner: ownerOf(row.enrollment as string),
+        })[0]?.unit === "minute"
+          ? lesson.duration
+          : 1;
+      if ((row.remaining as number) >= amount)
+        entitlements.ledger.consume({
+          owner: ownerOf(row.enrollment as string),
+          amount,
+          sourceType: SESSION_TYPE,
+          sourceId: lesson.id,
+          on: lesson.startsAt.slice(0, 10),
+        });
+    }
+    const makeup = makeupOf(lesson.id, contact);
+    const opens =
+      rule?.grantsMakeup === true && !row.isMakeup && row.enrollment !== null;
+    if (opens && makeup === undefined)
+      entitlements.makeups.open({
+        owner: ownerOf(row.enrollment as string),
+        sourceType: SESSION_TYPE,
+        sourceId: lesson.id,
+        on: clock.today(),
+      });
+    if (!opens && makeup !== undefined) {
+      if (makeup.status === "used")
+        throw membershipError(
+          "CONFLICT",
+          `${row.name}: telafisi verilmiş ders düzeltilmez; önce telafi dersindeki yerini kaldırın.`
+        );
+      entitlements.makeups.cancel(makeup.id as never, {
+        reason: "Yoklama düzeltildi",
+        version: makeup.version,
+      });
+    }
+  };
+
+  const markOne = (
+    lesson: Lesson,
+    { contact, status, note }: Mark,
+    source: MarkSource
+  ): void => {
+    const row = personIn(lesson, contact);
+    if (row.isFrozen && !NOT_COMING.includes(status))
+      throw membershipError(
+        "BLOCKED",
+        `${row.name} dondurulmuş; önce dondurmayı bitirin.`
+      );
+    attendance.mark(lesson.id, contact, status, source, {
+      ...(note === undefined ? {} : { note }),
+    });
+    settle(lesson, contact);
+  };
+  const markable = (session: string): Lesson => {
+    const lesson = need(session);
+    if (lesson.status === "cancelled")
+      throw membershipError(
+        "WRONG_STATUS",
+        "İptal edilmiş dersin yoklaması alınmaz."
+      );
+    return lesson;
+  };
+  const waiting = (lesson: Lesson): readonly RosterRow[] =>
+    rosters
+      .of(lesson)
+      .filter(
+        ({ status, isFrozen }) =>
+          (status === null || status === "enrolled") && !isFrozen
+      );
+
+  /** One who stayed away as often as the setting says is called. */
+  const callAbsent = (lesson: Lesson): void => {
+    const limit = settings.read("attendance.absence_threshold") as number;
+    const missed = [...rules().values()]
+      .filter(({ countsAbsence }) => countsAbsence)
+      .map(({ status }) => `'${status}'`)
+      .join(", ");
+    for (const { contact, name, status, enrollment } of rosters.of(lesson)) {
+      if (rules().get(status as never)?.countsAbsence !== true) continue;
+      const { count } = data.db
+        .prepare(
+          `SELECT COUNT(*) AS count FROM scheduling_attendance a JOIN scheduling_session s ON s.id = a.session_id
+           WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND s.deleted_at IS NULL AND a.status IN (${missed})
+             AND substr(s.starts_at, 1, 10) >= COALESCE((SELECT starts_on FROM membership_enrollment WHERE id = ?2), '0000')`
+        )
+        .get(contact, enrollment) as { count: number };
+      if (count > 0 && count % limit === 0)
+        tasks.addTask({
+          title: `${name} ${count} derse gelmedi; arayın`,
+          dueDate: clock.today(),
+          target: { type: CONTACT_TYPE, id: contact },
+        });
+    }
+  };
+
+  // Rights bought after a lesson that found none: the lesson takes its own.
+  hooks.events.on("membership.rights.added", ({ enrollment, contactId }) => {
+    const lessons = data.db
+      .prepare(
+        `SELECT a.session_id AS id FROM scheduling_attendance a JOIN scheduling_session s ON s.id = a.session_id
+           JOIN membership_enrollment e ON e.id = ?1
+         WHERE a.contact_id = ?2 AND a.deleted_at IS NULL AND a.makeup = 0 AND s.deleted_at IS NULL
+           AND substr(s.starts_at, 1, 10) BETWEEN e.starts_on AND COALESCE(e.ends_on, '9999-12-31')
+         ORDER BY s.starts_at`
+      )
+      .all(enrollment, contactId) as { id: string }[];
+    for (const { id } of lessons) {
+      const lesson = need(id);
+      if (personIn(lesson, contactId).isShort) settle(lesson, contactId);
+    }
+  });
+  // Every lesson that is over and not closed waits on Bugün.
+  hooks.waiting.push(() => {
+    const minutes = settings.read("attendance.unclosed_alert_min") as number;
+    const now = clock.now();
+    return (
+      data.db
+        .prepare(
+          `SELECT s.id, COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt
+           FROM scheduling_session s WHERE s.status = 'planned' AND s.deleted_at IS NULL AND s.starts_at >= ?
+             AND s.starts_at < ? ORDER BY s.starts_at LIMIT 200`
+        )
+        .all(addDays(clock.today(), -30), addDays(clock.today(), 1)) as {
+        id: string;
+        name: string;
+        startsAt: string;
+      }[]
+    )
+      .filter(({ id }) => {
+        const { endsAt } = scheduling.sessions.get(id);
+        return wallOf(now, minutes) >= endsAt;
+      })
+      .map(({ id, name, startsAt }) => ({
+        id: `unclosed:${id}`,
+        text: `${name} dersinin yoklaması kapanmadı`,
+        detail: `${startsAt.slice(8, 10)}.${startsAt.slice(5, 7)} ${startsAt.slice(11)}`,
+        contact: null,
+        lesson: id,
+      }));
+  });
+  const isComplete: Attendance["isComplete"] = (session) =>
+    waiting(need(session)).length === 0;
+  return {
+    list: (session) => {
+      const lesson = need(session);
+      return { lesson, people: rosters.of(lesson) };
+    },
+    mark: (session, marks, source) => {
+      const lesson = markable(session);
+      if (
+        daysBetween(clock.today(), lesson.startsAt.slice(0, 10)) > 0 &&
+        marks.some(({ status }) => !NOT_COMING.includes(status))
+      )
+        throw membershipError(
+          "WRONG_STATUS",
+          "Günü gelmemiş derste yalnız Mazeretli ya da Hasta işaretlenir."
+        );
+      for (const mark of marks) markOne(lesson, mark, source);
+    },
+    markRest: (session, status) => {
+      const lesson = markable(session);
+      for (const { contact } of waiting(lesson))
+        markOne(lesson, { contact, status }, "manual");
+    },
+    isComplete,
+    close: (session) => {
+      const lesson = markable(session);
+      const left = waiting(lesson);
+      if (left.length > 0)
+        throw membershipError(
+          "INVALID",
+          `${left.length} kişi işaretlenmedi: ${left
+            .slice(0, 3)
+            .map(({ name }) => name)
+            .join(", ")}${left.length > 3 ? "…" : ""}`
+        );
+      attendance.close(session);
+      callAbsent(lesson);
+    },
+    book: (session, contact) => seat(session, contact, false),
+    sayNo: (session, contact) => {
+      const lesson = markable(session);
+      if (personIn(lesson, contact).status === null)
+        seat(session, contact, false);
+      const { status } = attendance.cancel(session, contact);
+      settle(lesson, contact);
+      return { status };
+    },
+    makeups: () =>
+      data.db
+        .prepare(
+          `SELECT m.id, c.id AS contact, c.name, NULLIF(c.phone_e164, '') AS phone, e.id AS enrollment,
+             COALESCE(s.title, s.group_name, 'Ders') AS lesson, s.starts_at AS startsAt
+           FROM entitlement_makeup m JOIN membership_enrollment e ON e.id = m.owner_id AND e.status = 'active'
+             JOIN party_contact c ON c.id = e.contact_id JOIN scheduling_session s ON s.id = m.source_id
+           WHERE m.owner_type = '${ENROLLMENT_TYPE}' AND m.status = 'open' AND m.deleted_at IS NULL
+             AND (m.expires_on IS NULL OR m.expires_on >= ?) ORDER BY s.starts_at, c.name_sort`
+        )
+        .all(clock.today()) as Makeup[],
+    useMakeup: (makeup, session) => {
+      const right = entitlements.makeups.get(makeup as never);
+      const { contact } = data.db
+        .prepare(
+          "SELECT contact_id AS contact FROM membership_enrollment WHERE id = ?"
+        )
+        .get(right.owner.id) as { contact: string };
+      const { status } = seat(session, contact, true);
+      if (status === "waiting")
+        throw membershipError("BLOCKED", "Bu derste boş yer yok.");
+      entitlements.makeups.use(right.id, {
+        sourceType: SESSION_TYPE,
+        sourceId: session,
+        on: clock.today(),
+        version: right.version,
+      });
+    },
+  };
+};
+
+export type { Attendance, LessonList, Makeup, Mark };
+export { ATTENDANCE_MARKS, createAttendance };

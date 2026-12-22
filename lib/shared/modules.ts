@@ -13,6 +13,8 @@ const MODULE_LIST = [
   "attachments",
   "program",
   "enrollment",
+  "schedule",
+  "attendance",
   "outputs",
   "dashboard",
   "transfer",
@@ -24,7 +26,9 @@ type MembershipModule = (typeof MODULE_LIST)[number];
 
 /** The modules every program has (section 1.1): a sector's list without one does not start. */
 const BASE_MODULES: readonly MembershipModule[] = Object.freeze(
-  MODULE_LIST.filter((module) => module !== "program")
+  MODULE_LIST.filter(
+    (module) => !["program", "schedule", "attendance"].includes(module)
+  )
 );
 
 /** The module a module needs: a program that has the first must have the second. */
@@ -37,6 +41,8 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   attachments: "party",
   program: "catalog",
   enrollment: "catalog",
+  schedule: "program",
+  attendance: "schedule",
   outputs: "core",
   dashboard: "core",
   transfer: "party",

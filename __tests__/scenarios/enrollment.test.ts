@@ -634,6 +634,28 @@ describe("leaving", () => {
     ).toContain("Bu kayıt iptal edilmemiş.");
   });
 
+  it("MEB md. 56/4: a course's lessons are counted by their minutes", () => {
+    const club = openClub();
+    const group = club.add("program.group", { name: "A1" });
+    const { enrollment } = enrolled(
+      club,
+      { ...COURSE, entitlement_unit: null, entitlement_amount: null },
+      { paid: 1_600_000, group: group.id, startsOn: "2026-12-01" }
+    );
+    for (const day of ["2026-12-10", "2026-12-17", "2027-01-07", "2027-01-14"])
+      club.call("schedule.session.save", {
+        group: group.id,
+        startsAt: `${day}T18:00`,
+        duration: 90,
+      });
+    expect(preview(club, enrollment)).toMatchObject({
+      basis: "lesson_minutes",
+      used: 180,
+      total: 360,
+      refund: 640_000,
+    });
+  });
+
   it("MEB md. 56/3: who leaves before the course begins loses a tenth only", () => {
     const club = openClub();
     const { enrollment } = enrolled(club, COURSE, {
