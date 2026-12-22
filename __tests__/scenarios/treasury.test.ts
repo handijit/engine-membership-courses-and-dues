@@ -449,6 +449,30 @@ describe("the bank's statement", () => {
     });
   });
 
+  it("is sure of a payer whose other account owes nothing", () => {
+    const club = openClub();
+    const ziraat = bank(club);
+    const ada = club.person("Ada Kaya");
+    const family = club.add("party.account", {
+      name: "Kaya Ailesi",
+      contact: ada.id,
+      members: [ada.id],
+    });
+    expect(club.accountOf(ada.id)).not.toBe(family.id);
+    club.owe(family.id, 100_000, "2026-12-01", "2026-12-05");
+    club.call("treasury.statement.add", {
+      account: ziraat.id,
+      fileName: "a.csv",
+      rows: [
+        ["Tarih", "Açıklama", "Tutar"],
+        ["20.12.2026", "EFT ADA KAYA aidat", 1000],
+      ],
+    });
+    expect(
+      club.call<Lines>("treasury.statement.lines", {}).rows[0]?.suggested
+    ).toMatchObject({ account: family.id, isSure: true });
+  });
+
   it("takes a match back, leaves a line out and brings it in again", () => {
     const club = openClub();
     const ziraat = bank(club);

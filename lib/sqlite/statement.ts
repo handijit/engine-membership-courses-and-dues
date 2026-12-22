@@ -101,6 +101,8 @@ type Statements = {
 };
 
 const PROFILE = "bank-statement";
+/** A payer's name with the very amount owed: what the user confirms together, seeing the list. */
+const SURE_SCORE = 60;
 /** Rows looked at for the headers: a bank writes the account's name and dates above them. */
 const SAMPLE_ROWS = 40;
 
@@ -198,6 +200,7 @@ const createStatements = (
           ...(JSON.parse(numbers) as string[]),
         ],
       });
+    // A flat's holder has an account of their own too: the one that owes is meant, not the empty one.
     return (
       data.db
         .prepare(
@@ -207,7 +210,11 @@ const createStatements = (
              LEFT JOIN party_open_item i ON i.account_id = a.id
                AND EXISTS (SELECT 1 FROM party_movement d WHERE d.id = i.movement_id AND d.side = 'debit')
              LEFT JOIN party_movement m ON m.id = i.movement_id
-           WHERE a.deleted_at IS NULL AND a.status = 'active' ORDER BY m.due_date, i.movement_id`
+           WHERE a.deleted_at IS NULL AND a.status = 'active' AND (i.movement_id IS NOT NULL OR NOT EXISTS (
+             SELECT 1 FROM party_account o JOIN party_open_item w ON w.account_id = o.id
+               JOIN party_movement d ON d.id = w.movement_id AND d.side = 'debit'
+             WHERE o.contact_id = a.contact_id AND o.id <> a.id AND o.deleted_at IS NULL AND o.status = 'active'))
+           ORDER BY m.due_date, i.movement_id`
         )
         .all() as {
         id: string;
@@ -322,7 +329,10 @@ const createStatements = (
           ? []
           : matching.lines.suggest(
               { lineIds: open.map(({ id }) => id) },
-              { targets: targets() }
+              {
+                targets: targets(),
+                options: { autoConfirm: { minScore: SURE_SCORE } },
+              }
             )
         ).map((suggestion) => [suggestion.lineId, suggestion])
       );
@@ -347,7 +357,8 @@ const createStatements = (
                 : {
                     account: payer,
                     name: nameOf(payer),
-                    isSure: found?.isPartySure === true,
+                    isSure:
+                      found?.isSure === true || found?.isPartySure === true,
                   },
           };
         }),

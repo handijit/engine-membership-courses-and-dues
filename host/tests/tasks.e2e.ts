@@ -114,7 +114,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     }
     await menu(page, "Öğrenciler");
     await openRow(page, /Ada Kaya/);
-    await button(page, "Grup seç").click();
+    await more(page, "Grup seç");
     await pick(page, /Grup/, "Sabah");
     await button(dialog(page), "Ekle").click();
     await tab(page, /^Gruplar/);
@@ -395,8 +395,8 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await test.step("O1: an account's statement is printed within three clicks", async () => {
     await clicks.start();
     await menu(page, "Borçlar ve tahsilat");
-    await openRow(page, /Şahin Ailesi/);
-    await button(page, "Yazdır").click();
+    await openRow(page, /Selin Arslan/);
+    await button(page, "Hesap dökümünü yazdır").click();
     await expect(
       dialog(page)
         .getByText(/Hesap dökümü/i)
@@ -411,7 +411,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await answerDialogs(app, { open: "", save: join(folder, "fatura.xml") });
     await clicks.start();
     await menu(page, "Borçlar ve tahsilat");
-    await openRow(page, /Şahin Ailesi/);
+    await openRow(page, /Selin Arslan/);
     await button(page, "Fatura kes").click();
     await button(dialog(page), "Faturayı kes").click();
     await expect(

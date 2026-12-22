@@ -110,21 +110,26 @@ const helpOf = ({
       screens: ["cash"],
       route: { view: "day-end" },
     },
-    {
-      id: "account",
-      title: "Borcu tek yerde toplamak",
-      summary: `${term("dues")} > ${term("account.plural")} > Yeni ${term("account").toLocaleLowerCase("tr-TR")}.`,
-      body: (
-        <p>
-          Birkaç kişinin borcunu aynı kişi ödüyorsa ortak bir hesap açın: kimin
-          ödediğini ve kimler için ödendiğini seçin. Programa geçmeden önceki
-          borcu Diğer işlemler&apos;den Önceki borcunu yaz ile girin.
-        </p>
-      ),
-      keywords: ["borç", "aile", "hesap", "önceki borç", "devir"],
-      screens: ["dues", "people"],
-      route: { view: "dues", tab: "families" },
-    },
+    ...(menu.includes("units")
+      ? []
+      : [
+          {
+            id: "account",
+            title: "Borcu tek yerde toplamak",
+            summary: `${term("dues")} > ${term("account.plural")} > Yeni ${term("account").toLocaleLowerCase("tr-TR")}.`,
+            body: (
+              <p>
+                Birkaç kişinin borcunu aynı kişi ödüyorsa ortak bir hesap açın:
+                kimin ödediğini ve kimler için ödendiğini seçin. Programa
+                geçmeden önceki borcu Diğer işlemler&apos;den Önceki borcunu yaz
+                ile girin.
+              </p>
+            ),
+            keywords: ["borç", "aile", "hesap", "önceki borç", "devir"],
+            screens: ["dues", "people"] as const,
+            route: { view: "dues", tab: "families" } as const,
+          },
+        ]),
     {
       id: "documents",
       title: "Belge eklemek ve süresini izlemek",

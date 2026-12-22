@@ -60,7 +60,7 @@ const DuesPage = ({
 }: {
   readonly tab?: DuesTab;
 }): ReactElement => {
-  const { call, lower, print, term } = useEngine();
+  const { call, lower, print, profile, term } = useEngine();
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const optionOf = useOption();
@@ -185,15 +185,20 @@ const DuesPage = ({
             filters: { kind: ["family", "unit"] },
             noun: lower("account"),
             empty: `Henüz ${lower("account")} yok.`,
-            emptyHint:
-              "Birkaç kişinin borcunu aynı kişi ödüyorsa borcu tek hesapta toplayın.",
             record: "account",
-            fields: ["name", "contact", "members"],
-            add: {
-              label: `Yeni ${lower("account")}`,
-              onSaved: (account) =>
-                navigation.navigate({ view: "account", id: account }),
-            },
+            // A flat's account opens with its holder; one opened by hand is a family's.
+            ...(profile.menu.includes("units")
+              ? {}
+              : {
+                  emptyHint:
+                    "Birkaç kişinin borcunu aynı kişi ödüyorsa borcu tek hesapta toplayın.",
+                  fields: ["name", "contact", "members"],
+                  add: {
+                    label: `Yeni ${lower("account")}`,
+                    onSaved: (account: string) =>
+                      navigation.navigate({ view: "account", id: account }),
+                  },
+                }),
           }),
           listTab({
             id: "rules",

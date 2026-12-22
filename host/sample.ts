@@ -112,11 +112,12 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       contact: contact.id,
       on: daysFrom(today, days),
     });
-  hold(first, "owner", orhan, -900);
+  const [owner] = hold(first, "owner", orhan, -900);
+  const ownerAccount = owner?.account;
   hold(second, "owner", nermin, -700);
   const holders = hold(second, "tenant", tolga, -200);
   const tenancy = holders.find(({ contact }) => contact === tolga.id);
-  if (tenancy !== undefined) owes(tenancy.account, 2_400, -40);
+  if (!isSite && tenancy !== undefined) owes(tenancy.account, 2_400, -40);
   add("staff.employee", { name: "Hasan Koç", title: "Görevli" });
 
   // The money of both: what is paid out of the till and kept in the bank. Asking for the day opens
@@ -148,9 +149,23 @@ export const SAMPLE: SampleScript = (call, { today }) => {
 
   if (isSite) {
     const dues = service("Aylık aidat", 1_200);
+    // Two months are written: the owner paid them, the tenant did not.
+    const past = today.slice(0, 7);
+    const before = daysFrom(`${past}-01`, -1).slice(0, 7);
     call("enrollment.units.enroll", {
       service: dues.id,
-      startsOn: `${today.slice(0, 7)}-01`,
+      startsOn: `${before}-01`,
+    });
+    for (const month of [before, past]) {
+      const { token } = call<{ token: string }>("billing.run.preview", {
+        month,
+      });
+      call("billing.run.post", { month, token, dueOn: `${month}-05` });
+    }
+    call("billing.collect", {
+      account: ownerAccount,
+      amount: kurus(2_400),
+      method: "wire_transfer",
     });
     spend(0, 450, -3, "Merdiven temizliği");
     return;

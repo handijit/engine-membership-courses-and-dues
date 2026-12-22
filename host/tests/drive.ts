@@ -52,18 +52,20 @@ export const more = async (page: Page, name: string): Promise<void> => {
   await page.getByRole("menuitem", { name, exact: true }).click();
 };
 
-/** Picks a record in a dialog's search box. */
+/** Picks a record in a dialog's search box; it is in once the answer to what was typed has it. */
 export const pick = async (
   page: Page,
   field: RegExp,
   words: string
 ): Promise<void> => {
-  await dialog(page).getByRole("combobox", { name: field }).click();
+  const box = dialog(page).getByRole("combobox", { name: field });
+  await box.click();
   await page.keyboard.type(words);
   await page
     .getByRole("option", { name: new RegExp(words) })
     .first()
     .click();
+  await expect(box).toContainText(words);
 };
 
 /** Fills a dialog's text fields by label and submits it; the dialog goes when it is done. */
