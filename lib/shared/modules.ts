@@ -16,6 +16,7 @@ const MODULE_LIST = [
   "schedule",
   "attendance",
   "leads",
+  "gate",
   "billing",
   "treasury",
   "outputs",
@@ -30,7 +31,8 @@ type MembershipModule = (typeof MODULE_LIST)[number];
 /** The modules every program has (section 1.1): a sector's list without one does not start. */
 const BASE_MODULES: readonly MembershipModule[] = Object.freeze(
   MODULE_LIST.filter(
-    (module) => !["program", "schedule", "attendance", "leads"].includes(module)
+    (module) =>
+      !["program", "schedule", "attendance", "leads", "gate"].includes(module)
   )
 );
 
@@ -47,6 +49,7 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   schedule: "program",
   attendance: "schedule",
   leads: "attendance",
+  gate: "enrollment",
   billing: "enrollment",
   treasury: "billing",
   outputs: "core",

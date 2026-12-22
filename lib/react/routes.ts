@@ -11,6 +11,8 @@ type BankTab = "waiting" | "matched" | "ignored" | "all";
 type ServicesTab = "active" | "all" | "discounts" | "items";
 type LeadsTab =
   "new" | "contacted" | "trial" | "lost" | "all" | "queue" | "rules";
+type GateTab = "desk" | "today" | "refused" | "all" | "rules";
+type VisitorsTab = "inside" | "today" | "all";
 type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
 type EnrollmentsTab =
   "active" | "ending" | "low" | "frozen" | "over" | "all" | "rules";
@@ -44,6 +46,8 @@ type Route =
   | { readonly view: "unit"; readonly id: string; readonly tab?: string }
   | { readonly view: "groups"; readonly tab?: GroupsTab }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
+  | { readonly view: "gate"; readonly tab?: GateTab }
+  | { readonly view: "visitors"; readonly tab?: VisitorsTab }
   | { readonly view: "dues"; readonly tab?: DuesTab }
   | { readonly view: "account"; readonly id: string }
   | { readonly view: "dues-run" }
@@ -67,6 +71,7 @@ export type {
   CashTab,
   DuesTab,
   EnrollmentsTab,
+  GateTab,
   GroupsTab,
   InvoicesTab,
   LeadsTab,
@@ -75,4 +80,5 @@ export type {
   ServicesTab,
   StaffTab,
   UnitsTab,
+  VisitorsTab,
 };

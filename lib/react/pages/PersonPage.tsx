@@ -60,6 +60,7 @@ import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import type { Route } from "../routes";
 import { ENROLLMENT_TONES } from "./EnrollmentsPage";
 import { badge, count, day, money, name, text } from "../columns";
+import { PassTable } from "../passes";
 import { useSlots } from "../slots";
 
 /** A bond of the person, seen from them (`party.bonds`). */
@@ -444,6 +445,16 @@ const PersonPage = ({
                   label: term("attendance"),
                   frame: "cards" as const,
                   content: <Attendance person={id} />,
+                },
+              ]
+            : []),
+          ...(profile.menu.includes("gate")
+            ? [
+                {
+                  id: "passes",
+                  label: "Girişler",
+                  frame: "cards" as const,
+                  content: <PassTable person={id} />,
                 },
               ]
             : []),

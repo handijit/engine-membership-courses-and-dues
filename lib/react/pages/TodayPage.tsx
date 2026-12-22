@@ -130,6 +130,10 @@ const TodayPage = (): ReactElement => {
           has("attendance")
             ? call<Page>("attendance.sessions", { view: "unclosed", limit: 1 })
             : Promise.resolve(null),
+        inside: () =>
+          profile.menu.includes("gate")
+            ? call<readonly unknown[]>("gate.inside")
+            : Promise.resolve(null),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
         staff: () => call<Page>("staff.employee:list", { limit: 1 }),
         everyone: () =>
@@ -255,6 +259,17 @@ const TodayPage = (): ReactElement => {
             onOpen: () =>
               navigation.navigate({ view: "people", tab: "active" }),
           },
+          ...(profile.menu.includes("gate")
+            ? [
+                {
+                  id: "inside",
+                  label: `İçerideki ${lower("person")}`,
+                  count: data?.inside?.length ?? 0,
+                  tone: "info" as const,
+                  onOpen: () => navigation.navigate({ view: "gate" }),
+                },
+              ]
+            : []),
           ...(has("attendance")
             ? [
                 {

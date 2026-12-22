@@ -57,6 +57,7 @@ export * from "./shared/records/billing";
 export * from "./shared/records/catalog";
 export * from "./shared/records/common";
 export * from "./shared/records/enrollment";
+export * from "./shared/records/gate";
 export * from "./shared/records/leads";
 export * from "./shared/records/party";
 export * from "./shared/records/program";

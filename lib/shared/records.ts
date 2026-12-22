@@ -5,6 +5,7 @@ import { DOCUMENT } from "./records/attachments";
 import { INVOICE } from "./records/billing";
 import { DISCOUNT, LATE_RULE, REVENUE_ITEM, SERVICE } from "./records/catalog";
 import { ENROLLMENT } from "./records/enrollment";
+import { VISITOR } from "./records/gate";
 import { LEAD, QUEUE_ENTRY } from "./records/leads";
 import { ACCOUNT, CONTACT } from "./records/party";
 import { GROUP, LEVEL, PERIOD } from "./records/program";
@@ -32,6 +33,7 @@ const SERVICE_RECORDS = Object.freeze([
   ENROLLMENT,
   LEAD,
   QUEUE_ENTRY,
+  VISITOR,
   INVOICE,
   MONEY_ACCOUNT,
   CASH_CATEGORY,

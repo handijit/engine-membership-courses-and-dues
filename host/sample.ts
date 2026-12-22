@@ -174,6 +174,19 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       method: "wire_transfer",
     });
     spend(0, 450, -3, "Merdiven temizliği");
+    const courier = add("gate.visitor", {
+      name: "Serkan Uçar",
+      unit: second.id,
+      plate: "34 KRY 052",
+      relation: "Kurye",
+    });
+    call("gate.visitor.leave", { visitor: courier.id });
+    add("gate.visitor", {
+      name: "Gül Çelik",
+      unit: first.id,
+      contact: orhan.id,
+      relation: "Misafir",
+    });
     return;
   }
 
@@ -266,6 +279,7 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     address: "Moda Cad. No: 14 D: 3",
     district: "Kadıköy",
     city: "İstanbul",
+    card_no: "100234",
   });
   // The same person written twice: the merge has a pair to show.
   person("Selin Arslan", "0312 902 11 74", "student");
@@ -361,6 +375,10 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     requested_on: today,
     priority: 0,
   });
+
+  // The cards of two at the door: one is in, the other has no membership.
+  person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
+  for (const code of ["100234", "100235"]) call("gate.enter", { code });
 
   // A payment and a deposit in the till, two expenses from the bank.
   call("billing.collect", {

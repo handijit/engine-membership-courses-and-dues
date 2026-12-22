@@ -34,3 +34,43 @@
   margin: var(--hd-space-3) 0 0;
   color: var(--hd-text-2);
 }
+
+/* The door's screen: the reader's field and its answer, those inside beside them. */
+.hd-membership-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  align-items: start;
+  gap: var(--hd-space-4);
+}
+
+@media (max-width: 900px) {
+  .hd-membership-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Whether the card opens the door, read from a step away. */
+.hd-membership-gate {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-2);
+  padding: var(--hd-space-4);
+  border: 1px solid var(--hd-success-line);
+  border-radius: 14px;
+  background: var(--hd-success-bg);
+}
+
+.hd-membership-gate > strong {
+  color: var(--hd-success-fg);
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.hd-membership-gate[data-answer="no"] {
+  border-color: var(--hd-danger-line);
+  background: var(--hd-danger-bg);
+}
+
+.hd-membership-gate[data-answer="no"] > strong {
+  color: var(--hd-danger-fg);
+}

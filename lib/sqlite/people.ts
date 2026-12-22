@@ -1,3 +1,4 @@
+import { uniqueKey } from "@handijitcom/data";
 import type { ContactId } from "@handijitcom/domain-party";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
@@ -39,6 +40,8 @@ type People = {
     readonly roles: readonly string[];
     readonly kind: string;
   };
+  /** Whose card a read code is: the card's number, the QR, or the number printed on it. */
+  readonly byCard: (code: string) => string | null;
   readonly bonds: (contactId: string) => readonly Bond[];
   /** The brothers and sisters: said so, or children of one guardian. */
   readonly siblings: (contactId: string) => readonly string[];
@@ -49,8 +52,9 @@ type People = {
 };
 
 const createPeople = ({
+  data,
   services: { party },
-}: Pick<MembershipWorld, "services">): People => {
+}: Pick<MembershipWorld, "data" | "services">): People => {
   const need: People["need"] = (contactId) => {
     const contact = party.contacts.get(contactId as ContactId);
     if (contact === null)
@@ -87,6 +91,19 @@ const createPeople = ({
     bond.kind === kind && bond.isTheirs === isTheirs;
   return {
     need,
+    byCard: (code) => {
+      const holder =
+        party.contacts.findByCard(code)?.id ??
+        (
+          data.db
+            .prepare(
+              `SELECT id FROM party_contact WHERE deleted_at IS NULL
+                 AND (person_no_key = ?1 OR code_key = ?1) ORDER BY person_no_key = ?1 DESC LIMIT 1`
+            )
+            .get(uniqueKey(code)) as { id: string } | undefined
+        )?.id;
+      return holder ?? null;
+    },
     bonds,
     siblings: (contactId) => {
       const own = bonds(contactId);

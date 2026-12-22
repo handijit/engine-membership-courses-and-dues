@@ -30,6 +30,7 @@ import { DuesRunPage } from "./pages/DuesRunPage";
 import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { EnrollmentsPage } from "./pages/EnrollmentsPage";
 import { EnrollPage } from "./pages/EnrollPage";
+import { GatePage } from "./pages/GatePage";
 import { GroupPage } from "./pages/GroupPage";
 import { GroupsPage } from "./pages/GroupsPage";
 import { InvoicePage, InvoicesPage } from "./pages/InvoicePages";
@@ -48,6 +49,7 @@ import { StaffPage } from "./pages/StaffPage";
 import { TodayPage } from "./pages/TodayPage";
 import { UnitPage } from "./pages/UnitPage";
 import { UnitsPage } from "./pages/UnitsPage";
+import { VisitorsPage } from "./pages/VisitorsPage";
 import type { Route } from "./routes";
 import { SlotsContext } from "./slots";
 import type { MembershipSlots } from "./slots";
@@ -285,6 +287,20 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <GroupPage
             key={route.id}
             id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "gate":
+        return (
+          <GatePage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "visitors":
+        return (
+          <VisitorsPage
+            key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );

@@ -8,11 +8,13 @@ import {
   CashCoin,
   CheckSquare,
   Collection,
+  DoorOpen,
   Gear,
   House,
   People,
   PersonBadge,
   PersonPlus,
+  PersonWalking,
   Tags,
   Wallet2,
 } from "react-bootstrap-icons";
@@ -78,6 +80,18 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "groups" },
     matches: ["group"],
     icon: <Collection />,
+  },
+  gate: {
+    label: "Giriş",
+    term: "gate",
+    route: { view: "gate" },
+    icon: <DoorOpen />,
+  },
+  visitors: {
+    label: "Ziyaretçiler",
+    term: "visitor.plural",
+    route: { view: "visitors" },
+    icon: <PersonWalking />,
   },
   dues: {
     label: "Borçlar ve tahsilat",

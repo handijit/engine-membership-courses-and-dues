@@ -13,7 +13,8 @@ import type { Lesson, RosterRow, Rosters } from "./roster";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
-type MarkSource = "manual" | "sheet";
+/** Where a mark came from: the screen, the printed sheet, or the card read at the door. */
+type MarkSource = "manual" | "sheet" | "card";
 type Mark = {
   readonly contact: string;
   readonly status: AttendanceMark;

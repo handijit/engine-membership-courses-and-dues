@@ -81,6 +81,45 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("gate")
+      ? [
+          {
+            id: "gate",
+            title: "Kapıda giriş almak",
+            summary: `${term("gate")} > kartı okutun: geçebilir mi, hakkı kaldı mı hemen görünür.`,
+            body: (
+              <p>
+                {term("gate")} sayfası açıkken kartı ya da QR kodu okutun, kartı
+                yoksa numarasını yazıp Enter&apos;a basın. Geçemeyenin nedeni
+                yazar; yine de alacaksanız Yine de geçir&apos;e basıp nedenini
+                yazın. Kart numarası kişinin sayfasında Numarası bölümündedir.
+              </p>
+            ),
+            keywords: ["giriş", "kart", "qr", "turnike", "kapı"],
+            screens: ["gate"],
+            route: { view: "gate" as const },
+          },
+        ]
+      : []),
+    ...(menu.includes("visitors")
+      ? [
+          {
+            id: "visitor",
+            title: "Ziyaretçi yazmak",
+            summary: `${term("visitor.plural")} > Yeni ziyaretçi; giderken Çıktı.`,
+            body: (
+              <p>
+                Adını, nereye ya da kime geldiğini ve varsa araç plakasını
+                yazın; giriş saatini program yazar. Giderken satırdaki
+                Çıktı&apos;ya basın.
+              </p>
+            ),
+            keywords: ["ziyaretçi", "misafir", "kurye", "plaka"],
+            screens: ["visitors"],
+            route: { view: "visitors" as const },
+          },
+        ]
+      : []),
     {
       id: "dues",
       title: "Toplu aidat yazmak",

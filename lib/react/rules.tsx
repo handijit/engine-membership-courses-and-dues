@@ -3,6 +3,7 @@ import { RulesPanel } from "@handijitcom/app-kit/react";
 import {
   Alert,
   Button,
+  Checkbox,
   Field,
   FormGrid,
   FormGridItem,
@@ -20,25 +21,35 @@ type NumberRule = {
   readonly min: number;
   readonly max: number;
 };
-type Values = Readonly<Record<string, string>>;
+/** A rule that holds or does not. */
+type SwitchRule = Pick<NumberRule, "key" | "label" | "hint">;
+type Values = Readonly<Record<string, string | boolean>>;
 
 /** The "Kurallar" tab of a list: the limits it is watched by, saved together. */
 const NumberRules = ({
   label,
   rules,
+  switches = [],
   testId,
 }: {
   readonly label: string;
   readonly rules: readonly NumberRule[];
+  readonly switches?: readonly SwitchRule[];
   readonly testId: string;
 }): ReactElement => {
   const { form, setForm, errors, loadError, reload, ...section } =
     useSettingsForm<Values>({
-      keys: rules.map(({ key }) => key),
+      keys: [...rules, ...switches].map(({ key }) => key),
       read: (values) =>
-        Object.fromEntries(rules.map(({ key }) => [key, String(values[key])])),
+        Object.fromEntries([
+          ...rules.map(({ key }) => [key, String(values[key])]),
+          ...switches.map(({ key }) => [key, values[key] === true]),
+        ]),
       write: (typed) =>
-        Object.fromEntries(rules.map(({ key }) => [key, Number(typed[key])])),
+        Object.fromEntries([
+          ...rules.map(({ key }) => [key, Number(typed[key])]),
+          ...switches.map(({ key }) => [key, typed[key]]),
+        ]),
       check: (typed) =>
         Object.fromEntries(
           rules.flatMap(({ key, min, max }) => {
@@ -86,7 +97,7 @@ const NumberRules = ({
                         <Input
                           {...props}
                           inputMode="numeric"
-                          value={form[key] ?? ""}
+                          value={String(form[key] ?? "")}
                           onChange={(event) =>
                             setForm({
                               ...form,
@@ -98,6 +109,18 @@ const NumberRules = ({
                         />
                       )}
                     </Field>
+                  </FormGridItem>
+                ))}
+                {switches.map(({ key, label: asked, hint }) => (
+                  <FormGridItem key={key} span={12}>
+                    <Checkbox
+                      label={asked}
+                      checked={form[key] === true}
+                      onChange={(event) =>
+                        setForm({ ...form, [key]: event.target.checked })
+                      }
+                      {...(hint === undefined ? {} : { hint })}
+                    />
                   </FormGridItem>
                 ))}
               </FormGrid>

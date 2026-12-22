@@ -21,6 +21,7 @@ import { createDeposits } from "./deposits";
 import { createDues } from "./dues";
 import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
+import { createGate } from "./gate";
 import { createGroups } from "./groups";
 import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
@@ -35,6 +36,7 @@ import { billingModule } from "./modules/billing";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
+import { gateModule } from "./modules/gate";
 import { leadsModule } from "./modules/leads";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
@@ -135,6 +137,7 @@ const createMembershipDataHost = ({
       const deposits = createDeposits(world);
       const statements = createStatements(world, { accounts, billing, till });
       const leads = createLeads(world, { attendance, people, rosters });
+      const gate = createGate(world, { accounts, attendance, people, rosters });
       const queue = createQueue(world, people);
       registerOutputs(world, { accounts, letters, people });
       registerLessonOutputs(world, { book, schedule });
@@ -159,9 +162,10 @@ const createMembershipDataHost = ({
           book,
         }),
         ...leadsModule(world, { leads, queue }),
+        ...gateModule(world, gate),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
-        ...shellModule(world),
+        ...shellModule(world, people),
         ...dashboardModule(world),
         ...transferModule(world),
         ...sampleModule(world, sector.sample ?? NO_SAMPLE),
