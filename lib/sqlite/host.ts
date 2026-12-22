@@ -40,6 +40,7 @@ import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLeads } from "./leads";
 import { createLetters } from "./letters";
+import { createLegal } from "./legal";
 import { createLevels } from "./levels";
 import { createLogbook } from "./logbook";
 import { writeGuard } from "./locks";
@@ -225,7 +226,12 @@ const createMembershipDataHost = ({
         ...boardModule(world, board),
         ...facilityModule(world, createFacility(world)),
         ...contractsModule(world, createPartners(world, accounts)),
-        ...billingModule(world, { billing, invoices, runs }),
+        ...billingModule(world, {
+          billing,
+          invoices,
+          legal: createLegal(world, accounts),
+          runs,
+        }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...allocationModule(world, { allocation, budgets }),
         ...fundModule(world, funds),

@@ -190,6 +190,8 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "billing.collect": "write",
     "billing.collect.reverse": "write",
     "billing.payment.detail": "read",
+    "billing.legal.open": "write",
+    "billing.legal.pursued": "read",
     "billing.invoice.lines": "read",
     "billing.invoice.draft": "write",
     "billing.invoice.return": "write",

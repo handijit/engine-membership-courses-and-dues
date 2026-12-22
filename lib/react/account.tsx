@@ -28,6 +28,7 @@ import { ChargeDialog, CollectFor, DepositDialog } from "./dialogs/collect";
 import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
 import { attempt, today, useEngine } from "./kit";
 import type { Named } from "./kit";
+import { LegalDialog } from "./legal";
 import type { Route } from "./routes";
 
 type Debt = {
@@ -220,7 +221,14 @@ const useAccountActions = (
   const { call, print } = useEngine();
   const navigation = useNavigation<Route>();
   const [open, setOpen] = useState<
-    "collect" | "charge" | "deposit" | "invoice" | "debt" | "notice" | null
+    | "collect"
+    | "charge"
+    | "deposit"
+    | "invoice"
+    | "debt"
+    | "notice"
+    | "legal"
+    | null
   >(null);
   if (account === null)
     return {
@@ -264,6 +272,7 @@ const useAccountActions = (
       <OpeningDebtDialog account={account} onClose={close} onSaved={changed} />
     ),
     notice: <NoticeDialog account={account} onClose={close} />,
+    legal: <LegalDialog account={account} onClose={close} onSaved={changed} />,
   };
   return {
     collect: () => setOpen("collect"),
@@ -304,6 +313,12 @@ const useAccountActions = (
               id: "notice",
               label: "Aidat ihtarı",
               onSelect: () => setOpen("notice"),
+            },
+            {
+              id: "legal",
+              label: "Hukuki takibe al",
+              isWrite: true,
+              onSelect: () => setOpen("legal"),
             },
           ]
         : []),

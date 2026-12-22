@@ -26,6 +26,7 @@ import {
   useOption,
 } from "../kit";
 import type { Named, Row } from "../kit";
+import { LegalCard } from "../legal";
 import type { Route } from "../routes";
 
 const INVOICE_FIELDS = [
@@ -148,6 +149,9 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                   <ContentCard title="Güncel borç" testId="account-balance">
                     <AccountState balance={balance} />
                   </ContentCard>
+                  {isFlat && (
+                    <LegalCard key={`legal-${String(round)}`} account={id} />
+                  )}
                   {!isFirm && (
                     <TableCard title="Kimler için">
                       <DataTable<Named & { readonly detail: string }>

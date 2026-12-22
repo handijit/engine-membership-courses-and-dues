@@ -546,6 +546,27 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("units")
+      ? [
+          {
+            id: "legal",
+            title: "Gecikmiş borcu hukuki takibe almak",
+            summary:
+              "Ödeyenin hesap sayfası > Diğer işlemler > Hukuki takibe al.",
+            body: (
+              <p>
+                Takibe alınacak gecikmiş borçları seçin; dosya no ve avukat
+                bilgisi sonradan da yazılır. Süren dosyalar {term("dues")}{" "}
+                sayfasının Hukuki takipte sekmesindedir; tahsilat yapıldıkça
+                kalan tutar kendiliğinden azalır.
+              </p>
+            ),
+            keywords: ["icra", "dava", "avukat", "hukuki takip", "takip"],
+            screens: ["account", "dues"],
+            route: { view: "dues" as const, tab: "legal" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("units") && isModuleOn("fund")
       ? [
           {

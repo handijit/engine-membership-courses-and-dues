@@ -537,6 +537,16 @@ const TABLES = {
     },
     index: ["starts_at_local"],
   },
+  // billing: the debts a legal file pursues, each with what was unpaid when it was taken in
+  legal_debt: {
+    columns: {
+      file_id: ref("casefile_file"),
+      movement_id: ref("party_movement"),
+      amount: kurus,
+    },
+    unique: ["file_id, movement_id"],
+    index: ["movement_id"],
+  },
   meeting_attendee: {
     columns: {
       meeting_id: childOf("membership_meeting"),

@@ -4,7 +4,7 @@ type PeopleTab =
   "active" | "debtors" | "missing" | "passive" | "all" | "document-kinds";
 type UnitsTab = "debtors" | "rented" | "empty" | "all";
 type GroupsTab = "open" | "planned" | "closed" | "all" | "periods" | "levels";
-type DuesTab = "due" | "overdue" | "all" | "families" | "rules";
+type DuesTab = "due" | "overdue" | "all" | "families" | "legal" | "rules";
 type CashTab =
   | "expenses"
   | "unshared"

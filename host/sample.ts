@@ -247,6 +247,19 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       amount: kurus(2_400),
       method: "wire_transfer",
     });
+    // The tenant's oldest late month is pursued at law.
+    const late = call<{
+      debts: { movement: string; isOverdue: boolean }[];
+    }>("party.account.state", { account: tenancy?.account }).debts.find(
+      ({ isOverdue }) => isOverdue
+    );
+    if (late !== undefined)
+      call("billing.legal.open", {
+        account: tenancy?.account,
+        movements: [late.movement],
+        reference: "2026/415",
+        note: "Av. Ece Kaya, 0532 410 11 22",
+      });
     // The third flat was sold not long ago: its dues begin with the next month.
     hold(third, "owner", person("Sevgi Arslan", null, "owner"), -10);
 

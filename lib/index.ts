@@ -78,6 +78,7 @@ export * from "./shared/records/contracts";
 export * from "./shared/records/facility";
 export * from "./shared/records/allocation";
 export * from "./shared/records/fund";
+export * from "./shared/records/legal";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";

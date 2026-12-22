@@ -7,7 +7,17 @@ import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { balance, count, day, inUse, name, percent } from "../columns";
+import {
+  badge,
+  balance,
+  count,
+  day,
+  inUse,
+  money,
+  name,
+  percent,
+  text,
+} from "../columns";
 import { useNotices } from "../dialogs/account";
 import { CollectFor, CollectFrom } from "../dialogs/collect";
 import {
@@ -20,6 +30,7 @@ import {
   useOption,
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
+import { LEGAL_TONES } from "../legal";
 import { ListScreen, listTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
 import type { DuesTab, Route } from "../routes";
@@ -229,6 +240,36 @@ const DuesPage = ({
                   },
                 }),
           }),
+          ...(hasFlats
+            ? [
+                listTab({
+                  id: "legal",
+                  label: "Hukuki takipte",
+                  source: "billing.legal",
+                  record: "legal",
+                  filters: { open: true },
+                  noun: "dosya",
+                  empty: "Hukuki takipte borç yok.",
+                  emptyHint:
+                    "Gecikmiş borcu, ödeyenin hesap sayfasında Diğer işlemler › Hukuki takibe al ile başlatın.",
+                  placeholder: "Ad ya da dosya no",
+                  onOpen: (row: Row) =>
+                    navigation.navigate({
+                      view: "account",
+                      id: String(row["account"]),
+                    }),
+                  columns: [
+                    name(term("account"), "account_name"),
+                    text("reference", "Dosya no"),
+                    day("opened_on", "Açılış"),
+                    badge("stage", "Durum", LEGAL_TONES, (stage) =>
+                      optionOf("legal", "stage", stage)
+                    ),
+                    money("remaining", "Kalan"),
+                  ],
+                }),
+              ]
+            : []),
           listTab({
             id: "rules",
             label: "Kurallar",

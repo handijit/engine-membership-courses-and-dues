@@ -2,6 +2,7 @@ import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   INVOICE,
+  LEGAL,
   PAY_METHODS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
@@ -11,6 +12,7 @@ import type { Billing } from "../billing";
 import type { DuesRuns } from "../dues-run";
 import { day, id, kurus, nothing, reason } from "../input";
 import type { Invoices } from "../invoices";
+import type { Legal } from "../legal";
 import type { MembershipWorld } from "../world";
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ay seçin.");
@@ -26,14 +28,17 @@ const billingModule = (
   {
     billing,
     invoices,
+    legal,
     runs,
   }: {
     readonly billing: Billing;
     readonly invoices: Invoices;
+    readonly legal: Legal;
     readonly runs: DuesRuns;
   }
 ): OperationTable => ({
   ...bridge(INVOICE.id, invoices.record),
+  ...bridge(LEGAL.id, legal.record),
   ...operationTable(operations, "billing", {
     "billing.run.preview": operation({
       input: z.object(query),
@@ -122,6 +127,20 @@ const billingModule = (
       run: ({ movement }) => billing.payment(movement),
     }),
 
+    "billing.legal.open": operation({
+      input: z.object({
+        account: id,
+        movements: z.array(id).min(1, "En az bir borç seçin."),
+        reference: z.string().trim().max(60).default(""),
+        note: z.string().trim().max(1000).default(""),
+      }),
+      undo: "Hukuki takip",
+      run: (given) => ({ file: legal.open(given) }),
+    }),
+    "billing.legal.pursued": operation({
+      input: z.object({ account: id }),
+      run: ({ account }) => legal.pursued(account),
+    }),
     "billing.invoice.lines": operation({
       input: z.object({ account: id }),
       run: ({ account }) => invoices.invoiceable(account),
