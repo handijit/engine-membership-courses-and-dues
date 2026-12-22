@@ -710,7 +710,7 @@ const createEnrollments = (
           kind: "guardian",
           isPrimary: true,
         });
-      return start({
+      const enrolled = start({
         ...given,
         contact,
         account: accountOf(contact, parent),
@@ -726,6 +726,14 @@ const createEnrollments = (
           firstDueOn,
         }),
       });
+      hooks.events.emit({
+        type: "membership.enrolled",
+        enrollment: enrolled.enrollment,
+        contactId: contact,
+        service: given.service,
+        group: given.group,
+      });
+      return enrolled;
     },
     renew: ({ enrollments, startsOn }) =>
       enrollments.map((id) => {

@@ -70,6 +70,7 @@ const PROGRAM_ACTOR = "program";
 
 const CONTACT_TYPE = "party.contact";
 const ACCOUNT_TYPE = "party.account";
+const SERVICE_TYPE = "membership.service";
 
 const ACCOUNT_REFERENCES = [
   ...referencesTo(MEMBERSHIP_TABLES, "party_account"),
@@ -325,4 +326,4 @@ const createServices = (
 };
 
 export type { MembershipServices };
-export { ACCOUNT_TYPE, CONTACT_TYPE, createServices };
+export { ACCOUNT_TYPE, CONTACT_TYPE, createServices, SERVICE_TYPE };

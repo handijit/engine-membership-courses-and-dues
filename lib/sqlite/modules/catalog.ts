@@ -30,9 +30,8 @@ import { day, id } from "../input";
 import type { Pricing } from "../pricing";
 import { LATE_SINCE, lateItem } from "../presets";
 import { nameOf, pageOf, replaceChildren, tableRecord } from "../table-record";
+import { SERVICE_TYPE } from "../services";
 import type { MembershipWorld } from "../world";
-
-const SERVICE_TYPE = "membership.service";
 
 type Meta = {
   readonly id: string;

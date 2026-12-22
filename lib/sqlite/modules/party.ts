@@ -89,7 +89,7 @@ const contactRecord = ({
       ?.fields as object
   ).filter((field) => !Object.hasOwn(CONTACT.fields, field));
   const { roles } = definition;
-  return contactRecordService(party, {
+  const record = contactRecordService(party, {
     context: data,
     today: clock.today,
     dueBy: DUE_BY,
@@ -155,6 +155,11 @@ const contactRecord = ({
           );
       },
       filters: {
+        // Those who only asked are the leads' own list's.
+        candidate: () => ({
+          sql: "c.lifecycle IS NOT 'candidate'",
+          params: [],
+        }),
         debtor: (value) => when(debtorSql(clock.today()), value),
         missing: (value) =>
           when(
@@ -168,6 +173,14 @@ const contactRecord = ({
       },
     },
   });
+  return {
+    ...record,
+    list: (query) =>
+      record.list({
+        ...query,
+        filters: { ...query.filters, candidate: false },
+      }),
+  };
 };
 
 /** An account's card: a person's own, a family's, a flat's. */

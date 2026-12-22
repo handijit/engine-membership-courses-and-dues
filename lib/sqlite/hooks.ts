@@ -31,6 +31,14 @@ type MembershipEvent =
       readonly to: string | null;
       readonly on: string;
     }
+  /** A person was enrolled: a lead becomes a member, one in line has their place. */
+  | {
+      readonly type: "membership.enrolled";
+      readonly enrollment: string;
+      readonly contactId: string;
+      readonly service: string;
+      readonly group: string | null;
+    }
   /** An enrolment has more rights than before: lessons that found none may take theirs now. */
   | {
       readonly type: "membership.rights.added";
@@ -47,6 +55,9 @@ type Waiting = {
   readonly contact: string | null;
   /** The lesson whose attendance it opens instead. */
   readonly lesson?: string;
+  /** The lead, or the group whose line, it opens instead. */
+  readonly lead?: string;
+  readonly queue?: string;
 };
 
 /**

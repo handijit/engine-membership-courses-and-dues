@@ -23,6 +23,7 @@ import { createEnrollments } from "./enrollment";
 import { createGroups } from "./groups";
 import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
+import { createLeads } from "./leads";
 import { createLetters } from "./letters";
 import { writeGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
@@ -33,6 +34,7 @@ import { billingModule } from "./modules/billing";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
+import { leadsModule } from "./modules/leads";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
@@ -48,6 +50,7 @@ import { registerOutputs } from "./outputs";
 import { createPeople } from "./people";
 import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
+import { createQueue } from "./queue";
 import { createRefunds } from "./refunds";
 import { createRosters } from "./roster";
 import { createSchedule } from "./schedule";
@@ -130,6 +133,8 @@ const createMembershipDataHost = ({
       const till = createTill(world);
       const deposits = createDeposits(world);
       const statements = createStatements(world, { accounts, billing, till });
+      const leads = createLeads(world, { attendance, people, rosters });
+      const queue = createQueue(world, people);
       registerOutputs(world, { accounts, letters, people });
       registerLessonOutputs(world, { book, schedule });
       registerMoneyOutputs(world, { accounts, invoices });
@@ -151,6 +156,7 @@ const createMembershipDataHost = ({
           attendance,
           book,
         }),
+        ...leadsModule(world, { leads, queue }),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world),

@@ -309,4 +309,4 @@ const createGroups = (
 };
 
 export type { Groups, Stay, Suggestion };
-export { createGroups };
+export { createGroups, membersOn };
