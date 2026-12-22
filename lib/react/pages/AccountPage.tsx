@@ -35,6 +35,7 @@ const INVOICE_FIELDS = [
   "address",
   "district",
   "city",
+  "e_invoice",
 ] as const;
 
 type State = {

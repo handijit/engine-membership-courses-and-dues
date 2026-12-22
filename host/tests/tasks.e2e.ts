@@ -91,6 +91,18 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await more(page, "Önceki borcunu yaz");
     await fillDialog(page, { Tutar: "750" }, "Kaydet");
     await expect(page.getByText("750,00 TL").first()).toBeVisible();
+    await more(page, "Fatura bilgileri");
+    await toggle(page, "e-Fatura mükellefi");
+    await fillDialog(page, { "Vergi dairesi": "Kadıköy" }, "Kaydet");
+    await more(page, "Fatura bilgileri");
+    await expect(
+      dialog(page).getByRole("switch", { name: "e-Fatura mükellefi" })
+    ).toBeChecked();
+    await expect(dialog(page).getByLabel("Vergi dairesi")).toHaveValue(
+      "Kadıköy"
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await menu(page, "Öğrenciler");
     await tab(page, /^Borçlu/);
     await expect(row(page, /Ada Kaya/)).toContainText("750,00 TL borçlu");

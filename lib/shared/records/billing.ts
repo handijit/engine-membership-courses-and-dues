@@ -1,6 +1,10 @@
 import { documentFields } from "@handijitcom/domain-commercial-document";
 import { defineRecord } from "@handijitcom/engine-kit";
 
+import { omit } from "../omit";
+
+const DOCUMENT = documentFields();
+
 /** Fatura (`billing.invoice`): the paper of charges already on the account, or its return. */
 const INVOICE = defineRecord({
   id: "invoice",
@@ -9,7 +13,9 @@ const INVOICE = defineRecord({
   channel: "billing.invoice",
   terms: { one: "invoice", many: "invoice.plural" },
   fields: {
-    ...documentFields(),
+    // Its day is the day it is issued; what is owed and until when stands on the charges themselves.
+    ...omit(DOCUMENT, "due_date", "note"),
+    date: { ...DOCUMENT.date, readOnly: true },
     lacks_e_document: {
       kind: "boolean",
       label: "e-Belgesi girilmemiş",

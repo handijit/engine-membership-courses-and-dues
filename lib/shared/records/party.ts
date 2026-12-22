@@ -193,14 +193,18 @@ const contactRecord = ({
 /** The card with every role and no sector field: what the channels are named from. */
 const CONTACT = contactRecord({ roles: ROLES });
 
+const ACCOUNT_CARD: FieldMap = omit(
+  contactFields({
+    kinds: [...ACCOUNT_KIND_OPTIONS],
+  }),
+  "preferred_channel",
+  "source",
+  "email"
+);
 const ACCOUNT_FIELDS: FieldMap = {
-  ...omit(
-    contactFields({
-      kinds: [...ACCOUNT_KIND_OPTIONS],
-    }),
-    "preferred_channel",
-    "source"
-  ),
+  ...ACCOUNT_CARD,
+  // The payer's own, written on their card.
+  phone: { ...ACCOUNT_CARD["phone"], readOnly: true } as FieldMap[string],
   kind: {
     kind: "choice",
     label: "Tür",

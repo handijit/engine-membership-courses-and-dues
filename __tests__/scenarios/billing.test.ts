@@ -474,6 +474,35 @@ describe("invoices", () => {
     );
   });
 
+  it("numbers a payer's invoice in the e-Fatura series once their account says so", () => {
+    const club = openClub();
+    company(club);
+    const ada = club.accountOf(
+      club.person("Ada Kaya", { phone: "05321112233" }).id
+    );
+    // The phone is the payer's own: the account shows it and a save leaves it.
+    expect(
+      club.change("party.account", club.get("party.account", ada), {
+        e_invoice: true,
+      })
+    ).toMatchObject({ e_invoice: true, phone: "+905321112233" });
+    const accrual = charge(club, ada, 120_000, {
+      description: "Aralık aidatı",
+    });
+    const draft = club.call<{ id: string; version: number }>(
+      "billing.invoice.draft",
+      { account: ada, accruals: [accrual] }
+    );
+    // The invoice is of the day it is written on; no window asks for it.
+    expect(club.get("billing.invoice", draft.id)["date"]).toBe(TODAY);
+    expect(
+      club.call("billing.invoice.issue", {
+        invoice: draft.id,
+        version: draft.version,
+      })
+    ).toMatchObject({ number: expect.stringMatching(/^EFT/) as string });
+  });
+
   // The third defect of the retail till: what remains is given back after the debt came to nothing.
   it("cancels a half paid enrolment once, its debt brought to nothing", () => {
     const club = openClub();

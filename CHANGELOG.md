@@ -28,6 +28,8 @@ All notable changes to this package are documented here. The format follows
   certificates; mock exams with their analysis; equipment, matches and squads; assemblies with their roll and book.
 - Faults and maintenance, contracts of sponsors and firms, shares of an expense with its meters, the budget and funds;
   the closing of a period; late debts pursued at law; the report a manager hands over.
+- "e-Fatura mükellefi" among an account's invoice details; a field no window writes is read-only or gone from its record
+  (an account's phone and e-mail; an invoice's day, due day and note).
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
