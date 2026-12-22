@@ -13,6 +13,8 @@ import type {
 
 import { createAccounts } from "./account";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
+import { createDues } from "./dues";
+import { createEnrollments } from "./enrollment";
 import { createGroups } from "./groups";
 import { createLetters } from "./letters";
 import { closedPeriodGuard } from "./locks";
@@ -21,6 +23,7 @@ import { attachmentsModule } from "./modules/attachments";
 import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
+import { enrollmentModule } from "./modules/enrollment";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
@@ -31,7 +34,9 @@ import { transferModule } from "./modules/transfer";
 import { unitsModule } from "./modules/units";
 import { registerOutputs } from "./outputs";
 import { createPeople } from "./people";
+import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
+import { createRefunds } from "./refunds";
 import { ENGINE } from "./schema";
 import { createUnits } from "./units";
 import { createWorld } from "./world";
@@ -85,20 +90,31 @@ const createMembershipDataHost = ({
       });
       const accounts = createAccounts(world);
       const people = createPeople(world);
+      const pricing = createPricing(world, people);
+      const units = createUnits(world, { accounts, people });
+      const groups = createGroups(world, people);
+      const dues = createDues(world);
+      const enrollments = createEnrollments(world, {
+        accounts,
+        dues,
+        groups,
+        people,
+        pricing,
+        units,
+      });
+      const refunds = createRefunds(world, { accounts, dues, enrollments });
       const letters = createLetters(world, { accounts, people });
       registerOutputs(world, { accounts, letters, people });
       const operations = {
         ...coreModule(world),
         ...partyModule(world, { accounts, people }),
         ...staffModule(world),
-        ...catalogModule(world, { people }),
-        ...unitsModule(world, createUnits(world, { accounts, people })),
+        ...catalogModule(world, { pricing }),
+        ...unitsModule(world, units),
         ...messagingModule(world, people),
         ...attachmentsModule(world, { letters, people }),
-        ...programModule(world, {
-          groups: createGroups(world, people),
-          people,
-        }),
+        ...programModule(world, { groups, people }),
+        ...enrollmentModule(world, { dues, enrollments, refunds }),
         ...shellModule(world),
         ...dashboardModule(world),
         ...transferModule(world),

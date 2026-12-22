@@ -155,7 +155,7 @@ type TableRecordSpec = Omit<ListingSpec, "table"> & {
 const tableRecord = (
   data: DataContext,
   { table, write, saved = () => undefined, canRemove, ...spec }: TableRecordSpec
-): Required<Omit<RecordService, "undoInsert">> => {
+): Required<Omit<RecordService, "undoInsert" | "find">> => {
   const store = createStore(data, MEMBERSHIP_TABLE[table]);
   const { list, get } = listing(data, {
     ...spec,

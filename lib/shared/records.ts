@@ -3,6 +3,7 @@ import type { RecordDefinition } from "@handijitcom/engine-kit";
 import { DOCUMENT_KIND } from "./lists";
 import { DOCUMENT } from "./records/attachments";
 import { DISCOUNT, LATE_RULE, REVENUE_ITEM, SERVICE } from "./records/catalog";
+import { ENROLLMENT } from "./records/enrollment";
 import { ACCOUNT, CONTACT } from "./records/party";
 import { GROUP, LEVEL, PERIOD } from "./records/program";
 import { EMPLOYEE, SKILL } from "./records/staff";
@@ -25,6 +26,7 @@ const SERVICE_RECORDS = Object.freeze([
   PERIOD,
   LEVEL,
   GROUP,
+  ENROLLMENT,
   DOCUMENT_KIND,
   DOCUMENT,
 ] as unknown as readonly RecordDefinition[]);

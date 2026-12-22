@@ -73,6 +73,8 @@ type Move = {
   readonly reason: string;
   /** The user saw that the group is full or does not suit the person, and goes on. */
   readonly isSure: boolean;
+  /** The enrolment that brings the person in. */
+  readonly enrollment?: string | null;
 };
 
 type Groups = {
@@ -246,7 +248,7 @@ const createGroups = (
         > & { isNow: number })[]
       ).map((stay) => ({ ...stay, isNow: stay.isNow === 1 }));
     },
-    move: ({ contact, from, to, on, reason, isSure }) => {
+    move: ({ contact, from, to, on, reason, isSure, enrollment = null }) => {
       people.need(contact);
       if (from !== null) {
         need(from, on);
@@ -290,6 +292,7 @@ const createGroups = (
         members.insert({
           contact_id: contact,
           group_id: to,
+          enrollment_id: enrollment,
           starts_on: on,
           reason: from === null ? reason : null,
         });

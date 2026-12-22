@@ -88,6 +88,9 @@ type MembershipServices = {
   /** An application's file and its stages; the modules over them come with their parts. */
   readonly caseFiles: ReturnType<typeof createCaseFileService>;
   readonly workflow: ReturnType<typeof createWorkflowService>;
+  readonly scheduling: ReturnType<typeof createSchedulingService>;
+  readonly opportunities: ReturnType<typeof createOpportunityService>;
+  readonly matching: ReturnType<typeof createMatchingService>;
 };
 
 /** Makes the domain packages' services over the file, each told what the others need. */
@@ -235,6 +238,9 @@ const createServices = (
     promotions,
     caseFiles,
     workflow,
+    scheduling,
+    opportunities,
+    matching,
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,

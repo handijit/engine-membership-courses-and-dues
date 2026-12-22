@@ -39,7 +39,12 @@ type Club = TestWorld & {
     on: string,
     dueOn?: string | null
   ) => string;
+  /** Money in the till for an account. */
   readonly pay: (account: string, amount: number, on: string) => void;
+  /** What a refused operation says. */
+  readonly why: (channel: string, input?: unknown) => string;
+  /** "Geri al" of the last write. */
+  readonly undo: () => void;
   /** Puts a document's record in, as main does after it kept the file. */
   readonly document: (
     contact: string,
@@ -130,8 +135,27 @@ const openClub = ({
     owe: (account, amount, on, dueOn = null) =>
       post(account, "debit", "accrual", amount, on, dueOn),
     pay: (account, amount, on) => {
-      post(account, "credit", "collection", amount, on, null);
-      opened().services.party.ledger.autoAllocate(account as never);
+      const { party, treasury } = opened().services;
+      party.ledger.collect({
+        accountId: account as never,
+        date: on,
+        amount: amount as never,
+        method: "cash",
+        cashAccountId: treasury.accountFor({ method: "cash" }).id,
+        allocate: "oldest",
+      });
+    },
+    why: (channel, input) => {
+      try {
+        world.call(channel, input);
+      } catch (error) {
+        return (error as Error).message;
+      }
+      return "";
+    },
+    undo: () => {
+      const last = world.call<{ step: number }>("core.undo.peek");
+      world.call("core.undo", { step: last.step });
     },
     document: (contact, kind, expiresOn) => {
       const { attachments } = opened().services;

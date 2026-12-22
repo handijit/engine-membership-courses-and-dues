@@ -342,10 +342,11 @@ const TABLES = {
       kind: required,
       occurred_on: day,
       category_code: optionalText,
+      days: optionalWhole("$ > 0"),
       reason: optionalText,
       reversed_by: reversedBy,
     },
-    index: ["contact_id, occurred_on"],
+    index: ["contact_id, occurred_on", "enrollment_id"],
     checks: ["kind <> 'leave' OR coalesce(reason, '') <> ''"],
   },
   refund: {

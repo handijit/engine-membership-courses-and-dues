@@ -52,6 +52,7 @@ export {
 export * from "./shared/records/attachments";
 export * from "./shared/records/catalog";
 export * from "./shared/records/common";
+export * from "./shared/records/enrollment";
 export * from "./shared/records/party";
 export * from "./shared/records/program";
 export * from "./shared/records/staff";

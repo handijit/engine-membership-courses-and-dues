@@ -16,11 +16,9 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import {
   DISCOUNT,
-  discountInput,
   ENTITLEMENT_UNITS,
   LATE_RULE,
   membershipError,
-  paymentPlan,
   REVENUE_ITEM,
   SERVICE,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -28,7 +26,7 @@ import { sortKeyTr } from "@handijitcom/tr";
 import { z } from "zod";
 
 import { day, id } from "../input";
-import type { People } from "../people";
+import type { Pricing } from "../pricing";
 import { nameOf, pageOf, replaceChildren, tableRecord } from "../table-record";
 import type { MembershipWorld } from "../world";
 
@@ -382,84 +380,41 @@ const discountRecord = ({
 /** `catalog`: what is sold, by which item it is billed, its discounts and its late rule. */
 const catalogModule = (
   world: MembershipWorld,
-  { people }: { readonly people: People }
+  { pricing }: { readonly pricing: Pricing }
 ): OperationTable => {
-  const { bridge, clock, data, operations, services } = world;
-  const catalog = {
+  const { bridge, clock, operations } = world;
+  return {
     ...bridge(LATE_RULE.id, lateRuleRecord(world)),
     ...bridge(REVENUE_ITEM.id, revenueItemRecord(world)),
     ...bridge(SERVICE.id, serviceRecord(world)),
     ...bridge(DISCOUNT.id, discountRecord(world)),
-  };
-  /** Whether one of the person's brothers or sisters is enrolled now. */
-  const hasSibling = (contact: string): boolean =>
-    people.siblings(contact).some(
-      (sibling) =>
-        data.db
-          .prepare(
-            `SELECT 1 FROM membership_enrollment WHERE contact_id = ? AND status IN ('active', 'frozen')
-               AND deleted_at IS NULL`
-          )
-          .get(sibling) !== undefined
-    );
-  return {
-    ...catalog,
     ...operationTable(operations, "catalog", {
       "catalog.price.preview": operation({
         input: z.object({
           service: id,
           contact: id.nullable().default(null),
+          guardian: id.nullable().default(null),
           on: day.optional(),
           discounts: z.array(id).max(20).default([]),
           /** 1: paid at once. */
           installments: z.number().int().min(1).max(60).default(1),
           firstDueOn: day.optional(),
         }),
-        run: ({
-          service,
-          contact,
-          on = clock.today(),
-          discounts,
-          installments,
-          firstDueOn = on,
-        }) => {
-          const row = world.record(SERVICE.id).get(service);
-          if (row === null)
-            throw membershipError(
-              "NOT_FOUND",
-              "Hizmet bulunamadı; silinmiş olabilir."
-            );
-          const most = (row["max_installments"] as number | null) ?? 1;
-          if (installments > most)
-            throw membershipError(
-              "INVALID",
-              most === 1
-                ? "Bu hizmette taksit yok."
-                : `Bu hizmette en çok ${most} taksit olur.`,
-              "installments"
-            );
-          const listPrice = row["price"] as number;
-          const priced = services.promotions.evaluate(
-            discountInput({
-              service,
-              listPrice,
-              at: `${on}T12:00`,
-              facts: {
-                sibling: contact !== null && hasSibling(contact),
-                cash: installments === 1,
-              },
-              selected: discounts,
-            })
-          );
+        run: ({ on = clock.today(), firstDueOn = on, ...ask }) => {
+          const { list, net, evaluation, plan } = pricing.price({
+            ...ask,
+            on,
+            firstDueOn,
+          });
           return {
-            list: listPrice,
-            discounts: priced.applied.map(({ ruleId, name, amount }) => ({
+            list,
+            discounts: evaluation.applied.map(({ ruleId, name, amount }) => ({
               id: ruleId,
               name,
               amount,
             })),
-            net: priced.total,
-            plan: paymentPlan(priced.total, installments, firstDueOn),
+            net,
+            plan,
           };
         },
       }),

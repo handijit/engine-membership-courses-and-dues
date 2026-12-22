@@ -387,7 +387,7 @@ const partyModule = (
           amount: z.number().int().min(0).max(100_000_000_000),
           on: day,
         }),
-        undo: "Önceki borç yazıldı",
+        write: true,
         run: ({ account, amount, on }) => {
           if (on > clock.today())
             throw membershipError(

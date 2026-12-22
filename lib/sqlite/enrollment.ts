@@ -1,0 +1,950 @@
+import { createSequences, createStore } from "@handijitcom/data/sqlite";
+import { addDays } from "@handijitcom/date";
+import type {
+  PlanId,
+  RevenueItemId,
+} from "@handijitcom/domain-billing-schedule";
+import type {
+  EntitlementPackage,
+  Freeze,
+  Owner,
+} from "@handijitcom/domain-entitlement";
+import type { AccountId, ContactId } from "@handijitcom/domain-party";
+import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
+import {
+  chargedAccount,
+  CONTACT,
+  HELD_KINDS,
+  membershipError,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { PersonRole } from "@handijitcom/engine-membership-courses-and-dues";
+
+import type { Accounts } from "./account";
+import type { Dues } from "./dues";
+import { ENROLLMENT_TYPE } from "./dues";
+import type { Groups } from "./groups";
+import type { People } from "./people";
+import { isPeriodic } from "./pricing";
+import type { Price, Pricing } from "./pricing";
+import { MEMBERSHIP_TABLE } from "./schema";
+import { rangeClause, tableRecord } from "./table-record";
+import { takeBackRow } from "./take-back";
+import type { Units } from "./units";
+import type { MembershipWorld } from "./world";
+
+/** A person of the wizard: one there is, or a new card. */
+type PersonGiven =
+  | { readonly id: string }
+  | {
+      readonly name: string;
+      readonly phone?: string | null;
+      readonly birthDate?: string | null;
+      readonly nationalId?: string | null;
+      readonly role?: PersonRole;
+    };
+
+type EnrollmentStart = {
+  readonly service: string;
+  readonly contact: string;
+  readonly account: string;
+  readonly group: string | null;
+  readonly unit: string | null;
+  readonly startsOn: string;
+  /** Null: the service's own length says it. */
+  readonly endsOn: string | null;
+  readonly price: Price;
+  readonly hasContract: boolean;
+  readonly isSure: boolean;
+  /** Dues are charged for the first month at once, not with the month's run. */
+  readonly isFirstCharged: boolean;
+  readonly source?: { readonly type: string; readonly id: string };
+};
+
+type WizardSubmit = {
+  readonly person: PersonGiven;
+  readonly guardian: PersonGiven | null;
+  readonly service: string;
+  readonly group: string | null;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+  readonly discounts: readonly string[];
+  readonly installments: number;
+  readonly firstDueOn: string;
+  readonly hasContract: boolean;
+  readonly isSure: boolean;
+  readonly isFirstCharged: boolean;
+  readonly source?: { readonly type: string; readonly id: string };
+};
+
+type Enrolled = {
+  readonly enrollment: string;
+  readonly contact: string;
+  readonly account: string;
+};
+
+type Enrollments = {
+  readonly record: RecordService;
+  readonly need: (id: string) => RecordServiceRow;
+  /** Refuses an enrolment that was cancelled. */
+  readonly needActive: (id: string) => RecordServiceRow;
+  readonly packages: (id: string) => readonly EntitlementPackage[];
+  readonly freezes: (id: string) => readonly Freeze[];
+  /** Sets columns of an enrolment's row. */
+  readonly put: (
+    id: string,
+    columns: Readonly<Record<string, unknown>>
+  ) => void;
+  readonly submit: (given: WizardSubmit) => Enrolled;
+  readonly renew: (given: {
+    readonly enrollments: readonly string[];
+    readonly startsOn: string;
+  }) => readonly Enrolled[];
+  readonly enrolUnits: (given: {
+    readonly service: string;
+    /** Null: every flat someone lives in. */
+    readonly units: readonly string[] | null;
+    readonly startsOn: string;
+  }) => { readonly added: readonly string[]; readonly skipped: number };
+  readonly freeze: (given: {
+    readonly enrollment: string;
+    readonly startsOn: string;
+    readonly endsOn: string;
+    readonly reason: string;
+    readonly isSure: boolean;
+  }) => void;
+  readonly endFreeze: (given: {
+    readonly enrollment: string;
+    readonly freeze: string;
+    readonly endsOn: string;
+  }) => void;
+  readonly extend: (given: {
+    readonly enrollment: string;
+    readonly days: number;
+    readonly amount: number;
+    readonly reason: string;
+  }) => void;
+  readonly addEntitlement: (given: {
+    readonly enrollment: string;
+    readonly units: number;
+    readonly amount: number;
+  }) => void;
+  /** Takes back the days or the rights sold beside an enrolment, with their charge. */
+  readonly takeBackExtra: (event: string, reason: string) => void;
+  readonly cancelFreeze: (given: {
+    readonly enrollment: string;
+    readonly freeze: string;
+    readonly reason: string;
+  }) => void;
+  /** Takes back enrolments nothing was paid for or used of yet, as if they never were. */
+  readonly takeBack: (enrollments: readonly string[]) => void;
+  /** What happened to an enrolment beside its charges, the newest first. */
+  readonly history: (enrollment: string) => readonly EnrollmentEvent[];
+};
+
+type EnrollmentEvent = {
+  readonly id: string;
+  readonly kind: string;
+  readonly on: string;
+  readonly days: number | null;
+  readonly reason: string | null;
+};
+
+const EVENT_TYPE = "membership.member_event";
+
+const ownerOf = (id: string): Owner => ({ type: ENROLLMENT_TYPE, id });
+
+/** What is left of an enrolment's rights (`t`) on a day, as SQL; null when it gives none. */
+const remainingSql = (today: string): string =>
+  `(SELECT SUM(CASE WHEN p.expires_on IS NULL OR date(p.expires_on, '+' || x.days || ' days') >= '${today}'
+       THEN x.units ELSE 0 END)
+    FROM entitlement_package p JOIN (SELECT v.package_id, SUM(v.units) AS units, SUM(v.extend_days) AS days
+      FROM entitlement_movement v JOIN entitlement_package q ON q.id = v.package_id
+      WHERE q.owner_type = '${ENROLLMENT_TYPE}' AND q.owner_id = t.id GROUP BY v.package_id) x ON x.package_id = p.id
+    WHERE p.deleted_at IS NULL)`;
+
+/** Whether an enrolment (`t`) is frozen on a day, as SQL. */
+const frozenSql = (today: string): string =>
+  `EXISTS (SELECT 1 FROM entitlement_freeze z WHERE z.owner_type = '${ENROLLMENT_TYPE}' AND z.owner_id = t.id
+     AND z.status <> 'cancelled' AND z.deleted_at IS NULL AND z.starts_on <= '${today}'
+     AND COALESCE(z.ended_on, z.ends_on) >= '${today}')`;
+
+/** Where an enrolment (`t`) stands on a day, as SQL. */
+const stateSql = (today: string): string =>
+  `CASE WHEN t.status = 'cancelled' THEN 'cancelled' WHEN t.ends_on < '${today}' THEN 'ended'
+     WHEN t.starts_on > '${today}' THEN 'waiting' WHEN ${frozenSql(today)} THEN 'frozen' ELSE 'active' END`;
+
+const createEnrollments = (
+  world: MembershipWorld,
+  {
+    accounts,
+    dues,
+    groups,
+    people,
+    pricing,
+    units,
+  }: {
+    readonly accounts: Accounts;
+    readonly dues: Dues;
+    readonly groups: Groups;
+    readonly people: People;
+    readonly pricing: Pricing;
+    readonly units: Units;
+  }
+): Enrollments => {
+  const { clock, data, hooks, services } = world;
+  const { billingSchedule, entitlements, party, promotions } = services;
+  const rows = createStore(data, MEMBERSHIP_TABLE.enrollment);
+  const events = createStore(data, MEMBERSHIP_TABLE.member_event);
+  const stays = createStore(data, MEMBERSHIP_TABLE.group_member);
+  const numbers = createSequences(data);
+  const numberOf = (): string =>
+    numbers.next("membership.enrollment", { prefix: "K", width: 5 }).text;
+
+  /** The last day an enrolment runs to when nobody says one: the service's length, else the group's period. */
+  const lastDay = (
+    service: RecordServiceRow,
+    group: string | null,
+    startsOn: string
+  ): string | null => {
+    const days = service["duration_days"] as number | null;
+    if (days !== null) return addDays(startsOn, days - 1);
+    if (group === null || isPeriodic(service)) return null;
+    const period = data.db
+      .prepare(
+        `SELECT p.ends_on AS day FROM membership_group g JOIN membership_period p ON p.id = g.period_id WHERE g.id = ?`
+      )
+      .get(group) as { day: string } | undefined;
+    return period === undefined || period.day < startsOn ? null : period.day;
+  };
+
+  /** Gives rights to an enrolment, usable from its first day to the day they expire. */
+  const grant = (
+    enrollment: string,
+    service: RecordServiceRow,
+    {
+      amount,
+      startsOn,
+      endsOn,
+      event,
+    }: {
+      amount: number;
+      startsOn: string;
+      endsOn: string | null;
+      event?: string;
+    }
+  ): string => {
+    const kind = data.db
+      .prepare(
+        `SELECT k.code, k.unit FROM membership_service s JOIN entitlement_kind k ON k.id = s.entitlement_kind_id WHERE s.id = ?`
+      )
+      .get(service.id) as { code: string; unit: string } | undefined;
+    if (kind === undefined)
+      throw membershipError(
+        "INVALID",
+        "Bu hizmet ders ya da giriş hakkı vermiyor."
+      );
+    const days = service["expires_after_days"] as number | null;
+    return entitlements.packages.grant({
+      ownerType: ENROLLMENT_TYPE,
+      ownerId: enrollment,
+      kind: kind.code,
+      unit: kind.unit as never,
+      amount,
+      startsOn,
+      expiresOn: days === null ? endsOn : addDays(startsOn, days - 1),
+      ...(event === undefined
+        ? {}
+        : { sourceType: EVENT_TYPE, sourceId: event }),
+    }).id;
+  };
+
+  const record = tableRecord(data, {
+    table: "enrollment",
+    joins: `JOIN party_contact c ON c.id = t.contact_id JOIN membership_service s ON s.id = t.service_id
+      LEFT JOIN membership_group g ON g.id = t.group_id LEFT JOIN asset_object u ON u.id = t.unit_object_id`,
+    select: () => {
+      const today = clock.today();
+      return `t.enrollment_no AS number, t.contact_id AS contact, c.name AS contact_name,
+        t.account_id AS account, t.service_id AS service, s.name AS service_name,
+        t.group_id AS "group", g.name AS group_name, t.unit_object_id AS unit, u.code AS unit_name,
+        t.starts_on AS starts_on, t.ends_on AS ends_on, t.net_amount AS net_amount,
+        t.list_price AS list_price, t.contract_no AS contract_no, t.end_reason AS end_reason,
+        t.billing_plan_id AS billing_plan, ${remainingSql(today)} AS remaining, ${stateSql(today)} AS state`;
+    },
+    search: "(t.search || ' ' || c.search)",
+    name: "c.name_sort",
+    sorts: { starts_on: "t.starts_on", ends_on: "t.ends_on" },
+    filters: {
+      service: "t.service_id",
+      group: "t.group_id",
+      contact: "t.contact_id",
+      "ends-on": (value) => rangeClause("t.ends_on", value),
+      state: (value) => {
+        const wanted = value as readonly string[];
+        return {
+          sql:
+            wanted.length === 0
+              ? ""
+              : `${stateSql(clock.today())} IN (${wanted.map(() => "?").join(", ")})`,
+          params: [...wanted],
+        };
+      },
+    },
+    write: ({ value, previous }) => {
+      const service = pricing.need(value("service") as string);
+      const startsOn = value("starts_on") as string;
+      if (previous !== null) {
+        if (
+          ["contact", "service", "remaining"].some(
+            (field) => value(field) !== previous[field]
+          )
+        )
+          throw membershipError(
+            "INVALID",
+            "Kişi, hizmet ve kalan hak sonradan değişmez; yeni bir kayıt yapın."
+          );
+        return {
+          starts_on: startsOn,
+          ends_on: value("ends_on"),
+          net_amount: value("net_amount") ?? previous["net_amount"],
+        };
+      }
+      const contact = value("contact") as ContactId;
+      return {
+        enrollment_no: numberOf(),
+        contact_id: contact,
+        account_id: party.accounts.ensure(contact).id,
+        service_id: service.id,
+        group_id: value("group"),
+        starts_on: startsOn,
+        ends_on: value("ends_on"),
+        status: "active",
+        list_price: service["price"],
+        net_amount: value("net_amount") ?? service["price"],
+      };
+    },
+    // An enrolment carried over: its rights left come with it, its debt is the opening one.
+    saved: (id, { value, previous }) => {
+      if (previous !== null) return;
+      const contact = value("contact") as string;
+      const startsOn = value("starts_on") as string;
+      const endsOn = value("ends_on") as string | null;
+      const left = value("remaining") as number | null;
+      if (left !== null && left > 0)
+        put(id, {
+          entitlement_package_id: grant(
+            id,
+            pricing.need(value("service") as string),
+            { amount: left, startsOn, endsOn }
+          ),
+        });
+      join(id, contact, value("group") as string | null, startsOn, true);
+    },
+    canRemove: ({ id }) => {
+      if (
+        dues.accruals(id).length > 0 ||
+        entitlements.ledger.list({ owner: ownerOf(id), kinds: ["consume"] })
+          .length > 0
+      )
+        throw membershipError(
+          "CONFLICT",
+          "Borcu ya da kullanılmış hakkı olan kayıt silinmez; geri alın ya da iptal edin."
+        );
+    },
+  });
+  const need: Enrollments["need"] = (id) => {
+    const row = record.get(id);
+    if (row === null)
+      throw membershipError(
+        "NOT_FOUND",
+        "Kayıt bulunamadı; silinmiş olabilir."
+      );
+    return row;
+  };
+  const needActive: Enrollments["needActive"] = (id) => {
+    const row = need(id);
+    if (row["state"] === "cancelled")
+      throw membershipError("WRONG_STATUS", "Bu kayıt iptal edilmiş.");
+    return row;
+  };
+  const put: Enrollments["put"] = (id, columns) => {
+    rows.update(id, need(id).version as number, columns);
+  };
+  /** Puts the person in the group from a day on; one who is there already stays. */
+  const join = (
+    enrollment: string,
+    contact: string,
+    group: string | null,
+    on: string,
+    isSure: boolean
+  ): void => {
+    if (
+      group === null ||
+      groups.stays({ contact, group }).some(({ to }) => to === null || to >= on)
+    )
+      return;
+    groups.move({
+      contact,
+      from: null,
+      to: group,
+      on,
+      reason: "",
+      isSure,
+      enrollment,
+    });
+  };
+
+  /** The person given, their card made when there is none. */
+  const personOf = (given: PersonGiven, role: string): string => {
+    if ("id" in given) return people.need(given.id).id;
+    return world.record(CONTACT.id).save(
+      {
+        id: null,
+        version: null,
+        values: {
+          name: given.name,
+          roles: [given.role ?? role],
+          phone: given.phone ?? null,
+          birth_date: given.birthDate ?? null,
+          national_id: given.nationalId ?? null,
+        },
+      },
+      null
+    );
+  };
+  /** Whose account a child's fees go to: the guardian's family account, opened when there is none. */
+  const accountOf = (contact: string, guardian: string | null): string => {
+    if (guardian === null) {
+      const family = party.members
+        .ofContact(contact as ContactId)
+        .map(({ accountId }) => party.accounts.get(accountId))
+        .find((account) => account?.kind === "family");
+      return (family ?? party.accounts.ensure(contact as ContactId)).id;
+    }
+    const payer = people.need(guardian);
+    const account =
+      party.accounts
+        .forContact(payer.id)
+        .find(({ kind }) => kind === "family") ??
+      party.accounts.save({
+        contactId: payer.id,
+        name: `${payer.name} ailesi`,
+        kind: "family",
+      });
+    if (
+      !party.members
+        .list(account.id)
+        .some(({ contactId }) => contactId === contact)
+    )
+      party.members.save({
+        accountId: account.id,
+        contactId: contact as ContactId,
+      });
+    return account.id;
+  };
+
+  /** Writes an enrolment with its plan, its rights and its place in the group. */
+  const start = ({
+    contact,
+    account,
+    group,
+    unit,
+    startsOn,
+    endsOn: given,
+    price,
+    hasContract,
+    isSure,
+    isFirstCharged,
+    source,
+  }: EnrollmentStart): Enrolled => {
+    const { service, list, net, plan, evaluation } = price;
+    const endsOn = given ?? lastDay(service, group, startsOn);
+    if (endsOn !== null && endsOn < startsOn)
+      throw membershipError(
+        "INVALID",
+        "Bitiş başlangıçtan önce olamaz.",
+        "endsOn"
+      );
+    if (
+      service["refund_regime"] === "meb" &&
+      (list - net) * 2 > list &&
+      !isSure
+    )
+      throw membershipError(
+        "BLOCKED",
+        "İndirim ilan edilen ücretin yarısını aşıyor. MEB yalnız kurum personelinin çocuğunda buna izin verir (md. 54).",
+        "discounts"
+      );
+    const today = clock.today();
+    const enrollment = rows.insert({
+      enrollment_no: numberOf(),
+      contact_id: contact,
+      account_id: account,
+      service_id: service.id,
+      group_id: group,
+      unit_object_id: unit,
+      period_id:
+        group === null
+          ? null
+          : (world.record("group").get(group)?.["period"] ?? null),
+      starts_on: startsOn,
+      ends_on: endsOn,
+      status: "active",
+      list_price: list,
+      net_amount: net,
+      contract_no: hasContract
+        ? numbers.next("membership.contract", { prefix: "S", width: 5 }).text
+        : null,
+      source_type: source?.type ?? null,
+      source_id: source?.id ?? null,
+    }).id as string;
+    if (evaluation.applied.length > 0)
+      promotions.apply({ type: ENROLLMENT_TYPE, id: enrollment }, evaluation);
+    const rights = service["entitlement_amount"] as number | null;
+    put(enrollment, {
+      billing_plan_id:
+        plan.length === 0
+          ? null
+          : billingSchedule.createPlan({
+              accountId: account as AccountId,
+              sourceType: ENROLLMENT_TYPE,
+              sourceId: enrollment,
+              revenueItemId: service["revenue_item"] as RevenueItemId,
+              name: service["name"] as string,
+              date: today,
+              total: net as never,
+              method: "manual",
+              lines: plan.map(({ dueOn, amount }) => ({
+                dueDate: dueOn,
+                amount: amount as never,
+              })),
+              accrue: "on_create",
+            }).id,
+      entitlement_package_id:
+        rights === null
+          ? null
+          : grant(enrollment, service, { amount: rights, startsOn, endsOn }),
+    });
+    if (isFirstCharged && isPeriodic(service)) {
+      const payer = dues.payer(enrollment);
+      const month = startsOn.slice(0, 7);
+      const line = dues.lineOf(payer, month, []);
+      if (line !== null && line.amount > 0)
+        dues.charge(payer, line, {
+          month,
+          on: today,
+          dueOn: startsOn > today ? startsOn : today,
+        });
+    }
+    join(enrollment, contact, group, startsOn, isSure);
+    events.insert({
+      contact_id: contact,
+      enrollment_id: enrollment,
+      kind: "join",
+      occurred_on: startsOn,
+    });
+    accounts.settle(account);
+    return { enrollment, contact, account };
+  };
+
+  const activeUnits = (service: string): ReadonlySet<string> =>
+    new Set(
+      (
+        data.db
+          .prepare(
+            `SELECT unit_object_id AS unit FROM membership_enrollment WHERE service_id = ? AND status = 'active'
+               AND unit_object_id IS NOT NULL AND deleted_at IS NULL AND (ends_on IS NULL OR ends_on >= ?)`
+          )
+          .all(service, clock.today()) as { unit: string }[]
+      ).map(({ unit }) => unit)
+    );
+  /** The account and the person a flat's dues are written to on a day; null for an empty one. */
+  const payerOf = (
+    unit: string,
+    on: string
+  ): { account: string; contact: string } | null => {
+    const holdings = units.history(unit);
+    const account = chargedAccount(
+      holdings.map(({ role, account: held, from, to }) => ({
+        role: role as "owner" | "tenant",
+        account: held,
+        from,
+        to,
+      })),
+      on,
+      "occupant"
+    );
+    return account === null
+      ? null
+      : {
+          account,
+          contact: (
+            holdings.find((row) => row.account === account) as {
+              contact: string;
+            }
+          ).contact,
+        };
+  };
+  // Rule 12: a flat's next dues are its new holder's; what was charged stays where it was born.
+  hooks.events.on("membership.unit.owner_changed", ({ unitId, on }) => {
+    const payer = payerOf(unitId, on);
+    if (payer === null) return;
+    const held = rows.list({
+      where: "unit_object_id = ? AND status = 'active'",
+      params: [unitId],
+    });
+    for (const row of held)
+      if (row["account_id"] !== payer.account)
+        rows.update(row["id"] as string, row["version"] as number, {
+          account_id: payer.account,
+          contact_id: payer.contact,
+        });
+  });
+
+  const history: Enrollments["history"] = (enrollment) =>
+    data.db
+      .prepare(
+        `SELECT id, kind, occurred_on AS "on", days, reason FROM membership_member_event
+         WHERE enrollment_id = ? AND reversed_by IS NULL ORDER BY occurred_on DESC, id DESC`
+      )
+      .all(enrollment) as EnrollmentEvent[];
+  const packages: Enrollments["packages"] = (id) =>
+    entitlements.packages.list({ owner: ownerOf(id) });
+  const freezes: Enrollments["freezes"] = (id) =>
+    entitlements.freezes.list({ owner: ownerOf(id) });
+  /** Moves an enrolment's last day; one without an end stays so. */
+  const shift = (row: RecordServiceRow, days: number): void => {
+    if (row["ends_on"] !== null && days !== 0)
+      put(row.id, { ends_on: addDays(row["ends_on"] as string, days) });
+  };
+  /** Notes what is sold beside an enrolment, more days or more rights, and charges it. */
+  const sell = (
+    row: RecordServiceRow,
+    {
+      kind,
+      days = null,
+      reason,
+      amount,
+      description,
+    }: {
+      kind: "extend" | "add_rights";
+      days?: number | null;
+      reason: string | null;
+      amount: number;
+      description: string;
+    }
+  ): string => {
+    const today = clock.today();
+    const event = events.insert({
+      contact_id: row["contact"],
+      enrollment_id: row.id,
+      kind,
+      occurred_on: today,
+      days,
+      reason,
+    }).id as string;
+    if (amount > 0)
+      billingSchedule.accrue({
+        accountId: row["account"] as AccountId,
+        amount: amount as never,
+        date: today,
+        key: `extra:${event}`,
+        sourceType: ENROLLMENT_TYPE,
+        sourceId: row.id,
+        revenueItemId: dues.payer(row.id).revenueItem as RevenueItemId,
+        description: `${row["service_name"] as string} · ${description}`,
+      });
+    accounts.settle(row["account"] as string);
+    return event;
+  };
+  const freezeOf = (enrollment: string, freeze: string): Freeze => {
+    const found = freezes(enrollment).find(({ id }) => id === freeze);
+    if (found === undefined)
+      throw membershipError("NOT_FOUND", "Dondurma bulunamadı.");
+    return found;
+  };
+
+  return {
+    record,
+    need,
+    needActive,
+    packages,
+    freezes,
+    put,
+    submit: ({
+      person,
+      guardian,
+      startsOn,
+      discounts,
+      installments,
+      firstDueOn,
+      ...given
+    }) => {
+      const contact = personOf(person, world.definition.roles[0] as string);
+      const parent = guardian === null ? null : personOf(guardian, "guardian");
+      if (parent === contact)
+        throw membershipError(
+          "INVALID",
+          "Kişi kendi velisi olamaz.",
+          "guardian"
+        );
+      if (
+        parent !== null &&
+        !people
+          .bonds(contact)
+          .some(
+            ({ kind, isTheirs, contact: other }) =>
+              kind === "guardian" && isTheirs && other === parent
+          )
+      )
+        party.links.save({
+          contactId: contact as ContactId,
+          relatedId: parent as ContactId,
+          kind: "guardian",
+          isPrimary: true,
+        });
+      return start({
+        ...given,
+        contact,
+        account: accountOf(contact, parent),
+        unit: null,
+        startsOn,
+        price: pricing.price({
+          service: given.service,
+          contact,
+          guardian: parent,
+          on: clock.today(),
+          discounts,
+          installments,
+          firstDueOn,
+        }),
+      });
+    },
+    renew: ({ enrollments, startsOn }) =>
+      enrollments.map((id) => {
+        const old = needActive(id);
+        if (old["ends_on"] !== null && startsOn <= (old["ends_on"] as string))
+          throw membershipError(
+            "INVALID",
+            "Yeni süre, eskisi bittikten sonra başlar.",
+            "startsOn"
+          );
+        const plan = old["billing_plan"] as PlanId | null;
+        const count =
+          plan === null ? 1 : billingSchedule.getPlan(plan).installments.length;
+        const contact = old["contact"] as string;
+        return start({
+          service: old["service"] as string,
+          contact,
+          account: old["account"] as string,
+          group: old["group"] as string | null,
+          unit: old["unit"] as string | null,
+          startsOn,
+          endsOn: null,
+          price: pricing.price({
+            service: old["service"] as string,
+            contact,
+            on: clock.today(),
+            installments: count,
+            firstDueOn: startsOn,
+          }),
+          hasContract: true,
+          isSure: true,
+          isFirstCharged: true,
+          source: { type: ENROLLMENT_TYPE, id },
+        });
+      }),
+    enrolUnits: ({ service, units: asked, startsOn }) => {
+      const taken = activeUnits(service);
+      const every =
+        asked ??
+        (
+          data.db
+            .prepare(
+              `SELECT o.id FROM asset_object o JOIN asset_type y ON y.id = o.type_id
+               WHERE y.code IN (${HELD_KINDS.map(() => "?").join(", ")}) AND o.deleted_at IS NULL ORDER BY o.code_key`
+            )
+            .all(...HELD_KINDS) as { id: string }[]
+        ).map(({ id }) => id);
+      const price = pricing.price({ service, contact: null, on: startsOn });
+      const added: string[] = [];
+      for (const unit of every) {
+        const payer = taken.has(unit) ? null : payerOf(unit, startsOn);
+        if (payer === null) continue;
+        const { enrollment } = start({
+          ...payer,
+          service,
+          group: null,
+          unit,
+          startsOn,
+          endsOn: null,
+          price,
+          hasContract: false,
+          isSure: true,
+          isFirstCharged: false,
+        });
+        added.push(enrollment);
+      }
+      return { added, skipped: every.length - added.length };
+    },
+    freeze: ({ enrollment, startsOn, endsOn, reason, isSure }) => {
+      const row = needActive(enrollment);
+      if (
+        startsOn < (row["starts_on"] as string) ||
+        (row["ends_on"] !== null && startsOn > (row["ends_on"] as string))
+      )
+        throw membershipError(
+          "INVALID",
+          "Dondurma, kaydın günleri içinde başlar.",
+          "startsOn"
+        );
+      const service = pricing.need(row["service"] as string);
+      const { days } = entitlements.freezes.add({
+        owner: ownerOf(enrollment),
+        startsOn,
+        endsOn,
+        reason,
+        allowance: {
+          days: service["freeze_allowance_days"] as number | null,
+          count: service["freeze_allowance_count"] as number | null,
+        },
+        overrideReason: isSure ? reason : null,
+      });
+      shift(row, days);
+      dues.recharge(enrollment, clock.today());
+      accounts.settle(row["account"] as string);
+    },
+    endFreeze: ({ enrollment, freeze, endsOn }) => {
+      const row = needActive(enrollment);
+      const current = freezeOf(enrollment, freeze);
+      const { usedDays } = entitlements.freezes.end(current.id, {
+        endsOn,
+        version: current.version,
+      });
+      shift(row, usedDays - current.usedDays);
+      dues.recharge(enrollment, clock.today());
+      accounts.settle(row["account"] as string);
+    },
+    extend: ({ enrollment, days, amount, reason }) => {
+      const row = needActive(enrollment);
+      if (row["ends_on"] === null)
+        throw membershipError("INVALID", "Bitişi olmayan kayıt uzatılmaz.");
+      shift(row, days);
+      const event = sell(row, {
+        kind: "extend",
+        days,
+        reason,
+        amount,
+        description: `${days} gün uzatma`,
+      });
+      for (const each of packages(enrollment))
+        if (each.closedOn === null && each.expiresOn !== null)
+          entitlements.packages.extend(each.id, { days, reason: event });
+    },
+    addEntitlement: ({ enrollment, units: count, amount }) => {
+      const row = needActive(enrollment);
+      const event = sell(row, {
+        kind: "add_rights",
+        reason: null,
+        amount,
+        description: `ek ${count} hak`,
+      });
+      grant(enrollment, pricing.need(row["service"] as string), {
+        amount: count,
+        startsOn: row["starts_on"] as string,
+        endsOn: row["ends_on"] as string | null,
+        event,
+      });
+    },
+    takeBackExtra: (eventId, reason) => {
+      const event = events.get(eventId);
+      if (
+        event === undefined ||
+        event["reversed_by"] !== null ||
+        !["extend", "add_rights"].includes(event["kind"] as string)
+      )
+        throw membershipError(
+          "WRONG_STATUS",
+          "Bu işlem geri alınmış ya da geri alınamaz."
+        );
+      const enrollment = event["enrollment_id"] as string;
+      const row = needActive(enrollment);
+      for (const line of dues.accruals(enrollment))
+        if (line.key === `extra:${eventId}`)
+          billingSchedule.reverseAccrual(line.id, reason);
+      for (const each of packages(enrollment)) {
+        if (each.sourceId === eventId)
+          entitlements.packages.cancel(each.id, {
+            reason,
+            version: each.version,
+          });
+        else
+          for (const { id, note, reversedBy } of entitlements.ledger.list({
+            packageId: each.id,
+            kinds: ["extend"],
+          }))
+            if (note === eventId && reversedBy === null)
+              entitlements.ledger.reverse(id, { reason });
+      }
+      shift(row, -((event["days"] as number | null) ?? 0));
+      takeBackRow(data, "member_event", eventId);
+      accounts.settle(row["account"] as string);
+    },
+    cancelFreeze: ({ enrollment, freeze, reason }) => {
+      const row = needActive(enrollment);
+      const { id, version, usedDays } = freezeOf(enrollment, freeze);
+      entitlements.freezes.cancel(id, { reason, version });
+      shift(row, -usedDays);
+      dues.recharge(enrollment, clock.today());
+      accounts.settle(row["account"] as string);
+    },
+    takeBack: (enrollments) => {
+      for (const enrollment of enrollments) {
+        const row = needActive(enrollment);
+        const lines = dues.accruals(enrollment);
+        if (
+          lines.some(
+            ({ side, amount, openAmount }) =>
+              side === "debit" && openAmount !== amount
+          ) ||
+          packages(enrollment).some(({ used }) => used > 0)
+        )
+          throw membershipError(
+            "CONFLICT",
+            "Ödemesi alınmış ya da hakkı kullanılmış kayıt geri alınmaz; iptal edin."
+          );
+        const reason = "Kayıt geri alındı";
+        const plan = row["billing_plan"] as PlanId | null;
+        if (plan !== null)
+          billingSchedule.cancelPlan(
+            plan,
+            billingSchedule.getPlan(plan).version,
+            reason
+          );
+        for (const { id, planId } of lines)
+          if (planId === null) billingSchedule.reverseAccrual(id, reason);
+        for (const { id, version } of packages(enrollment))
+          entitlements.packages.cancel(id, { reason, version });
+        promotions.revoke({ type: ENROLLMENT_TYPE, id: enrollment }, reason);
+        for (const { id } of history(enrollment))
+          takeBackRow(data, "member_event", id);
+        for (const stay of stays.list({
+          where: "enrollment_id = ?",
+          params: [enrollment],
+        }))
+          stays.remove(stay["id"] as string, stay["version"] as number);
+        rows.remove(enrollment, row.version as number);
+      }
+    },
+    history,
+  };
+};
+
+export type {
+  Enrolled,
+  EnrollmentEvent,
+  Enrollments,
+  PersonGiven,
+  WizardSubmit,
+};
+export { createEnrollments, frozenSql, ownerOf, remainingSql, stateSql };

@@ -1,0 +1,404 @@
+import { newId } from "@handijitcom/data";
+import { createStore } from "@handijitcom/data/sqlite";
+import { daysBetween } from "@handijitcom/date";
+import type {
+  Accrual,
+  RevenueItemId,
+} from "@handijitcom/domain-billing-schedule";
+import type { AccountId } from "@handijitcom/domain-party";
+import type { MovementId } from "@handijitcom/domain-treasury";
+import {
+  membershipError,
+  periodIn,
+  refundOf,
+  sharedDays,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type {
+  Days,
+  DuesPeriod,
+  RefundAnswer,
+  RefundPayout,
+  RefundRegime,
+} from "@handijitcom/engine-membership-courses-and-dues";
+
+import type { Accounts } from "./account";
+import type { Dues } from "./dues";
+import type { Enrollments } from "./enrollment";
+import { MEMBERSHIP_TABLE } from "./schema";
+import { takeBackRow } from "./take-back";
+import type { MembershipWorld } from "./world";
+
+const REFUND_TYPE = "membership.refund";
+
+/** What a refund is measured in. */
+type RefundBasis = "rights" | "lesson_minutes" | "days";
+
+type RefundPreview = RefundAnswer & {
+  readonly regime: RefundRegime;
+  readonly basis: RefundBasis;
+  readonly used: number;
+  readonly total: number;
+  readonly contract: number;
+  readonly paid: number;
+};
+
+type Refunds = {
+  readonly preview: (enrollment: string, on: string) => RefundPreview;
+  readonly cancel: (given: {
+    readonly enrollment: string;
+    readonly on: string;
+    readonly reason: string;
+    readonly payout: RefundPayout;
+  }) => RefundPreview;
+  /** Takes the cancellation back whole: the refund, the money paid out and the rights closed. */
+  readonly reverse: (enrollment: string, reason: string) => void;
+  /** The refund that stands for a cancelled enrolment. */
+  readonly standing: (
+    enrollment: string
+  ) => Readonly<Record<string, unknown>> | null;
+};
+
+const signed = ({ side, amount }: Accrual): number =>
+  side === "debit" ? amount : -amount;
+
+const createRefunds = (
+  world: MembershipWorld,
+  {
+    accounts,
+    dues,
+    enrollments,
+  }: {
+    readonly accounts: Accounts;
+    readonly dues: Dues;
+    readonly enrollments: Enrollments;
+  }
+): Refunds => {
+  const { clock, data, services } = world;
+  const { billingSchedule, entitlements, party, treasury } = services;
+  const refunds = createStore(data, MEMBERSHIP_TABLE.refund);
+  const events = createStore(data, MEMBERSHIP_TABLE.member_event);
+  const members = createStore(data, MEMBERSHIP_TABLE.group_member);
+  const rows = createStore(data, MEMBERSHIP_TABLE.enrollment);
+
+  /** The lines a leaving member is refunded from: a plan's all, of dues the periods not over yet. */
+  const linesOf = (
+    enrollment: string,
+    on: string
+  ): {
+    readonly lines: readonly Accrual[];
+    readonly periods: readonly Days[];
+  } => {
+    const { billing, startsOn, endsOn } = dues.payer(enrollment);
+    const every = dues.accruals(enrollment);
+    if (!["monthly", "quarterly", "yearly"].includes(billing))
+      return {
+        lines: every,
+        periods: endsOn === null ? [] : [{ from: startsOn, to: endsOn }],
+      };
+    const open = every.flatMap((line) => {
+      if (line.period === null) return [];
+      const period = periodIn({
+        period: billing as DuesPeriod,
+        startsOn,
+        month: line.period,
+      }) as Days;
+      const active: Days = {
+        from: period.from > startsOn ? period.from : startsOn,
+        to: endsOn !== null && endsOn < period.to ? endsOn : period.to,
+      };
+      return active.to >= on ? [{ line, active }] : [];
+    });
+    return {
+      lines: open.map(({ line }) => line),
+      periods: open
+        .filter(({ line }) => line.side === "debit")
+        .map(({ active }) => active),
+    };
+  };
+
+  /** The lessons a course had, in minutes, up to the day and in all; none planned: null. */
+  const lessonsOf = (
+    group: string | null,
+    {
+      startsOn,
+      endsOn,
+      on,
+    }: { startsOn: string; endsOn: string | null; on: string }
+  ): { used: number; total: number } | null => {
+    if (group === null) return null;
+    const { used, total } = data.db
+      .prepare(
+        `SELECT COALESCE(SUM(CASE WHEN date(starts_at) <= ? THEN duration_min END), 0) AS used,
+           COALESCE(SUM(duration_min), 0) AS total
+         FROM scheduling_session WHERE group_type = 'membership.group' AND group_id = ?
+           AND status <> 'cancelled' AND deleted_at IS NULL AND date(starts_at) >= ? AND date(starts_at) <= ?`
+      )
+      .get(on, group, startsOn, endsOn ?? "9999-12-31") as {
+      used: number;
+      total: number;
+    };
+    return total === 0 ? null : { used, total };
+  };
+
+  const preview: Refunds["preview"] = (enrollment, on) => {
+    const row = enrollments.needActive(enrollment);
+    const startsOn = row["starts_on"] as string;
+    const endsOn = row["ends_on"] as string | null;
+    const service = world.record("service").get(row["service"] as string);
+    // Without a rule of the ministry the unused days go back whole, as in a subscription.
+    const regime = (service?.["refund_regime"] ??
+      "subscription") as RefundRegime;
+    const { lines, periods } = linesOf(enrollment, on);
+    const contract = Math.max(
+      0,
+      lines.reduce((sum, line) => sum + signed(line), 0)
+    );
+    // What money closed of the debts: a freeze's credit that closed some of them was not paid.
+    const paid = lines.reduce((sum, { side, amount, partyMovementId }) => {
+      const { openAmount } = party.ledger.get(partyMovementId) as {
+        openAmount: number;
+      };
+      return sum + (side === "debit" ? 1 : -1) * (amount - openAmount);
+    }, 0);
+    const packages = enrollments.packages(enrollment);
+    const granted = packages.reduce((sum, each) => sum + each.granted, 0);
+    const lessons =
+      regime === "meb"
+        ? lessonsOf(row["group"] as string | null, { startsOn, endsOn, on })
+        : null;
+    const frozen = dues.frozen(enrollment);
+    const daysOf = (until: string | null): number =>
+      periods.reduce((sum, period) => {
+        const part = {
+          from: period.from,
+          to: until !== null && until < period.to ? until : period.to,
+        };
+        if (part.from > part.to) return sum;
+        return (
+          sum +
+          daysBetween(part.from, part.to) +
+          1 -
+          frozen.reduce((off, stretch) => off + sharedDays(part, stretch), 0)
+        );
+      }, 0);
+    const isByRights = granted > 0 && (regime === "meb" || endsOn === null);
+    const { basis, used, total } = ((): Pick<
+      RefundPreview,
+      "basis" | "used" | "total"
+    > => {
+      if (isByRights)
+        return {
+          basis: "rights",
+          used: packages.reduce((sum, each) => sum + each.used, 0),
+          total: granted,
+        };
+      if (lessons !== null) return { basis: "lesson_minutes", ...lessons };
+      const days = daysOf(null);
+      // Sold once, with neither days nor rights: used from the day it began.
+      return days === 0
+        ? { basis: "days", used: on < startsOn ? 0 : 1, total: 1 }
+        : { basis: "days", used: daysOf(on), total: days };
+    })();
+    const discount =
+      (row["list_price"] as number) - (row["net_amount"] as number);
+    return {
+      regime,
+      basis,
+      used,
+      total,
+      contract,
+      paid,
+      ...refundOf({
+        regime,
+        contract,
+        paid,
+        used,
+        total,
+        leftOn: on,
+        ...(discount > 0 && endsOn !== null
+          ? {
+              commitment: {
+                usedDiscount: Math.round((discount * used) / total),
+                remainingFee: contract - Math.round((contract * used) / total),
+              },
+            }
+          : {}),
+      }),
+    };
+  };
+
+  const standing: Refunds["standing"] = (enrollment) =>
+    refunds.list({
+      where: "enrollment_id = ? AND reversed_by IS NULL",
+      params: [enrollment],
+    })[0] ?? null;
+
+  return {
+    preview,
+    standing,
+    cancel: ({ enrollment, on, reason, payout }) => {
+      if (on > clock.today())
+        throw membershipError(
+          "INVALID",
+          "Ayrılış günü bugünden sonra olamaz.",
+          "on"
+        );
+      if (standing(enrollment) !== null)
+        throw membershipError(
+          "ALREADY_REFUNDED",
+          "Bu kayıt iptal edilmiş, iadesi yazılmış."
+        );
+      const row = enrollments.needActive(enrollment);
+      const account = row["account"] as AccountId;
+      const answer = preview(enrollment, on);
+      const { lines } = linesOf(enrollment, on);
+      const { contract, kept, refund, paid } = answer;
+      const today = clock.today();
+      let cash: string | null = null;
+      const isPaidOut = refund > 0 && payout !== "credit_left";
+      const debts = lines.filter(({ side }) => side === "debit");
+      const refundId = newId();
+      if (contract > kept) {
+        const { partyMovementId } = billingSchedule.accrue({
+          accountId: account,
+          amount: (contract - kept) as never,
+          side: "credit",
+          date: today,
+          key: `refund:${refundId}`,
+          sourceType: REFUND_TYPE,
+          sourceId: refundId,
+          revenueItemId: dues.payer(enrollment).revenueItem as RevenueItemId,
+          description: `${row["service_name"] as string} · iptal`,
+        });
+        // The credit first closes what is still owed of this enrolment, the last instalment first:
+        // what is kept stays due on its own day.
+        let left = contract - kept;
+        for (const debt of [...debts].reverse()) {
+          const part = Math.min(left, debt.openAmount as number);
+          if (part === 0) continue;
+          party.ledger.allocate(
+            debt.partyMovementId,
+            partyMovementId,
+            part as never
+          );
+          left -= part;
+        }
+        if (isPaidOut) {
+          const method = payout;
+          const paidOut = party.ledger.pay({
+            accountId: account,
+            date: today,
+            amount: refund as never,
+            cashAccountId: treasury.accountFor({ method }).id,
+            method,
+            description: `${row["service_name"] as string} · ücret iadesi`,
+            allocate: "none",
+          });
+          cash = paidOut.cash.sourceId;
+          if (left > 0)
+            party.ledger.allocate(
+              paidOut.movement.id,
+              partyMovementId,
+              Math.min(left, refund) as never
+            );
+        }
+      }
+      refunds.insert({
+        id: refundId,
+        enrollment_id: enrollment,
+        refund_on: on,
+        basis: `${answer.regime}:${answer.basis}`,
+        net_amount: contract,
+        non_refundable: answer.nonRefundable,
+        earned: answer.earned,
+        deduction: answer.deduction,
+        kept,
+        paid,
+        refund_amount: paid - kept,
+        used: answer.used,
+        total: answer.total,
+        payout: refund === 0 ? "none" : payout,
+        treasury_movement_id: cash,
+        reason,
+      });
+      for (const each of enrollments.packages(enrollment))
+        if (each.closedOn === null)
+          entitlements.packages.close(each.id, {
+            reason,
+            sourceType: REFUND_TYPE,
+            sourceId: refundId,
+          });
+      rows.update(enrollment, row.version as number, {
+        status: "cancelled",
+        end_reason: reason,
+      });
+      for (const stay of members.list({
+        where: "enrollment_id = ? AND (ends_on IS NULL OR ends_on > ?)",
+        params: [enrollment, on],
+      })) {
+        if ((stay["starts_on"] as string) > on)
+          members.remove(stay["id"] as string, stay["version"] as number);
+        else
+          members.update(stay["id"] as string, stay["version"] as number, {
+            ends_on: on,
+            reason,
+          });
+      }
+      events.insert({
+        contact_id: row["contact"],
+        enrollment_id: enrollment,
+        kind: "leave",
+        occurred_on: on,
+        reason,
+      });
+      accounts.settle(account);
+      return answer;
+    },
+    reverse: (enrollment, reason) => {
+      const row = enrollments.need(enrollment);
+      const refund = standing(enrollment);
+      if (row["state"] !== "cancelled" || refund === null)
+        throw membershipError("WRONG_STATUS", "Bu kayıt iptal edilmemiş.");
+      const refundId = refund["id"] as string;
+      const cash = refund["treasury_movement_id"] as string | null;
+      if (cash !== null) treasury.takeBack(cash as MovementId, { reason });
+      for (const credit of billingSchedule.listAccruals({
+        sourceType: REFUND_TYPE,
+        sourceId: refundId,
+      }).rows)
+        billingSchedule.reverseAccrual(credit.id, reason);
+      for (const each of enrollments.packages(enrollment)) {
+        const [closing] = entitlements.ledger.list({
+          packageId: each.id,
+          kinds: ["close"],
+          sourceType: REFUND_TYPE,
+          sourceId: refundId,
+        });
+        if (closing !== undefined && closing.reversedBy === null)
+          entitlements.ledger.reverse(closing.id, { reason });
+      }
+      takeBackRow(data, "refund", refundId);
+      const [left] = events.list({
+        where: "enrollment_id = ? AND kind = 'leave' AND reversed_by IS NULL",
+        params: [enrollment],
+      });
+      takeBackRow(data, "member_event", (left as { id: string }).id);
+      rows.update(enrollment, row.version as number, {
+        status: "active",
+        end_reason: null,
+      });
+      for (const stay of members.list({
+        where: "enrollment_id = ? AND ends_on = ?",
+        params: [enrollment, refund["refund_on"] as string],
+      }))
+        members.update(stay["id"] as string, stay["version"] as number, {
+          ends_on: null,
+          reason: null,
+        });
+      accounts.settle(row["account"] as string);
+    },
+  };
+};
+
+export type { RefundBasis, RefundPreview, Refunds };
+export { createRefunds, REFUND_TYPE };

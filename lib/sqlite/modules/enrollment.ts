@@ -1,0 +1,223 @@
+import type { PlanId } from "@handijitcom/domain-billing-schedule";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
+import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import { ENROLLMENT } from "@handijitcom/engine-membership-courses-and-dues";
+import { z } from "zod";
+
+import type { Dues } from "../dues";
+import { ENROLLMENT_TYPE } from "../dues";
+import type { Enrollments } from "../enrollment";
+import { day, id, reason } from "../input";
+import type { Refunds } from "../refunds";
+import { CONTACT_TYPE } from "../services";
+import type { MembershipWorld } from "../world";
+
+const person = z.union([
+  z.object({ id }),
+  z.object({
+    name: z.string().trim().min(1, "Adını yazın.").max(200),
+    phone: z.string().trim().max(40).nullable().default(null),
+    birthDate: day.nullable().default(null),
+    nationalId: z.string().trim().max(20).nullable().default(null),
+  }),
+]);
+const amount = z.number().int().min(0).max(100_000_000_000);
+const count = z.number().int().min(1).max(3660);
+
+/** `enrollment`: who takes what, from when to when, at which price; its freezing and its end. */
+const enrollmentModule = (
+  world: MembershipWorld,
+  {
+    dues,
+    enrollments,
+    refunds,
+  }: {
+    readonly dues: Dues;
+    readonly enrollments: Enrollments;
+    readonly refunds: Refunds;
+  }
+): OperationTable => {
+  const { bridge, clock, data, hooks, operations, services } = world;
+  hooks.inUse.push((type, target) =>
+    (type === CONTACT_TYPE || type === "units.unit") &&
+    data.db
+      .prepare(
+        "SELECT 1 FROM membership_enrollment WHERE ? IN (contact_id, unit_object_id) AND deleted_at IS NULL"
+      )
+      .get(target) !== undefined
+      ? type === CONTACT_TYPE
+        ? "Kaydı olan kişi silinmez; durumunu Pasif yapın."
+        : "Aidat kaydı olan yer silinmez."
+      : null
+  );
+  return {
+    ...bridge(ENROLLMENT.id, enrollments.record),
+    ...operationTable(operations, "enrollment", {
+      "enrollment.detail": operation({
+        input: z.object({ enrollment: id }),
+        run: ({ enrollment }) => {
+          const row = enrollments.need(enrollment);
+          const plan = row["billing_plan"] as PlanId | null;
+          return {
+            row,
+            hasPlan: plan !== null,
+            lines: dues.accruals(enrollment).map((line) => ({
+              id: line.id,
+              movement: line.partyMovementId,
+              label: line.description ?? "",
+              date: line.date,
+              dueOn: line.effectiveDueDate,
+              amount: line.side === "debit" ? line.amount : -line.amount,
+              open: line.side === "debit" ? line.openAmount : 0,
+            })),
+            rights: enrollments.packages(enrollment),
+            freezes: enrollments.freezes(enrollment),
+            discounts: services.promotions
+              .applied({ type: ENROLLMENT_TYPE, id: enrollment })
+              .map(({ ruleId, ruleName, amount: off }) => ({
+                id: ruleId,
+                name: ruleName,
+                amount: off,
+              })),
+            refund: refunds.standing(enrollment),
+            events: enrollments.history(enrollment),
+          };
+        },
+      }),
+      "enrollment.wizard.submit": operation({
+        input: z.object({
+          person,
+          guardian: person.nullable().default(null),
+          service: id,
+          group: id.nullable().default(null),
+          startsOn: day,
+          endsOn: day.nullable().default(null),
+          discounts: z.array(id).max(20).default([]),
+          installments: z.number().int().min(1).max(60).default(1),
+          firstDueOn: day.optional(),
+          hasContract: z.boolean().default(true),
+          isSure: z.boolean().default(false),
+          isFirstCharged: z.boolean().default(true),
+        }),
+        write: true,
+        run: ({ firstDueOn, ...given }) =>
+          enrollments.submit({
+            ...given,
+            firstDueOn: firstDueOn ?? clock.today(),
+          }),
+      }),
+      "enrollment.units.enroll": operation({
+        input: z.object({
+          service: id,
+          units: z.array(id).max(5000).nullable().default(null),
+          startsOn: day,
+        }),
+        write: true,
+        run: enrollments.enrolUnits,
+      }),
+      "enrollment.renew": operation({
+        input: z.object({
+          enrollments: z.array(id).min(1).max(1000),
+          startsOn: day,
+        }),
+        write: true,
+        run: enrollments.renew,
+      }),
+      "enrollment.freeze": operation({
+        input: z.object({
+          enrollment: id,
+          startsOn: day,
+          endsOn: day,
+          reason,
+          isSure: z.boolean().default(false),
+        }),
+        write: true,
+        run: (given) => {
+          enrollments.freeze(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.freeze.end": operation({
+        input: z.object({ enrollment: id, freeze: id, endsOn: day }),
+        write: true,
+        run: (given) => {
+          enrollments.endFreeze(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.freeze.cancel": operation({
+        input: z.object({ enrollment: id, freeze: id, reason }),
+        write: true,
+        run: (given) => {
+          enrollments.cancelFreeze(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.takeBack": operation({
+        input: z.object({ enrollments: z.array(id).min(1).max(5000) }),
+        write: true,
+        run: ({ enrollments: ids }) => {
+          enrollments.takeBack(ids);
+          return { count: ids.length };
+        },
+      }),
+      "enrollment.extra.reverse": operation({
+        input: z.object({ event: id, reason }),
+        write: true,
+        run: ({ event, reason: why }) => {
+          enrollments.takeBackExtra(event, why);
+          return {};
+        },
+      }),
+      "enrollment.extend": operation({
+        input: z.object({
+          enrollment: id,
+          days: count,
+          amount: amount.default(0),
+          reason,
+        }),
+        write: true,
+        run: (given) => {
+          enrollments.extend(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.addEntitlement": operation({
+        input: z.object({
+          enrollment: id,
+          units: count,
+          amount: amount.default(0),
+        }),
+        write: true,
+        run: (given) => {
+          enrollments.addEntitlement(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.cancel.preview": operation({
+        input: z.object({ enrollment: id, on: day }),
+        run: ({ enrollment, on }) => refunds.preview(enrollment, on),
+      }),
+      "enrollment.cancel": operation({
+        input: z.object({
+          enrollment: id,
+          on: day,
+          reason,
+          payout: z.enum(["cash", "wire_transfer", "credit_left"]),
+        }),
+        write: true,
+        run: refunds.cancel,
+      }),
+      "enrollment.cancel.reverse": operation({
+        input: z.object({ enrollment: id, reason }),
+        write: true,
+        run: ({ enrollment, reason: why }) => {
+          refunds.reverse(enrollment, why);
+          return enrollments.need(enrollment);
+        },
+      }),
+    }),
+  };
+};
+
+export { enrollmentModule };
