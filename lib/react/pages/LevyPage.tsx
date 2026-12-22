@@ -13,10 +13,10 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { MoneyField } from "../dialogs/collect";
-import { DayField, LIST_LIMIT, today, useEngine, useSaid } from "../kit";
+import { DayField, LIST_LIMIT, useEngine, useSaid } from "../kit";
 import type { Page } from "../kit";
 import type { Route } from "../routes";
-import { firstKey, ShareFields, ShareTable } from "../shares";
+import { dueDay, firstKey, ShareFields, ShareTable } from "../shares";
 import type { SharePreview } from "../shares";
 
 const MONTHS = [1, 2, 3, 4, 5, 6, 9, 12];
@@ -49,7 +49,7 @@ const LevyPage = ({
   const [amount, setAmount] = useState<number | null>(null);
   const [pickedKey, setKey] = useState<string | null>(null);
   const [payer, setPayer] = useState<SharePayer>("owner");
-  const [dueOn, setDueOn] = useState(today);
+  const [dueOn, setDueOn] = useState(dueDay);
   const [months, setMonths] = useState(1);
   const [seen, setSeen] = useState<SharePreview | null>(null);
   const fund = picked ?? asked ?? funds[0]?.id ?? "";

@@ -12,11 +12,12 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, LIST_LIMIT, today, useEngine, useSaid } from "../kit";
+import { DayField, LIST_LIMIT, useEngine, useSaid } from "../kit";
 import type { Page } from "../kit";
 import { PickTable } from "../pick";
 import type { Route } from "../routes";
 import {
+  dueDay,
   firstKey,
   meterName,
   meterOf,
@@ -70,7 +71,7 @@ const SharePage = ({
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [payer, setPayer] = useState<SharePayer>("occupant");
-  const [dueOn, setDueOn] = useState(today);
+  const [dueOn, setDueOn] = useState(dueDay);
   const [round, setRound] = useState<string | null>(null);
   const [seen, setSeen] = useState<SharePreview | null>(null);
   const [step, setStep] = useState<number | null>(null);

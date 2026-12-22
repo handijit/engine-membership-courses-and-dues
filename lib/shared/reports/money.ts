@@ -136,7 +136,7 @@ const discounts = ({ term }: ReportWords): ReportDefinition => ({
 /** The meals not eaten and the half days come, as the next dues took them. */
 const attendanceMoney = ({ term }: ReportWords): ReportDefinition => ({
   id: "attendance-money",
-  group: "billing",
+  group: "attendance",
   title: "Yemek iadesi ve yarım gün",
   description: "Gelinmeyen günlerin iadesi, gelinen yarım günlerin ücreti.",
   keywords: "yemek iade yarım gün devamsızlık",

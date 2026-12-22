@@ -57,7 +57,7 @@ const FundPage = ({ id }: { readonly id: string }): ReactElement => {
         {...(view === null
           ? {}
           : {
-              meta: `${formatMoney(view.collected - view.spent)} var`,
+              meta: `Kalan ${formatMoney(view.collected - view.spent)}`,
               ...(row?.["active"] === false
                 ? {
                     status: {

@@ -1,4 +1,5 @@
 import { formatDay } from "@handijitcom/app-kit";
+import { addDays } from "@handijitcom/date";
 import {
   METER_KINDS,
   SHARE_PAYERS,
@@ -16,7 +17,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { RowButton, RowButtons } from "./buttons";
-import { useEngine } from "./kit";
+import { today, useEngine } from "./kit";
 import type { Row } from "./kit";
 
 /** A flat's share of what is asked (`allocation.run.preview`, `fund.levy.preview`). */
@@ -102,6 +103,15 @@ const postedColumns = ({
   },
 ];
 
+/** The last day to pay a share: a week from now unless it is written otherwise. */
+const dueDay = (): string => addDays(today(), 7);
+
+/** What a mixed key is made of; a plain one says it with its name. */
+const mixOf = (key: Row | undefined): string => {
+  const parts = String(key?.["parts"] ?? "");
+  return parts.includes("%") ? parts : "";
+};
+
 /** How it is shared and who is asked, side by side in a form's grid. */
 const ShareFields = ({
   keys,
@@ -121,7 +131,7 @@ const ShareFields = ({
       <Field
         label="Nasıl dağıtılsın"
         isRequired
-        hint={String(keys.find(({ id }) => id === value)?.["parts"] ?? "")}
+        hint={mixOf(keys.find(({ id }) => id === value))}
       >
         {(props) => (
           <Select<string>
@@ -218,4 +228,12 @@ const meterName = (kind: string): string =>
   METER_KINDS.find(({ value }) => value === kind)?.label ?? "";
 
 export type { PostedShare, Round, ShareLine, SharePreview };
-export { firstKey, meterName, meterOf, postedColumns, ShareFields, ShareTable };
+export {
+  dueDay,
+  firstKey,
+  meterName,
+  meterOf,
+  postedColumns,
+  ShareFields,
+  ShareTable,
+};

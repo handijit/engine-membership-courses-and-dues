@@ -451,6 +451,80 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("units") && isModuleOn("allocation")
+      ? [
+          {
+            id: "share",
+            title: "Gideri dairelere dağıtmak",
+            summary: `${term("cash")} > Dağıtılmadı > Dağıt.`,
+            body: (
+              <p>
+                Gideri ve dağıtım anahtarını seçin; her daireye düşen pay
+                yazılmadan önce görünür. Sayaca göre dağıtılan giderde önce iki
+                okuma gününün sayaçları girilir. Yanlış dağıtım, Dağıtılan
+                sekmesinden bütünüyle geri alınır.
+              </p>
+            ),
+            keywords: ["dağıt", "gider", "pay", "anahtar", "ortak", "yakıt"],
+            screens: ["cash", "share"],
+            route: { view: "cash" as const, tab: "unshared" as const },
+          },
+          {
+            id: "meters",
+            title: "Sayaç okumalarını girmek",
+            summary: `${term("cash")} > Diğer işlemler > Sayaç okuma.`,
+            body: (
+              <p>
+                Sayacın türünü ve okuma gününü seçin, her dairenin satırına yeni
+                göstergeyi yazın. Sayaç değiştiyse yukarıdaki Sayaç değişti ile
+                eskisinin son, yenisinin ilk göstergesini girin; kullanım
+                ikisinin toplamıdır.
+              </p>
+            ),
+            keywords: ["sayaç", "su", "ısı", "gösterge", "okuma"],
+            screens: ["meters"],
+            route: { view: "meters" as const },
+          },
+        ]
+      : []),
+    ...(isModuleOn("allocation")
+      ? [
+          {
+            id: "budget",
+            title: "Yılın bütçesini yapmak",
+            summary: `${term("cash")} > Diğer işlemler > Bütçe.`,
+            body: (
+              <p>
+                Yılı seçin, her kalemin yıllık tutarını yazıp kaydedin.
+                Gerçekleşen tutar kasadan kendiliğinden gelir; Bütçe raporu
+                ikisini yan yana gösterir.
+              </p>
+            ),
+            keywords: ["bütçe", "işletme projesi", "yıllık", "plan"],
+            screens: ["budget"],
+            route: { view: "budget" as const },
+          },
+        ]
+      : []),
+    ...(menu.includes("units") && isModuleOn("fund")
+      ? [
+          {
+            id: "fund",
+            title: `${term("fund")} açmak ve para istemek`,
+            summary: `${term("cash")} > ${term("fund.plural")}: istenen, toplanan, harcanan, kalan.`,
+            body: (
+              <p>
+                Çatı ya da asansör gibi aidat dışında toplanan para için bir fon
+                açın, sayfasından Para iste ile tutarı ve ay sayısını yazın. Her
+                dairenin borcu yazılmadan önce görünür.
+              </p>
+            ),
+            keywords: ["fon", "demirbaş", "çatı", "ek ödeme", "para iste"],
+            screens: ["fund", "levy"],
+            route: { view: "cash" as const, tab: "funds" as const },
+          },
+        ]
+      : []),
     {
       id: "merge",
       title: "Aynı kişinin iki kaydını birleştirmek",

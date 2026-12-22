@@ -206,7 +206,7 @@ describe("S12: an expense is shared among the flats", () => {
       payer: "occupant",
     };
     const seen = club.call<Preview>("allocation.run.preview", asked);
-    expect(seen.label).toBe("Elektrik, su, doğal gaz · Aralık 2026");
+    expect(seen.label).toBe("Yakıt · Aralık 2026");
     expect(
       seen.lines.map(({ amount, basis, name, payer }) => [
         name,

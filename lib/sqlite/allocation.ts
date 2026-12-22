@@ -550,7 +550,11 @@ const createAllocation = (
           "Seçilen giderlerden biri dağıtılmış ya da geri alınmış; listeyi yenileyin."
         );
       const last = rows.at(-1) as (typeof rows)[number];
-      const names = [...new Set(rows.map(({ category }) => category))];
+      // One expense goes by its own words, so that two of a kind in a month are told apart.
+      const names =
+        rows.length === 1
+          ? [last.label]
+          : [...new Set(rows.map(({ category }) => category))];
       return {
         ...how,
         label: `${names.length > 2 ? `${String(rows.length)} gider` : names.join(", ")} · ${monthLabel(last.date.slice(0, 7))}`,
