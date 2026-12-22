@@ -1,0 +1,15 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "rootDir": "..",
+    "types": ["node", "vite/client"],
+    "paths": {
+      "@handijitcom/engine-membership-courses-and-dues": ["../lib/index.ts"],
+      "@handijitcom/engine-membership-courses-and-dues/*": ["../lib/*.ts"]
+    }
+  },
+  "include": ["."],
+  "exclude": ["out", "dist", "test-results", "qa-report"]
+}
