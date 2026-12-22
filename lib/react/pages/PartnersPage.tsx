@@ -1,12 +1,11 @@
 import type { ContractState } from "@handijitcom/engine-membership-courses-and-dues";
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 
 import { contractStatus } from "../contracts";
 import { day, money, name } from "../columns";
-import { formFields, numberOf, useEngine } from "../kit";
+import { formFields, numberOf, useEngine, useScreenNavigation } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { PartnersTab, Route } from "../routes";
+import type { PartnersTab } from "../routes";
 
 /** Those in force hold the ones that are ending too: they are in force until the day. */
 const STATES: Readonly<Record<PartnersTab, readonly ContractState[] | null>> = {
@@ -23,7 +22,7 @@ const PartnersPage = ({
   readonly tab?: PartnersTab;
 }): ReactElement => {
   const { lower, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = (id: string): void =>
     navigation.navigate({ view: "contract", id });
   const contracts = (id: PartnersTab, label: string, empty: string) => {

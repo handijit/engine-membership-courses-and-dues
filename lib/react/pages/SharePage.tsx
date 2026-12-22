@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { Wizard } from "@handijitcom/app-kit/react";
 import type { SharePayer } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Field,
@@ -12,10 +12,15 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, LIST_LIMIT, useEngine, useSaid } from "../kit";
+import {
+  DayField,
+  LIST_LIMIT,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Page } from "../kit";
 import { PickTable } from "../pick";
-import type { Route } from "../routes";
 import {
   dueDay,
   firstKey,
@@ -44,7 +49,7 @@ const SharePage = ({
   readonly expense?: string;
 }): ReactElement => {
   const { call, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const load = useLoad(async () => {
     const [expenses, keys] = await Promise.all([

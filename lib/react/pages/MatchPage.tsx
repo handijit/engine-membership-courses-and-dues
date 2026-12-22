@@ -9,7 +9,6 @@ import {
   RecordPage,
   Reference,
   TableCard,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -54,9 +53,9 @@ import {
   useOpen,
   useOption,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { Row } from "../kit";
-import type { Route } from "../routes";
 
 type Player = Candidate & {
   readonly role: SquadRole;
@@ -99,7 +98,7 @@ const MatchPage = ({
   readonly tab?: string;
 }): ReactElement => {
   const { call, print, profile, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const back = (): void => navigation.navigate({ view: "matches" });
   const open = useOpen();
   const optionOf = useOption();

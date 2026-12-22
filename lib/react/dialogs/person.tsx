@@ -2,18 +2,13 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  DuplicateNotice,
-  useNavigation,
-  WriteFormDialog,
-} from "@handijitcom/app-kit/react";
+import { DuplicateNotice, WriteFormDialog } from "@handijitcom/app-kit/react";
 import { FormGrid, FormGridItem, formatPhone, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { RecordChoice, useEngine, useSave } from "../kit";
+import { RecordChoice, useEngine, useSave, useScreenNavigation } from "../kit";
 import type { Named } from "../kit";
-import type { Route } from "../routes";
 
 /** A card that may be the same person (`party.duplicates.find`). */
 type Twin = {
@@ -31,7 +26,7 @@ const NewPersonDialog = ({
   readonly onClose: () => void;
 }): ReactElement => {
   const { call, lower, profile } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   return (
     <ProgramRecordDialog
       record="contact"
@@ -62,7 +57,7 @@ const NewPersonDialog = ({
                 action: {
                   label: "Kaydı aç",
                   onClick: () =>
-                    navigation.navigate({ view: "person", id: first.id }),
+                    navigation.open({ view: "person", id: first.id }),
                 },
               });
           },
@@ -90,7 +85,7 @@ const MergeDialog = ({
   readonly onMerged: () => void;
 }): ReactElement => {
   const { call, lower } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [picked, setPicked] = useState<Named | null | undefined>(undefined);
   const save = useSave(["merge"]);
   const twins = (query: object): Promise<readonly Twin[]> =>

@@ -9,13 +9,17 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import type { Engine } from "@handijitcom/app-kit/program-react";
-import { useOpen as useOpenRoute } from "@handijitcom/app-kit/react";
+import {
+  useNavigation,
+  useOnScreen,
+  useOpen as useOpenRoute,
+} from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 import { Combobox, DateField, Field, Input, toast } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import type { Route } from "./routes";
 
@@ -41,6 +45,33 @@ const useEngine = (): Engine<MembershipProgramDefinition> =>
 /** What opens a record's page, for a `Reference`; nothing without an id. */
 const useOpen = (): ReturnType<typeof useOpenRoute<Route>> =>
   useOpenRoute<Route>();
+
+type ScreenNavigation = {
+  /** Opens a screen, unless the user has left this one: a save's end never pulls anyone back. */
+  readonly navigate: (route: Route) => void;
+  /** The same in this one's place. */
+  readonly replace: (route: Route) => void;
+  /** Opens a screen wherever the user is now: for the button of a notice, which outlives its page. */
+  readonly open: (route: Route) => void;
+};
+
+/** How a screen opens another one. */
+const useScreenNavigation = (): ScreenNavigation => {
+  const { navigate, replace } = useNavigation<Route>();
+  const isOnScreen = useOnScreen();
+  return useMemo(
+    () => ({
+      navigate: (route) => {
+        if (isOnScreen()) navigate(route);
+      },
+      replace: (route) => {
+        if (isOnScreen()) replace(route);
+      },
+      open: navigate,
+    }),
+    [isOnScreen, navigate, replace]
+  );
+};
 
 const textOf = (row: Row, field: string): string | null =>
   (row[field] as string | null | undefined) ?? null;
@@ -403,4 +434,5 @@ export {
   useOption,
   useSaid,
   useSave,
+  useScreenNavigation,
 };

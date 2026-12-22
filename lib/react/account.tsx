@@ -4,7 +4,6 @@ import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   StatementTable,
   TableCard,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import type {
@@ -26,10 +25,9 @@ import { useState } from "react";
 import { NoticeDialog, OpeningDebtDialog } from "./dialogs/account";
 import { ChargeDialog, CollectFor, DepositDialog } from "./dialogs/collect";
 import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
-import { attempt, today, useEngine } from "./kit";
+import { attempt, today, useEngine, useScreenNavigation } from "./kit";
 import type { Named } from "./kit";
 import { LegalDialog } from "./legal";
-import type { Route } from "./routes";
 
 type Debt = {
   readonly movement: string;
@@ -219,7 +217,7 @@ const useAccountActions = (
   readonly dialog: ReactElement | null;
 } => {
   const { call, print } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [open, setOpen] = useState<
     | "collect"
     | "charge"

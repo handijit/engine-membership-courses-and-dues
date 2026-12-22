@@ -1,8 +1,4 @@
-import {
-  Reference,
-  useNavigation,
-  WriteButton,
-} from "@handijitcom/app-kit/react";
+import { Reference, WriteButton } from "@handijitcom/app-kit/react";
 import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -28,6 +24,7 @@ import {
   useEngine,
   useOpen,
   useOption,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
 import { LEGAL_TONES } from "../legal";
@@ -74,7 +71,7 @@ const DuesPage = ({
   readonly tab?: DuesTab;
 }): ReactElement => {
   const { call, lower, print, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const hasFlats = useHasFlats();

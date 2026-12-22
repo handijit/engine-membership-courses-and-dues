@@ -1,4 +1,4 @@
-import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import { WriteButton } from "@handijitcom/app-kit/react";
 import { CommissionPeriodsCard } from "@handijitcom/domain-commission/react";
 import { UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -14,9 +14,9 @@ import {
   yesNo,
 } from "../columns";
 import { Earnings } from "../earnings";
-import { useEngine, useOption } from "../kit";
+import { useEngine, useOption, useScreenNavigation } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { Route, StaffTab } from "../routes";
+import type { StaffTab } from "../routes";
 
 /** Eğitmenler, öğretmenler, görevliler: who works here, and what they teach. */
 const StaffPage = ({
@@ -25,7 +25,7 @@ const StaffPage = ({
   readonly tab?: StaffTab;
 }): ReactElement => {
   const { has, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const people = {
     source: "staff.employee",

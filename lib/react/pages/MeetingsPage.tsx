@@ -1,14 +1,13 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { count, day, name, text } from "../columns";
 import { followText } from "../dialogs/board";
 import type { Decision } from "../dialogs/board";
-import { today, useEngine, useOption } from "../kit";
+import { today, useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Page } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { MeetingsTab, Route } from "../routes";
+import type { MeetingsTab } from "../routes";
 import { NumberRules } from "../rules";
 
 /** The first agenda of a new meeting: its two ends, what is between them is written. */
@@ -24,7 +23,7 @@ const MeetingsPage = ({
   readonly tab?: MeetingsTab;
 }): ReactElement => {
   const { call, print, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const isClub = profile.assembly === "person";
   const open = (id: string, at?: string): void =>

@@ -8,7 +8,6 @@ import {
   RecordPage,
   Reference,
   TableCard,
-  useNavigation,
 } from "@handijitcom/app-kit/react";
 import { HELD_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
 import {
@@ -33,9 +32,9 @@ import {
   useEngine,
   useOpen,
   useOption,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
-import type { Route } from "../routes";
 import { useSlots } from "../slots";
 
 /** One who holds the flat or held it (`units.history`). */
@@ -65,7 +64,7 @@ const UnitPage = ({
   readonly tab?: string;
 }): ReactElement => {
   const { call, lower, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const open = useOpen();
   const slots = useSlots();

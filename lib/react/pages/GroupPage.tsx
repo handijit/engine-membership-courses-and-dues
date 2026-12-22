@@ -3,12 +3,7 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  RecordPage,
-  Reference,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { RecordPage, Reference, TableCard } from "@handijitcom/app-kit/react";
 import {
   ConfirmDialog,
   DataTable,
@@ -29,9 +24,9 @@ import {
   useEngine,
   useOpen,
   useOption,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row, Stay } from "../kit";
-import type { Route } from "../routes";
 import { StayActions } from "./PersonPage";
 
 const PLACE_FIELDS = [
@@ -70,7 +65,7 @@ const GroupPage = ({
     ...PLACE_FIELDS,
     ...(has("handover") ? ["arrives_at"] : []),
   ];
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const [dialog, setDialog] = useState<Dialog | null>(null);

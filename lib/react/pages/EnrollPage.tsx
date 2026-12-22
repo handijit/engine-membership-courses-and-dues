@@ -1,10 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import {
-  DuplicateNotice,
-  useNavigation,
-  Wizard,
-} from "@handijitcom/app-kit/react";
+import { DuplicateNotice, Wizard } from "@handijitcom/app-kit/react";
 import {
   Alert,
   Checkbox,
@@ -24,10 +20,16 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, RecordChoice, textOf, today, useEngine } from "../kit";
+import {
+  DayField,
+  RecordChoice,
+  textOf,
+  today,
+  useEngine,
+  useScreenNavigation,
+} from "../kit";
 import type { Named, Page, Row } from "../kit";
 import { LIST_LIMIT } from "../kit";
-import type { Route } from "../routes";
 
 /** A person as the wizard writes them: one who has a card, or a new one. */
 type Person = {
@@ -106,7 +108,7 @@ const PersonFields = ({
   readonly isChild: boolean;
 }): ReactElement => {
   const { call } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const { name, phone } = value;
   const isSought =
     value.isNew && (name.trim().length >= 3 || phone.length >= 10);
@@ -294,7 +296,7 @@ const EnrollPage = ({
   readonly group?: string;
 }): ReactElement => {
   const { call, has, lower, print, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const hasGroups = has("program");
   const hasGuardian = (profile.roles as readonly string[]).includes("guardian");
   const [person, setPerson] = useState<Person>(NOBODY);

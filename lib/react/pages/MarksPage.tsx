@@ -4,7 +4,6 @@ import {
   LeaveQuestion,
   Page as Screen,
   PatternState,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { scoreOutcome } from "@handijitcom/domain-assessment";
@@ -17,7 +16,7 @@ import { useState } from "react";
 import { ResultBadge } from "../cards";
 import type { Result } from "../cards";
 import { LevelsDialog } from "../dialogs/assessment";
-import { attempt, useEngine, useSaid } from "../kit";
+import { attempt, useEngine, useSaid, useScreenNavigation } from "../kit";
 import type { Named } from "../kit";
 import type { Route } from "../routes";
 
@@ -76,7 +75,7 @@ const MarksPage = (asked: {
   readonly period?: string;
 }): ReactElement => {
   const { call, printMerged, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
   const [isSaving, setSaving] = useState(false);

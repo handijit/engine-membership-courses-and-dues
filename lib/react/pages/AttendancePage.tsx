@@ -1,16 +1,15 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
 import { LessonDialog, SheetDialog } from "../dialogs/lesson";
-import { useEngine, useOpen, useSaid } from "../kit";
+import { useEngine, useOpen, useSaid, useScreenNavigation } from "../kit";
 import type { Page } from "../kit";
 import { lessonTime } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { ListTab } from "../list";
-import type { AttendanceTab, Route } from "../routes";
+import type { AttendanceTab } from "../routes";
 import { NumberRules } from "../rules";
 import { Reference } from "@handijitcom/app-kit/react";
 
@@ -46,7 +45,7 @@ const AttendancePage = ({
   readonly tab?: AttendanceTab;
 }): ReactElement => {
   const { call, print, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   const [revision, setRevision] = useState(0);

@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import { WriteButton } from "@handijitcom/app-kit/react";
 import { TransferDialog } from "@handijitcom/domain-treasury/react";
 import type { CashSession } from "@handijitcom/domain-treasury";
 import {
@@ -23,10 +23,11 @@ import {
   today,
   useEngine,
   useOption,
+  useScreenNavigation,
 } from "../kit";
 import type { Page, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { CashTab, Route } from "../routes";
+import type { CashTab } from "../routes";
 import { postedColumns } from "../shares";
 import type { PostedShare } from "../shares";
 import { TakeBackShareDialog } from "./FundPage";
@@ -64,7 +65,7 @@ const CashPage = ({
   readonly tab?: CashTab;
 }): ReactElement => {
   const { call, lower, print, profile, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const [act, setAct] = useState<Act | null>(null);
   const [revision, setRevision] = useState(0);

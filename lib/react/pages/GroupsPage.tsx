@@ -1,12 +1,18 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 
 import { RowButton } from "../buttons";
 import { badge, count, day, name, reference, text } from "../columns";
-import { capital, GROUP_TONES, useEngine, useOpen, useOption } from "../kit";
+import {
+  capital,
+  GROUP_TONES,
+  useEngine,
+  useOpen,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { GroupsTab, Route } from "../routes";
+import type { GroupsTab } from "../routes";
 
 const STATES: readonly {
   readonly id: GroupsTab;
@@ -37,7 +43,7 @@ const GroupsPage = ({
 }): ReactElement => {
   const { lower, profile, term } = useEngine();
   const canClose = profile.isModuleOn("term");
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   return (

@@ -1,12 +1,11 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { inUse, money, name, percent, text, yesNo } from "../columns";
-import { useEngine, useOption } from "../kit";
+import { useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { Route, ServicesTab } from "../routes";
+import type { ServicesTab } from "../routes";
 
 const NEW_FIELDS = [
   "name",
@@ -25,7 +24,7 @@ const ServicesPage = ({
   readonly tab?: ServicesTab;
 }): ReactElement => {
   const { lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const services = {
     source: "catalog.service",

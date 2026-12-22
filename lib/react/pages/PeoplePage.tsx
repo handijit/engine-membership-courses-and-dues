@@ -1,4 +1,3 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -14,10 +13,16 @@ import {
   yesNo,
 } from "../columns";
 import { NewPersonDialog } from "../dialogs/person";
-import { numberOf, useEngine, useOpen, useOption } from "../kit";
+import {
+  numberOf,
+  useEngine,
+  useOpen,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { PeopleTab, Route } from "../routes";
+import type { PeopleTab } from "../routes";
 
 const STATES: readonly {
   readonly id: PeopleTab;
@@ -55,7 +60,7 @@ const PeoplePage = ({
   readonly tab?: PeopleTab;
 }): ReactElement => {
   const { has, lower, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const [isAdding, setAdding] = useState(false);

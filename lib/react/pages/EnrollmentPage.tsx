@@ -1,10 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import {
-  RecordPage,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import {
   ConfirmDialog,
   DataTable,
@@ -26,9 +22,16 @@ import {
 } from "../dialogs/enrollment";
 import { ReasonDialog } from "../dialogs/reason";
 import { Facts } from "../facts";
-import { attempt, textOf, today, useEngine, useOpen, useOption } from "../kit";
+import {
+  attempt,
+  textOf,
+  today,
+  useEngine,
+  useOpen,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Named, Row } from "../kit";
-import type { Route } from "../routes";
 import { ENROLLMENT_TONES, renewalDay } from "./EnrollmentsPage";
 
 type Freeze = {
@@ -102,7 +105,7 @@ type Dialog =
 /** Kayıt, üyelik: what is taken and until when, its plan, its rights and what happened to it. */
 const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, print, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const [dialog, setDialog] = useState<Dialog | null>(null);

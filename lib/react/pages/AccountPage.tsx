@@ -9,7 +9,6 @@ import {
   Reference,
   TableCard,
   useAccountStatus,
-  useNavigation,
 } from "@handijitcom/app-kit/react";
 import { ConfirmDialog, DataTable, formatPhone, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -24,10 +23,10 @@ import {
   useEngine,
   useOpen,
   useOption,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
 import { LegalCard } from "../legal";
-import type { Route } from "../routes";
 
 const INVOICE_FIELDS = [
   "tax_number",
@@ -47,7 +46,7 @@ type State = {
 /** Aile ya da daire hesabı: who pays, for whom, and every movement. */
 const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const [dialog, setDialog] = useState<"edit" | "invoice" | "remove" | null>(

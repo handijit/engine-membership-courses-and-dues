@@ -1,14 +1,13 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { Wizard } from "@handijitcom/app-kit/react";
 import { FormGrid, FormGridItem, formatMoney, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { useNotices } from "../dialogs/account";
-import { DayField, today, useEngine } from "../kit";
+import { DayField, today, useEngine, useScreenNavigation } from "../kit";
 import { PickTable } from "../pick";
-import type { Route } from "../routes";
 
 type LateLine = {
   readonly base: string;
@@ -25,7 +24,7 @@ type LateLine = {
 /** Gecikme bedeli: what the late rules ask for the days passed, seen before it is written. */
 const LatePage = (): ReactElement => {
   const { call } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [on, setOn] = useState(today);
   const [read, setRead] = useState<readonly LateLine[] | null>(null);
   const [step, setStep] = useState<number | null>(null);

@@ -8,7 +8,7 @@ import {
   useCompanySettings,
   useMessageTextSettings,
 } from "@handijitcom/app-kit/program-react";
-import { SettingsPage, useNavigation } from "@handijitcom/app-kit/react";
+import { SettingsPage } from "@handijitcom/app-kit/react";
 import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 import {
   isImported,
@@ -16,8 +16,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { FC } from "react";
 
-import { useEngine } from "../kit";
-import type { Route } from "../routes";
+import { useEngine, useScreenNavigation } from "../kit";
 
 type SettingsScreenProps = {
   readonly bridge: ProgramBridge;
@@ -34,7 +33,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   bridge,
   section = "company",
 }) => {
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const { profile, records } = useEngine();
   const company = useCompanySettings();
   const messages = useMessageTextSettings({

@@ -3,7 +3,6 @@ import {
   EditableGrid,
   LeaveQuestion,
   Page as Screen,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -16,9 +15,8 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { SheetDialog } from "../dialogs/lesson";
-import { attempt, useEngine } from "../kit";
+import { attempt, useEngine, useScreenNavigation } from "../kit";
 import { hourOf } from "../lesson";
-import type { Route } from "../routes";
 
 type Sheet = {
   readonly group: string;
@@ -51,7 +49,7 @@ const markOf = (typed: string): AttendanceMark | undefined =>
 /** Föyden gir: the list marked by hand typed in, square by square, and saved at once. */
 const SheetPage = (): ReactElement => {
   const { call, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [typed, setTyped] = useState<ReadonlyMap<string, AttendanceMark>>(
     new Map()

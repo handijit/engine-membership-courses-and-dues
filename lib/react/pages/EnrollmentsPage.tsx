@@ -1,16 +1,22 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
 import { badge, count, day, name, text } from "../columns";
 import { RenewDialog, UnitsDialog } from "../dialogs/enrollment";
-import { attempt, textOf, today, useEngine, useOption } from "../kit";
+import {
+  attempt,
+  textOf,
+  today,
+  useEngine,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Page, Row } from "../kit";
 import { dayAfter } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
-import type { EnrollmentsTab, Route } from "../routes";
+import type { EnrollmentsTab } from "../routes";
 import { NumberRules } from "../rules";
 import type { StatusTone } from "@handijitcom/ui";
 
@@ -42,7 +48,7 @@ const EnrollmentsPage = ({
   readonly tab?: EnrollmentsTab;
 }): ReactElement => {
   const { call, has, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const [revision, setRevision] = useState(0);
   const [renewing, setRenewing] = useState<Renewing | null>(null);

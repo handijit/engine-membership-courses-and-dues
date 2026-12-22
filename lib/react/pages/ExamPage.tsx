@@ -9,7 +9,6 @@ import {
   RecordPage,
   Reference,
   TableCard,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -40,10 +39,10 @@ import {
   useEngine,
   useOpen,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
 import { PickTable } from "../pick";
-import type { Route } from "../routes";
 
 type Student = {
   readonly id: string;
@@ -110,7 +109,7 @@ const ExamPage = ({
 }): ReactElement => {
   const { call, client, lower, print, printMerged, recordOf, term } =
     useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   const [dialog, setDialog] = useState<Dialog | null>(null);

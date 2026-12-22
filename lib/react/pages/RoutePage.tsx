@@ -8,7 +8,6 @@ import {
   RecordPage,
   Reference,
   TableCard,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -41,9 +40,9 @@ import {
   useEngine,
   useOpen,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
-import type { Route } from "../routes";
 
 type Rider = {
   readonly contact: string;
@@ -240,7 +239,7 @@ const RoutePage = ({
   readonly tab?: string;
 }): ReactElement => {
   const { call, print, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   const [day, setDay] = useState(today);

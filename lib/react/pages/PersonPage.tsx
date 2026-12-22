@@ -12,7 +12,6 @@ import {
   Reference,
   TableCard,
   useAccountStatus,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { AttachmentPanel } from "@handijitcom/domain-attachment/react";
@@ -58,10 +57,10 @@ import {
   useOpen,
   useOption,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { AccountRow, Named, Page, Row, Stay } from "../kit";
 import { lessonTime, STATE_TONES, stateText } from "../lesson";
-import type { Route } from "../routes";
 import { ENROLLMENT_TONES } from "./EnrollmentsPage";
 import { badge, count, day, money, name, text } from "../columns";
 import { LogTable } from "../logs";
@@ -156,7 +155,7 @@ const PersonPage = ({
   readonly tab?: string;
 }): ReactElement => {
   const { call, has, lower, print, profile, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const slots = useSlots();
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -654,7 +653,7 @@ const PersonPage = ({
                         id,
                         version: gone.version,
                       });
-                      navigation.navigate({ view: "person", id });
+                      navigation.open({ view: "person", id });
                     }),
                 },
               });
@@ -753,7 +752,7 @@ const Enrolled = ({
   readonly rows: readonly Row[];
 }): ReactElement => {
   const { term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   return (
     <TableCard>
@@ -952,7 +951,7 @@ const OtherAccounts = ({
 }: {
   readonly accounts: readonly AccountRow[];
 }): ReactElement | null => {
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   return accounts.length === 0 ? null : (
     <TableCard title="Birlikte ödenen borçlar">
       <DataTable<AccountRow>

@@ -3,7 +3,6 @@ import {
   RecordPage,
   Reference,
   TableCard,
-  useNavigation,
   WriteFormDialog,
 } from "@handijitcom/app-kit/react";
 import { ATTENDANCE_MARKS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -29,11 +28,11 @@ import {
   useOpen,
   useSaid,
   useSave,
+  useScreenNavigation,
 } from "../kit";
 import type { Named } from "../kit";
 import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import type { BoardLesson } from "../lesson";
-import type { Route } from "../routes";
 
 type Person = {
   readonly contact: string;
@@ -125,7 +124,7 @@ const AddDialog = ({
 /** A lesson: everyone marked on one screen, then closed. */
 const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, print, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   // What a mark answers is the whole list again: nothing is read twice.

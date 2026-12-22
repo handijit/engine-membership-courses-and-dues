@@ -4,11 +4,7 @@ import {
   useLoad,
   useSeen,
 } from "@handijitcom/app-kit/program-react";
-import {
-  HomePage,
-  StartChecklist,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { HomePage, StartChecklist } from "@handijitcom/app-kit/react";
 import type { HomeListItem } from "@handijitcom/app-kit/react";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
 import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
@@ -17,7 +13,13 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { NewPersonDialog } from "../dialogs/person";
-import { attempt, today, useEngine, useSaid } from "../kit";
+import {
+  attempt,
+  today,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Page } from "../kit";
 import type { Route } from "../routes";
 import { useSlots } from "../slots";
@@ -117,7 +119,7 @@ const lackText = ({ missing, ending }: Lacking): string =>
 const TodayPage = (): ReactElement => {
   const { call, lower, profile, term } = useEngine();
   const said = useSaid();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const slots = useSlots();
   // Six boxes stand side by side: of those that say who is here, one is drawn.
   const hasFlow = profile.menu.includes("flow");

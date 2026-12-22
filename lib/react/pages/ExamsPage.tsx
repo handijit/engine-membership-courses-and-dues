@@ -1,12 +1,11 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 
 import { count, day, name, text } from "../columns";
-import { today, useEngine } from "../kit";
+import { today, useEngine, useScreenNavigation } from "../kit";
 import type { Page, Row } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { ExamsTab, Route } from "../routes";
+import type { ExamsTab } from "../routes";
 import { NumberRules } from "../rules";
 
 /** What the next exam has in common with the last one: only its key is typed again. */
@@ -25,7 +24,7 @@ const ExamsPage = ({
   readonly tab?: ExamsTab;
 }): ReactElement => {
   const { call, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const last = useLoad(async () => {
     const [row] = (await call<Page>("exams.exam:list", { limit: 1 })).rows;
     return row === undefined ? null : call<Row>("exams.exam:get", row.id);

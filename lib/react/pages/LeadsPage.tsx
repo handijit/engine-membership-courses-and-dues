@@ -1,7 +1,7 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { MessageDialog } from "@handijitcom/app-kit/program-react";
 import type { MessageAsk } from "@handijitcom/app-kit/program-react";
-import { useNavigation, WriteFormDialog } from "@handijitcom/app-kit/react";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import {
   LEAD_STAGES,
   LOST_REASONS,
@@ -31,11 +31,12 @@ import {
   useOption,
   useSaid,
   useSave,
+  useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
 import { hourOf } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { LeadsTab, Route } from "../routes";
+import type { LeadsTab } from "../routes";
 import { NumberRules } from "../rules";
 
 const EMPTY: Readonly<Record<string, string>> = {
@@ -158,7 +159,7 @@ const LeadsPage = ({
   readonly tab?: LeadsTab;
 }): ReactElement => {
   const { call, lower, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const said = useSaid();

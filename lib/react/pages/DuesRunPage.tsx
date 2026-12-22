@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard, WriteButton } from "@handijitcom/app-kit/react";
+import { Wizard, WriteButton } from "@handijitcom/app-kit/react";
 import {
   Alert,
   DataTable,
@@ -17,9 +17,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
-import { DayField, today, useEngine, useSaid } from "../kit";
+import {
+  DayField,
+  today,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import { PickTable } from "../pick";
-import type { Route } from "../routes";
 
 type RunLine = {
   readonly enrollment: string;
@@ -81,7 +86,7 @@ const whyOf = (line: RunLine): string =>
 /** Toplu aidat: a month's dues seen line by line before they are written, or taken back whole. */
 const DuesRunPage = (): ReactElement => {
   const { call, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const [month, setMonth] = useState(nextMonth);
   const [dueOn, setDueOn] = useState(`${nextMonth()}-05`);

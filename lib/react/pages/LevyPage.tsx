@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { Wizard } from "@handijitcom/app-kit/react";
 import type { SharePayer } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Field,
@@ -13,9 +13,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { MoneyField } from "../dialogs/collect";
-import { DayField, LIST_LIMIT, useEngine, useSaid } from "../kit";
+import {
+  DayField,
+  LIST_LIMIT,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Page } from "../kit";
-import type { Route } from "../routes";
 import { dueDay, firstKey, ShareFields, ShareTable } from "../shares";
 import type { SharePreview } from "../shares";
 
@@ -28,7 +33,7 @@ const LevyPage = ({
   readonly fund?: string;
 }): ReactElement => {
   const { call } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const load = useLoad(async () => {
     const [funds, keys] = await Promise.all([

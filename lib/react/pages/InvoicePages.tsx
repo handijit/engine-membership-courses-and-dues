@@ -1,5 +1,4 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type {
   EArchivePortalSheet,
   SalesInvoiceCheck,
@@ -12,10 +11,10 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { badge, day, money, name, text } from "../columns";
-import { attempt, useEngine, useOption } from "../kit";
+import { attempt, useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { InvoicesTab, Route } from "../routes";
+import type { InvoicesTab } from "../routes";
 
 type Invoice = SalesInvoiceRow & {
   readonly version: number;
@@ -35,7 +34,7 @@ const InvoicesPage = ({
   readonly tab?: InvoicesTab;
 }): ReactElement => {
   const { lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const rows = {
     source: "billing.invoice",
@@ -90,7 +89,7 @@ const InvoicesPage = ({
 /** Fatura: a draft to be issued, an issued one with its e-document and its return. */
 const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
   const { call, print, saveFile } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   // An act of the program's own (issued) draws the page anew.
   const [round, setRound] = useState(0);
   const more = useLoad(

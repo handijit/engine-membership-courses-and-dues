@@ -3,20 +3,21 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  RecordPage,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
 import { Facts } from "../facts";
-import { attempt, formFields, textOf, useEngine } from "../kit";
+import {
+  attempt,
+  formFields,
+  textOf,
+  useEngine,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
-import type { Route } from "../routes";
 import { postedColumns } from "../shares";
 import type { PostedShare } from "../shares";
 
@@ -37,7 +38,7 @@ type FundView = {
 /** Fon: what was asked of the flats, what they paid, and what it went to. */
 const FundPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, print, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [act, setAct] = useState<"edit" | "remove" | PostedShare | null>(null);
   const close = (): void => setAct(null);
   const load = useLoad(

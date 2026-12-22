@@ -1,4 +1,4 @@
-import { Reference, useNavigation } from "@handijitcom/app-kit/react";
+import { Reference } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -6,10 +6,10 @@ import { useCardColumns, useCertificateColumns } from "../cards";
 import type { Card, Certificate } from "../cards";
 import { count, name, percent, text } from "../columns";
 import { CertificateDialog } from "../dialogs/assessment";
-import { useEngine, useOpen } from "../kit";
+import { useEngine, useOpen, useScreenNavigation } from "../kit";
 import type { Page } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { AssessmentTab, Route } from "../routes";
+import type { AssessmentTab } from "../routes";
 
 /** Değerlendirme: the cards of every group, the certificates given and the templates. */
 const AssessmentPage = ({
@@ -18,7 +18,7 @@ const AssessmentPage = ({
   readonly tab?: AssessmentTab;
 }): ReactElement => {
   const { call, lower, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const [revision, setRevision] = useState(0);
   const [isGiving, setGiving] = useState(false);

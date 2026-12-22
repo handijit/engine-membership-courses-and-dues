@@ -3,12 +3,7 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  RecordPage,
-  Reference,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { RecordPage, Reference, TableCard } from "@handijitcom/app-kit/react";
 import { ConfirmDialog, DataTable, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -24,9 +19,9 @@ import {
   useEngine,
   useOpen,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { Row } from "../kit";
-import type { Route } from "../routes";
 
 /** A fault of the same kind in the same place, closed not long ago (`facility.repeats`). */
 type Repeat = {
@@ -38,7 +33,7 @@ type Repeat = {
 /** Arıza: what is broken, who sees to it, what was done, and whether it keeps coming back. */
 const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   const [act, setAct] = useState<

@@ -9,7 +9,6 @@ import {
   LeaveQuestion,
   Page as Screen,
   PatternState,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -28,8 +27,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, today, useEngine } from "../kit";
-import type { Route } from "../routes";
+import { attempt, today, useEngine, useScreenNavigation } from "../kit";
 
 type LogRow = {
   readonly contact: string;
@@ -167,7 +165,7 @@ const LogbookPage = ({
   readonly day?: string;
 }): ReactElement => {
   const { call, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [typed, setTyped] = useState<ReadonlyMap<string, string>>(new Map());
   const [isSaving, setSaving] = useState(false);
   const [isTelling, setTelling] = useState(false);

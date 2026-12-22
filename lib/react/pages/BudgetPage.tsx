@@ -4,7 +4,6 @@ import {
   LeaveQuestion,
   Page as Screen,
   PatternState,
-  useNavigation,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import { parseKurus } from "@handijitcom/app-kit";
@@ -19,9 +18,15 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, LIST_LIMIT, today, useEngine, useSaid } from "../kit";
+import {
+  attempt,
+  LIST_LIMIT,
+  today,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Page } from "../kit";
-import type { Route } from "../routes";
 import { useHasFlats } from "./UnitsPage";
 
 type BudgetItem = {
@@ -49,7 +54,7 @@ const BudgetPage = ({
   readonly year?: string;
 }): ReactElement => {
   const { call, print } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const hasFlats = useHasFlats();
   const thisYear = Number(today().slice(0, 4));

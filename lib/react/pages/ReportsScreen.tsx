@@ -1,5 +1,4 @@
 import { useEngine } from "@handijitcom/app-kit/program-react";
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type {
   CatalogueModule,
   OpenedReport,
@@ -8,11 +7,11 @@ import type {
 import { ReportScreen, ReportsPage } from "@handijitcom/report/react";
 import type { FC } from "react";
 
-import type { Route } from "../routes";
+import { useScreenNavigation } from "../kit";
 
 /** Raporlar (TASARIM section 3): reports by subject, each a name and one sentence. */
 const ReportsScreen: FC = () => {
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const { call } = useEngine();
   return (
     <ReportsPage

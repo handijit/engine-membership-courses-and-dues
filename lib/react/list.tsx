@@ -2,13 +2,20 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import { ListPage, useNavigation } from "@handijitcom/app-kit/react";
+import { ListPage } from "@handijitcom/app-kit/react";
 import { DataTable } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
-import { countText, formFields, LIST_LIMIT, textOf, useEngine } from "./kit";
+import {
+  countText,
+  formFields,
+  LIST_LIMIT,
+  textOf,
+  useEngine,
+  useScreenNavigation,
+} from "./kit";
 import type { Page, Row } from "./kit";
 import type { Route } from "./routes";
 
@@ -83,7 +90,7 @@ const ListScreen = ({
   testId,
 }: ListScreenProps): ReactElement => {
   const { call, recordOf } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [search, setSearch] = useState("");
   const [dialog, setDialog] = useState<{ readonly row: Row | null } | null>(
     null

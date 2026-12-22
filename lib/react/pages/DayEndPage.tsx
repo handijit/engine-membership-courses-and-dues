@@ -1,15 +1,13 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { CashCloseWizard } from "@handijitcom/domain-treasury/react";
 import type { CashClosePort } from "@handijitcom/domain-treasury/react";
 import type { ReactElement } from "react";
 
-import { useEngine } from "../kit";
-import type { Route } from "../routes";
+import { useEngine, useScreenNavigation } from "../kit";
 
 /** Gün sonu: the till counted once, the difference explained, the day closed. */
 const DayEndPage = (): ReactElement => {
   const { call, print, printMerged } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   return (
     <CashCloseWizard
       port={{

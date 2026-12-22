@@ -1,13 +1,12 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import { HELD_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { badge, balance, count, name, text } from "../columns";
-import { useEngine, useOption } from "../kit";
+import { useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { Route, UnitsTab } from "../routes";
+import type { UnitsTab } from "../routes";
 
 const STATES: readonly {
   readonly id: UnitsTab;
@@ -69,7 +68,7 @@ const UnitsPage = ({
   readonly tab?: UnitsTab;
 }): ReactElement => {
   const { lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const hasFlats = useHasFlats();
   const states = hasFlats ? STATES : STATES.slice(-1);

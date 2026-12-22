@@ -1,4 +1,3 @@
-import { useNavigation } from "@handijitcom/app-kit/react";
 import {
   COMMISSION_SCREEN_TEXTS,
   CommissionProvider,
@@ -9,8 +8,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactElement, ReactNode } from "react";
 
-import { useEngine } from "./kit";
-import type { Route } from "./routes";
+import { useEngine, useScreenNavigation } from "./kit";
 
 const worded = asEarnings(COMMISSION_SCREEN_TEXTS);
 const TEXTS: typeof COMMISSION_SCREEN_TEXTS = {
@@ -36,7 +34,7 @@ const Earnings = ({
   readonly children: ReactNode;
 }): ReactElement => {
   const { call, print, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   return (
     <CommissionProvider
       call={call}

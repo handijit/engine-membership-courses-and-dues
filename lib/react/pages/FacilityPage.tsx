@@ -1,5 +1,4 @@
 import { StatusBadge } from "@handijitcom/ui";
-import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -7,10 +6,17 @@ import { RowButton, RowButtons } from "../buttons";
 import { day, inUse, name } from "../columns";
 import { PlanDoneDialog, PlanHistoryDialog } from "../dialogs/facility";
 import { faultColumns } from "../facility";
-import { numberOf, textOf, today, useEngine, useSaid } from "../kit";
+import {
+  numberOf,
+  textOf,
+  today,
+  useEngine,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Named } from "../kit";
 import { ListScreen, listTab } from "../list";
-import type { FacilityTab, Route } from "../routes";
+import type { FacilityTab } from "../routes";
 
 /** How often: "Ayda bir", "6 ayda bir", "Yılda bir". */
 const everyMonths = (months: number): string =>
@@ -27,7 +33,7 @@ const FacilityPage = ({
   readonly tab?: FacilityTab;
 }): ReactElement => {
   const { lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const [plan, setPlan] = useState<{
     readonly of: Named;

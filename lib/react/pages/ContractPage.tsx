@@ -4,12 +4,7 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  ContentCard,
-  RecordPage,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { ContentCard, RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { AttachmentPanel } from "@handijitcom/domain-attachment/react";
 import { DataTable, formatMoney, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -32,9 +27,9 @@ import {
   textOf,
   useEngine,
   useSaid,
+  useScreenNavigation,
 } from "../kit";
 import type { Page, Row } from "../kit";
-import type { Route } from "../routes";
 
 type Charge = {
   readonly id: string;
@@ -96,7 +91,7 @@ const ContractPage = ({
   readonly tab?: string;
 }): ReactElement => {
   const { call, print, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const [act, setAct] = useState<Act | null>(null);
   const close = (): void => setAct(null);

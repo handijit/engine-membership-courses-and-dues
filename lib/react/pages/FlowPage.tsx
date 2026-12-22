@@ -1,5 +1,5 @@
 import { MessageDialog } from "@handijitcom/app-kit/program-react";
-import { Reference, useNavigation } from "@handijitcom/app-kit/react";
+import { Reference } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -8,10 +8,16 @@ import { useState } from "react";
 import { RowButton, RowButtons } from "../buttons";
 import { count, name, text } from "../columns";
 import { ArrivalDialog, nowTime, PickupDialog } from "../dialogs/handover";
-import { attempt, useEngine, useOpen, useSaid } from "../kit";
+import {
+  attempt,
+  useEngine,
+  useOpen,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Named, Page } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
-import type { FlowTab, Route } from "../routes";
+import type { FlowTab } from "../routes";
 import { NumberRules } from "../rules";
 
 /** A person's day (`handover.day`). */
@@ -50,7 +56,7 @@ const FlowPage = ({
   readonly tab?: FlowTab;
 }): ReactElement => {
   const { call, has, lower, profile, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
   const [revision, setRevision] = useState(0);

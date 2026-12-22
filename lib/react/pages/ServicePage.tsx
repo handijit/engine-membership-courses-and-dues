@@ -2,20 +2,22 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  RecordPage,
-  TableCard,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
 import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { Facts } from "../facts";
-import { attempt, capital, numberOf, useEngine, useOption } from "../kit";
+import {
+  attempt,
+  capital,
+  numberOf,
+  useEngine,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
-import type { Route } from "../routes";
 
 const PARTS = {
   price: [
@@ -57,7 +59,7 @@ type Window = {
 /** Hizmet: its price, what it gives and for how long, where and when it is used. */
 const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const optionOf = useOption();
   const [dialog, setDialog] = useState<Part | "remove" | null>(null);
   const load = useLoad(() => call<Row>("catalog.service:get", id), [id]);

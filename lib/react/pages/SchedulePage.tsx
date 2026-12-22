@@ -4,7 +4,6 @@ import { sayError, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   CalendarBoard,
   Page as Screen,
-  useNavigation,
   useReadOnly,
   WriteButton,
 } from "@handijitcom/app-kit/react";
@@ -15,10 +14,9 @@ import { useState } from "react";
 
 import { SeriesDialog, SessionDialog } from "../dialogs/lesson";
 import { ReasonDialog } from "../dialogs/reason";
-import { today, useEngine } from "../kit";
+import { today, useEngine, useScreenNavigation } from "../kit";
 import { hourOf, mondayOf } from "../lesson";
 import type { BoardLesson } from "../lesson";
-import type { Route } from "../routes";
 
 const EVERY = "";
 const OPENS = "09:00";
@@ -39,7 +37,7 @@ const minutesOf = (from: string, to: string): number =>
 /** Ders programı: the lessons of the week, the day by room, each opening its attendance. */
 const SchedulePage = (): ReactElement => {
   const { call, print, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const isReadOnly = useReadOnly() !== null;
   const now = today();
   const [day, setDay] = useState(now);

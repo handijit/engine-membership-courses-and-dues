@@ -1,6 +1,6 @@
 import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { Wizard } from "@handijitcom/app-kit/react";
 import { addDays } from "@handijitcom/date";
 import {
   Alert,
@@ -25,9 +25,9 @@ import {
   textOf,
   today,
   useEngine,
+  useScreenNavigation,
 } from "../kit";
 import type { Page, Row } from "../kit";
-import type { Route } from "../routes";
 
 type Person = {
   readonly stay: string;
@@ -80,7 +80,7 @@ const TermPage = ({
   readonly period?: string;
 }): ReactElement => {
   const { call, lower, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const load = useLoad(
     () => call<Page>("program.period:list", { limit: LIST_LIMIT }),
     []

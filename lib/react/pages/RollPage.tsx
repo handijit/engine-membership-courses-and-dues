@@ -1,14 +1,13 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { useNavigation, Wizard } from "@handijitcom/app-kit/react";
+import { Wizard } from "@handijitcom/app-kit/react";
 import { Alert, Input, TableCheckbox } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { quorumText } from "../dialogs/board";
-import { useEngine, useSaid } from "../kit";
+import { useEngine, useSaid, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { PickTable } from "../pick";
-import type { Route } from "../routes";
 import type { Attendee, Roll } from "./MeetingPage";
 
 /** What was said of one line; what is not said stays as it was kept. */
@@ -20,7 +19,7 @@ type Said = {
 /** Hazirun: who came, themselves or by a proxy; whether they are enough; then it is closed. */
 const RollPage = ({ id }: { readonly id: string }): ReactElement => {
   const { call, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const said = useSaid();
   const [step, setStep] = useState(0);
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null);

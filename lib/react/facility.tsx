@@ -2,11 +2,7 @@ import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
-import {
-  TableCard,
-  useNavigation,
-  WriteButton,
-} from "@handijitcom/app-kit/react";
+import { TableCard, WriteButton } from "@handijitcom/app-kit/react";
 import { FAULT_STATUSES } from "@handijitcom/engine-membership-courses-and-dues";
 import { DataTable, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn, StatusTone } from "@handijitcom/ui";
@@ -14,9 +10,8 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { day } from "./columns";
-import { formFields, textOf, useEngine } from "./kit";
+import { formFields, textOf, useEngine, useScreenNavigation } from "./kit";
 import type { Named, Page, Row } from "./kit";
-import type { Route } from "./routes";
 
 const FAULT_TONES: Readonly<Record<string, StatusTone>> = {
   open: "warning",
@@ -87,7 +82,7 @@ const faultColumns = ({
 /** Arızalar: a place's own, the newest first. */
 const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
   const { call, lower, recordOf, term } = useEngine();
-  const navigation = useNavigation<Route>();
+  const navigation = useScreenNavigation();
   const [isAdding, setAdding] = useState(false);
   const load = useLoad(
     () =>
