@@ -198,7 +198,7 @@ const BudgetPage = ({
         isEmpty={budget?.items.length === 0}
         empty={{ title: "Henüz gider kalemi yok." }}
       >
-        <p className="hd-membership-note">
+        <p className="hd-membership-note hd-membership-strip">
           {`Beklenen gider ${formatMoney(sumOf("expense"))} · beklenen gelir ${formatMoney(sumOf("income"))}`}
         </p>
         <EditableGrid<BudgetItem>
@@ -308,7 +308,7 @@ const BudgetPage = ({
           }
           testId="budget-grid"
         />
-        <p className="hd-membership-note">
+        <p className="hd-membership-note hd-membership-strip">
           Yıllık tutar aylara eşit bölünür. Değiştirip kaydettiğinizde önceki
           bütçe saklanır.
           {hasFlats

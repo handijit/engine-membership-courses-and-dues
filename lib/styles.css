@@ -75,6 +75,16 @@
   color: var(--hd-danger-fg);
 }
 
+/* A line of words or fields over or under a grid: a card of its own, as nothing stands bare on the
+   page's ground (TASARIM section 12). */
+.hd-membership-pickers,
+.hd-membership-strip {
+  padding: var(--hd-space-3) var(--hd-space-4);
+  border: 1px solid var(--hd-border);
+  border-radius: var(--hd-radius-md);
+  background: var(--hd-bg-surface);
+}
+
 /* The pickers over a grid: the group and the day side by side. */
 .hd-membership-pickers {
   display: grid;

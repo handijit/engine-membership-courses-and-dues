@@ -340,7 +340,7 @@ const LogbookPage = ({
               }
               testId="logbook-grid"
             />
-            <p className="hd-membership-note">{`Yazmaya başlayın; Enter alta, Tab yana geçer. ${examples}`}</p>
+            <p className="hd-membership-note hd-membership-strip">{`Yazmaya başlayın; Enter alta, Tab yana geçer. ${examples}`}</p>
           </>
         )}
       </PatternState>

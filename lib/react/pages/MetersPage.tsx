@@ -297,7 +297,7 @@ const MetersPage = (): ReactElement => {
             }
             testId="meters-grid"
           />
-          <p className="hd-membership-note">
+          <p className="hd-membership-note hd-membership-strip">
             Enter alta geçer; Excel&apos;den kopyaladığınız sütunu
             yapıştırabilirsiniz. Sonradan okuduğunuz daireyi de ötekilerle aynı
             günle yazın.

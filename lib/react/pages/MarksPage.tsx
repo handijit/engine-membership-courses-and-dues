@@ -375,7 +375,7 @@ const MarksPage = (asked: {
           }
           testId="marks-grid"
         />
-        <p className="hd-membership-note">
+        <p className="hd-membership-note hd-membership-strip">
           Yazmaya başlayın; Enter alta, Tab yana geçer. Sonuç puanlardan gelir;
           değerlendirmeye girmeyen için Sonuç sütununa girmedi yazın.
         </p>

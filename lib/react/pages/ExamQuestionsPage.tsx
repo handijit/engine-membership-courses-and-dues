@@ -172,7 +172,7 @@ const ExamQuestionsPage = ({ id }: { readonly id: string }): ReactElement => {
           }
           testId="questions-grid"
         />
-        <p className="hd-membership-note">
+        <p className="hd-membership-note hd-membership-strip">
           Konunun ilk harflerini yazın, Enter alta geçer; daha önce yazdığınız
           konu tamamlanır. Tablodan kopyaladığınız konuları yapıştırabilirsiniz.
           İptal edilen soru kimsenin netine katılmaz.

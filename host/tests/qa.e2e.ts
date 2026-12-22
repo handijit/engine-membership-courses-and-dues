@@ -634,7 +634,13 @@ const ROUTES = { Kurs: COURSE, "Site yönetimi": BUILDING };
  * The number on a member's own card (qa's word for a part or a service is another thing), and a
  * bank account's own number.
  */
-const allow = [...DEFAULT_ALLOW, "Kart no", "Kart bas", "Hesap numarası"];
+const allow = [
+  ...DEFAULT_ALLOW,
+  "Kart no",
+  "Kart bas",
+  /^Kart · /u,
+  "Hesap numarası",
+];
 
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
 const TARGETS = {
