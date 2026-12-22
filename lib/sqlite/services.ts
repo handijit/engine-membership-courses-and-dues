@@ -299,12 +299,13 @@ const createServices = (
       contactOf,
       company: () => readCompany(data),
       eInvoice: true,
+      // The address and the tax number are on the payer's own card, a family's too.
       customer: {
         get name() {
-          return words("account");
+          return words("person");
         },
         get of() {
-          return words("account.gen");
+          return words("person.gen");
         },
       },
     }),

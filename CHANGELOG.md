@@ -25,4 +25,4 @@ All notable changes to this package are documented here. The format follows
 - The month's dues seen before they are written and taken back whole, late charges, payments with their
   receipts, invoices with their e-invoice file; the till, the day's end, expenses, deposits, the bank's file.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.10.0, @handijitcom/app-kit ^8.0.0 and @handijitcom/data ^2.13.0.
+- Requires @handijitcom/engine-kit ^2.10.0, @handijitcom/app-kit ^8.1.0 and @handijitcom/data ^2.13.0.

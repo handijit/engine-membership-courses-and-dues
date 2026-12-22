@@ -65,7 +65,7 @@ const isMark = (status: string | null): status is AttendanceMark =>
 
 /** What must be known of a person before the lesson, beside their name. */
 const Flags = ({ person }: { readonly person: Person }): ReactElement => (
-  <span className="hd-membership-actions">
+  <span className="hd-membership-flags">
     {person.isMakeup && <StatusBadge tone="info">Telafi</StatusBadge>}
     {person.isFrozen && <StatusBadge tone="neutral">Dondurulmuş</StatusBadge>}
     {person.isShort && <StatusBadge tone="danger">Hakkı yok</StatusBadge>}

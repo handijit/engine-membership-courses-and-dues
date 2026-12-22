@@ -38,6 +38,7 @@ const LatePage = (): ReactElement => {
   const lines = read ?? first.data ?? [];
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const taken = lines.filter(({ base }) => !left.has(base));
+  const owing = taken.filter(({ open }) => open > 0);
   const leave = (): void =>
     navigation.navigate({ view: "dues", tab: "overdue" });
   return (
@@ -145,15 +146,23 @@ const LatePage = (): ReactElement => {
           `${String(count)} borca ${formatMoney(total)} gecikme bedeli yazıldı.`,
           {
             description: "Yanlış yazılan, hesabın borçlarından geri alınır.",
-            action: {
-              label: taken.some(({ isFlat }) => isFlat)
-                ? "İhtarları yazdır"
-                : "Hatırlatmaları yazdır",
-              onClick: () =>
-                void notices(
-                  taken.map(({ account, isFlat }) => ({ id: account, isFlat }))
-                ),
-            },
+            // Who paid late since owes the compensation only: there is no overdue debt to write of.
+            ...(owing.length === 0
+              ? {}
+              : {
+                  action: {
+                    label: owing.some(({ isFlat }) => isFlat)
+                      ? "İhtarları yazdır"
+                      : "Hatırlatmaları yazdır",
+                    onClick: () =>
+                      void notices(
+                        owing.map(({ account, isFlat }) => ({
+                          id: account,
+                          isFlat,
+                        }))
+                      ),
+                  },
+                }),
           }
         );
         leave();

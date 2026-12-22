@@ -13,10 +13,10 @@ const kurus = (lira: number): number => lira * 100;
 export const SAMPLE: SampleScript = (call, { today }) => {
   const add = (channel: string, values: Record<string, unknown>): Row =>
     call<{ row: Row }>(`${channel}:save`, values).row;
-  const income = call<{ rows: { id: string; name: string }[] }>(
+  const income = call<{ rows: (Row & { name: string })[] }>(
     "catalog.revenue-item:list",
     { limit: 50 }
-  ).rows.find(({ name }) => name === "Aidat") as { id: string };
+  ).rows.find(({ name }) => name === "Aidat") as Row;
   const settings = call<Record<string, { value: unknown }>>(
     "core.settings.get",
     { keys: ["setup.kind"] }
@@ -148,6 +148,12 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   };
 
   if (isSite) {
+    // Flats pay late compensation (KMK md. 20); a course asks for none.
+    call("catalog.revenue-item:save", {
+      id: income.id,
+      version: income.version,
+      late_rule: rule.id,
+    });
     const dues = service("Aylık aidat", 1_200);
     // Two months are written: the owner paid them, the tenant did not.
     const past = today.slice(0, 7);
@@ -255,7 +261,12 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   const can = person("Can Şahin", null, "student", {
     birth_date: "2013-09-30",
   });
-  const selin = person("Selin Arslan", "0536 902 11 74", "student");
+  const selin = person("Selin Arslan", "0536 902 11 74", "student", {
+    tax_number: "10000000146",
+    address: "Moda Cad. No: 14 D: 3",
+    district: "Kadıköy",
+    city: "İstanbul",
+  });
   // The same person written twice: the merge has a pair to show.
   person("Selin Arslan", "0312 902 11 74", "student");
   person("Mert Kılıç", "0544 611 20 20", "student", { status: "passive" });

@@ -409,6 +409,21 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
 
   await test.step("O2: a due is invoiced and its XML saved within five clicks", async () => {
     await answerDialogs(app, { open: "", save: join(folder, "fatura.xml") });
+    // An e-invoice names who issues it: the company's tax number and address are written once.
+    await settings(page, "Firma");
+    for (const [name, value] of [
+      ["Vergi no", "1234567890"],
+      ["Vergi dairesi", "Kadıköy"],
+      ["Adres", "Moda Cad. No: 1"],
+      ["İlçe", "Kadıköy"],
+      ["İl", "İstanbul"],
+    ] as const)
+      await page
+        .getByRole("textbox", { name: new RegExp(`^${name}( |$|\\*)`) })
+        .first()
+        .fill(value);
+    await button(page, "Kaydet").click();
+    await expect(page.getByText("Firma bilgileri kaydedildi.")).toBeVisible();
     await clicks.start();
     await menu(page, "Borçlar ve tahsilat");
     await openRow(page, /Selin Arslan/);
@@ -437,7 +452,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await tab(page, /^Kurallar/);
     await page.getByRole("textbox", { name: /Kaç derse/ }).fill("5");
     await button(page, "Kaydet").click();
-    await expect(page.getByText("Kaydedildi.")).toBeVisible();
+    await expect(page.getByText("Kaydedildi.", { exact: true })).toBeVisible();
     await menu(page, "Bugün");
     await menu(page, "Yoklama");
     await tab(page, /^Kurallar/);

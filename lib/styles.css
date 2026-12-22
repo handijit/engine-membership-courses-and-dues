@@ -12,6 +12,12 @@
 /* Buttons side by side in a row of a table. */
 .hd-membership-actions {
   display: inline-flex;
+  gap: var(--hd-space-2);
+}
+
+/* What a row says of its record: goes under itself where the column is narrow. */
+.hd-membership-flags {
+  display: inline-flex;
   flex-wrap: wrap;
   gap: var(--hd-space-2);
 }

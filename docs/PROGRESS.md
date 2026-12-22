@@ -57,4 +57,5 @@ the contract and in the ux document. `gate` goes first: `lib/shared/rules/gate.t
 - SQLite picks the marks' index before the lessons' unless told: the attendance report joins with CROSS JOIN.
 - A wizard whose answer is nearly always the same opens on its preview (`stepIndex`), the question one step
   back: a click less in the budgets of ux section 6, which `host/tests/tasks.e2e.ts` counts.
+- A field whose zod schema has no words of its own says those of `lib/sqlite/input-texts.ts`.
 - The SQL of the first migration may change until 1.0.0; a data file of an older build is then thrown away.
