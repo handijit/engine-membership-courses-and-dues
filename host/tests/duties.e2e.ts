@@ -84,6 +84,20 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
     }
   );
 
+  await test.step("two cards read at once are both answered, wherever the focus is", async () => {
+    const all = page.getByRole("tab", { name: /^Tümü/ });
+    const count = async (): Promise<number> =>
+      Number(/\d+/.exec(await all.innerText())?.[0]);
+    const before = await count();
+    // The press leaves the focus on the menu's link.
+    await menu(page, "Giriş");
+    for (const card of ["777001", "777002"]) {
+      await page.keyboard.type(card);
+      await page.keyboard.press("Enter");
+    }
+    await expect.poll(count).toBe(before + 2);
+  });
+
   await task("S3", 4, "a membership is stopped for fifteen days", async () => {
     await menu(page, "Kayıtlar");
     await openRow(page, /Ada Şahin/);

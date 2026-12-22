@@ -124,7 +124,8 @@ const Desk = ({
   const { call, lower, term } = useEngine();
   const open = useOpen();
   const field = useRef<HTMLInputElement>(null);
-  const isReading = useRef(false);
+  /** The cards read so far, one after the other: two at once are both answered. */
+  const readings = useRef<Promise<unknown>>(Promise.resolve());
   const [code, setCode] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [isOverriding, setOverriding] = useState(false);
@@ -155,16 +156,15 @@ const Desk = ({
     setAnswer(next);
     onPassed();
   };
-  const read = async (): Promise<void> => {
+  const read = (): void => {
     const typed = code.trim();
-    if (typed === "" || isReading.current) return;
-    isReading.current = true;
+    if (typed === "") return;
     setCode("");
-    await attempt(async () => {
-      passed(await call<Answer>("gate.enter", { code: typed }));
-    });
-    isReading.current = false;
-    field.current?.focus();
+    readings.current = readings.current.then(() =>
+      attempt(async () => {
+        passed(await call<Answer>("gate.enter", { code: typed }));
+      })
+    );
   };
   return (
     <div className="hd-membership-desk">
@@ -172,7 +172,7 @@ const Desk = ({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void read();
+            read();
           }}
         >
           <Field
