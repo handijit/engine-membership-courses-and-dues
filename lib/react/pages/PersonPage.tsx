@@ -34,6 +34,7 @@ import {
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { ReportCards } from "../cards";
+import { PersonEquipment } from "../equipment";
 import { PersonExams } from "../exams";
 import { CertificateDialog } from "../dialogs/assessment";
 import { useState } from "react";
@@ -503,6 +504,21 @@ const PersonPage = ({
                   label: term("exam.plural"),
                   frame: "cards" as const,
                   content: <PersonExams person={id} />,
+                },
+              ]
+            : []),
+          ...(profile.menu.includes("equipment")
+            ? [
+                {
+                  id: "equipment",
+                  label: term("equipment"),
+                  frame: "cards" as const,
+                  content: (
+                    <PersonEquipment
+                      person={id}
+                      name={String(row?.["name"] ?? "")}
+                    />
+                  ),
                 },
               ]
             : []),

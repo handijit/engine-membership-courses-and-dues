@@ -14,6 +14,7 @@ type LeadsTab =
 type GateTab = "desk" | "today" | "refused" | "all" | "rules";
 type FlowTab =
   "expected" | "late" | "arrived" | "picked_up" | "absent" | "routes" | "rules";
+type EquipmentTab = "out" | "collect" | "all" | "items";
 type ExamsTab = "current" | "all" | "rules";
 type AssessmentTab = "cards" | "certificates" | "templates";
 type VisitorsTab = "inside" | "today" | "all";
@@ -57,6 +58,7 @@ type Route =
       readonly group?: string;
       readonly day?: string;
     }
+  | { readonly view: "equipment"; readonly tab?: EquipmentTab }
   | { readonly view: "exams"; readonly tab?: ExamsTab }
   | { readonly view: "exam"; readonly id: string; readonly tab?: string }
   | { readonly view: "exam-questions"; readonly id: string }
@@ -89,6 +91,7 @@ type Route =
 
 export type {
   AssessmentTab,
+  EquipmentTab,
   ExamsTab,
   AttendanceTab,
   BankTab,

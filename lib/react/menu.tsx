@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   Award,
   BarChart,
+  BoxSeam,
   Building,
   Calendar3,
   CardChecklist,
@@ -123,6 +124,12 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     term: "visitor.plural",
     route: { view: "visitors" },
     icon: <PersonWalking />,
+  },
+  equipment: {
+    label: "Malzeme",
+    term: "equipment",
+    route: { view: "equipment" },
+    icon: <BoxSeam />,
   },
   dues: {
     label: "Borçlar ve tahsilat",

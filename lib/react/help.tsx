@@ -163,6 +163,28 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("equipment")
+      ? [
+          {
+            id: "equipment",
+            title: "Malzeme vermek ve geri almak",
+            summary: `${term("equipment")} > Malzeme ver; geri gelince Teslim al.`,
+            body: (
+              <p>
+                Malzeme ve bedenler sekmesinde malzemeyi, bedenlerini ve depoda
+                kaç tane olduğunu yazın. Malzeme verdikçe depodaki sayı düşer,
+                teslim aldıkça artar; yeni mal gelince sayıyı elle düzeltin. Bir
+                gruba birden vermek için Diğer işlemler&apos;den Toplu malzeme
+                dağıt&apos;ı seçin. Ayrılanlarda kalan malzeme Geri alınacak
+                sekmesindedir.
+              </p>
+            ),
+            keywords: ["malzeme", "forma", "beden", "zimmet", "iade"],
+            screens: ["equipment"],
+            route: { view: "equipment" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("exams")
       ? [
           {

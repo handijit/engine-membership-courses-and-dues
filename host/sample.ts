@@ -548,6 +548,34 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });
 
+  // The shirts by size, two handed out; one is with a child who holds a bag too.
+  const shirt = add("equipment.item", {
+    name: "Forma",
+    sizes: [
+      { size: "S", stock: 6 },
+      { size: "M", stock: 4 },
+      { size: "L", stock: 2 },
+    ],
+  });
+  const bag = add("equipment.item", {
+    name: "Çanta",
+    sizes: [{ size: "Tek beden", stock: 5 }],
+  });
+  const [small, medium] = call<{ id: string }[]>("equipment.sizes", {
+    item: shirt.id,
+  }) as [{ id: string }, { id: string }];
+  const [only] = call<{ id: string }[]>("equipment.sizes", {
+    item: bag.id,
+  }) as [{ id: string }];
+  call("equipment.issue", {
+    day: daysFrom(today, -20),
+    rows: [
+      { contact: ada.id, variant: small.id, qty: 2 },
+      { contact: can.id, variant: medium.id },
+      { contact: ada.id, variant: only.id },
+    ],
+  });
+
   // A payment and a deposit in the till, two expenses from the bank.
   call("billing.collect", {
     account: ownAccount(deniz),

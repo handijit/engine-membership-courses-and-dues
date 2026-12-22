@@ -24,6 +24,7 @@ import { createDeposits } from "./deposits";
 import { createDues } from "./dues";
 import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
+import { createEquipment } from "./equipment";
 import { registerExamOutputs } from "./exam-outputs";
 import { createExams } from "./exams";
 import { createGate } from "./gate";
@@ -45,6 +46,7 @@ import { commissionModule } from "./modules/commission";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
+import { equipmentModule } from "./modules/equipment";
 import { examsModule } from "./modules/exams";
 import { gateModule } from "./modules/gate";
 import { handoverModule } from "./modules/handover";
@@ -193,6 +195,7 @@ const createMembershipDataHost = ({
           levels: createLevels(world, assessments),
         }),
         ...examsModule(world, createExams(world, { groups, people })),
+        ...equipmentModule(world, createEquipment(world, people)),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

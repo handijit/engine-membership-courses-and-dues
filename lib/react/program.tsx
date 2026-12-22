@@ -40,6 +40,7 @@ import { LatePage } from "./pages/LatePage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { LessonPage } from "./pages/LessonPage";
 import { AssessmentPage } from "./pages/AssessmentPage";
+import { EquipmentPage } from "./pages/EquipmentPage";
 import { ExamPage } from "./pages/ExamPage";
 import { ExamQuestionsPage } from "./pages/ExamQuestionsPage";
 import { ExamsPage } from "./pages/ExamsPage";
@@ -326,6 +327,13 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             key={imports}
             {...(route.group === undefined ? {} : { group: route.group })}
             {...(route.day === undefined ? {} : { day: route.day })}
+          />
+        );
+      case "equipment":
+        return (
+          <EquipmentPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
       case "exams":

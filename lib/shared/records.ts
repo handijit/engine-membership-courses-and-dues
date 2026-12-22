@@ -2,6 +2,7 @@ import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import { DOCUMENT_KIND } from "./lists";
 import { REPORT_TEMPLATE } from "./records/assessment";
+import { EQUIPMENT_ITEM } from "./records/equipment";
 import { EXAM } from "./records/exams";
 import { DOCUMENT } from "./records/attachments";
 import { INVOICE } from "./records/billing";
@@ -42,6 +43,7 @@ const SERVICE_RECORDS = Object.freeze([
   ROUTE,
   REPORT_TEMPLATE,
   EXAM,
+  EQUIPMENT_ITEM,
   INVOICE,
   MONEY_ACCOUNT,
   CASH_CATEGORY,

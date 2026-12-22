@@ -110,6 +110,8 @@ type MembershipServices = {
   readonly exams: ReturnType<typeof createExamAnalysisService>;
   readonly commissions: ReturnType<typeof createCommissionService>;
   readonly routes: ReturnType<typeof createRouteService>;
+  readonly products: ReturnType<typeof createProductService>;
+  readonly stock: ReturnType<typeof createStockService>;
 };
 
 /** Those of a lesson's list who take no seat in it. */
@@ -336,6 +338,8 @@ const createServices = (
     exams,
     commissions,
     routes,
+    products,
+    stock,
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,

@@ -5,6 +5,7 @@ import type { ReportDefinition, ReportGroup } from "@handijitcom/report";
 import { DEFAULT_WARN_DAYS } from "./lists";
 import { GROUP_STATUSES } from "./records/program";
 import { certificates, evaluations } from "./reports/assessment";
+import { equipmentHeld } from "./reports/equipment";
 import { examResults, examTopics } from "./reports/exams";
 import { lower } from "./reports/common";
 import type { ReportWords } from "./reports/common";
@@ -44,6 +45,7 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "handover", label: "Varış ve teslim" },
   { id: "assessment", label: "Değerlendirme" },
   { id: "exams", label: "Deneme" },
+  { id: "equipment", label: "Malzeme" },
   { id: "attachments", label: "Belgeler" },
   { id: "core", label: "Günlük" },
 ]);
@@ -180,6 +182,7 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
   certificates(words),
   examResults(words),
   examTopics(words),
+  equipmentHeld(words),
   documentExpiry(words),
   journal(words),
 ];
