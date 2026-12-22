@@ -168,8 +168,8 @@ const registerContracts = (
       : billingSchedule
           .getPlan(plan)
           .installments.filter(({ status }) => status !== "cancelled")
-          .map(({ amount, dueDate, kind }, index) => ({
-            name: kind === "down_payment" ? "Peşinat" : `${index + 1}. taksit`,
+          .map(({ amount, dueDate }, index) => ({
+            name: `${index + 1}. taksit`,
             dueOn: dueDate,
             amount,
           }));

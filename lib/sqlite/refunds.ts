@@ -322,12 +322,11 @@ const createRefunds = (
         reason,
       });
       for (const each of enrollments.packages(enrollment))
-        if (each.closedOn === null)
-          entitlements.packages.close(each.id, {
-            reason,
-            sourceType: REFUND_TYPE,
-            sourceId: refundId,
-          });
+        entitlements.packages.close(each.id, {
+          reason,
+          sourceType: REFUND_TYPE,
+          sourceId: refundId,
+        });
       rows.update(enrollment, row.version as number, {
         status: "cancelled",
         end_reason: reason,
@@ -374,8 +373,10 @@ const createRefunds = (
           sourceType: REFUND_TYPE,
           sourceId: refundId,
         });
-        if (closing !== undefined && closing.reversedBy === null)
-          entitlements.ledger.reverse(closing.id, { reason });
+        entitlements.ledger.reverse(
+          (closing as NonNullable<typeof closing>).id,
+          { reason }
+        );
       }
       takeBackRow(data, "refund", refundId);
       const [left] = events.list({

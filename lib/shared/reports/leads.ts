@@ -12,8 +12,8 @@ const conversion = ({ term }: ReportWords): ReportDefinition => ({
   description:
     "Kaç aday kaydoldu, kaçı neden vazgeçti; nereden duyduğuna göre.",
   keywords: "aday dönüşüm kayıp kaynak",
-  source: `SELECT o.id AS id, f.opened_on AS date, f.party_name AS name, ${labelled("o.source", LEAD_SOURCES, term)} AS source,
-      ${labelled("f.stage", LEAD_STAGES, term)} AS stage,
+  source: `SELECT o.id AS id, f.opened_on AS date, f.party_name AS name, ${labelled("o.source", LEAD_SOURCES)} AS source,
+      ${labelled("f.stage", LEAD_STAGES)} AS stage,
       CASE WHEN f.state = 'cancelled' THEN COALESCE(l.label, 'Belirtilmedi') ELSE '' END AS reason,
       1 AS asked, f.state = 'done' AS enrolled, f.state = 'cancelled' AS lost
     FROM opportunity_opportunity o JOIN casefile_file f ON f.id = o.file_id
@@ -48,7 +48,7 @@ const waitingList = ({ term }: ReportWords): ReportDefinition => ({
   keywords: "sıra yer bekleyen",
   source: `SELECT q.id AS id, q.requested_on AS date, c.name AS name, c.name_sort AS name_sort,
       COALESCE(c.phone_e164, '') AS phone, COALESCE(g.name, s.name, '') AS place,
-      ${labelled("q.status", QUEUE_STATUSES, term)} AS status, q.priority AS priority
+      ${labelled("q.status", QUEUE_STATUSES)} AS status, q.priority AS priority
     FROM membership_queue_entry q JOIN party_contact c ON c.id = q.contact_id
       LEFT JOIN membership_group g ON g.id = q.group_id LEFT JOIN membership_service s ON s.id = q.service_id
     WHERE q.deleted_at IS NULL AND q.status IN ('waiting', 'offered', 'expired')`,

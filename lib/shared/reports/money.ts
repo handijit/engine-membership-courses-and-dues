@@ -82,7 +82,7 @@ const payments = ({ term }: ReportWords): ReportDefinition => ({
   description: "Alınan ödemeler, makbuz numarası ve ödeme türüyle.",
   keywords: "makbuz ödeme nakit kart havale",
   source: `SELECT t.id AS id, t.date AS date, COALESCE(t.number, '') AS number,
-      COALESCE(t.party_name, '') AS name, ${labelled("t.method", PAY_METHODS, term)} AS method,
+      COALESCE(t.party_name, '') AS name, ${labelled("t.method", PAY_METHODS)} AS method,
       a.name AS account, COALESCE(t.description, '') AS description, t.amount AS amount
     FROM treasury_movement t JOIN treasury_account a ON a.id = t.account_id
     WHERE t.kind = 'collection' AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL

@@ -98,11 +98,12 @@ const createInvoices = ({
   };
   const isIssued: Invoices["isIssued"] = ({ finalizedAt, type }) =>
     type === SALES_INVOICE && finalizedAt !== null;
-  const priceOf = (amount: number) =>
-    ({ quantity: 10_000, unitPrice: amount * 100 }) as never as {
-      quantity: never;
-      unitPrice: never;
-    };
+  /** One piece (UBL "C62") at the amount: an e-invoice asks for each line's unit. */
+  const priceOf = (amount: number) => ({
+    quantity: 10_000 as never,
+    unitCode: "C62",
+    unitPrice: (amount * 100) as never,
+  });
   const returnable: Invoices["returnable"] = (id) => {
     const invoice = need(id);
     if (!isIssued(invoice))

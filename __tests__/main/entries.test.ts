@@ -30,6 +30,11 @@ it("gives startProgram the page's channels, the guarded writes and the outputs' 
   expect(titleOf?.("unknown")).toBeUndefined();
 });
 
+it("ends what is over at night and at every start", () => {
+  const jobs = membershipProgramOptions(program).jobs?.(undefined as never);
+  expect(JSON.stringify(jobs)).toContain("Süresi dolan haklar ve dondurmalar");
+});
+
 it("exposes one bridge, window.desktop", () => {
   exposeMembershipProgramBridge();
   expect(contextBridge.exposeInMainWorld).toHaveBeenCalledWith(

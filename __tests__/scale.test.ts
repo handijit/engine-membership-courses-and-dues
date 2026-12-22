@@ -1,9 +1,12 @@
 // How fast a business with 20.000 people and 500.000 account entries answers, and one with 5.000
 // enrolments and 200.000 marks in its lessons (engine doc S17). It takes minutes, so it runs only
 // when asked for: `SCALE=20000 ENROLLED=5000 npx vitest run __tests__/scale.test.ts --silent=false`.
+import { initialValues } from "@handijitcom/report";
+import type { ReportDefinition } from "@handijitcom/report";
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "./support/club";
+import type { Club } from "./support/club";
 
 const COUNT = Number(process.env["SCALE"] ?? 0);
 /** Each person's months of dues; every one of them collected but the last. */
@@ -34,9 +37,45 @@ const stopwatch = () => {
   };
 };
 
+/** Every report as it opens, and with every filter taken off: the whole history in one answer. */
+const timeReports = (
+  club: Club,
+  time: ReturnType<typeof stopwatch>["time"]
+): void => {
+  const reports = club
+    .call<readonly { reports: readonly ReportDefinition[] }[]>(
+      "dashboard.report.list"
+    )
+    .flatMap((module) => module.reports);
+  const read = (id: string, request: object): unknown =>
+    club.call("dashboard.report.page", {
+      id,
+      request: { limit: 50, ...request },
+    });
+  // The day a report of debts is asked for; the others know no such filter.
+  const asked = (id: string): object =>
+    id === "debtors" ? { as_of: TODAY } : {};
+  for (const report of reports)
+    time(`report ${report.id}`, 1_000, () =>
+      read(report.id, {
+        filters: { ...initialValues(report, TODAY), ...asked(report.id) },
+        grouping: report.defaultGrouping ?? null,
+      })
+    );
+  for (const { id } of reports)
+    time(`report ${id}, whole`, 3_000, () =>
+      read(id, {
+        filters: asked(id),
+      })
+    );
+};
+
 describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
   it("answers in time", { timeout: 60 * 60_000 }, () => {
-    const club = openClub();
+    // The journal is as old as the lessons are: marks are made on their day.
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const end = now;
+    const club = openClub({ now: () => now });
     const SIZE = 20;
     const income = club.page("catalog.revenue-item").rows[0]?.id;
     const service = club.add("catalog.service", {
@@ -81,12 +120,17 @@ describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
       });
     const lessons = club
       .engine()
-      .data.db.prepare("SELECT id FROM scheduling_session ORDER BY id")
-      .all() as { id: string }[];
+      .data.db.prepare(
+        "SELECT id, starts_at AS startsAt FROM scheduling_session ORDER BY starts_at, id"
+      )
+      .all() as { id: string; startsAt: string }[];
     club.engine().context.transaction(() => {
-      for (const { id } of lessons.slice(0, -1))
+      for (const { id, startsAt } of lessons.slice(0, -1)) {
+        now = Date.parse(`${startsAt}:00Z`);
         club.call("attendance.markAll", { session: id });
+      }
     });
+    now = end;
     club.restart();
     const { count } = club
       .engine()
@@ -119,21 +163,7 @@ describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
       club.page("enrollment.enrollment", { filters: { ending: true } })
     );
     time("Bugün", 300, () => club.call("dashboard.tiles"));
-    const reports = club
-      .call<readonly { reports: readonly { id: string }[] }[]>(
-        "dashboard.report.list"
-      )
-      .flatMap((module) => module.reports);
-    for (const { id } of reports)
-      time(`report ${id}`, 1_000, () =>
-        club.call("dashboard.report.page", {
-          id,
-          request: {
-            filters: id === "debtors" ? { as_of: TODAY } : {},
-            limit: 50,
-          },
-        })
-      );
+    timeReports(club, time);
     expect(count).toBeGreaterThanOrEqual(ENROLLED * 39);
     expect(slow).toEqual([]);
   });
@@ -196,22 +226,7 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
     time("a person's statement", 300, () =>
       club.call("party.account.statement", { account: club.accountOf(someone) })
     );
-    const reports = club
-      .call<readonly { reports: readonly { id: string }[] }[]>(
-        "dashboard.report.list"
-      )
-      .flatMap((module) => module.reports);
-    for (const { id } of reports)
-      time(`report ${id}`, 1_000, () =>
-        club.call("dashboard.report.page", {
-          id,
-          // The day a report of debts is asked for; the others know no such filter.
-          request: {
-            filters: id === "debtors" ? { as_of: TODAY } : {},
-            limit: 50,
-          },
-        })
-      );
+    timeReports(club, time);
     expect(slow).toEqual([]);
   });
 });

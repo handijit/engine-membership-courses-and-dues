@@ -1,4 +1,3 @@
-import { ACCRUAL_SOURCE_TYPE } from "@handijitcom/domain-billing-schedule";
 import {
   commercialDocumentLiveData,
   commercialDocumentPrintData,
@@ -68,8 +67,8 @@ const registerMoneyOutputs = (
     },
     data: (id, company) => {
       const document = invoices.need(id);
-      const charges = document.lines.flatMap(({ origin }) =>
-        origin?.type === ACCRUAL_SOURCE_TYPE ? [origin.id] : []
+      const charges = document.lines.map(
+        ({ origin }) => (origin as { readonly id: string }).id
       );
       return {
         ...commercialDocumentPrintData(document, { company }),

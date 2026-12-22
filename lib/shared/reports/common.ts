@@ -37,24 +37,12 @@ const byName: ReportFilter = {
   type: "search",
   column: "search",
 };
-const optionsOf = (
-  values: readonly { readonly value: string; readonly label: unknown }[],
-  term: ReportWords["term"]
-): { value: string; label: string }[] =>
-  values.map(({ value, label }) => ({
-    value,
-    label:
-      typeof label === "string"
-        ? label
-        : term((label as { term: string }).term),
-  }));
 /** A code as its label, in SQL. */
 const labelled = (
   column: string,
-  values: readonly { readonly value: string; readonly label: unknown }[],
-  term: ReportWords["term"]
+  values: readonly { readonly value: string; readonly label: string }[]
 ): string =>
-  `CASE ${column} ${optionsOf(values, term)
+  `CASE ${column} ${values
     .map(
       ({ value, label }) =>
         `WHEN '${value}' THEN '${label.replaceAll("'", "''")}'`
@@ -62,4 +50,4 @@ const labelled = (
     .join(" ")} ELSE COALESCE(${column}, '') END`;
 
 export type { ReportWords };
-export { byName, count, during, labelled, lower, money, optionsOf };
+export { byName, count, during, labelled, lower, money };

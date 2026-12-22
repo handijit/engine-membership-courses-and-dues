@@ -223,15 +223,9 @@ const createSchedule = (
   };
   const optionsOf = (reason: string | null): WriteOptions =>
     reason === null ? {} : { override: { reason } };
-  const textOf = ({ resourceName, item, reason }: Conflict): string => {
-    const other =
-      item === null
-        ? (reason ?? "çalışma saati dışında")
-        : ((item.visible ? item.title : null) ??
-          item.groupName ??
-          "başka bir kayıt");
-    return `${resourceName}: ${other}`;
-  };
+  // Every record of the board is a group's lesson.
+  const textOf = ({ resourceName, item }: Conflict): string =>
+    `${resourceName}: ${item === null ? "çalışma saati dışında" : (item.groupName as string)}`;
 
   return {
     preview: (plan) => {

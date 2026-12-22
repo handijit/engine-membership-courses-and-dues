@@ -92,7 +92,7 @@ const enrollmentModule = (
             lines: dues.accruals(enrollment).map((line) => ({
               id: line.id,
               movement: line.partyMovementId,
-              label: line.description ?? "",
+              label: line.description as string,
               date: line.date,
               dueOn: line.effectiveDueDate,
               amount: line.side === "debit" ? line.amount : -line.amount,

@@ -885,7 +885,7 @@ const createEnrollments = (
         description: `${days} gün uzatma`,
       });
       for (const each of packages(enrollment))
-        if (each.closedOn === null && each.expiresOn !== null)
+        if (each.expiresOn !== null)
           entitlements.packages.extend(each.id, { days, reason: event });
     },
     addEntitlement: ({ enrollment, units: count, amount }) => {

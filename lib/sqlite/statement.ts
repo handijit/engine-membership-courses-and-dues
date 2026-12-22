@@ -113,6 +113,11 @@ const isMapped = (mapping: ColumnMapping): boolean =>
     (field) => typeof mapping[field] === "number"
   );
 
+type Words = {
+  readonly aliases: string[];
+  readonly references: string[];
+};
+
 const createStatements = (
   world: MembershipWorld,
   {
@@ -175,7 +180,7 @@ const createStatements = (
 
   /** Who may have sent money: every account with what it owes, the people in it and its flats. */
   const targets = (): MatchTarget[] => {
-    const words = new Map<string, { names: string[]; references: string[] }>();
+    const words = new Map<string, Words>();
     for (const { account, names, codes, numbers } of data.db
       .prepare(
         `SELECT a.id AS account,
@@ -194,7 +199,7 @@ const createStatements = (
       numbers: string;
     }[])
       words.set(account, {
-        names: JSON.parse(names) as string[],
+        aliases: JSON.parse(names) as string[],
         references: [
           ...(JSON.parse(codes) as string[]),
           ...(JSON.parse(numbers) as string[]),
@@ -229,8 +234,7 @@ const createStatements = (
       name,
       amount: amount as never,
       date,
-      aliases: words.get(account)?.names ?? [],
-      references: words.get(account)?.references ?? [],
+      ...(words.get(account) as Words),
     }));
   };
   const nameOf = (account: string): string => {

@@ -138,7 +138,7 @@ const createAttendance = (
    */
   const settle = (lesson: Lesson, contact: string): void => {
     const row = personIn(lesson, contact);
-    const rule = row.status === null ? undefined : rules().get(row.status);
+    const rule = rules().get(row.status as string);
     const used = useOf(lesson.id, contact);
     const takes = rule?.deducts === true && !row.isMakeup;
     if (!takes && used !== null)

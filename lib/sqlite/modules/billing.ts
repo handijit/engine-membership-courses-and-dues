@@ -97,16 +97,6 @@ const billingModule = (
         account: id,
         amount: kurus,
         method,
-        // A paper receipt book's own number; its next one is offered (section 6).
-        receiptNo: z
-          .number()
-          .int()
-          .min(1)
-          .max(999_999_999)
-          .nullable()
-          .default(null),
-        series: z.string().trim().max(10).nullable().default(null),
-        isSure: z.boolean().default(false),
       }),
       write: true,
       run: (given) => {

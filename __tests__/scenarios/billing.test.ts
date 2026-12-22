@@ -374,32 +374,13 @@ describe("payments", () => {
     );
   });
 
-  it("keeps an advance for the next debt, and a paper book's own number", () => {
+  it("keeps an advance for the next debt", () => {
     const club = openClub();
     const ada = club.accountOf(club.person("Ada").id);
-    const book = { receiptNo: 412, series: "A" };
-    expect(
-      club.refusal("billing.collect", {
-        account: ada,
-        amount: 50_000,
-        method: "cash",
-        ...book,
-      })
-    ).toBe("CONFLICT");
-    const { movement } = collect(club, ada, 50_000, { ...book, isSure: true });
-    expect(paper(club, "payment", movement)).toContain("412");
+    collect(club, ada, 50_000);
     expect(balance(club, ada)).toBe(-50_000);
     charge(club, ada, 80_000);
     expect(state(club, ada).debts[0]?.open).toBe(30_000);
-    expect(
-      club.refusal("billing.collect", {
-        account: ada,
-        amount: 100,
-        method: "cash",
-        receiptNo: 412,
-        series: "A",
-      })
-    ).not.toBe("");
   });
 });
 

@@ -73,10 +73,6 @@ type Billing = {
     readonly on?: string;
     /** The till or bank it goes to; left out, the one of its method. */
     readonly into?: string;
-    readonly receiptNo?: number | null;
-    readonly series?: string | null;
-    /** The number is right although the paper book does not follow. */
-    readonly isSure?: boolean;
     readonly statementLine?: string;
     readonly description?: string;
   }) => Movement;
@@ -206,9 +202,6 @@ const createBilling = (
       method,
       on = clock.today(),
       into,
-      receiptNo = null,
-      series = null,
-      isSure = false,
       statementLine,
       description,
     }) => {
@@ -220,13 +213,6 @@ const createBilling = (
         date: on,
         method,
         partyAccountId: accountId as never,
-        ...(receiptNo === null
-          ? {}
-          : {
-              printedSeries: series ?? "",
-              printedNo: receiptNo,
-              acceptSequenceWarning: isSure,
-            }),
         ...(statementLine === undefined
           ? {}
           : { statementLineId: statementLine }),
@@ -237,9 +223,10 @@ const createBilling = (
     },
     reversePayment: (id, reason) => {
       const movement = treasury.getMovement(id as MovementId);
+      if (movement.partyAccountId === null)
+        throw membershipError("NOT_FOUND", "Tahsilat bulunamadı.");
       const back = treasury.takeBack(movement.id, { reason });
-      if (movement.partyAccountId !== null)
-        accounts.settle(movement.partyAccountId);
+      accounts.settle(movement.partyAccountId);
       return back;
     },
     payment: (id) => {
