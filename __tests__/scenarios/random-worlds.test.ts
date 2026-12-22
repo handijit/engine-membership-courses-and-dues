@@ -15,12 +15,19 @@ type World = {
   /** What each account was charged and paid, as the steps wrote it (invariant 3). */
   readonly money: Map<string, number>;
   readonly opening: Map<string, number>;
+  readonly service: string;
+  readonly enrollments: string[];
+  /** The payments that stand, and what the till holds of them. */
+  readonly payments: { movement: string; account: string; amount: number }[];
+  till: number;
   /** The ledger's rows as they were first seen (invariant 6). */
   readonly written: Map<string, string>;
   /** The stays of the closed period's group when it was closed (invariant 4). */
   frozen: string | null;
 };
 
+/** What an enrolment costs: ten lessons, sold once. */
+const PRICE = 100_000;
 const START = Date.parse("2026-11-02T09:00:00Z");
 const DAY_MS = 86_400_000;
 
@@ -43,7 +50,23 @@ const setup = (): World => {
     starts_on: "2026-09-01",
     ends_on: "2027-01-31",
   });
+  const [income] = host.call<{ rows: { id: string }[] }>(
+    "catalog.revenue-item:list",
+    {}
+  ).rows;
   return {
+    service: save("catalog.service", {
+      name: "10 ders",
+      kind: "entitlement_pack",
+      price: PRICE,
+      revenue_item: income?.id,
+      billing_period: "once",
+      entitlement_unit: "session",
+      entitlement_amount: 10,
+    }),
+    enrollments: [],
+    payments: [],
+    till: 0,
     host,
     engine: engine as MembershipWorld,
     clock,
@@ -199,6 +222,8 @@ const STEPS: Readonly<
     const left = new Set(accounts(world));
     for (const account of before.filter((each) => !left.has(each))) {
       const into = owner.get(kept) as string;
+      for (const payment of world.payments)
+        if (payment.account === account) payment.account = into;
       for (const map of [world.money, world.opening]) {
         add(map, into, map.get(account) ?? 0);
         map.delete(account);
@@ -207,6 +232,115 @@ const STEPS: Readonly<
     // Two people made one: their stays of a closed period are joined too.
     if (isShut) world.frozen = staysOfClosed(world);
     return answer;
+  },
+  enroll: (world, [who = 0, where = 0, back = 0]) => {
+    const answer = world.host.answer<{
+      ok?: boolean;
+      code?: string;
+      enrollment: string;
+    }>("enrollment.wizard.submit", {
+      person: { id: pick(world.people, who) },
+      service: world.service,
+      group: where < 0.3 ? null : pick(world.groups, (where - 0.3) / 0.7),
+      startsOn: dayOf(world, Math.floor(back * 5)),
+      hasContract: false,
+      isSure: true,
+    });
+    if (answer.ok === false) return answer.code;
+    const [row] = all<{ id: string; account_id: string }>(
+      world,
+      "SELECT id, account_id FROM membership_enrollment ORDER BY rowid DESC LIMIT 1"
+    );
+    if (row === undefined) return "none";
+    world.enrollments.push(row.id);
+    add(world.money, row.account_id, PRICE);
+    done.add("enrollment.wizard.submit");
+    return "ok";
+  },
+  leave: (world, [which = 0, how = 0]) => {
+    if (world.enrollments.length === 0) return "none";
+    const enrollment = pick(world.enrollments, which);
+    const on = dayOf(world);
+    const seen = world.host.answer<Record<string, unknown>>(
+      "enrollment.cancel.preview",
+      { enrollment, on }
+    );
+    if (seen["ok"] === false) return seen["code"];
+    const sum = (seen["value"] ?? seen) as Record<
+      "contract" | "kept" | "refund",
+      number
+    >;
+    const isCash = how < 0.5;
+    const answer = ask(world, "enrollment.cancel", {
+      enrollment,
+      on,
+      reason: "Taşındı",
+      payout: isCash ? "cash" : "credit_left",
+    });
+    if (answer !== "ok") return answer;
+    const [{ account_id: account } = { account_id: "" }] = all<{
+      account_id: string;
+    }>(
+      world,
+      "SELECT account_id FROM membership_enrollment WHERE id = ?",
+      enrollment
+    );
+    add(world.money, account, sum.kept - sum.contract);
+    if (isCash) {
+      add(world.money, account, sum.refund);
+      world.till -= sum.refund;
+    }
+    return answer;
+  },
+  collect: (world, [which = 0, size = 0]) => {
+    const account = pick(accounts(world), which);
+    const amount = 1 + Math.floor(size * 150_000);
+    const answer = ask(world, "billing.collect", {
+      account,
+      amount,
+      method: "cash",
+    });
+    if (answer !== "ok") return answer;
+    const [{ id: movement } = { id: "" }] = all<{ id: string }>(
+      world,
+      "SELECT id FROM treasury_movement ORDER BY rowid DESC LIMIT 1"
+    );
+    world.payments.push({ movement, account, amount });
+    add(world.money, account, -amount);
+    world.till += amount;
+    return answer;
+  },
+  uncollect: (world, [which = 0]) => {
+    if (world.payments.length === 0) return "none";
+    const payment = pick(world.payments, which);
+    const answer = ask(world, "billing.collect.reverse", {
+      movement: payment.movement,
+      reason: "Yanlış",
+    });
+    if (answer !== "ok") return answer;
+    world.payments.splice(world.payments.indexOf(payment), 1);
+    add(world.money, payment.account, payment.amount);
+    world.till -= payment.amount;
+    return answer;
+  },
+  lesson: (world, [where = 0, hour = 0]) =>
+    ask(world, "schedule.session.save", {
+      group: pick(world.groups, where),
+      startsAt: `${dayOf(world)}T${String(8 + Math.floor(hour * 3)).padStart(2, "0")}:00`,
+      duration: 60,
+      reason: "Ek ders",
+    }),
+  mark: (world, [which = 0, who = 0, how = 0]) => {
+    const lessons = all<{ id: string }>(
+      world,
+      "SELECT id FROM scheduling_session WHERE deleted_at IS NULL ORDER BY id"
+    );
+    if (lessons.length === 0) return "none";
+    return ask(world, "attendance.mark", {
+      session: pick(lessons, which).id,
+      contact: pick(world.people, who),
+      status: pick(["present", "absent", "excused", "late"], how),
+    });
   },
   close: (world) => {
     if (world.frozen !== null) return "closed";
@@ -246,6 +380,24 @@ const INVARIANTS: readonly Invariant<World>[] = [
           ? []
           : [`${account}: ${String(open)} open of ${String(balance)}`];
       }),
+  },
+  {
+    name: "the till holds the payments that stand, less what was given back",
+    check: ({ engine, till }) => {
+      const held = engine.services.treasury
+        .listAccounts()
+        .reduce((sum, { balance }) => sum + balance, 0);
+      return held === till ? [] : [`${String(held)} for ${String(till)}`];
+    },
+  },
+  {
+    name: "a package gives no more lessons than it was sold with",
+    check: (world) =>
+      all<{ id: string }>(
+        world,
+        `SELECT package_id AS id FROM entitlement_movement GROUP BY package_id
+         HAVING SUM(units) NOT BETWEEN 0 AND 10`
+      ).map(({ id }) => id),
   },
   {
     name: "a charge has one movement",
@@ -332,21 +484,40 @@ const OPS = [
   "pay",
   "opening",
   "merge",
+  "enroll",
+  "enroll",
+  "leave",
+  "collect",
+  "collect",
+  "uncollect",
+  "lesson",
+  "lesson",
+  "mark",
+  "mark",
+  "mark",
   "close",
   "day",
 ];
+/** Every push tries some of the worlds; a slice ends with all of them (`WORLDS=200`). */
+const WORLDS = Number(process.env["WORLDS"] ?? 40);
 
 describe("S19: any order of the slice's operations keeps the promises", () => {
-  it("over 200 worlds", () => {
-    const seeds = Array.from({ length: 200 }, (_, index) => index + 1);
-    expect(checkWorlds({ seeds, length: 30, ops: OPS, run })).toEqual([]);
+  it("over many worlds", { timeout: 60 * 60_000 }, () => {
+    const seeds = Array.from({ length: WORLDS }, (_, index) => index + 1);
+    expect(checkWorlds({ seeds, length: 40, ops: OPS, run })).toEqual([]);
     expect([...done].sort()).toEqual([
+      "attendance.mark",
+      "billing.collect",
+      "billing.collect.reverse",
       "charge",
+      "enrollment.cancel",
+      "enrollment.wizard.submit",
       "party.duplicates.merge",
       "party.openingDebt",
       "program.member.move",
+      "schedule.session.save",
       "units.move",
       "units.owner.change",
     ]);
-  }, 600_000);
+  });
 });

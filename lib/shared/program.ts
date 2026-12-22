@@ -21,12 +21,34 @@ import { ENGINE_TERMS } from "./terms";
 const MENU_ITEMS = Object.freeze([
   "today",
   "people",
+  "enrollments",
+  "leads",
   "units",
+  "schedule",
+  "attendance",
   "groups",
+  "dues",
+  "cash",
+  "services",
+  "staff",
   "reports",
 ] as const);
 
 type MenuItemId = (typeof MENU_ITEMS)[number];
+
+/** The items that are a module's: a program without the module has no such item. */
+const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
+  Object.freeze({
+    leads: "leads",
+    schedule: "schedule",
+    attendance: "attendance",
+    groups: "program",
+  });
+
+const isInMenu = (item: MenuItemId, modules: readonly string[]): boolean => {
+  const module = MENU_MODULES[item];
+  return module === undefined || modules.includes(module);
+};
 
 /** What a kind of business says over the program: a course, a crammer, a study centre. */
 type SetupKind = {
@@ -59,7 +81,7 @@ type MembershipProgramSpec = {
   readonly personFields?: FieldMap;
   /** The kinds of place it has, the first a new one's. */
   readonly unitKinds?: readonly UnitKind[];
-  /** The sidebar, in order; default every item of the engine. */
+  /** The sidebar, in order; default every item its modules have. */
   readonly menu?: readonly MenuItemId[];
   /** The program's modules; default every module of the engine. */
   readonly modules?: readonly string[];
@@ -106,20 +128,22 @@ type MembershipProgramDefinition = ProgramFace & {
 const OWNER = "defineMembershipProgram";
 
 /** Builds a program from its sector's definition; a mistake in it is a `TypeError` at start. */
-const defineMembershipProgram = ({
-  id,
-  name,
-  glyph,
-  roles = ROLES,
-  personMark = "kişi",
-  personFields = {},
-  unitKinds = UNIT_KINDS.map(({ value }) => value),
-  menu = MENU_ITEMS,
-  modules = MODULE_LIST,
-  terms = {},
-  presets = {},
-  setup,
-}: MembershipProgramSpec): MembershipProgramDefinition => {
+const defineMembershipProgram = (
+  spec: MembershipProgramSpec
+): MembershipProgramDefinition => {
+  const {
+    id,
+    name,
+    glyph,
+    roles = ROLES,
+    personMark = "kişi",
+    personFields = {},
+    unitKinds = UNIT_KINDS.map(({ value }) => value),
+    modules = MODULE_LIST,
+    terms = {},
+    presets = {},
+    setup,
+  } = spec;
   if (roles.length === 0 || unitKinds.length === 0)
     throw new TypeError(`${OWNER}: give at least one role and one unit kind`);
   for (const field of Object.keys(personFields))
@@ -127,9 +151,13 @@ const defineMembershipProgram = ({
       throw new TypeError(`${OWNER}: a person already has a field "${field}"`);
 
   const face = (kind: Partial<SetupKind>): ProgramFace => {
+    const ownModules = kind.modules ?? modules;
     const own = {
-      menu: kind.menu ?? menu,
-      modules: kind.modules ?? modules,
+      menu:
+        kind.menu ??
+        spec.menu ??
+        MENU_ITEMS.filter((item) => isInMenu(item, ownModules)),
+      modules: ownModules,
     };
     checkProfile(own, {
       owner: OWNER,
@@ -137,6 +165,11 @@ const defineMembershipProgram = ({
       knownModules: MODULE_LIST,
       moduleNeeds: MODULE_NEEDS,
     });
+    const orphan = own.menu.find((item) => !isInMenu(item, own.modules));
+    if (orphan !== undefined)
+      throw new TypeError(
+        `${OWNER}: the menu item "${orphan}" needs the module "${String(MENU_MODULES[orphan])}"`
+      );
     const missing = BASE_MODULES.filter(
       (module) => !own.modules.includes(module)
     );

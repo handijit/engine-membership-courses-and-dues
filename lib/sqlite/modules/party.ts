@@ -1,3 +1,4 @@
+import { addDays } from "@handijitcom/date";
 import type {
   Account,
   AccountId,
@@ -183,6 +184,9 @@ const contactRecord = ({
   };
 };
 
+/** The debts of the next days a list of what falls due shows beside the late ones. */
+const DUE_DAYS = 6;
+
 /** An account's card: a person's own, a family's, a flat's. */
 const accountRecord = ({
   clock,
@@ -202,8 +206,20 @@ const accountRecord = ({
     },
     extension: {
       from: "",
+      filters: {
+        due: (value) =>
+          value === true
+            ? {
+                sql: `a.id IN (SELECT i.account_id FROM party_open_item i JOIN party_movement m ON m.id = i.movement_id
+                  WHERE m.due_date <= ?)`,
+                params: [addDays(clock.today(), DUE_DAYS)],
+              }
+            : null,
+      },
       get select() {
         return `c.id AS contact, c.name AS contact_name, ${LAST_PAYMENT} AS last_payment,
+          EXISTS (SELECT 1 FROM party_open_item i JOIN party_movement m ON m.id = i.movement_id
+            WHERE i.account_id = a.id AND m.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
           (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m
             JOIN party_contact p ON p.id = m.contact_id
             WHERE m.account_id = a.id AND ${memberSql(clock.today())}) AS people`;
@@ -214,6 +230,7 @@ const accountRecord = ({
           name: string;
         }[];
         return {
+          is_due: row["is_due"] === 1,
           people: members,
           members: members.map(({ id: each }) => each),
         };
@@ -259,7 +276,7 @@ const partyModule = (
   world: MembershipWorld,
   { accounts, people }: { readonly accounts: Accounts; readonly people: People }
 ): OperationTable => {
-  const { bridge, clock, operations, services } = world;
+  const { bridge, clock, data, operations, services } = world;
   const { party } = services;
   const contactOps = bridge(CONTACT.id, contactRecord(world));
   const accountOps = bridge(ACCOUNT.id, accountRecord(world));
@@ -271,6 +288,10 @@ const partyModule = (
       );
     return accountId as AccountId;
   };
+  /** The row a ledger movement was written by, or null. */
+  const idBy = (sql: string, movement: string): string | null =>
+    (data.db.prepare(sql).get(movement) as { id: string } | undefined)?.id ??
+    null;
   const card = (contactId: string) =>
     world.record(CONTACT.id).get(contactId) as Readonly<
       Record<string, unknown>
@@ -442,7 +463,22 @@ const partyModule = (
         input: z.object({ account: id }),
         run: ({ account }) => ({
           ...accounts.state(needAccount(account)),
-          debts: accounts.openDebts(account),
+          // A course under the MEB rules is paid through a bank (YASAL, md. 55/3).
+          isBankOnly:
+            data.db
+              .prepare(
+                `SELECT 1 FROM membership_enrollment e JOIN membership_usage_rule r ON r.service_id = e.service_id
+                 WHERE e.account_id = ? AND e.status = 'active' AND e.deleted_at IS NULL
+                   AND r.kind = 'refund' AND r.refund_regime = 'meb' AND r.deleted_at IS NULL LIMIT 1`
+              )
+              .get(account) !== undefined,
+          debts: accounts.openDebts(account).map((debt) => ({
+            ...debt,
+            accrual: idBy(
+              "SELECT id FROM billingschedule_accrual WHERE party_movement_id = ?",
+              debt.movement
+            ),
+          })),
         }),
       }),
       "party.account.statement": operation({
@@ -451,11 +487,22 @@ const partyModule = (
           from: day.optional(),
           to: day.optional(),
         }),
-        run: ({ account, from, to }) =>
-          accounts.statement(needAccount(account), {
+        run: ({ account, from, to }) => {
+          const statement = accounts.statement(needAccount(account), {
             ...(from === undefined ? {} : { from }),
             ...(to === undefined ? {} : { to }),
-          }),
+          });
+          return {
+            ...statement,
+            rows: statement.rows.map((row) => ({
+              ...row,
+              payment: idBy(
+                "SELECT id FROM treasury_movement WHERE party_movement_id = ? AND kind = 'collection'",
+                row.id
+              ),
+            })),
+          };
+        },
       }),
       "party.account.debtors": operation({
         input: z.object({

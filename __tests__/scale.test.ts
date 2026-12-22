@@ -1,6 +1,6 @@
-// How fast a business with 20.000 people and 500.000 account entries answers (engine doc S17). It
-// takes minutes, so it runs only when asked for:
-// `SCALE=20000 npx vitest run __tests__/scale.test.ts --silent=false`.
+// How fast a business with 20.000 people and 500.000 account entries answers, and one with 5.000
+// enrolments and 200.000 marks in its lessons (engine doc S17). It takes minutes, so it runs only
+// when asked for: `SCALE=20000 ENROLLED=5000 npx vitest run __tests__/scale.test.ts --silent=false`.
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "./support/club";
@@ -10,6 +10,134 @@ const COUNT = Number(process.env["SCALE"] ?? 0);
 const MONTHS = 13;
 const FIRST = ["Ayşe", "Mehmet", "Zeynep", "Ömer", "Şule", "İrem", "Can"];
 const LAST = ["Yılmaz", "Çelik", "Şahin", "Öztürk", "Işık", "Güneş"];
+
+const ENROLLED = Number(process.env["ENROLLED"] ?? 0);
+
+/** Times what a user waits for: the first answer after the program opened, and the usual one. */
+const stopwatch = () => {
+  const slow: string[] = [];
+  return {
+    slow,
+    time: (name: string, limit: number, work: () => unknown): void => {
+      const times = Array.from({ length: 5 }, () => {
+        const start = performance.now();
+        work();
+        return performance.now() - start;
+      });
+      const first = times[0] as number;
+      const median = [...times].sort((one, two) => one - two)[2] as number;
+      process.stdout.write(
+        `${name}: ${median.toFixed(0)} ms (ilk ${first.toFixed(0)}), sınır ${String(limit)}\n`
+      );
+      if (Math.max(first, median) > limit) slow.push(name);
+    },
+  };
+};
+
+describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
+  it("answers in time", { timeout: 60 * 60_000 }, () => {
+    const club = openClub();
+    const SIZE = 20;
+    const income = club.page("catalog.revenue-item").rows[0]?.id;
+    const service = club.add("catalog.service", {
+      name: "Aylık kurs",
+      kind: "dues",
+      price: 350_000,
+      revenue_item: income,
+      billing_period: "monthly",
+    });
+    const groups = Array.from(
+      { length: Math.ceil(ENROLLED / SIZE) },
+      (_, at) =>
+        club.add("program.group", {
+          name: `Grup ${String(at)}`,
+          capacity: SIZE,
+          service: service.id,
+        }).id
+    );
+    const people: string[] = [];
+    for (const [at, group] of groups.entries())
+      club.engine().context.transaction(() => {
+        for (let seat = 0; seat < SIZE; seat += 1) {
+          const name = `${FIRST[seat % FIRST.length] as string} ${LAST[at % LAST.length] as string} ${String(people.length)}`;
+          people.push(
+            club.call<{ contact: string }>("enrollment.wizard.submit", {
+              person: { name },
+              service: service.id,
+              group,
+              startsOn: "2026-03-01",
+              hasContract: false,
+              isSure: true,
+            }).contact
+          );
+        }
+        // Forty weeks of lessons, each of twenty marks.
+        club.call("schedule.series.create", {
+          group,
+          slots: [{ weekday: 1 + (at % 7), startsAt: "10:00", duration: 60 }],
+          from: "2026-03-09",
+          until: "2026-12-13",
+        });
+      });
+    const lessons = club
+      .engine()
+      .data.db.prepare("SELECT id FROM scheduling_session ORDER BY id")
+      .all() as { id: string }[];
+    club.engine().context.transaction(() => {
+      for (const { id } of lessons.slice(0, -1))
+        club.call("attendance.markAll", { session: id });
+    });
+    club.restart();
+    const { count } = club
+      .engine()
+      .data.db.prepare("SELECT COUNT(*) AS count FROM scheduling_attendance")
+      .get() as { count: number };
+    process.stdout.write(`${String(count)} katılım\n`);
+    const { slow, time } = stopwatch();
+    time("lessons unclosed", 300, () =>
+      club.call("attendance.sessions", { view: "unclosed", limit: 200 })
+    );
+    time("lessons all", 300, () =>
+      club.call("attendance.sessions", { view: "all", limit: 200 })
+    );
+    time("a lesson's list", 300, () =>
+      club.call("attendance.list", { session: lessons.at(-1)?.id })
+    );
+    time("a person's lessons", 300, () =>
+      club.call("attendance.history", { contact: people[7], limit: 50 })
+    );
+    time("a month's board", 300, () =>
+      club.call("schedule.board", { from: "2026-12-07", to: "2026-12-13" })
+    );
+    time("dues of a month", 3_000, () =>
+      club.call("billing.run.preview", { month: "2026-12" })
+    );
+    time("enrolments", 300, () =>
+      club.page("enrollment.enrollment", { limit: 200 })
+    );
+    time("enrolments ending", 300, () =>
+      club.page("enrollment.enrollment", { filters: { ending: true } })
+    );
+    time("Bugün", 300, () => club.call("dashboard.tiles"));
+    const reports = club
+      .call<readonly { reports: readonly { id: string }[] }[]>(
+        "dashboard.report.list"
+      )
+      .flatMap((module) => module.reports);
+    for (const { id } of reports)
+      time(`report ${id}`, 1_000, () =>
+        club.call("dashboard.report.page", {
+          id,
+          request: {
+            filters: id === "debtors" ? { as_of: TODAY } : {},
+            limit: 50,
+          },
+        })
+      );
+    expect(count).toBeGreaterThanOrEqual(ENROLLED * 39);
+    expect(slow).toEqual([]);
+  });
+});
 
 describe.skipIf(COUNT === 0)("a business with many people", () => {
   it("answers in time", { timeout: 60 * 60_000 }, () => {
@@ -45,19 +173,8 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
           }
         }
       });
-    const slow: string[] = [];
-    const time = (name: string, limit: number, work: () => unknown): void => {
-      const times = Array.from({ length: 5 }, () => {
-        const start = performance.now();
-        work();
-        return performance.now() - start;
-      }).sort((one, two) => one - two);
-      const median = times[2] as number;
-      process.stdout.write(
-        `${name}: ${median.toFixed(0)} ms (en uzun ${(times[4] as number).toFixed(0)}), sınır ${String(limit)}\n`
-      );
-      if (median > limit) slow.push(name);
-    };
+    club.restart();
+    const { slow, time } = stopwatch();
     const someone = people[COUNT >> 1] as string;
     const list = (record: string, query: object): unknown =>
       club.call(`${record}:list`, { limit: 200, ...query });

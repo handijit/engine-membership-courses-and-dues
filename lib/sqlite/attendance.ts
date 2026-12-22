@@ -261,31 +261,30 @@ const createAttendance = (
   // Every lesson that is over and not closed waits on Bugün.
   hooks.waiting.push(() => {
     const minutes = settings.read("attendance.unclosed_alert_min") as number;
-    const now = clock.now();
     return (
       data.db
         .prepare(
           `SELECT s.id, COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt
            FROM scheduling_session s WHERE s.status = 'planned' AND s.deleted_at IS NULL AND s.starts_at >= ?
-             AND s.starts_at < ? ORDER BY s.starts_at LIMIT 200`
+             AND s.starts_at < ? AND strftime('%Y-%m-%dT%H:%M', s.starts_at, '+' || s.duration_min || ' minutes') <= ?
+           ORDER BY s.starts_at LIMIT 200`
         )
-        .all(addDays(clock.today(), -30), addDays(clock.today(), 1)) as {
+        .all(
+          addDays(clock.today(), -30),
+          addDays(clock.today(), 1),
+          wallOf(clock.now(), minutes)
+        ) as {
         id: string;
         name: string;
         startsAt: string;
       }[]
-    )
-      .filter(({ id }) => {
-        const { endsAt } = scheduling.sessions.get(id);
-        return wallOf(now, minutes) >= endsAt;
-      })
-      .map(({ id, name, startsAt }) => ({
-        id: `unclosed:${id}`,
-        text: `${name} dersinin yoklaması kapanmadı`,
-        detail: `${startsAt.slice(8, 10)}.${startsAt.slice(5, 7)} ${startsAt.slice(11)}`,
-        contact: null,
-        lesson: id,
-      }));
+    ).map(({ id, name, startsAt }) => ({
+      id: `unclosed:${id}`,
+      text: `${name} dersinin yoklaması kapanmadı`,
+      detail: `${startsAt.slice(8, 10)}.${startsAt.slice(5, 7)} ${startsAt.slice(11)}`,
+      contact: null,
+      lesson: id,
+    }));
   });
   const isComplete: Attendance["isComplete"] = (session) =>
     waiting(need(session)).length === 0;

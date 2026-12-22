@@ -62,6 +62,7 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "enrollment.cancel": "write",
     "enrollment.cancel.reverse": "write",
     "enrollment.renew": "write",
+    "enrollment.expire": "write",
     "schedule.board": "read",
     "schedule.series.preview": "read",
     "schedule.series.create": "write",

@@ -1,6 +1,7 @@
 import { addDays } from "@handijitcom/date";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
+  ATTENDANCE_LETTERS,
   ATTENDANCE_STATES,
   OUTPUT_NAMES,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -62,11 +63,7 @@ const DAYS = [
 
 /** What a square of the sheet says; a mark with no letter is one that is not marked on paper. */
 const LETTERS: Readonly<Record<string, string>> = Object.freeze({
-  present: "+",
-  late: "G",
-  absent: "Y",
-  excused: "M",
-  sick: "H",
+  ...ATTENDANCE_LETTERS,
   cancelled_late: "İ",
 });
 const LEGEND = Object.entries(LETTERS)

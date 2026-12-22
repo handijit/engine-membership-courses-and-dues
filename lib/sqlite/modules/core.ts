@@ -31,7 +31,6 @@ const SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "gate.repeat_sec": z.number().int().min(0).max(86_400),
   "gate.debt_block": z.boolean(),
   "leads.stage_alert_days": z.number().int().min(1).max(365),
-  "billing.manual_receipt": z.boolean(),
   "handover.late_min": z.number().int().min(1).max(1440),
   // Chosen once, at the first start (`core.setup.apply`).
   [SETUP_KIND]: z.never("Kurulum türü sonradan değişmez."),

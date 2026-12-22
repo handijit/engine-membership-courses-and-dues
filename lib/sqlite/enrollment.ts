@@ -27,7 +27,11 @@ import type { People } from "./people";
 import { isPeriodic } from "./pricing";
 import type { Price, Pricing } from "./pricing";
 import { MEMBERSHIP_TABLE } from "./schema";
-import { rangeClause, tableRecord } from "@handijitcom/engine-kit/sqlite";
+import {
+  flagClause,
+  rangeClause,
+  tableRecord,
+} from "@handijitcom/engine-kit/sqlite";
 import { takeBackRow } from "./take-back";
 import type { Units } from "./units";
 import type { MembershipWorld } from "./world";
@@ -168,6 +172,24 @@ const frozenSql = (today: string): string =>
      AND z.status <> 'cancelled' AND z.deleted_at IS NULL AND z.starts_on <= '${today}'
      AND COALESCE(z.ended_on, z.ends_on) >= '${today}')`;
 
+/** How many days before its last day an enrolment waits to be renewed. */
+const ENDING_DAYS = 7;
+
+/** Whether an enrolment (`t`) has not been renewed: nothing of the same service follows it, as SQL. */
+const LAST_OF_ITS_KIND = `NOT EXISTS (SELECT 1 FROM membership_enrollment n WHERE n.contact_id = t.contact_id
+  AND n.service_id = t.service_id AND n.starts_on > t.starts_on AND n.status <> 'cancelled' AND n.deleted_at IS NULL)`;
+
+/** Whether an enrolment (`t`) goes on today and ends within the week, as SQL. */
+const endingSql = (today: string): string =>
+  `t.ends_on BETWEEN '${today}' AND '${addDays(today, ENDING_DAYS)}' AND t.status = 'active'
+     AND t.starts_on <= '${today}' AND ${LAST_OF_ITS_KIND}`;
+
+/** Whether an enrolment (`t`) of today that counts rights has few of them left, as SQL. */
+const lowSql = (today: string, limit: number): string =>
+  `t.entitlement_package_id IS NOT NULL AND t.status = 'active' AND t.starts_on <= '${today}'
+     AND COALESCE(t.ends_on, '${today}') >= '${today}' AND COALESCE(${remainingSql(today)}, 0) <= ${String(limit)}
+     AND ${LAST_OF_ITS_KIND}`;
+
 /** Where an enrolment (`t`) stands on a day, as SQL. */
 const stateSql = (today: string): string =>
   `CASE WHEN t.status = 'cancelled' THEN 'cancelled' WHEN t.ends_on < '${today}' THEN 'ended'
@@ -199,6 +221,9 @@ const createEnrollments = (
   const numbers = createSequences(data);
   const numberOf = (): string =>
     numbers.next("membership.enrollment", { prefix: "K", width: 5 }).text;
+
+  const lowLimit = (): number =>
+    world.settings.read("entitlement.low_threshold") as number;
 
   /** The last day an enrolment runs to when nobody says one: the service's length, else the group's period. */
   const lastDay = (
@@ -262,9 +287,14 @@ const createEnrollments = (
     table: MEMBERSHIP_TABLE.enrollment,
     joins: `JOIN party_contact c ON c.id = t.contact_id JOIN membership_service s ON s.id = t.service_id
       LEFT JOIN membership_group g ON g.id = t.group_id LEFT JOIN asset_object u ON u.id = t.unit_object_id`,
+    read: ({ is_ending: ending, is_low: low, ...row }) => ({
+      ...row,
+      is_ending: ending === 1,
+      is_low: low === 1,
+    }),
     select: () => {
       const today = clock.today();
-      return `t.enrollment_no AS number, t.contact_id AS contact, c.name AS contact_name,
+      return `(${endingSql(today)}) AS is_ending, (${lowSql(today, lowLimit())}) AS is_low, t.enrollment_no AS number, t.contact_id AS contact, c.name AS contact_name,
         t.account_id AS account, t.service_id AS service, s.name AS service_name,
         t.group_id AS "group", g.name AS group_name, t.unit_object_id AS unit, u.code AS unit_name,
         t.starts_on AS starts_on, t.ends_on AS ends_on, t.net_amount AS net_amount,
@@ -279,6 +309,8 @@ const createEnrollments = (
       group: "t.group_id",
       contact: "t.contact_id",
       "ends-on": (value) => rangeClause("t.ends_on", value),
+      ending: (value) => flagClause(endingSql(clock.today()), value),
+      low: (value) => flagClause(lowSql(clock.today(), lowLimit()), value),
       state: (value) => {
         const wanted = value as readonly string[];
         return {

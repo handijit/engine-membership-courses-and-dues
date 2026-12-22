@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { Dues } from "../dues";
 import { ENROLLMENT_TYPE } from "../dues";
 import type { Enrollments } from "../enrollment";
-import { day, id, reason } from "../input";
+import { day, id, nothing, reason } from "../input";
 import type { Refunds } from "../refunds";
 import { CONTACT_TYPE } from "../services";
 import type { MembershipWorld } from "../world";
@@ -49,6 +49,34 @@ const enrollmentModule = (
         ? "Kaydı olan kişi silinmez; durumunu Pasif yapın."
         : "Aidat kaydı olan yer silinmez."
       : null
+  );
+  // Who is to be asked whether they go on: one line each, the list behind it.
+  hooks.waiting.push(() =>
+    (
+      [
+        ["ending", "kaydın bitmesine bir haftadan az kaldı"],
+        ["low", "kaydın hakkı azaldı"],
+      ] as const
+    ).flatMap(([filter, text]) => {
+      const { total } = enrollments.record.list({
+        search: "",
+        filters: { [filter]: true },
+        sort: { field: "ends_on", direction: "asc" },
+        offset: 0,
+        limit: 1,
+      });
+      return total === 0
+        ? []
+        : [
+            {
+              id: filter,
+              text: `${String(total)} ${text}`,
+              detail: "Yenileyip yenilemeyeceğini sorun",
+              contact: null,
+              enrollments: filter,
+            },
+          ];
+    })
   );
   return {
     ...bridge(ENROLLMENT.id, enrollments.record),
@@ -192,6 +220,18 @@ const enrollmentModule = (
         run: (given) => {
           enrollments.addEntitlement(given);
           return enrollments.need(given.enrollment);
+        },
+      }),
+      // Run by the night and at every start: writing it twice writes nothing new.
+      "enrollment.expire": operation({
+        input: nothing,
+        write: true,
+        run: () => {
+          const { entitlements } = services;
+          return {
+            freezes: entitlements.freezes.endDue().freezes.length,
+            rights: entitlements.expire(clock.today()).movements.length,
+          };
         },
       }),
       "enrollment.cancel.preview": operation({

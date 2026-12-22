@@ -89,7 +89,6 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   "gate.repeat_sec": 60,
   "gate.debt_block": false,
   "leads.stage_alert_days": 3,
-  "billing.manual_receipt": false,
   "handover.late_min": 20,
 });
 

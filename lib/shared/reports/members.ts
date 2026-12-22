@@ -178,7 +178,7 @@ const frozen = (words: ReportWords): ReportDefinition => ({
   sort: { key: "date", direction: "desc" },
 });
 
-/** How often each came. */
+/** How often each came. The lessons of the days asked for lead to the marks, never the other way. */
 const attendance = ({ term }: ReportWords): ReportDefinition => ({
   id: "attendance",
   group: "attendance",
@@ -190,9 +190,9 @@ const attendance = ({ term }: ReportWords): ReportDefinition => ({
         ON r.id = json_extract(j.value, '$.resourceId') WHERE r.kind = 'instructor' LIMIT 1), '') AS instructor,
       a.status = 'present' AS present, a.status = 'late' AS late, a.status = 'absent' AS absent,
       a.status IN ('excused', 'sick') AS excused, 1 AS lessons
-    FROM scheduling_attendance a JOIN scheduling_session l ON l.id = a.session_id AND l.deleted_at IS NULL
+    FROM scheduling_session l CROSS JOIN scheduling_attendance a ON a.session_id = l.id
       JOIN party_contact c ON c.id = a.contact_id LEFT JOIN membership_group g ON g.id = l.group_id
-    WHERE a.deleted_at IS NULL AND a.status IN ('present', 'late', 'absent', 'excused', 'sick')`,
+    WHERE l.deleted_at IS NULL AND a.deleted_at IS NULL AND a.status IN ('present', 'late', 'absent', 'excused', 'sick')`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },

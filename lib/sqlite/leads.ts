@@ -17,7 +17,7 @@ import type { People } from "./people";
 import type { Rosters } from "./roster";
 import { CONTACT_TYPE, SERVICE_TYPE } from "./services";
 import { tableView } from "@handijitcom/engine-kit/sqlite";
-import { nameOf} from "./rows";
+import { nameOf } from "./rows";
 import type { MembershipWorld } from "./world";
 
 /** A lead's kind of file; its stages are `LEAD_STAGES`. */

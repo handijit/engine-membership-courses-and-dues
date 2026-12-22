@@ -91,6 +91,8 @@ const ENROLLMENT = defineRecord({
       readOnly: true,
     },
     contract_no: { kind: "text", label: "Sözleşme no", readOnly: true },
+    is_ending: { kind: "boolean", label: "Bitmek üzere", readOnly: true },
+    is_low: { kind: "boolean", label: "Hakkı azalan", readOnly: true },
   },
   title: "number",
   list: {
@@ -121,6 +123,13 @@ const ENROLLMENT = defineRecord({
         kind: "ref",
       },
       { id: "ends-on", label: "Bitiş", field: "ends_on", kind: "date-range" },
+      {
+        id: "ending",
+        label: "Bitmek üzere",
+        field: "is_ending",
+        kind: "boolean",
+      },
+      { id: "low", label: "Hakkı azalan", field: "is_low", kind: "boolean" },
     ],
   },
   import: {

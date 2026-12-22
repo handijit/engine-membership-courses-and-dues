@@ -58,6 +58,8 @@ type Waiting = {
   /** The lead, or the group whose line, it opens instead. */
   readonly lead?: string;
   readonly queue?: string;
+  /** The list of enrolments it opens instead. */
+  readonly enrollments?: "ending" | "low";
 };
 
 /**

@@ -125,10 +125,13 @@ const programModule = (
     ...bridge(GROUP.id, groups.record),
     ...operationTable(operations, "program", {
       "program.group.suggest": operation({
-        input: z.object({ contact: id }),
-        run: ({ contact }) => {
-          people.need(contact);
-          return groups.suggest(contact);
+        input: z.object({
+          contact: id.nullable().default(null),
+          birthDate: day.nullable().default(null),
+        }),
+        run: ({ contact, birthDate }) => {
+          if (contact !== null) people.need(contact);
+          return groups.suggest(contact, birthDate);
         },
       }),
       "program.group.members": operation({

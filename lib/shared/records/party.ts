@@ -225,6 +225,7 @@ const ACCOUNT_FIELDS: FieldMap = {
     help: "Borcu birlikte izlenenler.",
   },
   last_payment: { kind: "date", label: "Son tahsilat", readOnly: true },
+  is_due: { kind: "boolean", label: "Vadesi gelen", readOnly: true },
 };
 
 /**
@@ -247,7 +248,10 @@ const ACCOUNT = defineRecord({
       { field: "last_payment", sortable: false, priority: 2 },
     ],
     defaultSort: { field: "name", direction: "asc" },
-    filters: contactFilters(["kind", "debtor", "overdue"]),
+    filters: [
+      ...contactFilters(["kind", "debtor", "overdue"]),
+      { id: "due", label: "Vadesi gelen", field: "is_due", kind: "boolean" },
+    ],
   },
   import: false,
   export: {

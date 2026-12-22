@@ -83,17 +83,21 @@ const KNOWN = (
 /** Who writes nothing down: a program has no users; the journal says what was done and when. */
 const journal = ({ term }: ReportWords): ReportDefinition => {
   const known = KNOWN(term);
-  const values = known
-    .map(([table, label]) => `('${table}', '${label.replaceAll("'", "''")}')`)
-    .join(", ");
+  const labels = known
+    .map(
+      ([table, label]) =>
+        `WHEN '${table}' THEN '${label.replaceAll("'", "''")}'`
+    )
+    .join(" ");
+  const tables = known.map(([table]) => `'${table}'`).join(", ");
   return {
     id: "journal",
     group: "core",
     title: "İşlem günlüğü",
     description: "Ne zaman ne eklendi, değişti, silindi ya da geri alındı.",
     keywords: "geçmiş kayıt değişiklik log",
-    source: `WITH known (table_name, label) AS (VALUES ${values})
-      SELECT j.seq AS id, j.at AS at, k.label AS record,
+    // Read from the newest back by its own number: the first page never waits for the rest.
+    source: `SELECT j.seq AS id, j.at AS at, CASE j.table_name ${labels} END AS record,
         CASE j.op WHEN 'insert' THEN 'Eklendi' WHEN 'delete' THEN 'Silindi' WHEN 'restore' THEN 'Geri getirildi'
           ELSE 'Değişti' END AS action,
         COALESCE(CASE j.table_name ${known
@@ -103,10 +107,10 @@ const journal = ({ term }: ReportWords): ReportDefinition => {
           )
           .join(" ")} END, '') AS name,
         COALESCE(j.reason, '') AS reason
-      FROM data_journal j JOIN known k ON k.table_name = j.table_name`,
+      FROM data_journal j WHERE j.table_name IN (${tables})`,
     rowKey: "id",
     columns: [
-      { key: "at", label: "Zaman", kind: "instant", sort: true },
+      { key: "at", label: "Zaman", kind: "instant", sort: "id" },
       { key: "record", label: "Kayıt", kind: "text" },
       { key: "action", label: "İşlem", kind: "text" },
       { key: "name", label: "Ad", kind: "text" },

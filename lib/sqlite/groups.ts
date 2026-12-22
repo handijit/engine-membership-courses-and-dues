@@ -29,6 +29,8 @@ type GroupRow = {
   readonly level_id: string | null;
   readonly level: string | null;
   readonly instructor: string | null;
+  readonly service_id: string | null;
+  readonly service: string | null;
   readonly period_id: string | null;
   readonly closed_at: string | null;
   readonly capacity: number | null;
@@ -59,6 +61,9 @@ type Suggestion = {
   readonly name: string;
   readonly level: string | null;
   readonly instructor: string | null;
+  /** What its people take: the wizard needs no second choice. */
+  readonly service: string | null;
+  readonly serviceName: string | null;
   readonly members: number;
   readonly capacity: number | null;
   readonly misfits: readonly GroupMisfit[];
@@ -80,7 +85,11 @@ type Move = {
 
 type Groups = {
   readonly record: RecordService;
-  readonly suggest: (contact: string) => readonly Suggestion[];
+  /** Null: one who has no card yet, known by the day they were born. */
+  readonly suggest: (
+    contact: string | null,
+    birthDate?: string | null
+  ) => readonly Suggestion[];
   /** The stays of a group's people, or of a person: those of today first. */
   readonly stays: (of: {
     readonly group?: string;
@@ -164,7 +173,7 @@ const createGroups = (
     data.db
       .prepare(
         `SELECT t.id, t.name, t.status, t.level_id, l.name AS level, e.name AS instructor,
-           t.period_id, p.closed_at, t.capacity, t.staff_ratio, t.birth_year_from, t.birth_year_to,
+           t.service_id, ${nameOf("membership_service", "t.service_id")} AS service, t.period_id, p.closed_at, t.capacity, t.staff_ratio, t.birth_year_from, t.birth_year_to,
            ${membersOn(on)} AS members
          FROM membership_group t LEFT JOIN membership_period p ON p.id = t.period_id
            LEFT JOIN membership_level l ON l.id = t.level_id
@@ -180,9 +189,11 @@ const createGroups = (
   };
   const misfitsOf = (
     group: GroupRow,
-    contact: string
+    contact: string | null,
+    bornOn: string | null = null
   ): readonly GroupMisfit[] => {
-    const { birthDate } = people.need(contact);
+    const birthDate =
+      contact === null ? bornOn : people.need(contact).birthDate;
     const level = data.db
       .prepare(
         `SELECT to_level_id AS level FROM membership_level_move WHERE contact_id = ?
@@ -215,16 +226,18 @@ const createGroups = (
 
   return {
     record,
-    suggest: (contact) =>
+    suggest: (contact, birthDate) =>
       rows("t.status <> 'closed' AND p.closed_at IS NULL", clock.today())
         .map((group) => ({
           id: group.id,
           name: group.name,
           level: group.level,
           instructor: group.instructor,
+          service: group.service_id,
+          serviceName: group.service,
           members: group.members,
           capacity: group.capacity,
-          misfits: misfitsOf(group, contact),
+          misfits: misfitsOf(group, contact, birthDate),
         }))
         // Those that suit come first, each part in the names' order.
         .sort((a, b) => a.misfits.length - b.misfits.length),

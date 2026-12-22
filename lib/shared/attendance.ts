@@ -9,6 +9,16 @@ const ATTENDANCE_MARKS = Object.freeze([
 
 type AttendanceMark = (typeof ATTENDANCE_MARKS)[number]["value"];
 
+/** What a mark is on the paper list, printed and typed back in. */
+const ATTENDANCE_LETTERS: Readonly<Record<AttendanceMark, string>> =
+  Object.freeze({
+    present: "+",
+    late: "G",
+    absent: "Y",
+    excused: "M",
+    sick: "H",
+  });
+
 /** What a person's row in a lesson says beside a mark. */
 const ATTENDANCE_STATES = Object.freeze([
   ...ATTENDANCE_MARKS,
@@ -23,4 +33,4 @@ const ATTENDANCE_STATES = Object.freeze([
 type AttendanceState = (typeof ATTENDANCE_STATES)[number]["value"];
 
 export type { AttendanceMark, AttendanceState };
-export { ATTENDANCE_MARKS, ATTENDANCE_STATES };
+export { ATTENDANCE_LETTERS, ATTENDANCE_MARKS, ATTENDANCE_STATES };
