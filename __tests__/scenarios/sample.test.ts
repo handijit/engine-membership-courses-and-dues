@@ -160,3 +160,59 @@ it.each(["course", "site"])(
     expect(copied).toBeGreaterThan(40);
   }
 );
+
+it.each(["course", "site"])(
+  "a %s's file is what it was before the sample, a year of nights later",
+  (kind) => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({
+      program: PROGRAM,
+      sector: { sample: SAMPLE },
+      now: () => now,
+    });
+    club.call("core.setup.apply", { kind });
+    const { db } = club.engine().data;
+    /** Every row of every table but the journal, which forgets nothing. */
+    const file = (): Record<string, unknown> =>
+      Object.fromEntries(
+        (
+          db
+            .prepare(
+              "SELECT name FROM sqlite_schema WHERE type = 'table' AND name <> 'data_journal' AND name NOT LIKE '%fts%'"
+            )
+            .all() as { name: string }[]
+        ).map(({ name }) => [
+          name,
+          db
+            .prepare(`SELECT * FROM "${name}"`)
+            .all()
+            .map((row) => ({ ...(row as object), updated_at: null })),
+        ])
+      );
+    const before = file();
+    club.call("sample.load");
+    now = Date.parse("2027-12-22T09:00:00Z");
+    club.call("enrollment.expire");
+    club.call("sample.clear");
+    expect(file()).toEqual(before);
+  }
+);
+
+it("what a night ended for the sample's people goes with them", () => {
+  let now = Date.parse(`${TODAY}T09:00:00Z`);
+  const club = openClub({
+    program: PROGRAM,
+    sector: { sample: SAMPLE },
+    now: () => now,
+  });
+  club.call("core.setup.apply", { kind: "course" });
+  club.call("sample.load");
+  now = Date.parse("2027-12-22T09:00:00Z");
+  expect(
+    club.call<{ rights: number }>("enrollment.expire").rights
+  ).toBeGreaterThan(0);
+  club.call("sample.clear");
+  expect(club.page("party.contact").total).toBe(0);
+  expect(club.page("enrollment.enrollment").total).toBe(0);
+  expect(club.page("catalog.service").total).toBe(0);
+});

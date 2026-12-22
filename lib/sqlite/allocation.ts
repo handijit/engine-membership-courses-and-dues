@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-
+import { sha256Hex } from "@handijitcom/data/sqlite";
 import { uniqueKey } from "@handijitcom/data";
 import type {
   BasisPart,
@@ -462,13 +461,11 @@ const createAllocation = (
     };
   };
   const tokenOf = (lines: readonly ShareLine[]): string =>
-    createHash("sha256")
-      .update(
-        JSON.stringify(
-          lines.map(({ unit, account, amount }) => [unit, account, amount])
-        )
+    sha256Hex(
+      JSON.stringify(
+        lines.map(({ unit, account, amount }) => [unit, account, amount])
       )
-      .digest("hex");
+    );
 
   const shareItem = (): string => {
     const { code, name } = SHARE_ITEM;

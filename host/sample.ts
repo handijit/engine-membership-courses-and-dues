@@ -223,12 +223,12 @@ export const SAMPLE: SampleScript = (call, { today }) => {
 
   if (isSite) {
     // Flats pay late compensation (KMK md. 20); a course asks for none.
-    call("catalog.revenue-item:save", {
-      id: income.id,
-      version: income.version,
+    // An item of the sample's own: the business's ready-made ones stay as they were.
+    const flatDues = add("catalog.revenue-item", {
+      name: "Site aidatı",
       late_rule: rule.id,
     });
-    const dues = service("Aylık aidat", 1_200);
+    const dues = service("Aylık aidat", 1_200, { revenue_item: flatDues.id });
     // Two months are written: the owner paid them, the tenant did not.
     const past = today.slice(0, 7);
     const before = daysFrom(`${past}-01`, -1).slice(0, 7);

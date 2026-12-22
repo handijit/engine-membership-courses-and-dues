@@ -1,5 +1,3 @@
-import { randomInt } from "node:crypto";
-
 import { createSequences, createStore } from "@handijitcom/data/sqlite";
 import { instantToZonedTime } from "@handijitcom/date";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
@@ -271,7 +269,13 @@ const createCertificates = (
         throw membershipError("INVALID", "Belgenin türünü seçin.", "kind");
       const { contact } = wordsOf(enrollment, kind, clock.today());
       let code: string;
-      do code = String(randomInt(10_000_000, 100_000_000));
+      // Eight digits nobody can count on to from another paper's.
+      do
+        code = String(
+          10_000_000 +
+            ((crypto.getRandomValues(new Uint32Array(1))[0] as number) %
+              90_000_000)
+        );
       while (store.count({ where: "verify_code = ?", params: [code] }) > 0);
       return store.insert({
         contact_id: contact,

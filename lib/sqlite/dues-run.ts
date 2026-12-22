@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-
+import { sha256Hex } from "@handijitcom/data/sqlite";
 import { addMonths } from "@handijitcom/date";
 import type {
   AccrualId,
@@ -244,18 +243,16 @@ const createDuesRuns = (
     }
     return {
       month,
-      token: createHash("sha256")
-        .update(
-          JSON.stringify(
-            lines.map(({ enrollment, account, amount, usage: extra }) => [
-              enrollment,
-              account,
-              amount,
-              extra,
-            ])
-          )
+      token: sha256Hex(
+        JSON.stringify(
+          lines.map(({ enrollment, account, amount, usage: extra }) => [
+            enrollment,
+            account,
+            amount,
+            extra,
+          ])
         )
-        .digest("hex"),
+      ),
       lines,
       total: lines.reduce((sum, line) => sum + line.total, 0),
       charged,

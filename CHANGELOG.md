@@ -34,10 +34,11 @@ All notable changes to this package are documented here. The format follows
 - What ran out by today ends before the first screen counts it, and with the sample.
 - A sample record the business uses (its till, a group its own student joined) stays when the sample goes; balances
   are worked out again.
+- With the sample goes what a night wrote for its people, and what is derived from it.
 - A service's or a group's code, a period's name and a level's order that another record has are refused in a sentence.
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.15.2, @handijitcom/app-kit ^8.7.1, @handijitcom/data ^2.15.0 and
+- Requires @handijitcom/engine-kit ^2.16.0, @handijitcom/app-kit ^8.7.1, @handijitcom/data ^2.15.1 and
   @handijitcom/domain-party ^1.12.0.
