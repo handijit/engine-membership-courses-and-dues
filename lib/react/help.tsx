@@ -451,6 +451,26 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("contracts")
+      ? [
+          {
+            id: "contracts",
+            title: `${term("partner")} sözleşmesi eklemek ve yenilemek`,
+            summary: `${term("partner.plural")} > Yeni sözleşme; bitince Yenile.`,
+            body: (
+              <p>
+                Firmayı, konusunu ve bitiş gününü yazın. Bitişine az kalan
+                sözleşme Bugün&apos;de ve Bitecek sekmesinde görünür;
+                sayfasından Yenile ile yeni süreyi yazın. İmzalı kâğıdı Dosyalar
+                sekmesine ekleyin.
+              </p>
+            ),
+            keywords: ["sponsor", "firma", "sözleşme", "yenileme", "bitiş"],
+            screens: ["contracts", "contract"],
+            route: { view: "contracts" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("units") && isModuleOn("allocation")
       ? [
           {

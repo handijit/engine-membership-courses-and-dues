@@ -72,6 +72,8 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
     setRound((value) => value + 1);
   };
   const isFlat = row?.["kind"] === "unit";
+  /** A firm's account is its contract's: no people in it, its name is on the firm's card. */
+  const isFirm = row?.["kind"] === "company";
   const own = useAccountActions(
     row === null ? null : { id, name, isFlat },
     changed
@@ -99,12 +101,16 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
             }
           : {})}
         actions={[
-          {
-            id: "edit",
-            label: "Düzenle",
-            isWrite: true,
-            onSelect: () => setDialog("edit"),
-          },
+          ...(isFirm
+            ? []
+            : [
+                {
+                  id: "edit",
+                  label: "Düzenle",
+                  isWrite: true,
+                  onSelect: () => setDialog("edit"),
+                },
+              ]),
           {
             id: "invoice",
             label: "Fatura bilgileri",
@@ -113,7 +119,9 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
           },
           ...own.actions,
           // A flat's account goes with the flat's own history.
-          ...(isFlat || (row !== null && numberOf(row, "balance") !== 0)
+          ...(isFlat ||
+          isFirm ||
+          (row !== null && numberOf(row, "balance") !== 0)
             ? []
             : [
                 {
@@ -140,44 +148,46 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                   <ContentCard title="Güncel borç" testId="account-balance">
                     <AccountState balance={balance} />
                   </ContentCard>
-                  <TableCard title="Kimler için">
-                    <DataTable<Named & { readonly detail: string }>
-                      label="Kimler için"
-                      rows={[
-                        {
-                          id: String(row["contact"]),
-                          name: String(row["contact_name"]),
-                          detail:
-                            phone === null
-                              ? "Ödeyen"
-                              : `Ödeyen · ${formatPhone(phone)}`,
-                        },
-                        ...members.map((member) => ({
-                          ...member,
-                          detail: term("person"),
-                        })),
-                      ]}
-                      getRowKey={(each) => each.id}
-                      columns={[
-                        {
-                          key: "name",
-                          label: "Ad",
-                          isAlwaysVisible: true,
-                          render: (each) => (
-                            <Reference
-                              text={each.name}
-                              onOpen={open("person", each.id)}
-                            />
-                          ),
-                        },
-                        {
-                          key: "detail",
-                          label: "Hesaptaki yeri",
-                          render: (each) => each.detail,
-                        },
-                      ]}
-                    />
-                  </TableCard>
+                  {!isFirm && (
+                    <TableCard title="Kimler için">
+                      <DataTable<Named & { readonly detail: string }>
+                        label="Kimler için"
+                        rows={[
+                          {
+                            id: String(row["contact"]),
+                            name: String(row["contact_name"]),
+                            detail:
+                              phone === null
+                                ? "Ödeyen"
+                                : `Ödeyen · ${formatPhone(phone)}`,
+                          },
+                          ...members.map((member) => ({
+                            ...member,
+                            detail: term("person"),
+                          })),
+                        ]}
+                        getRowKey={(each) => each.id}
+                        columns={[
+                          {
+                            key: "name",
+                            label: "Ad",
+                            isAlwaysVisible: true,
+                            render: (each) => (
+                              <Reference
+                                text={each.name}
+                                onOpen={open("person", each.id)}
+                              />
+                            ),
+                          },
+                          {
+                            key: "detail",
+                            label: "Hesaptaki yeri",
+                            render: (each) => each.detail,
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
                   <AccountPanel
                     key={round}
                     account={id}

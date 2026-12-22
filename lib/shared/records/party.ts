@@ -33,6 +33,7 @@ const ACCOUNT_KIND_OPTIONS = [
   { value: "person", label: { term: "person" } },
   { value: "family", label: { term: "account" } },
   { value: "unit", label: { term: "apartment" } },
+  { value: "company", label: "Firma" },
 ] as const;
 
 /** The columns whose word differs by program: who the groups and the flats are shown to. */

@@ -61,6 +61,7 @@ import { assessmentModule } from "./modules/assessment";
 import { logbookModule } from "./modules/logbook";
 import { matchModule } from "./modules/match";
 import { boardModule } from "./modules/board";
+import { contractsModule } from "./modules/contracts";
 import { facilityModule } from "./modules/facility";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
@@ -78,6 +79,7 @@ import { registerOutputs } from "./outputs";
 import { createMatches } from "./match";
 import { createBoard } from "./board";
 import { createFacility } from "./facility";
+import { createPartners } from "./partners";
 import { registerBoardOutputs } from "./board-outputs";
 import { createPeople } from "./people";
 import { createPricing } from "./pricing";
@@ -219,6 +221,7 @@ const createMembershipDataHost = ({
         ...matchModule(world, createMatches(world, { people, till })),
         ...boardModule(world, board),
         ...facilityModule(world, createFacility(world)),
+        ...contractsModule(world, createPartners(world, accounts)),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...allocationModule(world, { allocation, budgets }),

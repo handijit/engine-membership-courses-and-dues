@@ -175,6 +175,15 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     fault: mended.id,
     workDone: "Gider borusu açıldı.",
   });
+  if (isSite)
+    add("contracts.contract", {
+      partner: "Yükseliş Asansör",
+      subject: "Asansör bakımı",
+      starts_on: daysFrom(today, -345),
+      ends_on: daysFrom(today, 20),
+      amount: kurus(18_000),
+      scope: "Ayda bir bakım\nArıza çağrısına iki saat içinde gelme",
+    });
   add("facility.plan", {
     name: "Asansör bakımı",
     unit: block.id,
@@ -683,6 +692,29 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   // The cards of two at the door: one is in, the other has no membership.
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });
+
+  // Two sponsors: one pays in months, the other's contract is ending.
+  const shirts = add("contracts.contract", {
+    partner: "Marmara Un",
+    subject: "Forma sponsorluğu",
+    starts_on: daysFrom(today, -30),
+    ends_on: daysFrom(today, 335),
+    amount: kurus(60_000),
+    scope: "Forma göğsünde logo\nSahada iki pankart\nBroşürde tam sayfa",
+  });
+  call("contracts.accrue", {
+    contract: shirts.id,
+    amount: kurus(60_000),
+    dueOn: daysFrom(today, 10),
+    months: 4,
+  });
+  add("contracts.contract", {
+    partner: "Deniz Kırtasiye",
+    subject: "Turnuva desteği",
+    starts_on: daysFrom(today, -350),
+    ends_on: daysFrom(today, 15),
+    amount: kurus(12_000),
+  });
 
   // A match away next week: its squad, two answers and the bus; one played last week.
   const match = add("match.match", {

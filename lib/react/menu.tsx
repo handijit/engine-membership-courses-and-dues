@@ -9,6 +9,7 @@ import {
   Calendar3,
   CardChecklist,
   CashCoin,
+  FileEarmarkText,
   CheckSquare,
   ClipboardData,
   Collection,
@@ -148,6 +149,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "facility" },
     matches: ["fault"],
     icon: <Tools />,
+  },
+  contracts: {
+    label: "Sponsorlar",
+    term: "partner.plural",
+    route: { view: "contracts" },
+    matches: ["contract"],
+    icon: <FileEarmarkText />,
   },
   equipment: {
     label: "Malzeme",

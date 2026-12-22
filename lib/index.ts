@@ -74,6 +74,7 @@ export * from "./shared/records/routes";
 export * from "./shared/records/equipment";
 export * from "./shared/records/match";
 export * from "./shared/records/board";
+export * from "./shared/records/contracts";
 export * from "./shared/records/facility";
 export * from "./shared/records/allocation";
 export * from "./shared/records/fund";

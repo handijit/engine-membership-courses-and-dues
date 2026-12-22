@@ -14,6 +14,7 @@ import { MATCH } from "./records/match";
 import { MEETING } from "./records/board";
 import { SHARE_KEY } from "./records/allocation";
 import { FUND } from "./records/fund";
+import { CONTRACT, PARTNER } from "./records/contracts";
 import { FAULT, MAINTENANCE } from "./records/facility";
 import { ROUTE } from "./records/routes";
 import { LEAD, QUEUE_ENTRY } from "./records/leads";
@@ -54,6 +55,8 @@ const SERVICE_RECORDS = Object.freeze([
   FAULT,
   FAULT_KIND,
   MAINTENANCE,
+  PARTNER,
+  CONTRACT,
   INVOICE,
   MONEY_ACCOUNT,
   CASH_CATEGORY,

@@ -27,6 +27,7 @@ const MODULE_LIST = [
   "match",
   "board",
   "facility",
+  "contracts",
   "billing",
   "treasury",
   "allocation",
@@ -60,6 +61,7 @@ const BASE_MODULES: readonly MembershipModule[] = Object.freeze(
         "match",
         "board",
         "facility",
+        "contracts",
         "allocation",
         "fund",
       ].includes(module)
@@ -90,6 +92,7 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   match: "program",
   board: "units",
   facility: "units",
+  contracts: "billing",
   billing: "enrollment",
   treasury: "billing",
   allocation: "units",

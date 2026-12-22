@@ -156,9 +156,9 @@ const contactRecord = ({
           );
       },
       filters: {
-        // Those who only asked are the leads' own list's.
+        // Those who only asked are the leads' own list's, the firms the contracts'.
         candidate: () => ({
-          sql: "c.lifecycle IS NOT 'candidate'",
+          sql: "c.lifecycle IS NOT 'candidate' AND c.entity = 'person'",
           params: [],
         }),
         debtor: (value) => when(debtorSql(clock.today()), value),
@@ -202,6 +202,7 @@ const accountRecord = ({
     kinds: {
       family: { accountKind: "family" },
       unit: { accountKind: "unit" },
+      company: { entity: "company", accountKind: "company" },
       person: { entity: "person", accountKind: "person" },
     },
     extension: {

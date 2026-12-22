@@ -41,6 +41,7 @@ const MENU_ITEMS = Object.freeze([
   "matches",
   "meetings",
   "requests",
+  "contracts",
   "equipment",
   "dues",
   "cash",
@@ -67,6 +68,7 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     matches: "match",
     meetings: "board",
     requests: "facility",
+    contracts: "contracts",
     equipment: "equipment",
   });
 

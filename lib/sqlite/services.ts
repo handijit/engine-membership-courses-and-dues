@@ -99,6 +99,7 @@ type MembershipServices = {
   readonly party: PartyStore;
   readonly treasury: TreasuryService;
   readonly billingSchedule: BillingScheduleService;
+  readonly contracts: ReturnType<typeof createContractService>;
   readonly invoices: ReturnType<typeof createSalesInvoices>;
   readonly documents: ReturnType<typeof createCommercialDocumentService>;
   readonly employee: EmployeeService;
@@ -330,6 +331,7 @@ const createServices = (
     party,
     treasury,
     billingSchedule,
+    contracts,
     documents,
     invoices: createSalesInvoices(documents, {
       contactOf,

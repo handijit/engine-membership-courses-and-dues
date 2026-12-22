@@ -66,6 +66,8 @@ type Waiting = {
   readonly isResolution?: true;
   /** A maintenance that is due: the plans open instead. */
   readonly isMaintenance?: true;
+  /** A contract that is ending: its page opens instead. */
+  readonly contract?: string;
 };
 
 /**

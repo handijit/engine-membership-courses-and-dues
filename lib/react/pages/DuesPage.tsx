@@ -1,17 +1,13 @@
-import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  Reference,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import {
-  balance,
-  count,
-  day,
-  inUse,
-  name,
-  percent,
-  reference,
-} from "../columns";
+import { balance, count, day, inUse, name, percent } from "../columns";
 import { useNotices } from "../dialogs/account";
 import { CollectFor, CollectFrom } from "../dialogs/collect";
 import {
@@ -91,7 +87,23 @@ const DuesPage = ({
         label: "Tür",
         render: (row: Row) => optionOf("account", "kind", row["kind"]),
       },
-      reference("contact", "Ödeyen", (person) => open("person", person)),
+      {
+        key: "contact",
+        label: "Ödeyen",
+        render: (row: Row) => {
+          // A firm is no person's card: its own row opens its account.
+          const onOpen =
+            row["kind"] === "company"
+              ? undefined
+              : open("person", textOf(row, "contact"));
+          return (
+            <Reference
+              text={textOf(row, "contact_name") ?? "–"}
+              {...(onOpen === undefined ? {} : { onOpen })}
+            />
+          );
+        },
+      },
       day("last_payment", "Son tahsilat"),
       balance(),
       {

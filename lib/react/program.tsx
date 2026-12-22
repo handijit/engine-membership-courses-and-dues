@@ -34,6 +34,8 @@ import { EarningsPage } from "./pages/EarningsPage";
 import { EnrollPage } from "./pages/EnrollPage";
 import { FacilityPage } from "./pages/FacilityPage";
 import { FaultPage } from "./pages/FaultPage";
+import { ContractPage } from "./pages/ContractPage";
+import { PartnersPage } from "./pages/PartnersPage";
 import { FundPage } from "./pages/FundPage";
 import { LevyPage } from "./pages/LevyPage";
 import { MetersPage } from "./pages/MetersPage";
@@ -381,6 +383,21 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
       case "fault":
         return (
           <FaultPage key={`${route.id} ${String(imports)}`} id={route.id} />
+        );
+      case "contracts":
+        return (
+          <PartnersPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "contract":
+        return (
+          <ContractPage
+            key={`${route.id} ${String(imports)}`}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
         );
       case "meetings":
         return (

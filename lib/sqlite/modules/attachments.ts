@@ -106,7 +106,7 @@ const attachmentsModule = (
       LEFT JOIN membership_value v ON v.list_code = 'document_kind' AND v.code = d.category AND v.deleted_at IS NULL
       WHERE d.entity_type = '${CONTACT_TYPE}' AND d.deleted_at IS NULL AND d.expires_on IS NOT NULL
         AND ${isEnding(today)}`;
-    const where = `c.deleted_at IS NULL AND c.status = 'active'
+    const where = `c.deleted_at IS NULL AND c.status = 'active' AND c.entity = 'person'
       AND (${missingClause(kinds, today)} OR c.id IN (${ending}))`;
     const total = (
       data.db
