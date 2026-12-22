@@ -396,6 +396,41 @@ const app = (host: Parameters<typeof electronHooks>[0]) => ({
   ...electronHooks(host),
 });
 
+/** What a template cannot know: the names of the sample's records, and where a kind is listed. */
+const importsOf = (
+  enrolled: { contact: string; service: string },
+  account: string
+) => ({
+  open: async (qaPage: QaPage): Promise<void> => {
+    await settings(asPage(qaPage), "İçe ve dışa aktarma");
+    await click(asPage(qaPage), "İçe aktarmayı başlat");
+  },
+  values: {
+    "enrollment.enrollment": enrolled,
+    "treasury.expense": { category: "Kira", account },
+  },
+  names: { "enrollment.enrollment": "contact" },
+  lists: {
+    "treasury.expense": async (qaPage: QaPage): Promise<void> => {
+      await menu(asPage(qaPage), "Kasa ve giderler");
+      await tab(asPage(qaPage), /^Giderler/);
+    },
+  },
+  // Written money is never removed: it is reversed.
+  reversed: { "treasury.expense": "Geri alındı" },
+});
+const IMPORTS = {
+  Kurs: importsOf(
+    { contact: "Fatma Şahin", service: "Konuşma kulübü" },
+    "Kasa"
+  ),
+  // The building's till is empty, and a till never pays what it does not hold.
+  "Site yönetimi": importsOf(
+    { contact: "Nermin Aydın", service: "Aylık aidat" },
+    "Ziraat Bankası"
+  ),
+};
+
 for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
   test(`QA gates: ${kind}`, async () => {
     test.setTimeout(30 * 60_000);
@@ -415,6 +450,33 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
       {
         out: join(import.meta.dirname, `../qa-report/${kind}`),
         checks: ["tour"],
+      }
+    );
+    await host.close();
+    assertQaPassed(report);
+  });
+
+  test(`QA imports: ${kind}`, async () => {
+    test.setTimeout(30 * 60_000);
+    const { app: host, page } = await launchHost();
+    await passFirstStart(page, {
+      company: "Demir Ticaret",
+      isSample: true,
+      kind,
+    });
+    const report = await runQa(
+      page,
+      defineQa({
+        app: app(host),
+        allow,
+        routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
+        viewports: [{ width: 1280, height: 800 }],
+        themes: ["light"],
+        imports: IMPORTS[kind],
+      }),
+      {
+        out: join(import.meta.dirname, `../qa-report/imports-${kind}`),
+        checks: ["imports"],
       }
     );
     await host.close();
