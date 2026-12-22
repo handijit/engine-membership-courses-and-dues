@@ -23,9 +23,8 @@ const ROUTE = defineRecord({
     },
     vehicle: {
       kind: "text",
-      label: "Araç",
+      label: "Plaka ya da servis firması",
       maxLength: 60,
-      help: "Plakası ya da servis firması.",
     },
     driver: {
       kind: "ref",

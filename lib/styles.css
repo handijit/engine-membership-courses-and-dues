@@ -91,8 +91,3 @@
   grid-template-columns: repeat(3, minmax(160px, 260px));
   gap: var(--hd-space-3);
 }
-
-/* The day a sheet is of. */
-.hd-membership-day {
-  max-width: 180px;
-}

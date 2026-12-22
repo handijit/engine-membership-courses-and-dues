@@ -337,7 +337,7 @@ const RoutePage = ({
             frame: "cards",
             content: (
               <>
-                <div className="hd-membership-day">
+                <div className="hd-membership-pickers">
                   <Field label="Gün">
                     {(props) => (
                       <DateField
@@ -461,7 +461,7 @@ const RoutePage = ({
               row === null ? null : (
                 <>
                   <Facts
-                    title="Araç"
+                    title="Güzergâh bilgileri"
                     record="route"
                     row={row}
                     fields={FACTS}

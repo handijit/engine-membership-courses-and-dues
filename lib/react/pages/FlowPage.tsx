@@ -271,7 +271,7 @@ const FlowPage = ({
                   },
                   columns: [
                     name(),
-                    text("vehicle", "Araç"),
+                    text("vehicle", "Plaka"),
                     text("driver_name", "Şoför"),
                     count("stop_count", "Durak"),
                     count("passengers", "Yolcu"),
