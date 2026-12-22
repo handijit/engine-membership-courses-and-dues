@@ -360,6 +360,10 @@ const TARGETS = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
   "2.400,00 TL borçlu": "Sakinler",
   "Hesabı kapalı": "Sakinler",
+  "Cumartesi sabah: yer boşaldı": "Adaylar",
+  "1 kaydın bitmesine bir haftadan az kaldı": "Kayıtlar",
+  "1 kaydın hakkı azaldı": "Kayıtlar",
+  "Kayda çevir": "Yeni kayıt",
 };
 
 const app = (host: Parameters<typeof electronHooks>[0]) => ({
