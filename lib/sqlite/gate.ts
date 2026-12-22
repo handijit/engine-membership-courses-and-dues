@@ -364,7 +364,9 @@ const createGate = (
       };
       return control.visits.save({
         id: id as never,
-        ...(version === null ? {} : { version }),
+        ...(version === null
+          ? { enteredAt: clock.now() }
+          : { version, enteredAt: previous?.["entered_at"] as string }),
         visitorName: value("name") as string,
         relation: (value("relation") ?? "") as string,
         plate: value("plate") as string | null,
@@ -383,17 +385,23 @@ const createGate = (
       const visit = control.visits.get(visitor as never);
       if (visit === null)
         throw membershipError("NOT_FOUND", "Ziyaretçi bulunamadı.");
-      control.visits.leave(visit.id, visit.version);
+      control.visits.leave(visit.id, visit.version, clock.now());
     },
     enter: (code) => {
       handOver(code);
-      const given = control.gate.scan({ pointId: desk, code });
+      const given = control.gate.scan({
+        pointId: desk,
+        code,
+        // The company's clock, as every other day the engine writes: a sample's past stays past.
+        at: clock.now(),
+      });
       return answer(given, given.pass.id);
     },
     override: (pass, reason) => {
       const { pass: granted } = control.gate.override({
         passId: pass as PassId,
         reason,
+        at: clock.now(),
       });
       return answer(granted, granted.id);
     },

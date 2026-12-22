@@ -348,3 +348,34 @@ describe("the visitors", () => {
     });
   });
 });
+
+it("writes a pass on the company's day: a sample's past stays past", () => {
+  const club = openClub({
+    sector: {
+      sample: (call, { today, on }) => {
+        const { id } = call<{ row: Row }>("party.contact:save", {
+          name: "Can Ak",
+          role_member: true,
+          card_no: "K9",
+        }).row;
+        on("2026-12-20", () => call("gate.enter", { code: "K9" }), "10:15");
+        on("2026-12-20", () => {
+          const { row } = call<{ row: Row }>("gate.visitor:save", {
+            name: "Gül Ak",
+            contact: id,
+          });
+          call("gate.visitor.leave", { visitor: row.id });
+        });
+        expect(today).toBe("2026-12-22");
+      },
+    },
+  });
+  club.call("sample.load");
+  const { rows } = club.call<{ rows: { at: string }[] }>("gate.passes", {});
+  const minute = (at: unknown): string => String(at).slice(0, 16);
+  expect(rows.map(({ at }) => minute(at))).toEqual(["2026-12-20T07:15"]);
+  const [visitor] = club.page("gate.visitor").rows;
+  expect(visitor?.["day"]).toBe("2026-12-20");
+  expect(minute(visitor?.["entered_at"])).toBe("2026-12-20T06:00");
+  expect(minute(visitor?.["left_at"])).toBe("2026-12-20T06:00");
+});

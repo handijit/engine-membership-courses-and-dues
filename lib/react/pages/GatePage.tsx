@@ -135,6 +135,22 @@ const Desk = ({
   useEffect(() => {
     if (!isOverriding) field.current?.focus();
   }, [answer, isOverriding]);
+  // A reader types wherever the focus is, and at the door its card is always for the door: after a
+  // press elsewhere on the page the first character brings the focus back to the field.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent): void => {
+      if (event.key.length !== 1 || event.key === " ") return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const at = document.activeElement;
+      if (document.querySelector("[role=dialog], [role=alertdialog]") !== null)
+        return;
+      if (at?.matches("input, textarea, select, [contenteditable]") === true)
+        return;
+      field.current?.focus();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, []);
   const passed = (next: Answer): void => {
     setAnswer(next);
     onPassed();
