@@ -12,6 +12,9 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 
 import { createAccounts } from "./account";
+import { createAllocation } from "./allocation";
+import { registerAllocationOutputs } from "./allocation-outputs";
+import { createBudgets } from "./budget";
 import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createAssessments } from "./assessment";
@@ -27,6 +30,7 @@ import { createEnrollments } from "./enrollment";
 import { createEquipment } from "./equipment";
 import { registerExamOutputs } from "./exam-outputs";
 import { createExams } from "./exams";
+import { createFunds, registerFundOutputs } from "./fund";
 import { createGate } from "./gate";
 import { createGroups } from "./groups";
 import { createHandover } from "./handover";
@@ -38,6 +42,7 @@ import { createLevels } from "./levels";
 import { createLogbook } from "./logbook";
 import { writeGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
+import { allocationModule } from "./modules/allocation";
 import { attachmentsModule } from "./modules/attachments";
 import { attendanceModule } from "./modules/attendance";
 import { catalogModule } from "./modules/catalog";
@@ -48,6 +53,7 @@ import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
 import { equipmentModule } from "./modules/equipment";
 import { examsModule } from "./modules/exams";
+import { fundModule } from "./modules/fund";
 import { gateModule } from "./modules/gate";
 import { handoverModule } from "./modules/handover";
 import { leadsModule } from "./modules/leads";
@@ -165,11 +171,16 @@ const createMembershipDataHost = ({
       const queue = createQueue(world, people);
       const assessments = createAssessments(world, people);
       const board = createBoard(world, people);
+      const allocation = createAllocation(world, accounts);
+      const budgets = createBudgets(world, allocation);
+      const funds = createFunds(world, allocation);
       registerOutputs(world, { accounts, letters, people });
       registerBoardOutputs(world, board);
       registerLessonOutputs(world, { book, schedule });
       registerContracts(world, { accounts, dues, enrollments, people });
       registerExamOutputs(world);
+      registerAllocationOutputs(world, { allocation, budgets });
+      registerFundOutputs(world, funds);
       registerMoneyOutputs(world, { accounts, invoices });
       const operations = {
         ...coreModule(world),
@@ -210,6 +221,8 @@ const createMembershipDataHost = ({
         ...facilityModule(world, createFacility(world)),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
+        ...allocationModule(world, { allocation, budgets }),
+        ...fundModule(world, funds),
         ...shellModule(world, people),
         ...dashboardModule(world),
         ...transferModule(world),

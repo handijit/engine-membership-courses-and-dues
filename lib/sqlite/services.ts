@@ -21,6 +21,8 @@ import {
 } from "@handijitcom/domain-commercial-document/sqlite";
 import { createCommissionService } from "@handijitcom/domain-commission/sqlite";
 import { createContractService } from "@handijitcom/domain-contract/sqlite";
+import { createBudgetService } from "@handijitcom/domain-budget/sqlite";
+import { createCostAllocationService } from "@handijitcom/domain-cost-allocation/sqlite";
 import { createDynamicFormService } from "@handijitcom/domain-dynamic-form/sqlite";
 import { createEmployeeService } from "@handijitcom/domain-employee/sqlite";
 import type { EmployeeService } from "@handijitcom/domain-employee/sqlite";
@@ -118,6 +120,8 @@ type MembershipServices = {
   readonly products: ReturnType<typeof createProductService>;
   readonly stock: ReturnType<typeof createStockService>;
   readonly workOrders: ReturnType<typeof createWorkOrderService>;
+  readonly costs: ReturnType<typeof createCostAllocationService>;
+  readonly budgets: ReturnType<typeof createBudgetService>;
 };
 
 /** Those of a lesson's list who take no seat in it. */
@@ -358,6 +362,8 @@ const createServices = (
     products,
     stock,
     workOrders,
+    costs: createCostAllocationService(data),
+    budgets: createBudgetService(data),
     tasks: createTaskService({
       store: createSqliteReminderStore({ context: data }),
       now: clock.now,

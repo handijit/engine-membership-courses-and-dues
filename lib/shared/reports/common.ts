@@ -6,6 +6,11 @@ type ReportWords = {
   readonly today: () => string;
 };
 
+/** Money of an item (`t`) that was not taken back since. */
+const LIVE_MONEY = `t.kind IN ('income', 'expense') AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL
+  AND NOT EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
+    AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)`;
+
 const lower = (text: string): string => text.toLocaleLowerCase("tr");
 
 /** Amounts: whole and summed under the table. */
@@ -50,4 +55,4 @@ const labelled = (
     .join(" ")} ELSE COALESCE(${column}, '') END`;
 
 export type { ReportWords };
-export { byName, count, during, labelled, lower, money };
+export { byName, count, during, labelled, LIVE_MONEY, lower, money };

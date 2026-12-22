@@ -16,6 +16,7 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { Accounts } from "./account";
+import { RUN_TYPE } from "./allocation";
 import type { MembershipWorld } from "./world";
 
 type LateLine = {
@@ -158,6 +159,11 @@ const createBilling = (
         throw membershipError(
           "WRONG_STATUS",
           "Bu satır bir kaydın parçası; kaydından iptal edin."
+        );
+      if (accrual.sourceType === RUN_TYPE)
+        throw membershipError(
+          "WRONG_STATUS",
+          "Bu satır bir gider dağıtımının payı; dağıtımın tamamı geri alınır."
         );
       if (
         invoices.liveInvoices({

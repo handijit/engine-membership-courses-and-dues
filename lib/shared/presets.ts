@@ -1,5 +1,8 @@
+import type { Method } from "@handijitcom/domain-cost-allocation";
+
 import { VALUE_SEEDS } from "./lists";
 import type { ValueListCode, ValueSeed } from "./lists";
+import type { MeterKind } from "./records/allocation";
 
 /** What income is grouped by, as a program starts with it. */
 type RevenueItemSeed = {
@@ -26,6 +29,14 @@ type DiscountSeed = {
   readonly until?: string;
 };
 
+/** A way of sharing an expense among the flats, its parts in `Pct2` by the way's name. */
+type ShareKeySeed = {
+  readonly code: string;
+  readonly name: string;
+  readonly parts: Partial<Readonly<Record<Method, number>>>;
+  readonly meter?: MeterKind;
+};
+
 /**
  * The lists a program is ready with after its first start. Each entry is put in once, by its
  * code: what the user changed or removed stays so. No service is put in: its price is the
@@ -39,6 +50,8 @@ type Presets = {
   readonly discounts?: readonly DiscountSeed[];
   /** What money is spent on (`treasury.category`). */
   readonly expenseCategories?: readonly string[];
+  /** How expenses are shared among the flats (`allocation.key`). */
+  readonly shareKeys?: readonly ShareKeySeed[];
   /** Branches (`staff.skill`). */
   readonly skills?: readonly string[];
 };
@@ -53,6 +66,29 @@ const ENGINE_PRESETS: FullPresets = Object.freeze({
   lateRules: [],
   discounts: [],
   skills: [],
+  shareKeys: [
+    { code: "equal", name: "Eşit", parts: { equal: 10_000 } },
+    {
+      code: "land_share",
+      name: "Arsa payına göre",
+      parts: { land_share: 10_000 },
+    },
+    { code: "area", name: "Brüt m²’ye göre", parts: { area: 10_000 } },
+    { code: "persons", name: "Kişi sayısına göre", parts: { persons: 10_000 } },
+    {
+      code: "water",
+      name: "Su sayacına göre",
+      parts: { meter: 10_000 },
+      meter: "water",
+    },
+    // The heating regulation's split: 70% by what the meters show, 30% by the area.
+    {
+      code: "heat",
+      name: "Merkezi ısıtma",
+      parts: { meter: 7000, area: 3000 },
+      meter: "heat",
+    },
+  ],
   expenseCategories: [
     "Kira",
     "Maaş ve ücret",
@@ -85,5 +121,6 @@ export type {
   LateRuleSeed,
   Presets,
   RevenueItemSeed,
+  ShareKeySeed,
 };
 export { ENGINE_PRESETS, mergePresets };

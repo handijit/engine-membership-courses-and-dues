@@ -41,6 +41,7 @@ export type {
   LateRuleSeed,
   Presets,
   RevenueItemSeed,
+  ShareKeySeed,
 } from "./shared/presets";
 export { defineMembershipProgram, MENU_ITEMS } from "./shared/program";
 export type {
@@ -74,9 +75,13 @@ export * from "./shared/records/equipment";
 export * from "./shared/records/match";
 export * from "./shared/records/board";
 export * from "./shared/records/facility";
+export * from "./shared/records/allocation";
+export * from "./shared/records/fund";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";
+export { LIVE_MONEY } from "./shared/reports/common";
+export { FUND_ASKED, FUND_COLLECTED, FUND_SPENT } from "./shared/reports/fund";
 export { membershipReports, REPORT_GROUPS } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";
 export { ENGINE_TERMS } from "./shared/terms";

@@ -5,6 +5,8 @@ import type { ReportDefinition, ReportGroup } from "@handijitcom/report";
 import { DEFAULT_WARN_DAYS } from "./lists";
 import { GROUP_STATUSES } from "./records/program";
 import { certificates, evaluations } from "./reports/assessment";
+import { budget, shares } from "./reports/allocation";
+import { funds } from "./reports/fund";
 import { equipmentHeld } from "./reports/equipment";
 import { examResults, examTopics } from "./reports/exams";
 import { lower } from "./reports/common";
@@ -39,6 +41,8 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "party", label: "Borçlar" },
   { id: "billing", label: "Tahsilat" },
   { id: "treasury", label: "Kasa" },
+  { id: "allocation", label: "Bütçe ve dağıtım" },
+  { id: "fund", label: "Fonlar" },
   { id: "enrollment", label: "Kayıtlar" },
   { id: "attendance", label: "Devam" },
   { id: "program", label: "Gruplar" },
@@ -171,6 +175,9 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
     partyLabel: words.term("account"),
   }),
   incomeAndExpense(words),
+  budget(words),
+  shares(words),
+  funds(),
   activeMembers(words),
   joinedAndLeft(words),
   refunds(words),

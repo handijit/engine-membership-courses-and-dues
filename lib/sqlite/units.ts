@@ -17,6 +17,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { Accounts } from "./account";
+import { METER_TYPE } from "./meters";
 import type { People } from "./people";
 import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import type { MembershipWorld } from "./world";
@@ -99,6 +100,8 @@ const createUnits = (
 
   const { list, get } = tableView(data, {
     table: ASSET_TABLES.object,
+    // A meter is a thing of its flat, no place.
+    where: `y.code <> '${METER_TYPE}'`,
     joins: `JOIN asset_type y ON y.id = t.type_id
       LEFT JOIN asset_object p ON p.id = t.parent_id`,
     select: () => {

@@ -7,6 +7,9 @@ import type {
   RevenueItemId,
 } from "@handijitcom/domain-billing-schedule";
 
+import type { Method } from "@handijitcom/domain-cost-allocation";
+
+import { METER_TYPE } from "./meters";
 import type { MembershipWorld } from "./world";
 
 /** The setting that remembers what was put in once: an entry the user removed stays removed. */
@@ -25,6 +28,13 @@ const lateItem = ({
 const installUnitTypes = ({
   services: { assets },
 }: Pick<MembershipWorld, "services">): void => {
+  // A flat's meter stands in it and counts what the flat uses.
+  if (assets.objectTypes.getByCode(METER_TYPE) === null)
+    assets.objectTypes.define(METER_TYPE, {
+      name: METER_TYPE,
+      sort: UNIT_KINDS.length,
+      meterUnit: "reading",
+    });
   UNIT_KINDS.forEach(({ value }, sort) => {
     if (assets.objectTypes.getByCode(value) !== null) return;
     assets.objectTypes.define(value, {
@@ -45,7 +55,7 @@ const installUnitTypes = ({
  */
 const installPresets = (world: MembershipWorld): void => {
   const { lists, program, services, settings } = world;
-  const { billingSchedule, employee, promotions, treasury } = services;
+  const { billingSchedule, costs, employee, promotions, treasury } = services;
   const {
     lists: values,
     revenueItems,
@@ -53,6 +63,7 @@ const installPresets = (world: MembershipWorld): void => {
     discounts,
     expenseCategories,
     skills,
+    shareKeys,
   } = program.face().presets;
   const entry = settings.entry(INSTALLED);
   const installed = new Set((entry.value ?? []) as string[]);
@@ -121,6 +132,19 @@ const installPresets = (world: MembershipWorld): void => {
     once(`expense:${name}`, () => {
       treasury.createCategory({ kind: "expense", name });
     });
+  if (program.isModuleOn("allocation"))
+    for (const { code, name, parts, meter = "" } of shareKeys)
+      once(`share_key:${code}`, () => {
+        costs.keys.save({
+          code,
+          name,
+          description: meter,
+          components: Object.entries(parts).map(([method, weightPct2]) => ({
+            method: method as Method,
+            weightPct2,
+          })),
+        });
+      });
   for (const name of skills)
     once(`skill:${name}`, () => {
       employee.skills.save({ name });

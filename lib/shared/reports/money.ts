@@ -1,7 +1,7 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
 import { PAY_METHODS } from "../payments";
-import { count, during, labelled, lower, money } from "./common";
+import { count, during, labelled, LIVE_MONEY, lower, money } from "./common";
 import type { ReportWords } from "./common";
 
 /** What was asked for and what was paid, month by month. */
@@ -56,9 +56,7 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
       COALESCE(t.description, ''), CASE t.kind WHEN 'income' THEN t.amount ELSE 0 END,
       CASE t.kind WHEN 'expense' THEN -t.amount ELSE 0 END
     FROM treasury_movement t LEFT JOIN treasury_category g ON g.id = t.category_id
-    WHERE t.kind IN ('income', 'expense') AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL
-      AND NOT EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
-        AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)`,
+    WHERE ${LIVE_MONEY}`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },

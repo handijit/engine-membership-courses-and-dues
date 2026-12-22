@@ -1,6 +1,7 @@
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
+  membershipError,
   CASH_CATEGORY,
   EXPENSE,
   MONEY_ACCOUNT,
@@ -9,6 +10,7 @@ import {
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
+import { MOVEMENT_TYPE } from "../allocation";
 import type { Deposits } from "../deposits";
 import { day, id, kurus, nothing, reason } from "../input";
 import type { Statements } from "../statement";
@@ -38,7 +40,7 @@ const treasuryModule = (
     clock,
     operations,
     outputs,
-    services: { matching, treasury },
+    services: { costs, matching, treasury },
   }: MembershipWorld,
   {
     deposits,
@@ -58,7 +60,15 @@ const treasuryModule = (
       input: z.object({ expense: id, reason }),
       write: true,
       run: ({ expense, reason: why }) => {
-        till.takeBack(expense, why);
+        if (
+          costs.runs.allocated([{ type: MOVEMENT_TYPE, id: expense }]).length >
+          0
+        )
+          throw membershipError(
+            "BLOCKED",
+            "Bu gider dairelere dağıtılmış; önce Dağıtılan sekmesinden dağıtımı geri alın."
+          );
+        treasury.takeBack(expense as never, { reason: why });
       },
     }),
     "treasury.transfer": operation({
