@@ -157,7 +157,18 @@ const contactRecord = ({
     import: {
       duplicates: ["phone", "tax_number"],
       headers: {
-        name: ["ad soyad", "adı soyadı", "isim", "öğrenci", "üye", "sakin"],
+        name: [
+          "ad soyad",
+          "adı soyadı",
+          "isim",
+          "öğrenci",
+          "çocuk",
+          "sporcu",
+          "üye",
+          "sakin",
+          "malik",
+          "kiracı",
+        ],
         phone: ["telefon", "cep", "cep telefonu", "gsm"],
         email: ["e-posta", "eposta", "mail"],
         birth_date: ["doğum tarihi", "doğum günü"],

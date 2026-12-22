@@ -134,7 +134,7 @@ const ENROLLMENT = defineRecord({
   },
   import: {
     headers: {
-      contact: ["öğrenci", "üye", "sporcu", "çocuk", "ad soyad"],
+      contact: ["öğrenci", "üye", "sporcu", "çocuk", "sakin", "ad soyad"],
       service: ["hizmet", "paket", "üyelik"],
       group: ["grup", "sınıf"],
       starts_on: ["başlangıç", "başlama tarihi"],

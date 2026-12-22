@@ -276,11 +276,19 @@ const GROUP = defineRecord({
   import: {
     key: "code",
     headers: {
-      code: ["grup kodu", "sınıf kodu"],
-      name: ["grup", "sınıf", "takım", "grup adı"],
+      code: ["grup kodu", "sınıf kodu", "takım kodu"],
+      name: [
+        "grup",
+        "sınıf",
+        "takım",
+        "grup dersi",
+        "grup adı",
+        "sınıf adı",
+        "takım adı",
+      ],
       capacity: ["kontenjan", "kapasite", "mevcut"],
       instructor: ["eğitmen", "öğretmen", "antrenör"],
-      room: ["derslik", "salon"],
+      room: ["derslik", "salon", "saha", "tesis"],
       level: ["seviye", "kur"],
     },
   },

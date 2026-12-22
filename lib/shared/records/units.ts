@@ -127,7 +127,16 @@ const unitRecord = (kinds: readonly UnitKind[]): RecordDefinition => {
     },
     import: {
       headers: {
-        name: ["daire", "daire no", "derslik", "ad"],
+        name: [
+          "daire",
+          "daire no",
+          "derslik",
+          "tesis",
+          "salon",
+          "saha",
+          "yer",
+          "ad",
+        ],
         kind: ["tür", "tip"],
         land_share: ["arsa payı"],
         gross_m2: ["m2", "brüt m2", "metrekare"],
