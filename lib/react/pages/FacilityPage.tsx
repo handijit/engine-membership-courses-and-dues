@@ -12,6 +12,14 @@ import type { Named } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { FacilityTab, Route } from "../routes";
 
+/** How often: "Ayda bir", "6 ayda bir", "Yılda bir". */
+const everyMonths = (months: number): string =>
+  months === 1
+    ? "Ayda bir"
+    : months === 12
+      ? "Yılda bir"
+      : `${String(months)} ayda bir`;
+
 /** Arıza ve bakım: the faults by where they stand, and what is looked after on time. */
 const FacilityPage = ({
   tab = "open",
@@ -71,11 +79,11 @@ const FacilityPage = ({
             add: { label: `Yeni ${lower("maintenance")}` },
             columns: [
               name(),
-              name(term("unit"), "unit_name"),
+              name("Yer", "unit_name"),
               {
                 key: "months",
                 label: "Aralık",
-                render: (row) => `${String(numberOf(row, "months"))} ayda bir`,
+                render: (row) => everyMonths(numberOf(row, "months") ?? 1),
               },
               day("last_on", "Son yapılan"),
               {

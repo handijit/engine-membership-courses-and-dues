@@ -1,7 +1,7 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
 import { LEAD_SOURCES, LEAD_STAGES, QUEUE_STATUSES } from "../records/leads";
-import { count, during, labelled } from "./common";
+import { count, during, labelled, phoneOf } from "./common";
 import type { ReportWords } from "./common";
 
 /** How many of those who asked became members, and why the others did not. */
@@ -47,7 +47,7 @@ const waitingList = ({ term }: ReportWords): ReportDefinition => ({
   description: `Dolu ${term("group").toLocaleLowerCase("tr")} için sırada olanlar.`,
   keywords: "sıra yer bekleyen",
   source: `SELECT q.id AS id, q.requested_on AS date, c.name AS name, c.name_sort AS name_sort,
-      COALESCE(c.phone_e164, '') AS phone, COALESCE(g.name, s.name, '') AS place,
+      ${phoneOf("c")} AS phone, COALESCE(g.name, s.name, '') AS place,
       ${labelled("q.status", QUEUE_STATUSES)} AS status, q.priority AS priority
     FROM membership_queue_entry q JOIN party_contact c ON c.id = q.contact_id
       LEFT JOIN membership_group g ON g.id = q.group_id LEFT JOIN membership_service s ON s.id = q.service_id

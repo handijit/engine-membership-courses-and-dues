@@ -68,7 +68,7 @@ const shellModule = (
         source(CONTACT, personHit),
         source(UNIT, (row) => ({
           title: row["path"] as string,
-          subtitle: (row["occupant"] as string | null) ?? "",
+          subtitle: ((row["occupant"] ?? row["owner"]) as string | null) ?? "",
         })),
         source(GROUP, (row) => ({
           title: row["name"] as string,

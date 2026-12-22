@@ -142,6 +142,14 @@ describe("the places", () => {
       occupant: "Veli Er",
       owed: 150_000,
     });
+    // Nobody lives in it: its owner is not told as the one who does.
+    const emptied = club.change("units.unit", five, { people_count: 0 });
+    expect(club.get("units.unit", five.id)).toMatchObject({
+      holding: "empty",
+      owner: "Veli Er",
+      occupant: null,
+    });
+    club.change("units.unit", emptied, { people_count: 3 });
     expect(club.get("party.contact", can.id)).toMatchObject({
       role_tenant: true,
       owed: 150_000,

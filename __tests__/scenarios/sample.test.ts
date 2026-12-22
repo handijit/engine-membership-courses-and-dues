@@ -43,6 +43,9 @@ it("the handover report of a building leaves nothing out", () => {
   expect(sum(part("Borçlular"), "amount")).toBe(
     sum(rowsOf("debtors", { as_of: TODAY }), "balance")
   );
+  expect(part("Borçlular").map(({ detail }) => detail)).toContain(
+    "0535 700 10 03"
+  );
   expect(sum(part("Fonlar"), "amount")).toBe(sum(rowsOf("funds"), "left_over"));
   expect(sum(part("Hukuki takip"), "amount")).toBe(
     sum(club.page("billing.legal").rows, "remaining")

@@ -174,9 +174,14 @@ describe("the people", () => {
     });
     expect(
       club
-        .call<{ name: string }[]>("party.accounts", { contact: ada.id })
-        .map(({ name }) => name)
-    ).toContain("Kaya ailesi");
+        .call<{ name: string; hasMoved: boolean }[]>("party.accounts", {
+          contact: ada.id,
+        })
+        .map(({ name, hasMoved }) => [name, hasMoved])
+    ).toEqual([
+      ["Ada", false],
+      ["Kaya ailesi", true],
+    ]);
     expect(club.call("party.account.debtors", { overdue: true })).toMatchObject(
       { total: 1, rows: [{ name: "Elif", phone: null }] }
     );

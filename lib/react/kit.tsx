@@ -58,6 +58,8 @@ type AccountRow = {
   readonly name: string;
   readonly payer: string;
   readonly isTheirs: boolean;
+  /** Whether a debt or a payment was ever written to it. */
+  readonly hasMoved: boolean;
   readonly balance: number;
   readonly overdue: number;
   readonly dueDate: string | null;

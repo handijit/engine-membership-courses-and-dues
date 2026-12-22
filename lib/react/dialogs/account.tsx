@@ -79,6 +79,9 @@ const OpeningDebtDialog = ({
   );
 };
 
+/** Days a notice gives to pay in, unless another day is written. */
+const NOTICE_DAYS = 7;
+
 /** Aidat ihtarı: the day to pay by and who signs; then the letter is shown as it prints. */
 const NoticeDialog = ({
   account,
@@ -88,7 +91,7 @@ const NoticeDialog = ({
   readonly onClose: () => void;
 }): ReactElement => {
   const { call, print } = useEngine();
-  const [dueBy, setDueBy] = useState(today);
+  const [dueBy, setDueBy] = useState(() => addDays(today(), NOTICE_DAYS));
   const [signer, setSigner] = useState("");
   const save = useSave(["dueBy", "signer"]);
   // A letter only reads the records: a read-only program prints it too.
@@ -144,9 +147,6 @@ const NoticeDialog = ({
     </WriteFormDialog>
   );
 };
-
-/** Days a notice printed for many gives to pay in. */
-const NOTICE_DAYS = 7;
 
 /** Prints one letter for each account as one document: a flat's notice, another's reminder. */
 const useNotices = (): ((

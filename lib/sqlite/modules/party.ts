@@ -442,6 +442,9 @@ const partyModule = (
         input: z.object({ contact: id }),
         run: ({ contact }) => {
           const owner = people.need(contact);
+          const moved = data.db.prepare(
+            "SELECT 1 FROM party_movement WHERE account_id = ? AND deleted_at IS NULL LIMIT 1"
+          );
           return [
             ...party.accounts.forContact(owner.id),
             ...party.members
@@ -454,6 +457,7 @@ const partyModule = (
             name: account.name,
             payer: people.need(account.contactId).name,
             isTheirs: account.contactId === owner.id,
+            hasMoved: moved.get(account.id) !== undefined,
             ...accounts.state(account.id),
           }));
         },

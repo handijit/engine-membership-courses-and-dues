@@ -13,6 +13,15 @@ const LIVE_MONEY = `t.kind IN ('income', 'expense') AND t.deleted_at IS NULL AND
 
 const lower = (text: string): string => text.toLocaleLowerCase("tr");
 
+/** The phone of a contact as it is dialled here: "0532 700 10 01"; one from abroad as it is. */
+const phoneOf = (contact: string): string => {
+  const at = (from: number, size: number): string =>
+    `substr(${contact}.phone_e164, ${String(from)}, ${String(size)})`;
+  return `CASE WHEN ${contact}.phone_e164 LIKE '+90__________'
+    THEN '0' || ${at(4, 3)} || ' ' || ${at(7, 3)} || ' ' || ${at(10, 2)} || ' ' || ${at(12, 2)}
+    ELSE COALESCE(${contact}.phone_e164, '') END`;
+};
+
 /** Amounts: whole and summed under the table. */
 const money = (key: string, label: string): ReportColumn => ({
   key,
@@ -55,4 +64,4 @@ const labelled = (
     .join(" ")} ELSE COALESCE(${column}, '') END`;
 
 export type { ReportWords };
-export { byName, count, during, labelled, LIVE_MONEY, lower, money };
+export { phoneOf, byName, count, during, labelled, LIVE_MONEY, lower, money };

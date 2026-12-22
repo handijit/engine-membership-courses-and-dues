@@ -10,7 +10,7 @@ import { buildingHandover } from "./reports/building-handover";
 import { funds } from "./reports/fund";
 import { equipmentHeld } from "./reports/equipment";
 import { examResults, examTopics } from "./reports/exams";
-import { lower } from "./reports/common";
+import { lower, phoneOf } from "./reports/common";
 import type { ReportWords } from "./reports/common";
 import { lessonsGiven } from "./reports/commission";
 import { entries } from "./reports/gate";
@@ -128,7 +128,7 @@ const documentExpiry = ({ term, today }: ReportWords): ReportDefinition => ({
   keywords: "lisans vize sağlık raporu bitiş",
   source: () => ({
     sql: `SELECT d.id AS id, c.id AS contact_id, c.name AS name, c.name_sort AS name_sort,
-        COALESCE(c.phone_e164, '') AS phone, COALESCE(v.label, 'Diğer') AS kind, d.number AS number,
+        ${phoneOf("c")} AS phone, COALESCE(v.label, 'Diğer') AS kind, d.number AS number,
         d.expires_on AS expires_on,
         CAST(julianday(d.expires_on) - julianday(?1) AS INTEGER) AS days_left,
         d.expires_on < ?1 AS is_over

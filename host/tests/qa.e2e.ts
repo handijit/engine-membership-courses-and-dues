@@ -110,6 +110,30 @@ const behind = (item: string, name: string) => ({
   },
 });
 
+/** A button of a list's own page, under its tab if named, that opens a screen. */
+const pressing = (
+  name: string,
+  item: string,
+  press: string,
+  under?: RegExp
+) => ({
+  name,
+  open: async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await menu(page, item);
+    if (under !== undefined) await tab(page, under);
+    await click(page, press);
+  },
+});
+/** A dialog behind a tab of the open record: the tab first, then its button. */
+const within = (record: RegExp, press: string | RegExp, name: string) => ({
+  name,
+  open: async (qaPage: QaPage): Promise<void> => {
+    await tab(asPage(qaPage), record);
+    await click(asPage(qaPage), press);
+  },
+});
+
 const DUES_TABS = ["Vadesi gelen", "Gecikmiş", "Tümü"];
 const MONEY = (dues: string) => [
   {
@@ -161,6 +185,16 @@ const MONEY = (dues: string) => [
   listTab("Eğitmenler", "Branşlar", "Yeni branş"),
 ];
 
+/** The boards: what a club and a building share. */
+const ASSEMBLY = [
+  {
+    name: "Toplantılar",
+    open: { menu: "Toplantılar ve kararlar" },
+    tabs: ["Planlanan", "Yapılan", "Karar defteri"],
+    dialogs: [dialog("Yeni toplantı")],
+  },
+];
+
 /** A course's screens. */
 const COURSE = [
   { name: "Bugün", open: { menu: "Bugün" } },
@@ -174,12 +208,30 @@ const COURSE = [
   {
     name: "Öğrenci",
     open: opening("Öğrenciler", /Ada Şahin/),
-    tabs: ["Özet", "Gruplar", "Kayıtlar", "Yoklama", "Hesap", "Belgeler"],
+    tabs: [
+      "Özet",
+      "Gruplar",
+      "Kayıtlar",
+      "Yoklama",
+      "Girişler",
+      "Günlük",
+      "Karneler",
+      "Denemeler",
+      "Malzeme",
+      "Hesap",
+      "Belgeler",
+    ],
     dialogs: [
       more("Yakın ekle"),
       more("Hatırlatma ekle"),
       more("Aynı kişiyi birleştir"),
       more("Öğrenciyi sil"),
+      more("Kart bas"),
+      more("Sertifika bas"),
+      within(/^Denemeler/, "Hedef yaz", "Hedef yaz"),
+      within(/^Denemeler/, "Mini deneme ekle", "Mini deneme ekle"),
+      within(/^Malzeme/, "Malzeme ver", "Malzeme ver"),
+      within(/^Malzeme/, "Teslim al", "Malzeme teslim al"),
     ],
   },
   {
@@ -278,6 +330,130 @@ const COURSE = [
     tabs: ["Öğrenciler", "Bilgiler"],
     dialogs: [dialog("Öğrenci ekle"), more("Düzenle"), more("Grubu sil")],
   },
+  behind("Gruplar", "Dönemi kapat"),
+  {
+    name: "Günün akışı",
+    open: { menu: "Günün akışı" },
+    tabs: ["Bekleniyor", "Geç kaldı", "Geldi", "Teslim edildi", "Gelmedi"],
+    dialogs: [
+      within(/^Geldi/, "Başkası aldı", "Teslim et"),
+      within(/^Geldi/, "Saati düzelt", "Saati düzelt"),
+    ],
+  },
+  listTab("Günün akışı", "Servis güzergâhları", "Yeni güzergâh"),
+  listTab("Günün akışı", "Kurallar"),
+  {
+    name: "Güzergâh",
+    open: opening("Günün akışı", /Moda servisi/, /^Servis güzergâhları/),
+    tabs: ["Biniş", "Yolcular", "Duraklar"],
+    dialogs: [
+      more("Yolcu ekle"),
+      more("Düzenle"),
+      more("Güzergâhı sil"),
+      within(/^Yolcular/, "Durağı değiştir", "Durağı değiştir"),
+    ],
+  },
+  {
+    name: "Günlük kayıt",
+    open: { menu: "Günlük kayıt" },
+    dialogs: [dialog("Veli özeti")],
+  },
+  {
+    name: "Değerlendirme",
+    open: { menu: "Değerlendirme" },
+    tabs: ["Karneler", "Sertifikalar"],
+    dialogs: [within(/^Sertifikalar/, "Sertifika ver", "Sertifika ver")],
+  },
+  listTab("Değerlendirme", "Şablonlar", "Yeni şablon"),
+  pressing("Not gir", "Değerlendirme", "Not gir"),
+  {
+    name: "Denemeler",
+    open: { menu: "Denemeler" },
+    tabs: ["Bu dönem", "Tümü"],
+    dialogs: [dialog("Yeni deneme")],
+  },
+  listTab("Denemeler", "Kurallar"),
+  {
+    name: "Deneme",
+    open: opening("Denemeler", /TYT Deneme 2/),
+    tabs: ["Sonuçlar", "Konu eksikleri", "Etüt grubu önerisi", "Rehberlik"],
+    dialogs: [
+      more("Elle sonuç gir"),
+      more("Düzenle"),
+      more("Denemeyi sil"),
+      within(/^Rehberlik/, "Hatırlatma ekle", "Görüşme hatırlatması"),
+    ],
+  },
+  {
+    name: "Cevaplar ve konular",
+    open: async (qaPage: QaPage): Promise<void> => {
+      await opening("Denemeler", /TYT Deneme 2/)(qaPage);
+      await under(asPage(qaPage), "Cevaplar ve konular");
+    },
+  },
+  {
+    name: "Giriş",
+    open: { menu: "Giriş" },
+    tabs: ["Giriş ekranı", "Bugünkü girişler", "Reddedilen", "Tümü"],
+    dialogs: [within(/^Bugünkü girişler/, "Geri al", "Geçişi geri al")],
+  },
+  listTab("Giriş", "Kurallar"),
+  {
+    name: "Maçlar",
+    open: { menu: "Maçlar" },
+    tabs: ["Yaklaşan", "Oynandı", "Tümü"],
+    dialogs: [dialog("Yeni maç")],
+  },
+  {
+    name: "Maç",
+    open: opening("Maçlar", /Yıldız Spor/),
+    tabs: ["Kadro ve davet", "Kafile", "Masraflar ve bütçe"],
+    dialogs: [
+      dialog("Başka birini ekle"),
+      within(/^Masraflar/, "Masraf ekle", "Masraf ekle"),
+      more("Düzenle"),
+      more("Sil"),
+    ],
+  },
+  ...ASSEMBLY,
+  listTab("Toplantılar ve kararlar", "Kurallar"),
+  {
+    name: "Toplantı",
+    open: opening("Toplantılar ve kararlar", /Yönetim kurulu/, /^Yapılan/),
+    tabs: ["Gündem ve kararlar", "Kurul üyeleri", "Çağrı"],
+    dialogs: [dialog("Karar ekle"), dialog("Kararı iptal et", "İptal et")],
+  },
+  {
+    name: "Sponsorlar",
+    open: { menu: "Sponsorlar" },
+    tabs: ["Etkin", "Bitecek", "Biten", "Tümü"],
+    dialogs: [dialog("Yeni sözleşme")],
+  },
+  {
+    name: "Sponsor",
+    open: opening("Sponsorlar", /Marmara Un/),
+    tabs: ["Sözleşme", "Haklar", "Ödemeler", "Dosyalar"],
+    dialogs: [
+      more("Düzenle"),
+      more("Yenile"),
+      more("Firma bilgilerini düzenle"),
+      more("Sonlandır"),
+      within(/^Ödemeler/, "Geri al", "Bedeli geri al"),
+    ],
+  },
+  {
+    name: "Malzeme",
+    open: { menu: "Malzeme" },
+    tabs: ["Dağıtılan", "Geri alınacak", "Tümü"],
+    dialogs: [
+      dialog("Malzeme ver"),
+      dialog("Teslim al"),
+      more("Toplu malzeme dağıt"),
+    ],
+  },
+  listTab("Malzeme", "Malzeme ve bedenler", "Yeni malzeme"),
+  listTab("Eğitmenler", "Kurallar", "Yeni ücret kuralı"),
+  pressing("Hakediş", "Eğitmenler", "Ayın hakedişini hesapla", /^Hakediş/),
   ...MONEY("Borçlar ve tahsilat"),
   {
     name: "Aile",
@@ -295,7 +471,15 @@ const COURSE = [
     open: opening("Hizmetler", /10 derslik birebir/),
   },
   { name: "Raporlar", open: { menu: "Raporlar" } },
-  ...["Grup doluluğu", "Süresi yaklaşan belgeler", "İşlem günlüğü"].map(report),
+  ...[
+    "Grup doluluğu",
+    "Süresi yaklaşan belgeler",
+    "İşlem günlüğü",
+    "Giriş sayıları ve yoğun saatler",
+    "Geç varış ve teslim",
+    "Konu eksikleri",
+    "Dağıtılan malzemeler",
+  ].map(report),
   {
     name: "İçe aktarma",
     open: async (page: QaPage) => {
@@ -328,7 +512,7 @@ const BUILDING = [
   {
     name: "Site: Boş daire",
     open: opening("Daireler", /A Blok.*3/, /^Boş/),
-    dialogs: [dialog("Malik ekle")],
+    dialogs: [dialog("Kiracı ekle")],
   },
   {
     name: "Site: Sakinler",
@@ -357,7 +541,91 @@ const BUILDING = [
     open: opening("Borçlar ve tahsilat", /A Blok/, /^Gecikmiş/),
     dialogs: [more("Aidat ihtarı")],
   },
+  {
+    name: "Site: Hukuki takip",
+    open: opening("Borçlar ve tahsilat", /Tolga Er/, /^Hukuki takipte/),
+    dialogs: [dialog("Hukuki takibi güncelle", "Güncelle")],
+  },
+  listTab("Borçlar ve tahsilat", "Hukuki takipte"),
+  behind("Borçlar ve tahsilat", "Fon için para iste"),
+  {
+    name: "Ziyaretçiler",
+    open: { menu: "Ziyaretçiler" },
+    tabs: ["İçeride", "Bugün", "Tümü"],
+    dialogs: [dialog("Yeni ziyaretçi")],
+  },
+  listTab("Kasa ve giderler", "Dağıtılmadı"),
+  listTab("Kasa ve giderler", "Dağıtılan"),
+  listTab("Kasa ve giderler", "Fonlar", "Yeni fon"),
+  listTab("Kasa ve giderler", "Dağıtım anahtarları", "Yeni dağıtım anahtarı"),
+  {
+    name: "Fon",
+    open: opening("Kasa ve giderler", /Çatı yenileme/, /^Fonlar/),
+    dialogs: [more("Düzenle"), more("Fonu sil")],
+  },
+  behind("Kasa ve giderler", "Gider dağıt"),
+  {
+    ...behind("Kasa ve giderler", "Sayaç okuma"),
+    dialogs: [dialog("Sayaç değişti")],
+  },
+  behind("Kasa ve giderler", "Bütçe"),
+  {
+    name: "Arıza ve bakım",
+    open: { menu: "Arıza ve bakım" },
+    tabs: ["Açık", "Atandı", "Kapandı", "Tümü"],
+    dialogs: [dialog("Yeni arıza")],
+  },
+  {
+    ...listTab("Arıza ve bakım", "Bakım planları", "Yeni bakım planı"),
+    dialogs: [
+      dialog("Yeni bakım planı"),
+      dialog("Bakım yapıldı", "Yapıldı"),
+      dialog("Bakım geçmişi", "Geçmiş"),
+    ],
+  },
+  listTab("Arıza ve bakım", "Arıza türleri", "Yeni arıza türü"),
+  {
+    name: "Açık arıza",
+    open: opening("Arıza ve bakım", /Giriş kapısı/),
+    dialogs: [
+      dialog("Ata"),
+      more("Atamadan kapat"),
+      more("Düzenle"),
+      more("Arızayı iptal et"),
+      more("Arızayı sil"),
+    ],
+  },
+  {
+    name: "Kapanmış arıza",
+    open: opening("Arıza ve bakım", /Mutfak gideri/, /^Kapandı/),
+    dialogs: [more("Yeniden aç")],
+  },
+  {
+    name: "Firmalar",
+    open: { menu: "Firmalar" },
+    tabs: ["Etkin", "Bitecek", "Biten", "Tümü"],
+    dialogs: [dialog("Yeni sözleşme")],
+  },
+  {
+    name: "Firma",
+    open: opening("Firmalar", /Yükseliş Asansör/),
+    tabs: ["Sözleşme", "Kapsam", "Dosyalar"],
+    dialogs: [dialog("Yenile"), more("Sonlandır")],
+  },
+  ...ASSEMBLY,
+  {
+    name: "Genel kurul",
+    open: opening("Toplantılar ve kararlar", /Genel kurul/),
+    tabs: ["Gündem ve kararlar", "Hazirun", "Çağrı"],
+    dialogs: [
+      within(/^Çağrı/, "Hepsini çağrıldı say", "Hepsi çağrıldı"),
+      more("Düzenle"),
+      more("Toplantıyı iptal et"),
+      more("Sil"),
+    ],
+  },
   { name: "Site: Raporlar", open: { menu: "Raporlar" } },
+  ...["Devir teslim raporu", "Bütçe ve gerçekleşen", "Fon durumu"].map(report),
 ];
 
 const ROUTES = { Kurs: COURSE, "Site yönetimi": BUILDING };
@@ -377,6 +645,7 @@ const TARGETS = {
   "1 kaydın bitmesine bir haftadan az kaldı": "Kayıtlar",
   "1 kaydın hakkı azaldı": "Kayıtlar",
   "Kayda çevir": "Yeni kayıt",
+  "Yaz dönemi bitti, kapatılmadı": "Dönemi kapat",
 };
 
 /** The screens that only write: their way in is greyed while the program is read-only. */
@@ -388,6 +657,9 @@ const WRITING = [
   "Gecikme bedeli uygula",
   "Ekstre yükle",
   "Gün sonu",
+  "Dönemi kapat",
+  "Not gir",
+  "Hakediş",
 ];
 
 const app = (host: Parameters<typeof electronHooks>[0]) => ({

@@ -102,7 +102,9 @@ const TerminateDialog = ({
         onSaved();
       }}
     >
-      <DayField label="Son gün" value={on} onChange={setOn} />
+      <FormGridItem span={12}>
+        <DayField label="Son gün" value={on} onChange={setOn} />
+      </FormGridItem>
     </ReasonDialog>
   );
 };

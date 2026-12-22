@@ -536,14 +536,16 @@ const PersonPage = ({
                 <OtherAccounts
                   accounts={accounts.filter((each) => each !== ownAccount)}
                 />
-                {ownAccount !== null && (
-                  <AccountPanel
-                    key={round}
-                    account={ownAccount.id}
-                    onInvoice={own.invoice}
-                    onChanged={changed}
-                  />
-                )}
+                {/* What is owed stands on the family's or the flat's: an empty statement would hide it. */}
+                {ownAccount !== null &&
+                  (ownAccount.hasMoved || accounts.length === 1) && (
+                    <AccountPanel
+                      key={round}
+                      account={ownAccount.id}
+                      onInvoice={own.invoice}
+                      onChanged={changed}
+                    />
+                  )}
               </>
             ),
           },

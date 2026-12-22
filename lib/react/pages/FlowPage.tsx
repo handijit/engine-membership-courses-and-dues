@@ -32,7 +32,12 @@ type Dialog =
   | { readonly kind: "pickup"; readonly person: Named }
   | { readonly kind: "message"; readonly recipient: Recipient };
 
-const LATE_TEXT = "geç";
+/** How long, the way it is said: "25 dk", "4 sa 20 dk". */
+const lasting = (minutes: number): string =>
+  [
+    ...(minutes >= 60 ? [`${String(Math.floor(minutes / 60))} sa`] : []),
+    ...(minutes < 60 || minutes % 60 > 0 ? [`${String(minutes % 60)} dk`] : []),
+  ].join(" ");
 
 /** Günün akışı: who is waited for, who came and when, and whom each was handed to. */
 const FlowPage = ({
@@ -178,7 +183,7 @@ const FlowPage = ({
                 render: ({ arrivedAt, lateBy }: Flow) =>
                   lateBy === null
                     ? arrivedAt
-                    : `${arrivedAt ?? ""} (${String(lateBy)} dk ${LATE_TEXT})`,
+                    : `${arrivedAt ?? ""} (${lasting(lateBy)} geç)`,
               },
             ]
           : []),
@@ -206,7 +211,7 @@ const FlowPage = ({
                     <StatusBadge tone="info">Bekleniyor</StatusBadge>
                   ) : (
                     <StatusBadge tone="danger">
-                      {`${String(lateBy)} dk gecikti`}
+                      {`${lasting(lateBy)} gecikti`}
                     </StatusBadge>
                   ),
               },

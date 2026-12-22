@@ -72,12 +72,15 @@ const holder = (role: OwnershipRole, column: string, today: string): string =>
 const OWED = `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b WHERE b.account_id IN (
   SELECT w.party_id FROM asset_ownership w WHERE w.object_id = t.id AND w.deleted_at IS NULL)), 0)`;
 
+/** An owned flat nobody lives in: it has no tenant and its people count is written as none. */
+const NOBODY = `json_extract(t.custom_json, '$.people_count') = 0`;
+
 const holding = (today: string): string => {
   const held = HELD_KINDS.map((kind) => `'${kind}'`).join(", ");
   return `CASE WHEN y.code NOT IN (${held}) THEN NULL
     WHEN ${holder("tenant", "1", today)} IS NOT NULL THEN 'rented'
     WHEN ${holder("owner", "1", today)} IS NULL
-      OR json_extract(t.custom_json, '$.people_count') = 0 THEN 'empty'
+      OR ${NOBODY} THEN 'empty'
     ELSE 'owned' END`;
 };
 
@@ -110,7 +113,8 @@ const createUnits = (
         ${FIELDS.map((field) => `json_extract(t.custom_json, '$.${field}') AS ${field}`).join(", ")},
         NULLIF(t.note, '') AS note, t.code AS path,
         ${holder("owner", "c.name", today)} AS owner,
-        COALESCE(${holder("tenant", "c.name", today)}, ${holder("owner", "c.name", today)}) AS occupant,
+        COALESCE(${holder("tenant", "c.name", today)},
+          CASE WHEN ${NOBODY} THEN NULL ELSE ${holder("owner", "c.name", today)} END) AS occupant,
         ${OWED} AS owed, ${holding(today)} AS holding`;
     },
     name: "p.code_key, length(t.code), t.code_key",

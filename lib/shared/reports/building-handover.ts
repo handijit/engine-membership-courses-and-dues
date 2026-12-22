@@ -2,7 +2,7 @@ import type { ReportDefinition } from "@handijitcom/report";
 
 import { LEGAL_FILE } from "../records/legal";
 import { MEETING_BODIES } from "../records/board";
-import { labelled } from "./common";
+import { labelled, phoneOf } from "./common";
 import type { ReportWords } from "./common";
 import { FUND_COLLECTED, FUND_SPENT } from "./fund";
 
@@ -38,7 +38,7 @@ const buildingHandover = ({ today }: ReportWords): ReportDefinition => ({
       SELECT 'f-' || f.id, 1, f.name, '', NULL, ${FUND_COLLECTED} - ${FUND_SPENT}
       FROM membership_fund f WHERE f.deleted_at IS NULL AND f.active = 1
       UNION ALL
-      SELECT 'd-' || a.id, 2, a.name, COALESCE(c.phone_e164, ''), NULL, SUM(i.open_amount)
+      SELECT 'd-' || a.id, 2, a.name, ${phoneOf("c")}, NULL, SUM(i.open_amount)
       FROM party_open_item i JOIN party_account a ON a.id = i.account_id JOIN party_contact c ON c.id = a.contact_id
       WHERE i.side = 'debit' GROUP BY a.id
       UNION ALL
