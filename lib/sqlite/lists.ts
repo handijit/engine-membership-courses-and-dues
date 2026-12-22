@@ -13,7 +13,7 @@ import type {
 import { sortKeyTr } from "@handijitcom/tr";
 
 import { MEMBERSHIP_TABLE } from "./schema";
-import { tableRecord } from "./table-record";
+import { tableRecord } from "@handijitcom/engine-kit/sqlite";
 
 /** The columns that keep a list's codes: an entry one of them names is not removed. */
 const USES: Readonly<Record<ValueListCode, string>> = {
@@ -95,7 +95,7 @@ const createLists = (data: DataContext): Lists => {
       })),
     record: (list) =>
       tableRecord(data, {
-        table: "value",
+        table: MEMBERSHIP_TABLE.value,
         select: `t.label AS label, t.active AS active, t.code AS code,
           json_extract(t.attributes_json, '$.required') AS required,
           json_extract(t.attributes_json, '$.warnDays') AS warn_days`,

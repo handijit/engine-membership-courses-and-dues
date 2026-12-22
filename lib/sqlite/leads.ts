@@ -1,3 +1,4 @@
+import { OPPORTUNITY_TABLES } from "@handijitcom/domain-opportunity/sqlite";
 import { addDays, daysBetween } from "@handijitcom/date";
 import type { Contact, ContactId } from "@handijitcom/domain-party";
 import type { OpportunityInput } from "@handijitcom/domain-opportunity";
@@ -15,7 +16,8 @@ import type { Attendance } from "./attendance";
 import type { People } from "./people";
 import type { Rosters } from "./roster";
 import { CONTACT_TYPE, SERVICE_TYPE } from "./services";
-import { listing, nameOf } from "./table-record";
+import { tableView } from "@handijitcom/engine-kit/sqlite";
+import { nameOf} from "./rows";
 import type { MembershipWorld } from "./world";
 
 /** A lead's kind of file; its stages are `LEAD_STAGES`. */
@@ -82,8 +84,8 @@ const createLeads = (
       opportunities.lostReasons.define(value, { label, sortOrder });
     });
 
-  const { list, get } = listing(data, {
-    table: "opportunity_opportunity",
+  const { list, get } = tableView(data, {
+    table: OPPORTUNITY_TABLES.opportunity,
     joins: `JOIN casefile_file f ON f.id = t.file_id JOIN party_contact c ON c.id = f.party_id
       LEFT JOIN opportunity_lost_reason l ON l.id = t.lost_reason_id`,
     select:

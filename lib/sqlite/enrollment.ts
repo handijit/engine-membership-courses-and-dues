@@ -27,7 +27,7 @@ import type { People } from "./people";
 import { isPeriodic } from "./pricing";
 import type { Price, Pricing } from "./pricing";
 import { MEMBERSHIP_TABLE } from "./schema";
-import { rangeClause, tableRecord } from "./table-record";
+import { rangeClause, tableRecord } from "@handijitcom/engine-kit/sqlite";
 import { takeBackRow } from "./take-back";
 import type { Units } from "./units";
 import type { MembershipWorld } from "./world";
@@ -259,7 +259,7 @@ const createEnrollments = (
   };
 
   const record = tableRecord(data, {
-    table: "enrollment",
+    table: MEMBERSHIP_TABLE.enrollment,
     joins: `JOIN party_contact c ON c.id = t.contact_id JOIN membership_service s ON s.id = t.service_id
       LEFT JOIN membership_group g ON g.id = t.group_id LEFT JOIN asset_object u ON u.id = t.unit_object_id`,
     select: () => {

@@ -11,7 +11,8 @@ import { sortKeyTr } from "@handijitcom/tr";
 
 import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
-import { nameOf, tableRecord } from "./table-record";
+import { tableRecord } from "@handijitcom/engine-kit/sqlite";
+import { nameOf } from "./rows";
 import type { MembershipWorld } from "./world";
 
 const LAST_DAY = "9999-12-31";
@@ -111,7 +112,7 @@ const createGroups = (
     "status",
   ];
   const record = tableRecord(data, {
-    table: "group",
+    table: MEMBERSHIP_TABLE.group,
     select: () => {
       const count = membersOn(clock.today());
       return `t.code AS code, ${COPIED.map((column) => `t.${column} AS ${column}`).join(", ")},

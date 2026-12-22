@@ -1,3 +1,4 @@
+import { ASSET_TABLES } from "@handijitcom/domain-asset/sqlite";
 import { addDays } from "@handijitcom/date";
 import type {
   AssetTypeId,
@@ -17,7 +18,7 @@ import {
 
 import type { Accounts } from "./account";
 import type { People } from "./people";
-import { listing, rangeClause } from "./table-record";
+import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import type { MembershipWorld } from "./world";
 
 /** What stands between the places of a unit's code: "A Blok / 3. Kat / 12". */
@@ -96,8 +97,8 @@ const createUnits = (
     (party.accounts.get(accountId as AccountId) as { contactId: string })
       .contactId;
 
-  const { list, get } = listing(data, {
-    table: "asset_object",
+  const { list, get } = tableView(data, {
+    table: ASSET_TABLES.object,
     joins: `JOIN asset_type y ON y.id = t.type_id
       LEFT JOIN asset_object p ON p.id = t.parent_id`,
     select: () => {

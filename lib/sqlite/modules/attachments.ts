@@ -1,3 +1,4 @@
+import { ATTACHMENT_TABLES } from "@handijitcom/domain-attachment/sqlite";
 import { attachmentOps } from "@handijitcom/domain-attachment";
 import type { RecordService } from "@handijitcom/engine-kit";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
@@ -14,7 +15,7 @@ import { day, id } from "../input";
 import type { Letters } from "../letters";
 import type { People } from "../people";
 import { CONTACT_TYPE } from "../services";
-import { listing, rangeClause } from "../table-record";
+import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import type { MembershipWorld } from "../world";
 
 /** The people's documents in one list; the file itself is added on the person's card. */
@@ -23,8 +24,8 @@ const documentRecord = ({
   data,
   services: { attachments },
 }: MembershipWorld): RecordService => {
-  const { list, get } = listing(data, {
-    table: "attachment_document",
+  const { list, get } = tableView(data, {
+    table: ATTACHMENT_TABLES.document,
     joins: `LEFT JOIN membership_value v ON v.list_code = 'document_kind' AND v.code = t.category
       AND v.deleted_at IS NULL`,
     where: `t.entity_type = '${CONTACT_TYPE}'`,

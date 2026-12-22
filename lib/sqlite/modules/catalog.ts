@@ -29,7 +29,9 @@ import { z } from "zod";
 import { day, id } from "../input";
 import type { Pricing } from "../pricing";
 import { LATE_SINCE, lateItem } from "../presets";
-import { nameOf, pageOf, replaceChildren, tableRecord } from "../table-record";
+import { replaceChildren, tableRecord } from "@handijitcom/engine-kit/sqlite";
+import { nameOf, pageOf } from "../rows";
+import { MEMBERSHIP_TABLE } from "../schema";
 import { SERVICE_TYPE } from "../services";
 import type { MembershipWorld } from "../world";
 
@@ -99,7 +101,7 @@ const serviceRecord = ({
     "active",
   ];
   return tableRecord(data, {
-    table: "service",
+    table: MEMBERSHIP_TABLE.service,
     select: `t.code AS code, ${COPIED.map((column) => `t.${column} AS ${column}`).join(", ")},
       t.revenue_item_id AS revenue_item, t.unit_type_code AS unit_type, t.level_id AS level,
       ${nameOf("billingschedule_revenue_item", "t.revenue_item_id")} AS revenue_item_name,
@@ -142,7 +144,7 @@ const serviceRecord = ({
     saved: (serviceId, { value }) => {
       replaceChildren(
         data,
-        "service_window",
+        MEMBERSHIP_TABLE.service_window,
         { service_id: serviceId },
         ["weekday", "starts_at", "ends_at"],
         ((value("windows") ?? []) as readonly Record<string, string>[]).map(
@@ -158,7 +160,7 @@ const serviceRecord = ({
       const item = value("revenue_item");
       replaceChildren(
         data,
-        "usage_rule",
+        MEMBERSHIP_TABLE.usage_rule,
         { service_id: serviceId },
         ["kind"],
         [

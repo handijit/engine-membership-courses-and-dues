@@ -17,7 +17,7 @@ import type { Groups } from "../groups";
 import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
-import { tableRecord } from "../table-record";
+import { tableRecord } from "@handijitcom/engine-kit/sqlite";
 import type { MembershipWorld } from "../world";
 
 const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
@@ -28,7 +28,7 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
       WHEN t.ends_on < '${today}' THEN 'over' ELSE 'running' END`;
   };
   return tableRecord(data, {
-    table: "period",
+    table: MEMBERSHIP_TABLE.period,
     select: () =>
       `t.name AS name, t.kind AS kind, t.starts_on AS starts_on, t.ends_on AS ends_on, ${state()} AS state`,
     sorts: { starts_on: "t.starts_on" },
@@ -66,7 +66,7 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
 
 const levelRecord = ({ data }: MembershipWorld): RecordService =>
   tableRecord(data, {
-    table: "level",
+    table: MEMBERSHIP_TABLE.level,
     select: `t.track AS track, t.order_no AS order_no, t.name AS name,
       t.pass_score AS pass_score, t.min_attendance_pct2 AS min_attendance_pct2`,
     name: "t.track_key, t.order_no",

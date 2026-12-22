@@ -5,7 +5,8 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 import { membersOn } from "./groups";
 import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
-import { nameOf, tableRecord } from "./table-record";
+import { tableRecord } from "@handijitcom/engine-kit/sqlite";
+import { nameOf } from "./rows";
 import type { MembershipWorld } from "./world";
 
 /** A place kept for one in line until a moment. */
@@ -39,7 +40,7 @@ const createQueue = (
     AND (q.priority > t.priority OR (q.priority = t.priority
       AND (q.requested_on, q.created_at, q.id) <= (t.requested_on, t.created_at, t.id))))`;
   const record = tableRecord(data, {
-    table: "queue_entry",
+    table: MEMBERSHIP_TABLE.queue_entry,
     joins: "JOIN party_contact c ON c.id = t.contact_id",
     select:
       () => `t.contact_id AS contact, c.name AS contact_name, t.group_id AS "group",

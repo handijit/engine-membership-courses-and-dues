@@ -1,3 +1,4 @@
+import { TREASURY_TABLES } from "@handijitcom/domain-treasury/sqlite";
 import { uniqueKey } from "@handijitcom/data";
 import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import type {
@@ -18,7 +19,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { inClause } from "@handijitcom/engine-kit/sqlite";
-import { listing, rangeClause } from "./table-record";
+import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import type { MembershipWorld } from "./world";
 
 const KINDS = MONEY_ACCOUNT_KINDS.map(({ value }) => value) as AccountKind[];
@@ -199,8 +200,8 @@ const createTill = ({
     });
   };
 
-  const { list, get } = listing(data, {
-    table: "treasury_movement",
+  const { list, get } = tableView(data, {
+    table: TREASURY_TABLES.movement,
     select: `t.date AS date, t.category_id AS category, ABS(t.amount) AS amount, t.account_id AS account,
       t.vat_rate AS vat_rate, t.party_name AS party_name, t.document_ref AS document_ref,
       t.description AS description, g.name AS category_name, a.name AS account_name,

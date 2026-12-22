@@ -31,7 +31,7 @@ import { missingClause } from "../documents";
 import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
-import { nameOf } from "../table-record";
+import { nameOf } from "../rows";
 import type { MembershipWorld } from "../world";
 
 /** A yes or no filter over a condition. */
