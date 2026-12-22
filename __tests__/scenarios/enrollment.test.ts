@@ -284,6 +284,14 @@ describe("the wizard", () => {
     expect(club.page("enrollment.enrollment").rows[0]).toMatchObject({
       contract_no: null,
     });
+    // A course whose lessons were never planned is counted by its days.
+    const group = club.add("program.group", { name: "A1", kind: "course" });
+    const { enrollment } = enrol(club, {
+      service: course.id,
+      group: group.id,
+      endsOn: "2027-01-20",
+    });
+    expect(preview(club, enrollment).basis).toBe("days");
   });
 
   it("is taken back whole while nothing of it is paid or used", () => {

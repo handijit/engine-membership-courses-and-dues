@@ -884,9 +884,9 @@ const createEnrollments = (
         amount,
         description: `${days} gün uzatma`,
       });
+      // Rights of an enrolment that ends run out too (`grant`).
       for (const each of packages(enrollment))
-        if (each.expiresOn !== null)
-          entitlements.packages.extend(each.id, { days, reason: event });
+        entitlements.packages.extend(each.id, { days, reason: event });
     },
     addEntitlement: ({ enrollment, units: count, amount }) => {
       const row = needActive(enrollment);

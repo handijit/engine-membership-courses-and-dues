@@ -118,8 +118,9 @@ const createInvoices = ({
     );
     return invoice.lines.flatMap((line) => {
       if (line.origin === null || left.get(line.id) === 0) return [];
-      const [now] = rowsOf("r.id = ?", line.origin.id);
-      const amount = line.grossAmount - (now?.amount ?? 0);
+      // An accrual is a ledger row: the one a line was made from is always there.
+      const [now] = rowsOf("r.id = ?", line.origin.id) as [InvoiceableLine];
+      const amount = line.grossAmount - now.amount;
       return amount <= 0
         ? []
         : [{ line: line.id, label: line.description, amount }];

@@ -167,6 +167,9 @@ describe("tills, banks and expenses", () => {
       amount: 100,
     };
     expect(
+      club.why("treasury.category:get", "0198f0a0-0000-7000-8000-000000000000")
+    ).toContain("Kayıt bulunamadı");
+    expect(
       club.refusal("treasury.expense:save", { ...given, account: passive.id })
     ).toBe("WRONG_STATUS");
     expect(
@@ -223,6 +226,24 @@ describe("tills, banks and expenses", () => {
     const club = openClub();
     const ziraat = bank(club, { opening_balance: 100_000 });
     day(club);
+    // A till opened since has no day yet: the money put in it opens one.
+    const canteen = club.add("treasury.account", {
+      name: "Kantin kasası",
+      kind: "cash",
+    });
+    const { treasury } = club.engine().services;
+    expect(treasury.currentSession(canteen.id as never)).toBeNull();
+    for (const [from, to] of [
+      [ziraat.id, canteen.id],
+      [canteen.id, ziraat.id],
+    ])
+      club.call("treasury.transfer", {
+        from,
+        to,
+        amount: 5_000,
+        date: TODAY,
+      });
+    expect(treasury.currentSession(canteen.id as never)).not.toBeNull();
     club.call("treasury.transfer", {
       from: ziraat.id,
       to: till(club).id,

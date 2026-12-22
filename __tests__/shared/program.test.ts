@@ -49,6 +49,11 @@ describe("a program on the engine", () => {
         menu: ["today", "groups"],
         modules: MODULE_LIST.filter((module) => module !== "program"),
       },
+      // Nothing needs the leads, yet their menu item cannot stand without them.
+      {
+        menu: ["today", "leads"],
+        modules: MODULE_LIST.filter((module) => module !== "leads"),
+      },
       { roles: [] },
       { unitKinds: [] },
       { personFields: { name: { kind: "text", label: "Ad" } } },
