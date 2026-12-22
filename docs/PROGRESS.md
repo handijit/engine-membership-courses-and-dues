@@ -10,6 +10,11 @@ Deleted when the engine is ready for its first release. The contract is program-
 `messaging`, `attachments`, `program` (periods, levels, groups), and of `dashboard`, `outputs` and `transfer`
 what these need: records, operations, outputs, reports, screens. Every table is in the first migration.
 
+`enrollment` (the wizard, the contract kept as printed, right packs, freezing, cancelling with the refund of
+YASAL.md and its reversal), `schedule`, `attendance` (marking, makeups, the printed sheet and its return),
+`billing` (the month's dues, late charges, payments, receipts, invoices), `treasury` (till, day end, expenses,
+deposits, the bank's statement), `leads` and the journal's report, each with its screens.
+
 The money and plan rules of section 3.5 are pure functions with their tests, in `lib/shared/rules`: discounts and
 the payment plan (`price`), a payment's distribution, lateness and who is charged (`debt`), rights and freezing
 (`usage`), the refund of YASAL.md (`refund`), clashes (`clash`), the gate's decision (`gate`), who suits a
@@ -17,11 +22,10 @@ group (`groups`). What a domain package computes is called, never copied.
 
 ## Next
 
-1. `enrollment` with its wizard, the contract and freezing: `price`, `usage` and `refund` are ready.
-2. `billing` and the till: charges, collection, invoices. The accounts list becomes a menu item then (now it is
-   under ⋯ of the people's list).
-3. `calendar`, `attendance`; closing a period.
-4. `entry` (the gate), then the sector modules.
+The third slice: `commission`, `assessment`, `exams`, `handover`, `logbook`, `routes`, `gate`, `equipment`,
+`match`, `board`, `facility`, `contracts`, `allocation`, `fund`, `term`, and `billing.legal` (the file of a
+debt taken to court, S11, with the site's tab "Hukuki takipte"). Their places in the menu are in section 6 of
+the contract and in the ux document. `gate` goes first: `lib/shared/rules/gate.ts` decides already.
 
 ## Hooks the next modules plug into
 
@@ -37,19 +41,20 @@ group (`groups`). What a domain package computes is called, never copied.
 
 ## Open
 
-- Invoice series (`documents.series.create`, `documentType`), the ministry a course is bound to and
-  `refundable_item_ids`: with enrolment and billing.
 - `proxy_for_contact_id` (a vote by proxy): with the board.
-- The report of the change journal. Nothing runs `documents.expiry.scan`: the list is read live.
-- Contract scenarios S01 to S16 but for what S05, S11 and S16 need of people, units and import; the
-  attendance and charge preview parts of S17.
+- Nothing runs `documents.expiry.scan`: the list is read live.
+- The contract's scenarios that need a module of the third slice.
 
 ## Pitfalls
 
-- A `ref` field's name comes in the row as `<field>_name` (`nameOf`, `lib/sqlite/table-record.ts`).
+- A `ref` field's name comes in the row as `<field>_name` (`nameOf`).
 - The words of a kind are read when asked (`program.text`): the kind is chosen while the file is open.
 - A boolean in a record dialog is a switch: a test presses Space on it (`toggle`).
 - After a restore a test waits for "Yedek geri yüklendi." before it leaves the page.
-- app-kit's `DuplicateNotice onUse` submits the form it stands in (its button has no `type`): not used here.
-- `npx vitest run __tests__/scale.test.ts` with `SCALE=20000` measures the volumes; it takes minutes.
+- `npx vitest run __tests__/scale.test.ts` measures the volumes, in minutes: `SCALE=20000` people,
+  `ENROLLED=5000` people with 200,000 marks. The first read after a restart is inside the limits.
+- `WORLDS=200` walks more random worlds than the 40 of every run (`random-worlds.test.ts`).
+- SQLite picks the marks' index before the lessons' unless told: the attendance report joins with CROSS JOIN.
+- A wizard whose answer is nearly always the same opens on its preview (`stepIndex`), the question one step
+  back: a click less in the budgets of ux section 6, which `host/tests/tasks.e2e.ts` counts.
 - The SQL of the first migration may change until 1.0.0; a data file of an older build is then thrown away.

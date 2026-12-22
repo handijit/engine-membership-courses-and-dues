@@ -19,4 +19,10 @@ All notable changes to this package are documented here. The format follows
 - The rules of price, payment plan, distribution, lateness, rights, freezing, refund, clash and gate as pure
   functions of the main entry.
 - "Geri al" in the done message (`core.undo`); a closed period's groups change by no way.
-- Requires @handijitcom/engine-kit ^2.6.0, @handijitcom/app-kit ^7.8.0 and @handijitcom/data ^2.11.1.
+- Enrolment: the wizard with its discounts and payment plan, the contract kept as it was printed, right packs,
+  freezing, cancelling with the refund the law asks and its reversal.
+- Lessons and their marks, makeups, the printed sheet and its return; leads with a trial lesson and the queue.
+- The month's dues seen before they are written and taken back whole, late charges, payments with their
+  receipts, invoices with their e-invoice file; the till, the day's end, expenses, deposits, the bank's file.
+- Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
+- Requires @handijitcom/engine-kit ^2.10.0, @handijitcom/app-kit ^8.0.0 and @handijitcom/data ^2.13.0.

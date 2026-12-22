@@ -223,7 +223,12 @@ const useAccountActions = (
     "collect" | "charge" | "deposit" | "invoice" | "debt" | "notice" | null
   >(null);
   if (account === null)
-    return { actions: [], collect: () => undefined, invoice: () => undefined, dialog: null };
+    return {
+      actions: [],
+      collect: () => undefined,
+      invoice: () => undefined,
+      dialog: null,
+    };
   const letter = (kind: LetterKind) => () =>
     void attempt(async () => {
       await print(
