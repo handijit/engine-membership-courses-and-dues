@@ -39,5 +39,8 @@ it("writes a member, what they join and what they pay", () => {
   const till = write.add("treasury.account", { name: "Banka", kind: "bank" });
   write.spend("Kira", till, 1_000, -2, "Aralık kirası");
   expect(club.page("treasury.expense").total).toBe(1);
+  // A list of kinds names its rows by a label.
+  const kind = write.add("attachments.kind", { label: "Okul yazısı" });
+  expect(write.named("attachments.kind", "Okul yazısı").id).toBe(kind.id);
   expect(() => write.named("catalog.service", "Yok")).toThrow('no "Yok"');
 });
