@@ -317,6 +317,7 @@ const DayField = ({
   hint,
   min,
   max,
+  isRequired = true,
 }: {
   readonly label: string;
   readonly value: string;
@@ -325,10 +326,11 @@ const DayField = ({
   readonly hint?: string;
   readonly min?: string;
   readonly max?: string;
+  readonly isRequired?: boolean;
 }): ReactElement => (
   <Field
     label={label}
-    isRequired
+    isRequired={isRequired}
     error={error}
     {...(hint === undefined ? {} : { hint })}
   >

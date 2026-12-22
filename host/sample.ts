@@ -115,6 +115,35 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   const [owner] = hold(first, "owner", orhan, -900);
   const ownerAccount = owner?.account;
   hold(second, "owner", nermin, -700);
+
+  // The board met last month, one of its decisions still to be done; the next one is on its way.
+  const meet = (values: Record<string, unknown>): Row =>
+    add("board.meeting", {
+      kind: "ordinary",
+      time: "19:30",
+      place: "Toplantı odası",
+      agenda: [
+        { item: "Açılış" },
+        { item: "Bakım teklifleri" },
+        { item: "Dilekler ve kapanış" },
+      ],
+      ...values,
+    });
+  const met = meet({ body: "board", date: daysFrom(today, -30) });
+  for (const { id: contact } of [orhan, nermin])
+    call("board.member.add", { meeting: met.id, contact });
+  call("board.attendance", {
+    meeting: met.id,
+    marks: [orhan, nermin].map(({ id: key }) => ({ key, present: true })),
+    isDone: true,
+  });
+  call("board.resolution.add", {
+    meeting: met.id,
+    text: "Yıllık bakım için üç firmadan teklif alınmasına karar verildi.",
+    votesFor: 2,
+    followUpOn: daysFrom(today, -2),
+  });
+  meet({ body: "general_assembly", date: daysFrom(today, 20) });
   const holders = hold(second, "tenant", tolga, -200);
   const tenancy = holders.find(({ contact }) => contact === tolga.id);
   if (!isSite && tenancy !== undefined) owes(tenancy.account, 2_400, -40);

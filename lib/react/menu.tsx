@@ -22,6 +22,7 @@ import {
   PersonWalking,
   Tags,
   Trophy,
+  Journals,
   Wallet2,
 } from "react-bootstrap-icons";
 
@@ -132,6 +133,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "matches" },
     matches: ["match"],
     icon: <Trophy />,
+  },
+  meetings: {
+    label: "Toplantılar ve kararlar",
+    term: "meetings",
+    route: { view: "meetings" },
+    matches: ["meeting", "attendance-roll"],
+    icon: <Journals />,
   },
   equipment: {
     label: "Malzeme",

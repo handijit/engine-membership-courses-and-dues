@@ -47,6 +47,9 @@ import { ExamsPage } from "./pages/ExamsPage";
 import { LogbookPage } from "./pages/LogbookPage";
 import { MatchesPage } from "./pages/MatchesPage";
 import { MatchPage } from "./pages/MatchPage";
+import { MeetingPage } from "./pages/MeetingPage";
+import { MeetingsPage } from "./pages/MeetingsPage";
+import { RollPage } from "./pages/RollPage";
 import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
@@ -338,6 +341,23 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
+      case "meetings":
+        return (
+          <MeetingsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "meeting":
+        return (
+          <MeetingPage
+            key={`${route.id} ${String(imports)}`}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "attendance-roll":
+        return <RollPage key={route.id} id={route.id} />;
       case "match":
         return (
           <MatchPage

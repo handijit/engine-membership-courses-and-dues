@@ -54,6 +54,7 @@ import { leadsModule } from "./modules/leads";
 import { assessmentModule } from "./modules/assessment";
 import { logbookModule } from "./modules/logbook";
 import { matchModule } from "./modules/match";
+import { boardModule } from "./modules/board";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
@@ -68,6 +69,8 @@ import { unitsModule } from "./modules/units";
 import { registerMoneyOutputs } from "./money-outputs";
 import { registerOutputs } from "./outputs";
 import { createMatches } from "./match";
+import { createBoard } from "./board";
+import { registerBoardOutputs } from "./board-outputs";
 import { createPeople } from "./people";
 import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
@@ -159,7 +162,9 @@ const createMembershipDataHost = ({
       const gate = createGate(world, { accounts, attendance, people, rosters });
       const queue = createQueue(world, people);
       const assessments = createAssessments(world, people);
+      const board = createBoard(world, people);
       registerOutputs(world, { accounts, letters, people });
+      registerBoardOutputs(world, board);
       registerLessonOutputs(world, { book, schedule });
       registerContracts(world, { accounts, dues, enrollments, people });
       registerExamOutputs(world);
@@ -199,6 +204,7 @@ const createMembershipDataHost = ({
         ...examsModule(world, createExams(world, { groups, people })),
         ...equipmentModule(world, createEquipment(world, people)),
         ...matchModule(world, createMatches(world, { people, till })),
+        ...boardModule(world, board),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

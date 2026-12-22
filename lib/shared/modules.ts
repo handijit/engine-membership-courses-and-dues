@@ -25,6 +25,7 @@ const MODULE_LIST = [
   "exams",
   "equipment",
   "match",
+  "board",
   "billing",
   "treasury",
   "outputs",
@@ -54,6 +55,7 @@ const BASE_MODULES: readonly MembershipModule[] = Object.freeze(
         "exams",
         "equipment",
         "match",
+        "board",
       ].includes(module)
   )
 );
@@ -80,6 +82,7 @@ const MODULE_NEEDS: Readonly<Record<string, string>> = Object.freeze({
   exams: "program",
   equipment: "party",
   match: "program",
+  board: "units",
   billing: "enrollment",
   treasury: "billing",
   outputs: "core",

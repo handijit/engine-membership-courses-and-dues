@@ -62,6 +62,8 @@ type Waiting = {
   readonly isLate?: true;
   /** The list of enrolments it opens instead. */
   readonly enrollments?: "ending" | "low";
+  /** A resolution whose day to be done has come: the book opens instead. */
+  readonly isResolution?: true;
 };
 
 /**

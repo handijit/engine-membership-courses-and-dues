@@ -6,3 +6,4 @@ export * from "./clash";
 export * from "./gate";
 export * from "./groups";
 export * from "./dues";
+export * from "./assembly";

@@ -163,6 +163,37 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("meetings")
+      ? [
+          {
+            id: "meetings",
+            title: "Hazirun almak ve kararı deftere yazmak",
+            summary: `${term("meetings")} > toplantı > Hazirunu al; sonra Karar ekle.`,
+            body: (
+              <p>
+                Yeni toplantıda günü, yeri ve gündemi yazın; Çağrı sekmesinden
+                çağrıyı yazdırın ya da ileti gönderin. Toplantı günü Hazirunu al
+                ile gelenleri işaretleyin; program çoğunluk olup olmadığını
+                söyler. Çoğunluk yoksa ikinci toplantı çağrıda yazan güne
+                açılır. Çoğunluk varsa Karar ekle ile yazılan karar sıradaki
+                numarayı alır ve değişmez; yanlış yazılan karar gerekçesiyle
+                iptal edilir. Yazdırılan karar defteri, noter onaylı defterin
+                yerine geçmez.
+              </p>
+            ),
+            keywords: [
+              "toplantı",
+              "genel kurul",
+              "hazirun",
+              "vekâlet",
+              "karar defteri",
+              "yönetim kurulu",
+            ],
+            screens: ["meetings", "meeting"],
+            route: { view: "meetings" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("matches")
       ? [
           {

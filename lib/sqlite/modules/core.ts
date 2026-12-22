@@ -34,6 +34,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "handover.late_min": z.number().int().min(1).max(1440),
   "exams.drop_net": z.number().int().min(1).max(400),
   "exams.study_miss_pct": z.number().int().min(1).max(100),
+  "board.organ_members": z.number().int().min(1).max(200),
   // Chosen once, at the first start (`core.setup.apply`).
   [SETUP_KIND]: z.never("Kurulum türü sonradan değişmez."),
 };

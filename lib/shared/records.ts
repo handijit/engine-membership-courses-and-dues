@@ -11,6 +11,7 @@ import { PAY_RULE } from "./records/commission";
 import { ENROLLMENT } from "./records/enrollment";
 import { VISITOR } from "./records/gate";
 import { MATCH } from "./records/match";
+import { MEETING } from "./records/board";
 import { ROUTE } from "./records/routes";
 import { LEAD, QUEUE_ENTRY } from "./records/leads";
 import { ACCOUNT, CONTACT } from "./records/party";
@@ -46,6 +47,7 @@ const SERVICE_RECORDS = Object.freeze([
   EXAM,
   EQUIPMENT_ITEM,
   MATCH,
+  MEETING,
   INVOICE,
   MONEY_ACCOUNT,
   CASH_CATEGORY,

@@ -43,6 +43,7 @@ type Tiles = {
     readonly queue?: string;
     readonly isLate?: true;
     readonly enrollments?: "ending" | "low";
+    readonly isResolution?: true;
   }[];
 };
 type Debtor = {
@@ -84,9 +85,11 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
           ? { view: "flow", tab: "late" }
           : row.enrollments !== undefined
             ? { view: "enrollments", tab: row.enrollments }
-            : row.contact !== null
-              ? { view: "person", id: row.contact }
-              : { view: "bank" };
+            : row.isResolution === true
+              ? { view: "meetings", tab: "resolutions" }
+              : row.contact !== null
+                ? { view: "person", id: row.contact }
+                : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;

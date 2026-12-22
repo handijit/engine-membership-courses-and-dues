@@ -527,6 +527,9 @@ const TABLES = {
       kind: required,
       starts_at_local: wallTime,
       place: optionalText,
+      second_on: optionalDay,
+      first_meeting_id: optionalRef("membership_meeting"),
+      qualified: flag(),
       agenda_json: json("[]"),
       quorum_basis: required,
       round: whole("$ >= 1", 1),
@@ -537,14 +540,16 @@ const TABLES = {
   meeting_attendee: {
     columns: {
       meeting_id: childOf("membership_meeting"),
-      contact_id: ref("party_contact"),
+      contact_id: optionalRef("party_contact"),
       unit_object_id: optionalRef("asset_object"),
-      share_ppm: optionalWhole(),
+      land_share: optionalWhole(),
       present: flag(),
-      proxy_for_contact_id: optionalRef("party_contact"),
+      proxy_name: optionalText,
       eligible: flag(true),
     },
-    unique: ["meeting_id, contact_id, coalesce(unit_object_id, '')"],
+    unique: [
+      "meeting_id, coalesce(contact_id, ''), coalesce(unit_object_id, '')",
+    ],
     index: ["contact_id"],
   },
   resolution: {

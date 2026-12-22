@@ -92,6 +92,8 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   "handover.late_min": 20,
   "exams.drop_net": 5,
   "exams.study_miss_pct": 50,
+  // Five on the board, three auditors: the fewest an association may have.
+  "board.organ_members": 8,
 });
 
 export type { MessageText };

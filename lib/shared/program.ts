@@ -8,6 +8,7 @@ import type {
 
 import { CERTIFICATE_KINDS } from "./assessment";
 import type { CertificateKind } from "./assessment";
+import type { QuorumBasis } from "./rules/assembly";
 import { VALUE_LISTS } from "./lists";
 import { LOG_KINDS } from "./logbook";
 import type { LogKind } from "./logbook";
@@ -38,6 +39,7 @@ const MENU_ITEMS = Object.freeze([
   "gate",
   "visitors",
   "matches",
+  "meetings",
   "equipment",
   "dues",
   "cash",
@@ -62,6 +64,7 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     gate: "gate",
     visitors: "gate",
     matches: "match",
+    meetings: "board",
     equipment: "equipment",
   });
 
@@ -83,6 +86,8 @@ type SetupKind = {
   readonly presets?: Presets;
   /** The columns of its day log; default the program's. */
   readonly logKinds?: readonly LogKind[];
+  /** Whose assembly meets; default the program's. */
+  readonly assembly?: QuorumBasis;
   /** The page the program opens on. Default the menu's first. */
   readonly start?: MenuItemId;
 };
@@ -112,6 +117,8 @@ type MembershipProgramSpec = {
   readonly presets?: Presets;
   /** The columns of its day log (meals, sleep, homework); default the engine's. */
   readonly logKinds?: readonly LogKind[];
+  /** Whose general assembly meets: a building's owners (`share`) or a club's members (`person`, the default). */
+  readonly assembly?: QuorumBasis;
   /** The certificates it gives, by their values; default every one the engine has. */
   readonly certificateKinds?: readonly string[];
   /** The choice of the first start, made once (ORTAK section 8); none: the program is one kind. */
@@ -129,6 +136,7 @@ type ProgramFace = {
   readonly terms: TermWords;
   readonly presets: FullPresets;
   readonly logKinds: readonly LogKind[];
+  readonly assembly: QuorumBasis;
   /** Every record with the program's own fields and kinds. */
   readonly records: readonly RecordDefinition[];
   readonly isModuleOn: (module: string) => boolean;
@@ -171,6 +179,7 @@ const defineMembershipProgram = (
     terms = {},
     presets = {},
     logKinds = LOG_KINDS,
+    assembly = "person",
     certificateKinds = CERTIFICATE_KINDS.map(({ value }) => value),
     setup,
   } = spec;
@@ -241,6 +250,7 @@ const defineMembershipProgram = (
       terms: ENGINE_TERMS.all(words),
       presets: lists,
       logKinds: kind.logKinds ?? logKinds,
+      assembly: kind.assembly ?? assembly,
       records: ALL_RECORDS.map((record) =>
         record.id === CONTACT.id
           ? contact

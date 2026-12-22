@@ -311,4 +311,4 @@ const createUnits = (
 };
 
 export type { Holding, Units };
-export { createUnits };
+export { createUnits, holder };
