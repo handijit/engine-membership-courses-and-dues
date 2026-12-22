@@ -1,13 +1,11 @@
-import { markSample } from "@handijitcom/data/sqlite";
-import { SAMPLE_CHANNELS } from "@handijitcom/engine-kit";
 import { moduleTables, sampleOps } from "@handijitcom/engine-kit/sqlite";
 import type {
   OperationTable,
+  SamplePart,
   SampleScript,
 } from "@handijitcom/engine-kit/sqlite";
 
 import { MEMBERSHIP_MIGRATION_CHAIN } from "../chain";
-import { keepWhatIsUsed } from "../sample-kept";
 import type { MembershipWorld } from "../world";
 
 /** The rights of the sample's people that a night burnt: the program's writes, not the business's. */
@@ -21,13 +19,33 @@ const burntOf = ({ db }: MembershipWorld["data"]): readonly string[] =>
       .all() as { id: string }[]
   ).map(({ id }) => id);
 
+/**
+ * What a record of this engine is whole with: when the business leans on a sample record, these
+ * rows of it stay too.
+ */
+const PARTS: readonly SamplePart[] = [
+  ["entitlement_freeze", "owner_id"],
+  ["entitlement_makeup", "owner_id"],
+  ["membership_legal_debt", "file_id"],
+  ["membership_match_expense", "match_id"],
+  ["membership_match_player", "match_id"],
+  ["membership_meeting_attendee", "meeting_id"],
+  ["membership_person", "contact_id"],
+  ["membership_refund", "enrollment_id"],
+  ["membership_resolution", "meeting_id"],
+  ["membership_service_window", "service_id"],
+  ["membership_usage_rule", "service_id"],
+  // A group is taught by its timetable.
+  ["scheduling_series", "group_id"],
+  ["scheduling_session", "group_id"],
+];
+
 /** `sample`: the sector's sample through the engine's own operations, removed row by row. */
 const sampleModule = (
   { clock, data, operations, ops, services, undo }: MembershipWorld,
   script: SampleScript
-): OperationTable => {
-  const registry = moduleTables(MEMBERSHIP_MIGRATION_CHAIN);
-  const sample = sampleOps(operations, {
+): OperationTable =>
+  sampleOps(operations, {
     data,
     // What ran out by today has ended when the first screen counts it.
     script: (call, tools) => {
@@ -35,9 +53,11 @@ const sampleModule = (
       if (tools.has("enrollment")) call("enrollment.expire", {});
     },
     ops,
-    registry,
+    registry: moduleTables(MEMBERSHIP_MIGRATION_CHAIN),
     clock,
     undo,
+    alsoCleared: () => ({ entitlement_movement: burntOf(data) }),
+    keep: { parts: PARTS },
     // What is left on the accounts and in the tills is what the business moved itself.
     afterClear: () => {
       services.treasury.rebuildBalances();
@@ -46,16 +66,5 @@ const sampleModule = (
       services.scheduling.rebuild();
     },
   });
-  const clear = sample[SAMPLE_CHANNELS.clear] as OperationTable[string];
-  return {
-    ...sample,
-    [SAMPLE_CHANNELS.clear]: (input) =>
-      data.transaction(() => {
-        markSample(data, "entitlement_movement", burntOf(data));
-        keepWhatIsUsed(data, registry);
-        return clear(input);
-      }),
-  };
-};
 
 export { sampleModule };

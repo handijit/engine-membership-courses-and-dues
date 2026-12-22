@@ -129,8 +129,45 @@ it("a sample group the business's own student joined stays, with what it stands 
   ]);
   expect(club.get("party.contact", own.id)["group"]).toBe(group.id);
   // What stayed is the business's own now: a second sample says what it runs into.
-  expect(club.why("sample.load")).toContain("Başka bir");
+  expect(club.why("sample.load")).toContain("başka bir");
   expect(club.page("program.group").total).toBe(1);
+});
+
+it("a sample group the business uses keeps its timetable, not its sample students", () => {
+  const club = openClub({ program: PROGRAM, sector: { sample: SAMPLE } });
+  club.call("core.setup.apply", { kind: "course" });
+  club.call("sample.load");
+  const { db } = club.engine().data;
+  const lessons = (): unknown[] =>
+    db
+      .prepare(
+        "SELECT id, starts_at, status FROM scheduling_session WHERE group_id = ? ORDER BY id"
+      )
+      .all(group);
+  const { id: group } = db
+    .prepare(
+      "SELECT group_id AS id FROM scheduling_session WHERE series_id IS NOT NULL LIMIT 1"
+    )
+    .get() as { id: string };
+  const own = club.person("Kendi Öğrencim");
+  club.call("program.member.move", {
+    contact: own.id,
+    to: group,
+    on: TODAY,
+    isSure: true,
+  });
+  const taught = lessons();
+  expect(taught.length).toBeGreaterThan(1);
+  const { kept, rows } = club.call<{ kept: number; rows: number }>(
+    "sample.clear"
+  );
+  expect(kept).toBeGreaterThan(taught.length);
+  expect(rows).toBeGreaterThan(kept);
+  expect(lessons()).toEqual(taught);
+  expect(
+    db.prepare("SELECT COUNT(*) AS count FROM scheduling_attendance").get()
+  ).toEqual({ count: 0 });
+  expect(club.page("party.contact").total).toBe(2);
 });
 
 it.each(["course", "site"])(
