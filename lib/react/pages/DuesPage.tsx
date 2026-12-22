@@ -1,0 +1,200 @@
+import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import { UISize, UIVariant } from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import {
+  balance,
+  count,
+  day,
+  inUse,
+  name,
+  percent,
+  reference,
+} from "../columns";
+import { CollectFor, CollectFrom } from "../dialogs/collect";
+import { numberOf, textOf, useEngine, useOpen, useOption } from "../kit";
+import type { Named, Row } from "../kit";
+import { ListScreen, listTab } from "../list";
+import type { DuesTab, Route } from "../routes";
+
+const STATES: readonly {
+  readonly id: DuesTab;
+  readonly label: string;
+  readonly filters: Readonly<Record<string, unknown>>;
+  readonly empty: string;
+}[] = [
+  {
+    id: "due",
+    label: "Vadesi gelen",
+    filters: { due: true },
+    empty: "Bu hafta vadesi gelen borç yok.",
+  },
+  {
+    id: "overdue",
+    label: "Gecikmiş",
+    filters: { overdue: true },
+    empty: "Gecikmiş borç yok.",
+  },
+  { id: "all", label: "Tümü", filters: {}, empty: "Henüz hesap yok." },
+];
+
+/** The page of an account: a person's own is on the person's page, another's is its own. */
+const routeOf = (row: Row): Route =>
+  row["kind"] === "person"
+    ? { view: "person", id: String(row["contact"]), tab: "account" }
+    : { view: "account", id: row.id };
+
+/** Borçlar ve tahsilat: who owes what and since when, families' accounts and the late rules. */
+const DuesPage = ({
+  tab = "due",
+}: {
+  readonly tab?: DuesTab;
+}): ReactElement => {
+  const { lower, print, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const open = useOpen();
+  const optionOf = useOption();
+  const [revision, setRevision] = useState(0);
+  const [collecting, setCollecting] = useState<Named | "ask" | null>(null);
+  const close = (): void => setCollecting(null);
+  const collected = (): void => {
+    close();
+    setRevision((round) => round + 1);
+  };
+  const accounts = {
+    source: "party.account",
+    noun: "hesap",
+    placeholder: "Ad ya da telefon",
+    onOpen: (row: Row) => navigation.navigate(routeOf(row)),
+    columns: [
+      name(),
+      {
+        key: "kind",
+        label: "Tür",
+        render: (row: Row) => optionOf("account", "kind", row["kind"]),
+      },
+      reference("contact", "Ödeyen", (person) => open("person", person)),
+      day("last_payment", "Son tahsilat"),
+      balance(),
+      {
+        key: "collect",
+        srLabel: "Tahsil et",
+        align: "end" as const,
+        render: (row: Row) =>
+          (numberOf(row, "balance") ?? 0) > 0 && (
+            <WriteButton
+              type="button"
+              variant={UIVariant.SECONDARY}
+              size={UISize.SMALL}
+              onClick={() =>
+                setCollecting({ id: row.id, name: textOf(row, "name") ?? "" })
+              }
+            >
+              Tahsil et
+            </WriteButton>
+          ),
+      },
+    ],
+  };
+  return (
+    <>
+      <ListScreen
+        title={term("dues")}
+        activeId={tab}
+        routeOf={(id) => ({ view: "dues", tab: id as DuesTab })}
+        revision={revision}
+        testId="dues"
+        moreActions={[
+          {
+            id: "run",
+            label: "Toplu aidat",
+            isWrite: true,
+            onSelect: () => navigation.navigate({ view: "dues-run" }),
+          },
+          {
+            id: "late",
+            label: "Gecikme bedeli uygula",
+            isWrite: true,
+            onSelect: () => navigation.navigate({ view: "late" }),
+          },
+          {
+            id: "invoices",
+            label: term("invoice.plural"),
+            onSelect: () => navigation.navigate({ view: "invoices" }),
+          },
+          {
+            id: "bank",
+            label: "Banka ekstresi",
+            onSelect: () => navigation.navigate({ view: "bank" }),
+          },
+          {
+            id: "call-list",
+            label: "Arama listesini yazdır",
+            onSelect: () =>
+              void print({
+                output: "call-list",
+                record: "",
+                params: { overdue: tab === "overdue" },
+              }),
+          },
+        ]}
+        tabs={[
+          ...STATES.map((state) =>
+            listTab({
+              ...accounts,
+              ...state,
+              add: { label: "Tahsil et", onClick: () => setCollecting("ask") },
+            })
+          ),
+          listTab({
+            ...accounts,
+            id: "families",
+            label: term("account.plural"),
+            filters: { kind: ["family", "unit"] },
+            noun: lower("account"),
+            empty: `Henüz ${lower("account")} yok.`,
+            emptyHint:
+              "Birkaç kişinin borcunu aynı kişi ödüyorsa borcu tek hesapta toplayın.",
+            record: "account",
+            fields: ["name", "contact", "members"],
+            add: {
+              label: `Yeni ${lower("account")}`,
+              onSaved: (account) =>
+                navigation.navigate({ view: "account", id: account }),
+            },
+          }),
+          listTab({
+            id: "rules",
+            label: "Kurallar",
+            source: "catalog.late-rule",
+            record: "late_rule",
+            noun: lower("lateRule"),
+            empty: `Henüz ${lower("lateRule")} yok.`,
+            hint: `Kural, ${lower("revenueItem.plural")} içinde seçildiği kalemin geciken borcuna uygulanır`,
+            add: { label: `Yeni ${lower("lateRule")}` },
+            columns: [
+              name(),
+              percent("rate_pct2", "Aylık oran"),
+              count("grace_days", "Beklenen gün", "0"),
+              inUse,
+            ],
+          }),
+        ]}
+      />
+      {collecting === "ask" ? (
+        <CollectFrom onClose={close} onCollected={collected} />
+      ) : (
+        collecting !== null && (
+          <CollectFor
+            account={collecting}
+            onClose={close}
+            onCollected={collected}
+          />
+        )
+      )}
+    </>
+  );
+};
+
+export { DuesPage };

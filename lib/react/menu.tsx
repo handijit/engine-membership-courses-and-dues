@@ -3,10 +3,18 @@ import type { ReactNode } from "react";
 import {
   BarChart,
   Building,
+  Calendar3,
+  CardChecklist,
+  CashCoin,
+  CheckSquare,
   Collection,
   Gear,
   House,
   People,
+  PersonBadge,
+  PersonPlus,
+  Tags,
+  Wallet2,
 } from "react-bootstrap-icons";
 
 import type { Route } from "./routes";
@@ -28,8 +36,21 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     label: "Üyeler",
     term: "person.plural",
     route: { view: "people" },
-    matches: ["person", "accounts", "account"],
+    matches: ["person"],
     icon: <People />,
+  },
+  enrollments: {
+    label: "Kayıtlar",
+    term: "enrollment.plural",
+    route: { view: "enrollments" },
+    matches: ["enrollment", "enroll"],
+    icon: <CardChecklist />,
+  },
+  leads: {
+    label: "Adaylar",
+    term: "lead.plural",
+    route: { view: "leads" },
+    icon: <PersonPlus />,
   },
   units: {
     label: "Yerler",
@@ -38,12 +59,52 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     matches: ["unit"],
     icon: <Building />,
   },
+  schedule: {
+    label: "Ders programı",
+    term: "schedule",
+    route: { view: "schedule" },
+    icon: <Calendar3 />,
+  },
+  attendance: {
+    label: "Yoklama",
+    term: "attendance",
+    route: { view: "attendance" },
+    matches: ["lesson", "sheet"],
+    icon: <CheckSquare />,
+  },
   groups: {
     label: "Gruplar",
     term: "group.plural",
     route: { view: "groups" },
     matches: ["group"],
     icon: <Collection />,
+  },
+  dues: {
+    label: "Borçlar ve tahsilat",
+    term: "dues",
+    route: { view: "dues" },
+    matches: ["account", "dues-run", "late", "invoices", "invoice"],
+    icon: <CashCoin />,
+  },
+  cash: {
+    label: "Kasa ve giderler",
+    term: "cash",
+    route: { view: "cash" },
+    matches: ["day-end", "bank", "bank-file"],
+    icon: <Wallet2 />,
+  },
+  services: {
+    label: "Hizmetler",
+    term: "service.plural",
+    route: { view: "services" },
+    matches: ["service"],
+    icon: <Tags />,
+  },
+  staff: {
+    label: "Eğitmenler",
+    term: "staff.plural",
+    route: { view: "staff" },
+    icon: <PersonBadge />,
   },
   reports: {
     label: "Raporlar",
@@ -56,7 +117,7 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
 const SETTINGS_ITEM = {
   id: "settings",
   route: { view: "settings" } as Route,
-  matches: ["import", "service"] as const,
+  matches: ["import"] as const,
   icon: <Gear />,
 };
 

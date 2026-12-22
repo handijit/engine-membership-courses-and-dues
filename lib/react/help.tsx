@@ -32,9 +32,88 @@ const helpOf = ({
       route: { view: "people" },
     },
     {
+      id: "enroll",
+      title: `Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")} yapmak`,
+      summary: `Bugün > Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")}: kişi, hizmet, ödeme planı, sözleşme.`,
+      body: (
+        <p>
+          Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti ve başlangıcı
+          belirleyin. Taksit sayısını yazınca borç ve son ödeme günleri
+          kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi yazdırabilirsiniz.
+        </p>
+      ),
+      keywords: ["kayıt", "taksit", "indirim", "sözleşme", "kardeş"],
+      screens: ["today", "enrollments"],
+      route: { view: "enroll" },
+    },
+    {
+      id: "freeze",
+      title: "Dondurmak, uzatmak, iptal etmek",
+      summary: `${term("enrollment.plural")} > kaydı açın > Diğer işlemler.`,
+      body: (
+        <p>
+          Dondurulan günler kadar bitiş ileri gider, aidat düşer. İptal ve
+          iade&apos;de program kanunun izin verdiği kesintiyi hesaplar ve
+          yazmadan önce gösterir. Yanlış yapılanı aynı sayfadan geri alın.
+        </p>
+      ),
+      keywords: ["dondurma", "uzatma", "iptal", "iade", "cayma"],
+      screens: ["enrollments"],
+      route: { view: "enrollments" },
+    },
+    ...(isModuleOn("attendance")
+      ? [
+          {
+            id: "attendance",
+            title: "Yoklama almak",
+            summary: "Yoklama > dersi açın > işaretleyin > Yoklamayı kapat.",
+            body: (
+              <p>
+                Gelmeyenleri işaretleyin, Kalanlar geldi&apos;ye basın ve
+                yoklamayı kapatın; ders hakkı o anda düşer. Yanlış işareti
+                değiştirince hak geri gelir. Kâğıtta aldıysanız Diğer
+                işlemler&apos;den Föyden gir&apos;i açın.
+              </p>
+            ),
+            keywords: ["yoklama", "geldi", "gelmedi", "föy", "telafi"],
+            screens: ["attendance", "schedule"],
+            route: { view: "attendance" as const },
+          },
+        ]
+      : []),
+    {
+      id: "dues",
+      title: "Toplu aidat yazmak",
+      summary: `${term("dues")} > Diğer işlemler > Toplu aidat.`,
+      body: (
+        <p>
+          Ayı ve son ödeme gününü seçin; program kime ne yazılacağını gösterir,
+          onaylayınca borçlar yazılır. Ay ortasında başlayan ya da donduran
+          yalnız kendi günlerini öder. Tümünü aynı yerden geri alabilirsiniz.
+        </p>
+      ),
+      keywords: ["aidat", "toplu", "borç", "ay", "gecikme"],
+      screens: ["dues"],
+      route: { view: "dues-run" },
+    },
+    {
+      id: "day-end",
+      title: "Gün sonu yapmak",
+      summary: `${term("cash")} > Diğer işlemler > Gün sonu.`,
+      body: (
+        <p>
+          Kasadaki parayı sayıp yazın. Programdaki tutarla farkı varsa nedenini
+          yazın; gün kapanınca o günün kasası değişmez.
+        </p>
+      ),
+      keywords: ["kasa", "gün sonu", "sayım", "fark"],
+      screens: ["cash"],
+      route: { view: "day-end" },
+    },
+    {
       id: "account",
       title: "Borcu tek yerde toplamak",
-      summary: `${people} > Diğer işlemler > ${term("account.plural")} ve borçlar.`,
+      summary: `${term("dues")} > ${term("account.plural")} > Yeni ${term("account").toLocaleLowerCase("tr-TR")}.`,
       body: (
         <p>
           Birkaç kişinin borcunu aynı kişi ödüyorsa ortak bir hesap açın: kimin
@@ -43,8 +122,8 @@ const helpOf = ({
         </p>
       ),
       keywords: ["borç", "aile", "hesap", "önceki borç", "devir"],
-      screens: ["people"],
-      route: { view: "accounts" },
+      screens: ["dues", "people"],
+      route: { view: "dues", tab: "families" },
     },
     {
       id: "documents",
@@ -55,7 +134,8 @@ const helpOf = ({
         <p>
           Belgeler sekmesine dosyayı sürükleyin ya da Ekle düğmesiyle seçin;
           türünü ve bitiş gününü yazın. Süresi yaklaşan ve eksik belgeler
-          Bugün&apos;de görünür. Türleri Ayarlar&apos;dan değiştirin.
+          Bugün&apos;de görünür. Türleri {people} sayfasının Belge türleri
+          sekmesinden değiştirin.
         </p>
       ),
       keywords: ["belge", "sağlık raporu", "lisans", "süre", "dosya"],

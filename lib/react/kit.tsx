@@ -166,26 +166,35 @@ let offered: number | null = null;
 
 /**
  * Says a change is done with "Geri al" beside it, which takes back that change and no other;
- * `onUndone` reads the page again.
+ * `onUndone` reads the page again. What the ledgers wrote is taken back by its own operation
+ * (`reverse`); the rest by the undo of the last step.
  */
-const useSaid = (): ((text: string, onUndone: () => void) => Promise<void>) => {
+const useSaid = (): ((
+  text: string,
+  onUndone: () => void,
+  reverse?: () => Promise<unknown>
+) => Promise<void>) => {
   const { call } = useEngine();
-  return async (text, onUndone) => {
-    const last = await call<{ step: number } | null>("core.undo.peek");
+  return async (text, onUndone, reverse) => {
+    const last =
+      reverse === undefined
+        ? await call<{ step: number } | null>("core.undo.peek")
+        : null;
     if (offered !== null) toast.dismiss(offered);
+    const back =
+      reverse ??
+      (last === null ? null : () => call("core.undo", { step: last.step }));
     offered = toast.success(
       text,
-      last === null
+      back === null
         ? {}
         : {
             action: {
               label: "Geri al",
               onClick: () =>
                 void attempt(async () => {
-                  const { label } = await call<{ label: string }>("core.undo", {
-                    step: last.step,
-                  });
-                  toast.success(`Geri alındı: ${label}.`);
+                  await back();
+                  toast.success("Geri alındı.");
                   onUndone();
                 }),
             },

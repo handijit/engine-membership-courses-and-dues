@@ -86,9 +86,18 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
           ? {}
           : { status, meta: optionOf("account", "kind", row["kind"]) })}
         back={{
-          label: `${term("account.plural")} ve borçlar`,
-          onClick: () => navigation.navigate({ view: "accounts" }),
+          label: term("dues"),
+          onClick: () => navigation.navigate({ view: "dues", tab: "families" }),
         }}
+        {...(balance.balance > 0
+          ? {
+              nextStep: {
+                label: "Tahsil et",
+                isWrite: true,
+                onClick: own.collect,
+              },
+            }
+          : {})}
         actions={[
           {
             id: "edit",
@@ -169,7 +178,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                       ]}
                     />
                   </TableCard>
-                  <AccountPanel key={round} account={id} />
+                  <AccountPanel key={round} account={id} onChanged={changed} />
                 </>
               ),
           },
@@ -187,7 +196,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
           onConfirm={() =>
             attempt(async () => {
               await call("party.account:remove", { id, version: row.version });
-              navigation.navigate({ view: "accounts" });
+              navigation.navigate({ view: "dues", tab: "families" });
               toast.success(`${name} silindi.`);
             })
           }

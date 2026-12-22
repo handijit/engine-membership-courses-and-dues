@@ -37,6 +37,7 @@ import { useState } from "react";
 
 import { AccountPanel, useAccountActions } from "../account";
 import { BondDialog } from "../dialogs/bond";
+import { CollectFor } from "../dialogs/collect";
 import { MemberDialog } from "../dialogs/member";
 import { MergeDialog } from "../dialogs/person";
 import { TaskDialog } from "../dialogs/task";
@@ -55,7 +56,10 @@ import {
   useSaid,
 } from "../kit";
 import type { AccountRow, Named, Page, Row, Stay } from "../kit";
+import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import type { Route } from "../routes";
+import { ENROLLMENT_TONES } from "./EnrollmentsPage";
+import { badge, count, day, money, name, text } from "../columns";
 import { useSlots } from "../slots";
 
 /** A bond of the person, seen from them (`party.bonds`). */
@@ -70,7 +74,18 @@ type Bond = {
   readonly isPrimary: boolean;
 };
 type Recipient = { readonly name: string; readonly phone: string | null };
+/** A lesson of the person's (`attendance.history`). */
+type Attended = {
+  readonly id: string;
+  readonly session: string;
+  readonly lesson: string;
+  readonly startsAt: string;
+  readonly status: string;
+  readonly isMakeup: boolean;
+  readonly note: string | null;
+};
 type Loaded = {
+  readonly enrollments: readonly Row[];
   readonly row: Row;
   readonly accounts: readonly AccountRow[];
   readonly bonds: readonly Bond[];
@@ -107,6 +122,7 @@ type Dialog =
         | "join"
         | "merge"
         | "task"
+        | "collect"
         | "message"
         | "remove";
     }
@@ -139,7 +155,7 @@ const PersonPage = ({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [round, setRound] = useState(0);
   const load = useLoad(async (): Promise<Loaded> => {
-    const [row, accounts, bonds, stays, documents, recipient] =
+    const [row, accounts, bonds, stays, documents, recipient, enrollments] =
       await Promise.all([
         call<Row>("party.contact:get", id),
         call<readonly AccountRow[]>("party.accounts", { contact: id }),
@@ -152,6 +168,10 @@ const PersonPage = ({
           limit: LIST_LIMIT,
         }),
         call<Recipient>("messaging.recipient", { contact: id }),
+        call<Page>("enrollment.enrollment:list", {
+          filters: { contact: [id] },
+          limit: LIST_LIMIT,
+        }),
       ]);
     return {
       row,
@@ -160,6 +180,7 @@ const PersonPage = ({
       stays,
       documents: documents.rows,
       recipient,
+      enrollments: enrollments.rows,
     };
   }, [id, round]);
   const data = load.data;
@@ -206,6 +227,23 @@ const PersonPage = ({
     isWrite: true,
     onClick: () => setDialog({ kind: "join" }),
   };
+  const enroll = {
+    label: `Yeni ${lower("enrollment")}`,
+    isWrite: true,
+    onClick: () => navigation.navigate({ view: "enroll", contact: id }),
+  };
+  // Their own debt first; a child's is on the family's account, whoever pays it.
+  const owing =
+    [ownAccount, ...accounts].find(
+      (account) => account !== null && account.balance > 0
+    ) ?? null;
+  const isOwing = owing !== null;
+  const payer = owing ?? ownAccount;
+  const collect = {
+    label: "Tahsil et",
+    isWrite: true,
+    onClick: () => setDialog({ kind: "collect" }),
+  };
   const needsGroup = has("program") && isMain && current.length === 0;
   return (
     <>
@@ -228,9 +266,15 @@ const PersonPage = ({
           label: term("person.plural"),
           onClick: () => navigation.navigate({ view: "people" }),
         }}
-        {...(needsGroup ? { nextStep: join } : {})}
+        {...(isOwing
+          ? { nextStep: collect }
+          : needsGroup
+            ? { nextStep: join }
+            : isMain
+              ? { nextStep: enroll }
+              : {})}
         actions={[
-          ...(has("program") && !needsGroup
+          ...(has("program") && (!needsGroup || isOwing)
             ? [
                 {
                   id: "join",
@@ -240,6 +284,26 @@ const PersonPage = ({
                 },
               ]
             : []),
+          ...(isOwing || needsGroup || !isMain
+            ? [
+                {
+                  id: "enroll",
+                  label: enroll.label,
+                  isWrite: true,
+                  onSelect: enroll.onClick,
+                },
+              ]
+            : []),
+          ...(isOwing || ownAccount === null
+            ? []
+            : [
+                {
+                  id: "collect",
+                  label: collect.label,
+                  isWrite: true,
+                  onSelect: collect.onClick,
+                },
+              ]),
           {
             id: "bond",
             label: "Yakın ekle",
@@ -366,6 +430,23 @@ const PersonPage = ({
                 },
               ]
             : []),
+          {
+            id: "enrollments",
+            label: term("enrollment.plural"),
+            count: data?.enrollments.length ?? 0,
+            frame: "cards" as const,
+            content: <Enrolled rows={data?.enrollments ?? []} />,
+          },
+          ...(has("attendance")
+            ? [
+                {
+                  id: "attendance",
+                  label: term("attendance"),
+                  frame: "cards" as const,
+                  content: <Attendance person={id} />,
+                },
+              ]
+            : []),
           ...(slots.personTabs ?? []).map(({ render, ...slot }) => ({
             ...slot,
             frame: "cards" as const,
@@ -381,7 +462,11 @@ const PersonPage = ({
                   accounts={accounts.filter((each) => each !== ownAccount)}
                 />
                 {ownAccount !== null && (
-                  <AccountPanel key={round} account={ownAccount.id} />
+                  <AccountPanel
+                    key={round}
+                    account={ownAccount.id}
+                    onChanged={changed}
+                  />
                 )}
               </>
             ),
@@ -443,6 +528,14 @@ const PersonPage = ({
         />
       ) : dialog.kind === "task" ? (
         <TaskDialog person={named} onClose={close} onSaved={close} />
+      ) : dialog.kind === "collect" ? (
+        payer !== null && (
+          <CollectFor
+            account={{ id: payer.id, name: payer.name }}
+            onClose={close}
+            onCollected={changed}
+          />
+        )
       ) : dialog.kind === "message" ? (
         <MessageDialog
           texts={MESSAGE_TEXTS}
@@ -510,7 +603,11 @@ const Bonds = ({
     <TableCard
       title="Yakınları"
       toolbar={
-        <WriteButton variant={UIVariant.SECONDARY} onClick={onAdd}>
+        <WriteButton
+          type="button"
+          variant={UIVariant.SECONDARY}
+          onClick={onAdd}
+        >
           Yakın ekle
         </WriteButton>
       }
@@ -545,6 +642,7 @@ const Bonds = ({
             isPrintHidden: true,
             render: (bond) => (
               <WriteButton
+                type="button"
                 variant={UIVariant.SECONDARY}
                 size={UISize.XSMALL}
                 onClick={() =>
@@ -562,6 +660,93 @@ const Bonds = ({
               </WriteButton>
             ),
           },
+        ]}
+      />
+    </TableCard>
+  );
+};
+
+/** Kayıtlar: what the person takes and took, each opening its page. */
+const Enrolled = ({
+  rows,
+}: {
+  readonly rows: readonly Row[];
+}): ReactElement => {
+  const { term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const optionOf = useOption();
+  return (
+    <TableCard>
+      <DataTable<Row>
+        label={term("enrollment.plural")}
+        rows={[...rows]}
+        getRowKey={(row) => row.id}
+        emptyMessage="Henüz kayıt yok."
+        onRowActivate={(row) =>
+          navigation.navigate({ view: "enrollment", id: row.id })
+        }
+        columns={[
+          name(term("service"), "service_name"),
+          text("group_name", term("group")),
+          day("starts_on", "Başlangıç"),
+          day("ends_on", "Bitiş"),
+          count("remaining", "Kalan hak"),
+          money("net_amount", "Ücret"),
+          badge("state", "Durum", ENROLLMENT_TONES, (state) =>
+            optionOf("enrollment", "state", state)
+          ),
+        ]}
+      />
+    </TableCard>
+  );
+};
+
+/** Yoklama: the lessons the person came to and those they missed, the newest first. */
+const Attendance = ({ person }: { readonly person: string }): ReactElement => {
+  const { call, term } = useEngine();
+  const open = useOpen();
+  const page = useLoad(
+    () =>
+      call<Page<Attended>>("attendance.history", {
+        contact: person,
+        limit: LIST_LIMIT,
+      }),
+    [person]
+  );
+  return (
+    <TableCard>
+      <DataTable<Attended>
+        label={term("attendance")}
+        rows={[...(page.data?.rows ?? [])]}
+        getRowKey={(row) => row.id}
+        emptyMessage={page.error ?? "Henüz derse gelmemiş."}
+        columns={[
+          {
+            key: "time",
+            label: "Gün ve saat",
+            isAlwaysVisible: true,
+            render: (row) => lessonTime(row.startsAt),
+          },
+          {
+            key: "lesson",
+            label: "Ders",
+            render: (row) => (
+              <Reference
+                text={row.lesson}
+                onOpen={open("lesson", row.session)}
+              />
+            ),
+          },
+          {
+            key: "status",
+            label: "Durum",
+            render: (row) => (
+              <StatusBadge tone={STATE_TONES[row.status] ?? "neutral"}>
+                {`${stateText(row.status)}${row.isMakeup ? " (telafi)" : ""}`}
+              </StatusBadge>
+            ),
+          },
+          { key: "note", label: "Not", render: (row) => row.note ?? "–" },
         ]}
       />
     </TableCard>
@@ -586,7 +771,11 @@ const Stays = ({
     <TableCard
       title={term("group.plural")}
       toolbar={
-        <WriteButton variant={UIVariant.SECONDARY} onClick={onJoin}>
+        <WriteButton
+          type="button"
+          variant={UIVariant.SECONDARY}
+          onClick={onJoin}
+        >
           {`${capital(lower("group"))} seç`}
         </WriteButton>
       }
@@ -659,6 +848,7 @@ const StayActions = ({
   stay.isNow && stay.to === null ? (
     <span className="hd-membership-actions">
       <WriteButton
+        type="button"
         variant={UIVariant.SECONDARY}
         size={UISize.XSMALL}
         onClick={onMove}
@@ -666,6 +856,7 @@ const StayActions = ({
         Değiştir
       </WriteButton>
       <WriteButton
+        type="button"
         variant={UIVariant.SECONDARY}
         size={UISize.XSMALL}
         onClick={onLeave}

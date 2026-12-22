@@ -6,10 +6,25 @@
 @import "@handijitcom/ui/calendar.css";
 @import "@handijitcom/report/styles.css";
 @import "@handijitcom/domain-attachment/styles.css";
+@import "@handijitcom/domain-commercial-document/styles.css";
+@import "@handijitcom/domain-treasury/styles.css";
 
 /* Buttons side by side in a row of a table. */
 .hd-membership-actions {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--hd-space-2);
+}
+
+/* Parts of one screen under each other. */
+.hd-membership-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hd-space-4);
+}
+
+/* A sentence under a table or a choice. */
+.hd-membership-note {
+  margin: var(--hd-space-3) 0 0;
+  color: var(--hd-text-2);
 }

@@ -81,6 +81,7 @@ const Facts = ({
         : {
             actions: (
               <WriteButton
+                type="button"
                 variant={UIVariant.SECONDARY}
                 size={UISize.SMALL}
                 onClick={onEdit}

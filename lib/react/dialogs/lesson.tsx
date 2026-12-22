@@ -1,0 +1,598 @@
+import { useLoad } from "@handijitcom/app-kit/program-react";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  Alert,
+  ChipGroup,
+  Combobox,
+  Field,
+  FormDialog,
+  FormGrid,
+  FormGridItem,
+  Input,
+} from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import {
+  DayField,
+  RecordChoice,
+  today,
+  useEngine,
+  useSaid,
+  useSave,
+} from "../kit";
+import type { Named } from "../kit";
+import { dayAfter, hourOf, lessonTime } from "../lesson";
+import type { BoardLesson } from "../lesson";
+
+/** How far ahead a place is looked for in the lessons. */
+const AHEAD_DAYS = 21;
+const LENGTH = 60;
+const OPENS = "18:00";
+
+/** A lesson of the days to come, picked by its day and its group. */
+const LessonChoice = ({
+  label,
+  value,
+  onChange,
+  error,
+  group,
+}: {
+  readonly label: string;
+  readonly value: string | null;
+  readonly onChange: (lesson: string | null) => void;
+  readonly error: string | undefined;
+  /** Only this group's. */
+  readonly group?: string | undefined;
+}): ReactElement => {
+  const { call } = useEngine();
+  const lessons = useLoad(
+    () =>
+      call<readonly BoardLesson[]>("schedule.board", {
+        from: today(),
+        to: dayAfter(today(), AHEAD_DAYS),
+        ...(group === undefined ? {} : { group }),
+      }),
+    [group]
+  );
+  return (
+    <Field label={label} isRequired error={error}>
+      {({ id, ...aria }) => (
+        <Combobox<string>
+          {...aria}
+          id={id}
+          label={label}
+          options={(lessons.data ?? [])
+            .filter(({ status, isClosed }) => status === "planned" && !isClosed)
+            .map((lesson) => ({
+              value: lesson.id,
+              label: [
+                lessonTime(lesson.startsAt),
+                lesson.title,
+                lesson.capacity === null
+                  ? `${String(lesson.people)} kişi`
+                  : `${String(lesson.people)} / ${String(lesson.capacity)}`,
+              ].join(" · "),
+            }))}
+          value={value}
+          onChange={onChange}
+          isLoading={lessons.isLoading}
+          labels={{
+            placeholder: "Seçin",
+            searchPlaceholder: "Ders ya da gün",
+            emptyMessage: "Önümüzdeki üç haftada ders yok.",
+            clearLabel: "Seçimi kaldır",
+          }}
+        />
+      )}
+    </Field>
+  );
+};
+
+/** Picks a lesson for someone: a trial, a makeup, one lesson beside the group's. */
+const LessonDialog = ({
+  title,
+  description,
+  submitLabel,
+  onSubmit,
+  onClose,
+}: {
+  readonly title: string;
+  readonly description?: string;
+  readonly submitLabel: string;
+  /** Does it and says so; a refusal stays in the dialog. */
+  readonly onSubmit: (lesson: string) => Promise<unknown>;
+  readonly onClose: () => void;
+}): ReactElement => {
+  const [lesson, setLesson] = useState<string | null>(null);
+  const save = useSave(["session"]);
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title={title}
+      {...(description === undefined ? {} : { description })}
+      submitLabel={submitLabel}
+      isSubmitting={save.isSaving}
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(() => onSubmit(lesson as string), {
+          session: lesson === null && "Dersi seçin.",
+        });
+        if (isDone) onClose();
+      }}
+      size="compact"
+      testId="lesson-choice-dialog"
+    >
+      <FormGrid>
+        <FormGridItem span={12}>
+          <LessonChoice
+            label="Ders"
+            value={lesson}
+            onChange={setLesson}
+            error={save.fieldError("session")}
+          />
+        </FormGridItem>
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
+const TimeField = ({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (time: string) => void;
+  readonly error: string | undefined;
+}): ReactElement => (
+  <Field label={label} isRequired error={error}>
+    {(props) => (
+      <Input
+        {...props}
+        type="time"
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )}
+  </Field>
+);
+const MinutesField = ({
+  value,
+  onChange,
+  error,
+}: {
+  readonly value: string;
+  readonly onChange: (minutes: string) => void;
+  readonly error: string | undefined;
+}): ReactElement => (
+  <Field label="Süre (dakika)" isRequired error={error}>
+    {(props) => (
+      <Input
+        {...props}
+        inputMode="numeric"
+        value={value}
+        onChange={(event) =>
+          onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
+        }
+      />
+    )}
+  </Field>
+);
+/** Asked once something clashes: the lesson is written all the same, and the reason stays. */
+const ReasonField = ({
+  value,
+  onChange,
+  error,
+}: {
+  readonly value: string;
+  readonly onChange: (reason: string) => void;
+  readonly error: string | undefined;
+}): ReactElement => (
+  <Field
+    label="Yine de yazma nedeni"
+    error={error}
+    hint="Çakışsa da yazmak için nedenini yazıp yeniden kaydedin."
+  >
+    {(props) => (
+      <Input
+        {...props}
+        maxLength={300}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+      />
+    )}
+  </Field>
+);
+const whyOf = (reason: string): string | null =>
+  reason.trim() === "" ? null : reason.trim();
+
+/** Yeni ders, or a lesson's day, hour, teacher and room changed. */
+const SessionDialog = ({
+  lesson,
+  startsAt,
+  onClose,
+  onSaved,
+}: {
+  /** Null: a new one. */
+  readonly lesson: BoardLesson | null;
+  /** Where the calendar was pressed. */
+  readonly startsAt?: string | undefined;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement => {
+  const { call, term } = useEngine();
+  const said = useSaid();
+  const first = lesson?.startsAt ?? startsAt;
+  const named = (id: string | null, name: string | null): Named | null =>
+    id === null ? null : { id, name: name ?? "" };
+  const [group, setGroup] = useState<Named | null>(
+    lesson === null ? null : named(lesson.group, lesson.title)
+  );
+  const [day, setDay] = useState(first?.slice(0, 10) ?? today());
+  const [time, setTime] = useState(first === undefined ? OPENS : hourOf(first));
+  const [minutes, setMinutes] = useState(String(lesson?.duration ?? LENGTH));
+  // A new lesson takes its group's own teacher and room.
+  const [instructor, setInstructor] = useState<Named | null>(
+    named(lesson?.instructor ?? null, lesson?.instructorName ?? null)
+  );
+  const [room, setRoom] = useState<Named | null>(
+    named(lesson?.room ?? null, lesson?.roomName ?? null)
+  );
+  const [reason, setReason] = useState("");
+  const save = useSave(["group", "startsAt", "duration"]);
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title={lesson === null ? "Yeni ders" : `Dersi değiştir · ${lesson.title}`}
+      submitLabel="Kaydet"
+      isSubmitting={save.isSaving}
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(
+          () =>
+            call("schedule.session.save", {
+              id: lesson?.id ?? null,
+              ...(lesson === null ? {} : { version: lesson.version }),
+              group: group?.id,
+              startsAt: `${day}T${time}`,
+              duration: Number(minutes),
+              ...(lesson === null && instructor === null
+                ? {}
+                : { instructor: instructor?.id ?? null }),
+              ...(lesson === null && room === null
+                ? {}
+                : { room: room?.id ?? null }),
+              reason: whyOf(reason),
+            }),
+          { group: group === null && `${term("group")} seçin.` }
+        );
+        if (!isDone) return;
+        onClose();
+        onSaved();
+        await said(
+          lesson === null ? "Ders eklendi." : "Ders değişti.",
+          onSaved
+        );
+      }}
+      size="standard"
+      testId="session-dialog"
+    >
+      <FormGrid>
+        {lesson === null && (
+          <FormGridItem span={12}>
+            <RecordChoice
+              channel="program.group"
+              label={term("group")}
+              value={group}
+              onChange={setGroup}
+              filters={{ status: ["open", "planned"] }}
+              placeholder="Ad"
+              error={save.fieldError("group")}
+              isRequired
+            />
+          </FormGridItem>
+        )}
+        <FormGridItem span={4}>
+          <DayField
+            label="Gün"
+            value={day}
+            onChange={setDay}
+            error={save.fieldError("startsAt")}
+          />
+        </FormGridItem>
+        <FormGridItem span={4}>
+          <TimeField
+            label="Saat"
+            value={time}
+            onChange={setTime}
+            error={undefined}
+          />
+        </FormGridItem>
+        <FormGridItem span={4}>
+          <MinutesField
+            value={minutes}
+            onChange={setMinutes}
+            error={save.fieldError("duration")}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <RecordChoice
+            channel="staff.employee"
+            label={term("staff")}
+            value={instructor}
+            onChange={setInstructor}
+            placeholder="Ad"
+            {...(lesson === null ? { hint: "Boşsa grubunki yazılır." } : {})}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <RecordChoice
+            channel="units.unit"
+            label={term("unit")}
+            value={room}
+            onChange={setRoom}
+            placeholder="Ad"
+            nameOf={(row) => String(row["path"] ?? row["name"])}
+          />
+        </FormGridItem>
+        {(save.code === "CONFLICT" || reason !== "") && (
+          <FormGridItem span={12}>
+            <ReasonField
+              value={reason}
+              onChange={setReason}
+              error={save.fieldError("reason")}
+            />
+          </FormGridItem>
+        )}
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
+type Clashes = {
+  readonly count: number;
+  readonly clashes: readonly {
+    readonly startsAt: string;
+    readonly text: string;
+  }[];
+};
+
+/** Seri oluştur: the same days and hour of every week up to a day, holidays left out. */
+const SeriesDialog = ({
+  onClose,
+  onSaved,
+}: {
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement => {
+  const { call, term } = useEngine();
+  const said = useSaid();
+  const [group, setGroup] = useState<Named | null>(null);
+  const [days, setDays] = useState<string[]>([]);
+  const [time, setTime] = useState(OPENS);
+  const [minutes, setMinutes] = useState(String(LENGTH));
+  const [from, setFrom] = useState(today);
+  const [until, setUntil] = useState(() => dayAfter(today(), 120));
+  const [reason, setReason] = useState("");
+  const save = useSave(["group", "slots", "from", "until"]);
+  const plan = {
+    group: group?.id,
+    slots: days.map((weekday) => ({
+      weekday: Number(weekday),
+      startsAt: time,
+      duration: Number(minutes),
+    })),
+    from,
+    until,
+  };
+  const isReady = group !== null && days.length > 0 && Number(minutes) >= 5;
+  const seen = useLoad(
+    () =>
+      isReady
+        ? call<Clashes>("schedule.series.preview", plan)
+        : Promise.resolve(null),
+    [JSON.stringify(plan)]
+  );
+  const clashes = seen.data?.clashes ?? [];
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title="Seri oluştur"
+      submitLabel="Dersleri yaz"
+      isSubmitting={save.isSaving}
+      isDirty={group !== null || days.length > 0}
+      error={save.error}
+      footerNote={
+        seen.data === null ? undefined : `${String(seen.data.count)} ders`
+      }
+      onSubmit={async () => {
+        let count = 0;
+        const isDone = await save.run(
+          async () => {
+            count = (
+              await call<Clashes>("schedule.series.create", {
+                ...plan,
+                reason: whyOf(reason),
+              })
+            ).count;
+          },
+          {
+            group: group === null && `${term("group")} seçin.`,
+            slots: days.length === 0 && "En az bir gün seçin.",
+          }
+        );
+        if (!isDone) return;
+        onClose();
+        onSaved();
+        await said(`${String(count)} ders yazıldı.`, onSaved);
+      }}
+      size="standard"
+      testId="series-dialog"
+    >
+      <FormGrid>
+        <FormGridItem span={12}>
+          <RecordChoice
+            channel="program.group"
+            label={term("group")}
+            value={group}
+            onChange={setGroup}
+            filters={{ status: ["open", "planned"] }}
+            placeholder="Ad"
+            error={save.fieldError("group")}
+            isRequired
+          />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <Field label="Günler" isRequired error={save.fieldError("slots")}>
+            {(props) => (
+              <ChipGroup<string>
+                {...props}
+                label="Günler"
+                isMultiple
+                options={WEEKDAYS.map(({ value, label }) => ({ value, label }))}
+                value={days}
+                onChange={setDays}
+              />
+            )}
+          </Field>
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <TimeField
+            label="Saat"
+            value={time}
+            onChange={setTime}
+            error={undefined}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <MinutesField
+            value={minutes}
+            onChange={setMinutes}
+            error={save.fieldError("duration")}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <DayField
+            label="İlk gün"
+            value={from}
+            onChange={setFrom}
+            error={save.fieldError("from")}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <DayField
+            label="Son gün"
+            value={until}
+            onChange={setUntil}
+            error={save.fieldError("until")}
+          />
+        </FormGridItem>
+        {(clashes.length > 0 || save.code === "CONFLICT") && (
+          <>
+            <FormGridItem span={12}>
+              <Alert
+                tone="warning"
+                title={`${String(clashes.length)} ders çakışıyor`}
+              >
+                {clashes
+                  .slice(0, 3)
+                  .map(
+                    (clash) => `${lessonTime(clash.startsAt)}: ${clash.text}`
+                  )
+                  .join(" · ")}
+              </Alert>
+            </FormGridItem>
+            <FormGridItem span={12}>
+              <ReasonField
+                value={reason}
+                onChange={setReason}
+                error={save.fieldError("reason")}
+              />
+            </FormGridItem>
+          </>
+        )}
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
+/** A group and the days a paper list is of. */
+const SheetDialog = ({
+  title,
+  submitLabel,
+  onSubmit,
+  onClose,
+}: {
+  readonly title: string;
+  readonly submitLabel: string;
+  readonly onSubmit: (sheet: {
+    readonly group: string;
+    readonly from: string;
+    readonly to: string;
+  }) => Promise<unknown>;
+  readonly onClose: () => void;
+}): ReactElement => {
+  const { term } = useEngine();
+  const [group, setGroup] = useState<Named | null>(null);
+  const [from, setFrom] = useState(() => dayAfter(today(), -7));
+  const [to, setTo] = useState(() => dayAfter(today(), 7));
+  const save = useSave(["group", "from", "to"]);
+  return (
+    <FormDialog
+      isOpen
+      onClose={onClose}
+      title={title}
+      submitLabel={submitLabel}
+      isSubmitting={save.isSaving}
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(
+          () => onSubmit({ group: group?.id as string, from, to }),
+          { group: group === null && `${term("group")} seçin.` }
+        );
+        if (isDone) onClose();
+      }}
+      size="compact"
+      testId="sheet-dialog"
+    >
+      <FormGrid>
+        <FormGridItem span={12}>
+          <RecordChoice
+            channel="program.group"
+            label={term("group")}
+            value={group}
+            onChange={setGroup}
+            placeholder="Ad"
+            error={save.fieldError("group")}
+            isRequired
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <DayField
+            label="İlk gün"
+            value={from}
+            onChange={setFrom}
+            error={save.fieldError("from")}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <DayField
+            label="Son gün"
+            value={to}
+            onChange={setTo}
+            error={save.fieldError("to")}
+          />
+        </FormGridItem>
+      </FormGrid>
+    </FormDialog>
+  );
+};
+
+export { LessonDialog, SeriesDialog, SessionDialog, SheetDialog };

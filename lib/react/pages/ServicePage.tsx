@@ -63,8 +63,7 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
   const load = useLoad(() => call<Row>("catalog.service:get", id), [id]);
   const row = load.data;
   const name = row === null ? term("service") : String(row["name"]);
-  const toList = (): void =>
-    navigation.navigate({ view: "settings", section: "services" });
+  const toList = (): void => navigation.navigate({ view: "services" });
   const card = (title: string, part: Exclude<Part, "use">): ReactElement => (
     <Facts
       title={title}

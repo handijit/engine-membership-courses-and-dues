@@ -38,6 +38,10 @@ type Tiles = {
     readonly text: string;
     readonly detail: string;
     readonly contact: string | null;
+    readonly lesson?: string;
+    readonly lead?: string;
+    readonly queue?: string;
+    readonly enrollments?: "ending" | "low";
   }[];
 };
 type Debtor = {
@@ -66,6 +70,20 @@ type Task = {
   readonly target: { readonly id: string } | null;
   readonly person: string | null;
 };
+
+/** What a waiting line opens. */
+const routeOf = (row: Tiles["waiting"][number]): Route =>
+  row.lesson !== undefined
+    ? { view: "lesson", id: row.lesson }
+    : row.lead !== undefined
+      ? { view: "leads" }
+      : row.queue !== undefined
+        ? { view: "leads", tab: "queue" }
+        : row.enrollments !== undefined
+          ? { view: "enrollments", tab: row.enrollments }
+          : row.contact !== null
+            ? { view: "person", id: row.contact }
+            : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;
@@ -104,6 +122,14 @@ const TodayPage = (): ReactElement => {
             overdue: true,
             limit: WAITING,
           }),
+        lessons: () =>
+          has("attendance")
+            ? call<Page>("attendance.sessions", { view: "today", limit: 1 })
+            : Promise.resolve(null),
+        unclosed: () =>
+          has("attendance")
+            ? call<Page>("attendance.sessions", { view: "unclosed", limit: 1 })
+            : Promise.resolve(null),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
         staff: () => call<Page>("staff.employee:list", { limit: 1 }),
         everyone: () =>
@@ -173,7 +199,7 @@ const TodayPage = (): ReactElement => {
       id: row.id,
       title: row.text,
       meta: row.detail,
-      onOpen: row.contact === null ? () => undefined : toPerson(row.contact),
+      onOpen: () => navigation.navigate(routeOf(row)),
     })),
   ];
   const checklist = [
@@ -188,18 +214,16 @@ const TodayPage = (): ReactElement => {
     {
       id: "services",
       label: `${term("service")} ve fiyat ekleyin`,
-      hint: `Ayarlar › ${term("service.plural")}.`,
+      hint: `Menüde ${term("service.plural")}.`,
       isDone: (data?.services?.total ?? 0) > 0,
-      onSelect: () =>
-        navigation.navigate({ view: "settings", section: "services" }),
+      onSelect: () => navigation.navigate({ view: "services" }),
     },
     {
       id: "staff",
       label: `${term("staff")} ekleyin`,
-      hint: `Ayarlar › ${term("staff.plural")}.`,
+      hint: `Menüde ${term("staff.plural")}.`,
       isDone: (data?.staff?.total ?? 0) > 0,
-      onSelect: () =>
-        navigation.navigate({ view: "settings", section: "staff" }),
+      onSelect: () => navigation.navigate({ view: "staff" }),
     },
     {
       id: "people",
@@ -218,9 +242,9 @@ const TodayPage = (): ReactElement => {
       <HomePage
         {...(tiles === null ? {} : { subtitle: formatDay(tiles.day) })}
         primaryAction={{
-          label: `Yeni ${lower("person")}`,
+          label: `Yeni ${lower("enrollment")}`,
           isWrite: true,
-          onClick: () => setAdding(true),
+          onClick: () => navigation.navigate({ view: "enroll" }),
         }}
         tiles={[
           {
@@ -231,15 +255,25 @@ const TodayPage = (): ReactElement => {
             onOpen: () =>
               navigation.navigate({ view: "people", tab: "active" }),
           },
-          ...(has("program")
+          ...(has("attendance")
             ? [
                 {
-                  id: "groups",
-                  label: `Açık ${lower("group")}`,
-                  count: tiles?.groups ?? 0,
+                  id: "lessons",
+                  label: "Bugünkü ders",
+                  count: data?.lessons?.total ?? 0,
                   tone: "info" as const,
+                  onOpen: () => navigation.navigate({ view: "attendance" }),
+                },
+                {
+                  id: "unclosed",
+                  label: "Kapanmamış yoklama",
+                  count: data?.unclosed?.total ?? 0,
+                  tone: "warning" as const,
                   onOpen: () =>
-                    navigation.navigate({ view: "groups", tab: "open" }),
+                    navigation.navigate({
+                      view: "attendance",
+                      tab: "unclosed",
+                    }),
                 },
               ]
             : []),
@@ -248,8 +282,7 @@ const TodayPage = (): ReactElement => {
             label: "Gecikmiş borç",
             count: tiles?.receivables.overdue.count ?? 0,
             tone: "danger",
-            onOpen: () =>
-              navigation.navigate({ view: "accounts", tab: "overdue" }),
+            onOpen: () => navigation.navigate({ view: "dues", tab: "overdue" }),
           },
           {
             id: "missing",

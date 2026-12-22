@@ -1,26 +1,20 @@
-import type { LICENSE_SECTION } from "@handijitcom/app-kit/program-react";
+import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 
-/** Ayarlar's sections. */
-type SettingsSection =
-  | "company"
-  | "staff"
-  | "units"
-  | "services"
-  | "revenue"
-  | "discounts"
-  | "periods"
-  | "skills"
-  | "documents"
-  | "messages"
-  | "import"
-  | "sample"
-  | "backup"
-  | typeof LICENSE_SECTION;
-
-type PeopleTab = "active" | "debtors" | "missing" | "passive" | "all";
-type AccountsTab = "overdue" | "debtors" | "all";
+type PeopleTab =
+  "active" | "debtors" | "missing" | "passive" | "all" | "document-kinds";
 type UnitsTab = "debtors" | "rented" | "empty" | "all";
-type GroupsTab = "open" | "planned" | "closed" | "all";
+type GroupsTab = "open" | "planned" | "closed" | "all" | "periods" | "levels";
+type DuesTab = "due" | "overdue" | "all" | "families" | "rules";
+type CashTab = "expenses" | "deposits" | "days" | "accounts" | "categories";
+type InvoicesTab = "drafts" | "missing" | "all";
+type BankTab = "waiting" | "matched" | "ignored" | "all";
+type ServicesTab = "active" | "all" | "discounts" | "items";
+type LeadsTab =
+  "new" | "contacted" | "trial" | "lost" | "all" | "queue" | "rules";
+type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
+type EnrollmentsTab =
+  "active" | "ending" | "low" | "frozen" | "over" | "all" | "rules";
+type StaffTab = "active" | "left" | "all" | "skills";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */
 type Route =
@@ -32,23 +26,54 @@ type Route =
       /** The page's tab (`summary`, `groups`, `account`, `documents`, or a later module's). */
       readonly tab?: string;
     }
-  | { readonly view: "accounts"; readonly tab?: AccountsTab }
-  | { readonly view: "account"; readonly id: string }
+  | { readonly view: "enrollments"; readonly tab?: EnrollmentsTab }
+  | { readonly view: "enrollment"; readonly id: string }
+  | {
+      readonly view: "enroll";
+      /** Who asked and now comes, or one with a card, and the group they come to. */
+      readonly lead?: string;
+      readonly contact?: string;
+      readonly group?: string;
+    }
+  | { readonly view: "leads"; readonly tab?: LeadsTab }
+  | { readonly view: "schedule" }
+  | { readonly view: "attendance"; readonly tab?: AttendanceTab }
+  | { readonly view: "lesson"; readonly id: string }
+  | { readonly view: "sheet" }
   | { readonly view: "units"; readonly tab?: UnitsTab }
   | { readonly view: "unit"; readonly id: string; readonly tab?: string }
   | { readonly view: "groups"; readonly tab?: GroupsTab }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
+  | { readonly view: "dues"; readonly tab?: DuesTab }
+  | { readonly view: "account"; readonly id: string }
+  | { readonly view: "dues-run" }
+  | { readonly view: "late" }
+  | { readonly view: "invoices"; readonly tab?: InvoicesTab }
+  | { readonly view: "invoice"; readonly id: string }
+  | { readonly view: "bank"; readonly tab?: BankTab }
+  | { readonly view: "bank-file" }
+  | { readonly view: "cash"; readonly tab?: CashTab }
+  | { readonly view: "day-end" }
+  | { readonly view: "services"; readonly tab?: ServicesTab }
   | { readonly view: "service"; readonly id: string }
+  | { readonly view: "staff"; readonly tab?: StaffTab }
   | { readonly view: "reports" }
   | { readonly view: "report"; readonly id: string }
   | { readonly view: "import" }
-  | { readonly view: "settings"; readonly section?: SettingsSection };
+  | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
 export type {
-  AccountsTab,
+  AttendanceTab,
+  BankTab,
+  CashTab,
+  DuesTab,
+  EnrollmentsTab,
   GroupsTab,
+  InvoicesTab,
+  LeadsTab,
   PeopleTab,
   Route,
-  SettingsSection,
+  ServicesTab,
+  StaffTab,
   UnitsTab,
 };

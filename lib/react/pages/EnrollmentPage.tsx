@@ -1,0 +1,626 @@
+import { formatDay } from "@handijitcom/app-kit";
+import { useLoad } from "@handijitcom/app-kit/program-react";
+import {
+  RecordPage,
+  TableCard,
+  useNavigation,
+} from "@handijitcom/app-kit/react";
+import {
+  ConfirmDialog,
+  DataTable,
+  formatMoney,
+  StatusBadge,
+  toast,
+} from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { RowButton } from "../buttons";
+import { CollectFor } from "../dialogs/collect";
+import {
+  CancelDialog,
+  EndFreezeDialog,
+  ExtraDialog,
+  FreezeDialog,
+  RenewDialog,
+} from "../dialogs/enrollment";
+import { ReasonDialog } from "../dialogs/reason";
+import { Facts } from "../facts";
+import { attempt, textOf, today, useEngine, useOpen, useOption } from "../kit";
+import type { Named, Row } from "../kit";
+import type { Route } from "../routes";
+import { ENROLLMENT_TONES, renewalDay } from "./EnrollmentsPage";
+
+type Freeze = {
+  readonly id: string;
+  readonly startsOn: string;
+  readonly endsOn: string;
+  readonly endedOn: string | null;
+  readonly usedDays: number;
+  readonly reason: string | null;
+  readonly status: string;
+};
+type Right = {
+  readonly id: string;
+  readonly granted: number;
+  readonly used: number;
+  readonly remaining: number;
+  readonly startsOn: string;
+  readonly effectiveExpiresOn: string | null;
+  readonly cancelled: boolean;
+};
+type PlanLine = {
+  readonly id: string;
+  readonly label: string;
+  readonly dueOn: string;
+  readonly amount: number;
+  readonly open: number;
+};
+type EnrollmentEvent = {
+  readonly id: string;
+  readonly kind: string;
+  readonly on: string;
+  readonly days: number | null;
+  readonly reason: string | null;
+};
+/** `enrollment.detail`. */
+type Detail = {
+  readonly row: Row;
+  readonly lines: readonly PlanLine[];
+  readonly rights: readonly Right[];
+  readonly freezes: readonly Freeze[];
+  readonly discounts: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly amount: number;
+  }[];
+  readonly refund: Readonly<Record<string, unknown>> | null;
+  readonly events: readonly EnrollmentEvent[];
+};
+
+const EVENTS: Readonly<Record<string, string>> = {
+  join: "Başladı",
+  extend: "Uzatıldı",
+  add_rights: "Hak eklendi",
+  leave: "Ayrıldı",
+};
+const EXTRAS = ["extend", "add_rights"];
+
+type Dialog =
+  | "freeze"
+  | "extend"
+  | "rights"
+  | "cancel"
+  | "restore"
+  | "renew"
+  | "collect"
+  | "take-back"
+  | { readonly end: Freeze }
+  | { readonly drop: Freeze }
+  | { readonly undo: EnrollmentEvent };
+
+/** Kayıt, üyelik: what is taken and until when, its plan, its rights and what happened to it. */
+const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
+  const { call, print, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const open = useOpen();
+  const optionOf = useOption();
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const load = useLoad(
+    () => call<Detail>("enrollment.detail", { enrollment: id }),
+    [id]
+  );
+  const data = load.data;
+  const row = data?.row ?? null;
+  const state = row === null ? "" : String(row["state"]);
+  const named: Named = {
+    id,
+    name: row === null ? "" : (textOf(row, "contact_name") ?? ""),
+  };
+  const account: Named = {
+    id: row === null ? "" : String(row["account"]),
+    name: named.name,
+  };
+  const isOpen = state !== "" && state !== "cancelled";
+  const owes = (data?.lines ?? []).some((line) => line.open > 0);
+  const close = (): void => setDialog(null);
+  const hasRights = (data?.rights ?? []).length > 0;
+  const act = (kind: Dialog & string, label: string, isDanger = false) => ({
+    id: kind,
+    label,
+    isWrite: true,
+    ...(isDanger ? { isDanger } : {}),
+    onSelect: () => setDialog(kind),
+  });
+  return (
+    <>
+      <RecordPage
+        title={
+          row === null
+            ? term("enrollment")
+            : `${named.name} · ${textOf(row, "service_name") ?? ""}`
+        }
+        {...(row === null
+          ? {}
+          : {
+              reference: textOf(row, "number") ?? "",
+              status: {
+                label: optionOf("enrollment", "state", row["state"]),
+                tone: ENROLLMENT_TONES[state] ?? "neutral",
+              },
+              meta: [
+                textOf(row, "group_name") ?? textOf(row, "unit_name"),
+                `${formatDay(String(row["starts_on"]))} – ${row["ends_on"] === null ? "süresiz" : formatDay(String(row["ends_on"]))}`,
+                row["contract_no"] === null
+                  ? null
+                  : `Sözleşme ${String(row["contract_no"])}`,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            })}
+        back={{
+          label: term("enrollment.plural"),
+          onClick: () => navigation.navigate({ view: "enrollments" }),
+        }}
+        {...(row === null || state === "cancelled"
+          ? {}
+          : owes
+            ? {
+                nextStep: {
+                  label: "Tahsil et",
+                  isWrite: true,
+                  onClick: () => setDialog("collect"),
+                },
+              }
+            : row["is_ending"] === true ||
+                row["is_low"] === true ||
+                state === "ended"
+              ? {
+                  nextStep: {
+                    label: "Yenile",
+                    isWrite: true,
+                    onClick: () => setDialog("renew"),
+                  },
+                }
+              : {})}
+        actions={
+          row === null
+            ? []
+            : [
+                ...(row["contract_no"] === null
+                  ? []
+                  : [
+                      {
+                        id: "contract",
+                        label: "Sözleşmeyi yazdır",
+                        onSelect: () =>
+                          void print({ output: "contract", record: id }),
+                      },
+                    ]),
+                {
+                  id: "form",
+                  label: "Kayıt formunu yazdır",
+                  onSelect: () =>
+                    void print({ output: "enrollment-form", record: id }),
+                },
+                ...(isOpen
+                  ? [
+                      act("freeze", "Dondur"),
+                      ...(row["ends_on"] === null
+                        ? []
+                        : [act("extend", "Uzat")]),
+                      ...(hasRights ? [act("rights", "Hak ekle")] : []),
+                      act("renew", "Yenile"),
+                      act("cancel", "İptal ve iade"),
+                      act("take-back", "Yanlış kaydı geri al", true),
+                    ]
+                  : [act("restore", "İptali geri al")]),
+              ]
+        }
+        isLoading={load.isLoading && data === null}
+        error={load.error}
+        onRetry={load.reload}
+        testId="enrollment"
+        tabs={[
+          {
+            id: "summary",
+            label: "Özet",
+            frame: "cards",
+            content:
+              data === null || row === null ? null : (
+                <>
+                  <Facts
+                    title="Bilgiler"
+                    record="enrollment"
+                    row={row}
+                    // What an enrolment has none of (a course's flat, a flat's group) is not drawn.
+                    fields={[
+                      "contact",
+                      "service",
+                      "group",
+                      "unit",
+                      "list_price",
+                      "net_amount",
+                      "remaining",
+                    ].filter((field) => (row[field] ?? null) !== null)}
+                    openers={{
+                      contact: open("person", textOf(row, "contact")),
+                      service: open("service", textOf(row, "service")),
+                      group: open("group", textOf(row, "group")),
+                      unit: open("unit", textOf(row, "unit")),
+                    }}
+                  />
+                  {data.refund !== null && (
+                    <TableCard title="İptal ve iade">
+                      <DataTable<Readonly<Record<string, unknown>>>
+                        label="İptal ve iade"
+                        rows={[data.refund]}
+                        getRowKey={(refund) => String(refund["id"])}
+                        columns={[
+                          {
+                            key: "on",
+                            label: "Ayrıldığı gün",
+                            isAlwaysVisible: true,
+                            render: (refund) =>
+                              formatDay(String(refund["refund_on"])),
+                          },
+                          {
+                            key: "paid",
+                            label: "Ödenen",
+                            isMoney: true,
+                            render: (refund) =>
+                              formatMoney(refund["paid"] as number),
+                          },
+                          {
+                            key: "kept",
+                            label: "Kalan",
+                            isMoney: true,
+                            render: (refund) =>
+                              formatMoney(refund["kept"] as number),
+                          },
+                          {
+                            key: "refund",
+                            label: "İade",
+                            isMoney: true,
+                            render: (refund) =>
+                              formatMoney(refund["refund_amount"] as number),
+                          },
+                          {
+                            key: "reason",
+                            label: "Neden",
+                            render: (refund) => String(refund["reason"]),
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
+                  <TableCard title="Ödeme planı">
+                    <DataTable<PlanLine>
+                      label="Ödeme planı"
+                      rows={[...data.lines]}
+                      getRowKey={(line) => line.id}
+                      emptyMessage="Henüz borç yazılmamış."
+                      columns={[
+                        {
+                          key: "label",
+                          label: "Borç",
+                          isAlwaysVisible: true,
+                          render: (line) => line.label,
+                        },
+                        {
+                          key: "due",
+                          label: "Son ödeme",
+                          render: (line) => formatDay(line.dueOn),
+                        },
+                        {
+                          key: "amount",
+                          label: "Tutar",
+                          isMoney: true,
+                          render: (line) => formatMoney(line.amount),
+                        },
+                        {
+                          key: "open",
+                          label: "Durum",
+                          render: (line) =>
+                            line.open === 0 ? (
+                              <StatusBadge tone="success">Ödendi</StatusBadge>
+                            ) : (
+                              <StatusBadge
+                                tone={line.dueOn < today() ? "danger" : "info"}
+                              >
+                                {`${formatMoney(line.open)} kaldı`}
+                              </StatusBadge>
+                            ),
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                  {data.discounts.length > 0 && (
+                    <TableCard title={term("discount.plural")}>
+                      <DataTable<Detail["discounts"][number]>
+                        label={term("discount.plural")}
+                        rows={[...data.discounts]}
+                        getRowKey={(each) => each.id}
+                        columns={[
+                          {
+                            key: "name",
+                            label: "Ad",
+                            isAlwaysVisible: true,
+                            render: (each) => each.name,
+                          },
+                          {
+                            key: "amount",
+                            label: "Tutar",
+                            isMoney: true,
+                            render: (each) => formatMoney(each.amount),
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
+                  {hasRights && (
+                    <TableCard title="Haklar">
+                      <DataTable<Right>
+                        label="Haklar"
+                        rows={data.rights.filter(({ cancelled }) => !cancelled)}
+                        getRowKey={(right) => right.id}
+                        columns={[
+                          {
+                            key: "starts",
+                            label: "Başlangıç",
+                            isAlwaysVisible: true,
+                            render: (right) => formatDay(right.startsOn),
+                          },
+                          {
+                            key: "ends",
+                            label: "Son gün",
+                            render: (right) =>
+                              right.effectiveExpiresOn === null
+                                ? "–"
+                                : formatDay(right.effectiveExpiresOn),
+                          },
+                          {
+                            key: "granted",
+                            label: "Verilen",
+                            isNumeric: true,
+                            render: (right) => right.granted,
+                          },
+                          {
+                            key: "used",
+                            label: "Kullanılan",
+                            isNumeric: true,
+                            render: (right) => right.used,
+                          },
+                          {
+                            key: "left",
+                            label: "Kalan",
+                            isNumeric: true,
+                            render: (right) => right.remaining,
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
+                </>
+              ),
+          },
+          {
+            id: "history",
+            label: "Dondurma ve değişiklikler",
+            frame: "cards",
+            content:
+              data === null ? null : (
+                <>
+                  <TableCard title="Dondurmalar">
+                    <DataTable<Freeze>
+                      label="Dondurmalar"
+                      rows={data.freezes.filter(
+                        ({ status }) => status !== "cancelled"
+                      )}
+                      getRowKey={(freeze) => freeze.id}
+                      emptyMessage="Hiç dondurulmamış."
+                      columns={[
+                        {
+                          key: "from",
+                          label: "İlk gün",
+                          isAlwaysVisible: true,
+                          render: (freeze) => formatDay(freeze.startsOn),
+                        },
+                        {
+                          key: "to",
+                          label: "Son gün",
+                          render: (freeze) =>
+                            formatDay(freeze.endedOn ?? freeze.endsOn),
+                        },
+                        {
+                          key: "days",
+                          label: "Gün",
+                          isNumeric: true,
+                          render: (freeze) => freeze.usedDays,
+                        },
+                        {
+                          key: "reason",
+                          label: "Neden",
+                          render: (freeze) => freeze.reason ?? "–",
+                        },
+                        {
+                          key: "act",
+                          srLabel: "İşlemler",
+                          align: "end",
+                          render: (freeze) =>
+                            isOpen && (
+                              <span className="hd-membership-actions">
+                                {(freeze.endedOn ?? freeze.endsOn) >=
+                                  today() && (
+                                  <RowButton
+                                    label="Erken bitir"
+                                    onClick={() => setDialog({ end: freeze })}
+                                  />
+                                )}
+                                <RowButton
+                                  label="Geri al"
+                                  onClick={() => setDialog({ drop: freeze })}
+                                />
+                              </span>
+                            ),
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                  <TableCard title="Değişiklikler">
+                    <DataTable<EnrollmentEvent>
+                      label="Değişiklikler"
+                      rows={[...data.events]}
+                      getRowKey={(event) => event.id}
+                      emptyMessage="Değişiklik yok."
+                      columns={[
+                        {
+                          key: "on",
+                          label: "Gün",
+                          isAlwaysVisible: true,
+                          render: (event) => formatDay(event.on),
+                        },
+                        {
+                          key: "kind",
+                          label: "Ne oldu",
+                          render: (event) =>
+                            `${EVENTS[event.kind] ?? ""}${event.days === null ? "" : ` (${String(event.days)} gün)`}`,
+                        },
+                        {
+                          key: "reason",
+                          label: "Neden",
+                          render: (event) => event.reason ?? "–",
+                        },
+                        {
+                          key: "act",
+                          srLabel: "İşlemler",
+                          align: "end",
+                          render: (event) =>
+                            isOpen &&
+                            EXTRAS.includes(event.kind) && (
+                              <RowButton
+                                label="Geri al"
+                                onClick={() => setDialog({ undo: event })}
+                              />
+                            ),
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                </>
+              ),
+          },
+        ]}
+      />
+      {dialog === null || row === null ? null : dialog === "collect" ? (
+        <CollectFor
+          account={account}
+          onClose={close}
+          onCollected={() => {
+            close();
+            load.reload();
+          }}
+        />
+      ) : dialog === "freeze" ? (
+        <FreezeDialog
+          enrollment={named}
+          onClose={close}
+          onSaved={load.reload}
+        />
+      ) : dialog === "extend" || dialog === "rights" ? (
+        <ExtraDialog
+          kind={dialog}
+          enrollment={named}
+          onClose={close}
+          onSaved={load.reload}
+        />
+      ) : dialog === "cancel" ? (
+        <CancelDialog
+          enrollment={named}
+          onClose={close}
+          onSaved={load.reload}
+        />
+      ) : dialog === "renew" ? (
+        <RenewDialog
+          enrollments={[id]}
+          startsOn={renewalDay(row)}
+          title={`Yenile · ${named.name}`}
+          onClose={close}
+          onRenewed={([made]) => {
+            if (made === undefined) load.reload();
+            else navigation.navigate({ view: "enrollment", id: made });
+          }}
+        />
+      ) : dialog === "restore" ? (
+        <ReasonDialog
+          title="İptal geri alınsın mı?"
+          description="İade ve kasadan çıkan para geri alınır, kalan haklar geri gelir."
+          submitLabel="İptali geri al"
+          onClose={close}
+          onSubmit={async (reason) => {
+            await call("enrollment.cancel.reverse", { enrollment: id, reason });
+            load.reload();
+            toast.success("İptal geri alındı.");
+          }}
+        />
+      ) : dialog === "take-back" ? (
+        <ConfirmDialog
+          isOpen
+          variant="destructive"
+          title="Yanlış kayıt geri alınsın mı?"
+          description="Yalnız ödemesi alınmamış ve hakkı kullanılmamış kayıt geri alınır; borcu da silinir. Ötekini İptal ve iade ile kapatın."
+          confirmLabel="Kaydı geri al"
+          onClose={close}
+          onConfirm={() =>
+            attempt(async () => {
+              await call("enrollment.takeBack", { enrollments: [id] });
+              navigation.navigate({ view: "enrollments" });
+              toast.success("Kayıt geri alındı.");
+            })
+          }
+        />
+      ) : "end" in dialog ? (
+        <EndFreezeDialog
+          enrollment={named}
+          freeze={dialog.end.id}
+          startsOn={dialog.end.startsOn}
+          onClose={close}
+          onSaved={load.reload}
+        />
+      ) : "drop" in dialog ? (
+        <ReasonDialog
+          title="Dondurma geri alınsın mı?"
+          description="Bitiş eski gününe döner."
+          submitLabel="Geri al"
+          onClose={close}
+          onSubmit={async (reason) => {
+            await call("enrollment.freeze.cancel", {
+              enrollment: id,
+              freeze: dialog.drop.id,
+              reason,
+            });
+            load.reload();
+            toast.success("Dondurma geri alındı.");
+          }}
+        />
+      ) : (
+        <ReasonDialog
+          title={`${EVENTS[dialog.undo.kind] ?? ""}: geri alınsın mı?`}
+          description="Yazılan borcu ve verilen günler ya da haklar da geri alınır."
+          submitLabel="Geri al"
+          onClose={close}
+          onSubmit={async (reason) => {
+            await call("enrollment.extra.reverse", {
+              event: dialog.undo.id,
+              reason,
+            });
+            load.reload();
+            toast.success("Geri alındı.");
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+export { EnrollmentPage };

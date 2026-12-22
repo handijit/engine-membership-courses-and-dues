@@ -21,14 +21,30 @@ import { createDocuments, DocumentsContext } from "./documents";
 import { helpOf } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import { AccountPage } from "./pages/AccountPage";
-import { AccountsPage } from "./pages/AccountsPage";
+import { AttendancePage } from "./pages/AttendancePage";
+import { BankFilePage, BankPage } from "./pages/BankPage";
+import { CashPage } from "./pages/CashPage";
+import { DayEndPage } from "./pages/DayEndPage";
+import { DuesPage } from "./pages/DuesPage";
+import { DuesRunPage } from "./pages/DuesRunPage";
+import { EnrollmentPage } from "./pages/EnrollmentPage";
+import { EnrollmentsPage } from "./pages/EnrollmentsPage";
+import { EnrollPage } from "./pages/EnrollPage";
 import { GroupPage } from "./pages/GroupPage";
 import { GroupsPage } from "./pages/GroupsPage";
+import { InvoicePage, InvoicesPage } from "./pages/InvoicePages";
+import { LatePage } from "./pages/LatePage";
+import { LeadsPage } from "./pages/LeadsPage";
+import { LessonPage } from "./pages/LessonPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
+import { SchedulePage } from "./pages/SchedulePage";
 import { ServicePage } from "./pages/ServicePage";
+import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsScreen } from "./pages/SettingsScreen";
+import { SheetPage } from "./pages/SheetPage";
+import { StaffPage } from "./pages/StaffPage";
 import { TodayPage } from "./pages/TodayPage";
 import { UnitPage } from "./pages/UnitPage";
 import { UnitsPage } from "./pages/UnitsPage";
@@ -153,14 +169,97 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
-      case "accounts":
+      case "dues":
         return (
-          <AccountsPage
+          <DuesPage
+            key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );
       case "account":
         return <AccountPage key={route.id} id={route.id} />;
+      case "dues-run":
+        return <DuesRunPage />;
+      case "late":
+        return <LatePage />;
+      case "invoices":
+        return (
+          <InvoicesPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "invoice":
+        return <InvoicePage key={route.id} id={route.id} />;
+      case "bank":
+        return (
+          <BankPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "bank-file":
+        return <BankFilePage />;
+      case "cash":
+        return (
+          <CashPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "day-end":
+        return <DayEndPage />;
+      case "services":
+        return (
+          <ServicesPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "staff":
+        return (
+          <StaffPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "enrollments":
+        return (
+          <EnrollmentsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "enrollment":
+        return <EnrollmentPage key={route.id} id={route.id} />;
+      case "enroll":
+        return (
+          <EnrollPage
+            {...(route.lead === undefined ? {} : { lead: route.lead })}
+            {...(route.contact === undefined ? {} : { contact: route.contact })}
+            {...(route.group === undefined ? {} : { group: route.group })}
+          />
+        );
+      case "leads":
+        return (
+          <LeadsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "schedule":
+        return <SchedulePage key={imports} />;
+      case "attendance":
+        return (
+          <AttendancePage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "lesson":
+        return <LessonPage key={route.id} id={route.id} />;
+      case "sheet":
+        return <SheetPage />;
       case "units":
         return (
           <UnitsPage

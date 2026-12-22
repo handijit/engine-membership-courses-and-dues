@@ -1,0 +1,364 @@
+import { formatDay } from "@handijitcom/app-kit";
+import { useLoad } from "@handijitcom/app-kit/program-react";
+import { useNavigation, WriteButton } from "@handijitcom/app-kit/react";
+import { TransferDialog } from "@handijitcom/domain-treasury/react";
+import type { CashSession } from "@handijitcom/domain-treasury";
+import {
+  formatMoney,
+  StatusBadge,
+  toast,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { day, inUse, money, name, text, yesNo } from "../columns";
+import { DepositDialog } from "../dialogs/collect";
+import { ReasonDialog } from "../dialogs/reason";
+import { LIST_LIMIT, textOf, today, useEngine, useOption } from "../kit";
+import type { Page, Row } from "../kit";
+import { ListScreen, listTab } from "../list";
+import type { CashTab, Route } from "../routes";
+
+/** Money held for an account (`treasury.deposit.list`). */
+type Held = {
+  readonly id: string;
+  readonly name: string;
+  readonly on: string;
+  readonly amount: number;
+  readonly remaining: number;
+  readonly status: string;
+  readonly events: readonly {
+    readonly id: string;
+    readonly canTakeBack: boolean;
+  }[];
+};
+type Act =
+  | { readonly kind: "expense"; readonly id: string; readonly name: string }
+  | { readonly kind: "deposit"; readonly event: string; readonly name: string }
+  | { readonly kind: "refund"; readonly held: Held }
+  | { readonly kind: "receive" }
+  | { readonly kind: "transfer" };
+
+const includes = (text: string, search = ""): boolean =>
+  text.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"));
+
+/** Kasa ve giderler: what was spent, what is held, the closed days, the tills and banks. */
+const CashPage = ({
+  tab = "expenses",
+}: {
+  readonly tab?: CashTab;
+}): ReactElement => {
+  const { call, lower, print, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const optionOf = useOption();
+  const [act, setAct] = useState<Act | null>(null);
+  const [revision, setRevision] = useState(0);
+  const accounts = useLoad(
+    () => call<Page>("treasury.account:list", { limit: LIST_LIMIT }),
+    [revision]
+  );
+  const close = (): void => setAct(null);
+  const again = (): void => setRevision((round) => round + 1);
+  const small = (label: string, onClick: () => void): ReactElement => (
+    <WriteButton
+      type="button"
+      variant={UIVariant.SECONDARY}
+      size={UISize.SMALL}
+      onClick={onClick}
+    >
+      {label}
+    </WriteButton>
+  );
+  return (
+    <>
+      <ListScreen
+        title={term("cash")}
+        activeId={tab}
+        routeOf={(id) => ({ view: "cash", tab: id as CashTab })}
+        revision={revision}
+        testId="cash"
+        moreActions={[
+          {
+            id: "day-end",
+            label: "Gün sonu",
+            isWrite: true,
+            onSelect: () => navigation.navigate({ view: "day-end" }),
+          },
+          {
+            id: "transfer",
+            label: "Kasa ve banka arası aktar",
+            isWrite: true,
+            onSelect: () => setAct({ kind: "transfer" }),
+          },
+          {
+            id: "bank",
+            label: "Banka ekstresi",
+            onSelect: () => navigation.navigate({ view: "bank" }),
+          },
+        ]}
+        tabs={[
+          listTab({
+            id: "expenses",
+            label: term("expense.plural"),
+            source: "treasury.expense",
+            record: "expense",
+            noun: lower("expense"),
+            empty: `Henüz ${lower("expense")} yok.`,
+            placeholder: "Kime, kalem ya da açıklama",
+            add: { label: "Gider ekle" },
+            // What is written in the till does not change; it is taken back.
+            onOpen: (row: Row) => {
+              if (row["is_taken_back"] !== true)
+                setAct({
+                  kind: "expense",
+                  id: row.id,
+                  name: `${textOf(row, "category_name") ?? ""} · ${formatMoney(row["amount"] as number)}`,
+                });
+            },
+            hint: "Satıra tıklayınca gider geri alınabilir",
+            columns: [
+              day("date", "Tarih"),
+              name(term("cashCategory"), "category_name"),
+              text("party_name", "Kime"),
+              text("description", "Açıklama"),
+              text("account_name", term("moneyAccount")),
+              money("amount", "Tutar"),
+              {
+                key: "state",
+                label: "Durum",
+                render: (row) =>
+                  row["is_taken_back"] === true ? (
+                    <StatusBadge tone="neutral">Geri alındı</StatusBadge>
+                  ) : (
+                    "–"
+                  ),
+              },
+            ],
+          }),
+          listTab<Held>({
+            id: "deposits",
+            label: "Teminatlar",
+            source: async ({ search, limit }) => {
+              const rows = (
+                await call<readonly Held[]>("treasury.deposit.list", {})
+              ).filter((row) => includes(row.name, search));
+              return { rows: rows.slice(0, limit), total: rows.length };
+            },
+            noun: "teminat",
+            empty: "Emanette teminat yok.",
+            hint: "Teminat borçtan düşülmez",
+            add: {
+              label: "Teminat al",
+              onClick: () => setAct({ kind: "receive" }),
+            },
+            columns: [
+              {
+                key: "name",
+                label: "Kimden",
+                isAlwaysVisible: true,
+                render: (row) => row.name,
+              },
+              {
+                key: "on",
+                label: "Alındığı gün",
+                render: (row) => formatDay(row.on),
+              },
+              {
+                key: "amount",
+                label: "Alınan",
+                isMoney: true,
+                render: (row) => formatMoney(row.amount),
+              },
+              {
+                key: "remaining",
+                label: "Emanette kalan",
+                isMoney: true,
+                render: (row) => formatMoney(row.remaining),
+              },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) => {
+                  const last = row.events.findLast((each) => each.canTakeBack);
+                  return (
+                    <span className="hd-membership-actions">
+                      {row.remaining > 0 &&
+                        small("İade et", () =>
+                          setAct({ kind: "refund", held: row })
+                        )}
+                      {last !== undefined &&
+                        small("Son işlemi geri al", () =>
+                          setAct({
+                            kind: "deposit",
+                            event: last.id,
+                            name: row.name,
+                          })
+                        )}
+                    </span>
+                  );
+                },
+              },
+            ],
+          }),
+          listTab<CashSession>({
+            id: "days",
+            label: "Gün sonları",
+            source: async ({ search, limit }) => {
+              const page = await call<Page<CashSession>>(
+                "treasury.session.list",
+                { limit: LIST_LIMIT }
+              );
+              const rows = page.rows.filter(
+                ({ closingDate }) =>
+                  closingDate !== null &&
+                  includes(formatDay(closingDate), search)
+              );
+              return { rows: rows.slice(0, limit), total: rows.length };
+            },
+            noun: "gün",
+            empty: "Henüz kapanmış gün yok.",
+            placeholder: "Tarih (21.12.2026)",
+            hint: "Satıra tıklayınca gün sonu tutanağı açılır",
+            onOpen: (row) =>
+              void print({ output: "cash-close", record: row.id }),
+            add: {
+              label: "Gün sonu yap",
+              onClick: () => navigation.navigate({ view: "day-end" }),
+            },
+            columns: [
+              {
+                key: "day",
+                label: "Gün",
+                isAlwaysVisible: true,
+                render: (row) => formatDay(row.closingDate as string),
+              },
+              {
+                key: "expected",
+                label: "Kasada olması gereken",
+                isMoney: true,
+                render: (row) => formatMoney(row.expected ?? 0),
+              },
+              {
+                key: "counted",
+                label: "Sayılan",
+                isMoney: true,
+                render: (row) => formatMoney(row.counted ?? 0),
+              },
+              {
+                key: "difference",
+                label: "Fark",
+                isMoney: true,
+                render: (row) => {
+                  const difference = row.difference ?? 0;
+                  return difference === 0
+                    ? formatMoney(0)
+                    : `${difference > 0 ? "Fazla" : "Eksik"} ${formatMoney(Math.abs(difference))}`;
+                },
+              },
+              { key: "note", label: "Not", render: (row) => row.note ?? "–" },
+            ],
+          }),
+          listTab({
+            id: "accounts",
+            label: term("moneyAccount.plural"),
+            source: "treasury.account",
+            record: "money_account",
+            noun: "hesap",
+            empty: "Henüz kasa ya da banka yok.",
+            add: { label: "Kasa ya da banka ekle" },
+            columns: [
+              name(),
+              {
+                key: "kind",
+                label: "Tür",
+                render: (row) => optionOf("money_account", "kind", row["kind"]),
+              },
+              money("balance", "Bakiye"),
+              yesNo("is_active", "Kullanımda"),
+            ],
+          }),
+          listTab({
+            id: "categories",
+            label: term("cashCategory.plural"),
+            source: "treasury.category",
+            record: "cash_category",
+            noun: lower("cashCategory"),
+            empty: `Henüz ${lower("cashCategory")} yok.`,
+            add: { label: `Yeni ${lower("cashCategory")}` },
+            columns: [
+              name(),
+              {
+                key: "kind",
+                label: "Tür",
+                render: (row) => optionOf("cash_category", "kind", row["kind"]),
+              },
+              inUse,
+            ],
+          }),
+        ]}
+      />
+      {(act?.kind === "expense" || act?.kind === "deposit") && (
+        <ReasonDialog
+          title={
+            act.kind === "expense"
+              ? `Gideri geri al · ${act.name}`
+              : `Teminat işlemini geri al · ${act.name}`
+          }
+          description="Para, çıktığı ya da girdiği hesaba ters kayıtla döner."
+          submitLabel="Geri al"
+          onClose={close}
+          onSubmit={async (reason) => {
+            await (act.kind === "expense"
+              ? call("treasury.expense.reverse", { expense: act.id, reason })
+              : call("treasury.deposit.reverse", { event: act.event, reason }));
+            toast.success("Geri alındı.");
+            again();
+          }}
+        />
+      )}
+      {(act?.kind === "receive" || act?.kind === "refund") && (
+        <DepositDialog
+          {...(act.kind === "refund" ? { held: act.held } : {})}
+          onClose={close}
+          onSaved={again}
+        />
+      )}
+      {act?.kind === "transfer" && accounts.data !== null && (
+        <TransferDialog
+          isOpen
+          onClose={close}
+          port={{
+            transfer: async ({
+              fromAccountId,
+              toAccountId,
+              amount,
+              date,
+              description,
+            }) => {
+              await call("treasury.transfer", {
+                from: fromAccountId,
+                to: toAccountId,
+                amount,
+                date,
+                description: description ?? null,
+              });
+              toast.success(`${formatMoney(amount)} aktarıldı.`);
+              again();
+            },
+          }}
+          accounts={accounts.data.rows.map((row) => ({
+            id: row.id as never,
+            name: textOf(row, "name") ?? "",
+            currency: "TRY" as never,
+          }))}
+          today={today()}
+        />
+      )}
+    </>
+  );
+};
+
+export { CashPage };

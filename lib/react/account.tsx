@@ -1,23 +1,39 @@
 import { formatDay } from "@handijitcom/app-kit";
 import type { ProgramOutputItem } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { StatementTable, TableCard } from "@handijitcom/app-kit/react";
+import {
+  StatementTable,
+  TableCard,
+  useNavigation,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import type {
   RecordAction,
   StatementRange,
   StatementRow,
 } from "@handijitcom/app-kit/react";
 import type { LetterKind } from "@handijitcom/engine-membership-courses-and-dues";
-import { DataTable, formatMoney, StatusBadge } from "@handijitcom/ui";
+import {
+  DataTable,
+  formatMoney,
+  StatusBadge,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { NoticeDialog, OpeningDebtDialog } from "./dialogs/account";
+import { ChargeDialog, CollectFor, DepositDialog } from "./dialogs/collect";
+import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
 import { attempt, today, useEngine } from "./kit";
 import type { Named } from "./kit";
+import type { Route } from "./routes";
 
 type Debt = {
   readonly movement: string;
+  /** The charge that wrote it; null for the debt from before the program. */
+  readonly accrual: string | null;
   readonly label: string;
   readonly date: string;
   readonly dueOn: string;
@@ -27,6 +43,8 @@ type Debt = {
 };
 type StatementLine = Omit<StatementRow, "document"> & {
   readonly label: string;
+  /** The payment the row is of; null for a charge. */
+  readonly payment: string | null;
 };
 
 /** The statement's first range: from the first day of last month up to today. */
@@ -42,8 +60,11 @@ const firstRange = (): StatementRange => {
 /** Hesap: the open debts with their days and every movement of the account. */
 const AccountPanel = ({
   account,
+  onChanged,
 }: {
   readonly account: string;
+  /** A payment or a charge went back: the page around reads its figures again. */
+  readonly onChanged: () => void;
 }): ReactElement => {
   const { call, print, excel } = useEngine();
   const [range, setRange] = useState<StatementRange>(firstRange);
@@ -59,6 +80,13 @@ const AccountPanel = ({
       }),
     [account, range.from, range.to]
   );
+  const [debt, setDebt] = useState<Debt | null>(null);
+  const [payment, setPayment] = useState<string | null>(null);
+  const changed = (): void => {
+    state.reload();
+    statement.reload();
+    onChanged();
+  };
   const item = {
     output: "account-statement",
     record: account,
@@ -104,15 +132,35 @@ const AccountPanel = ({
                 isMoney: true,
                 render: (row) => formatMoney(row.open),
               },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) => (
+                  <WriteButton
+                    type="button"
+                    variant={UIVariant.SECONDARY}
+                    size={UISize.SMALL}
+                    onClick={() => setDebt(row)}
+                  >
+                    Değiştir
+                  </WriteButton>
+                ),
+              },
             ]}
           />
         </TableCard>
       )}
       <StatementTable
-        rows={(statement.data?.rows ?? []).map(({ label, ...line }) => ({
-          ...line,
-          document: { label },
-        }))}
+        rows={(statement.data?.rows ?? []).map(
+          ({ label, payment: paid, ...line }) => ({
+            ...line,
+            document: {
+              label,
+              ...(paid === null ? {} : { onOpen: () => setPayment(paid) }),
+            },
+          })
+        )}
         range={range}
         onRangeChange={setRange}
         onPrint={() => void print(item)}
@@ -122,6 +170,20 @@ const AccountPanel = ({
         onRetry={statement.reload}
         emptyText="Bu tarihler arasında hareket yok."
       />
+      {debt !== null && (
+        <DebtDialog
+          debt={debt}
+          onClose={() => setDebt(null)}
+          onChanged={changed}
+        />
+      )}
+      {payment !== null && (
+        <PaymentDialog
+          movement={payment}
+          onClose={() => setPayment(null)}
+          onChanged={changed}
+        />
+      )}
     </>
   );
 };
@@ -135,11 +197,17 @@ const useAccountActions = (
   onChanged: () => void
 ): {
   readonly actions: readonly RecordAction[];
+  /** Opens Tahsil et: the account's next step. */
+  readonly collect: () => void;
   readonly dialog: ReactElement | null;
 } => {
   const { call, print } = useEngine();
-  const [open, setOpen] = useState<"debt" | "notice" | null>(null);
-  if (account === null) return { actions: [], dialog: null };
+  const navigation = useNavigation<Route>();
+  const [open, setOpen] = useState<
+    "collect" | "charge" | "deposit" | "invoice" | "debt" | "notice" | null
+  >(null);
+  if (account === null)
+    return { actions: [], collect: () => undefined, dialog: null };
   const letter = (kind: LetterKind) => () =>
     void attempt(async () => {
       await print(
@@ -150,8 +218,53 @@ const useAccountActions = (
       );
     });
   const close = (): void => setOpen(null);
+  const changed = (): void => {
+    close();
+    onChanged();
+  };
+  const dialogs = {
+    collect: (
+      <CollectFor account={account} onClose={close} onCollected={changed} />
+    ),
+    charge: (
+      <ChargeDialog account={account} onClose={close} onSaved={changed} />
+    ),
+    deposit: (
+      <DepositDialog account={account} onClose={close} onSaved={changed} />
+    ),
+    invoice: (
+      <InvoiceDialog
+        account={account}
+        onClose={close}
+        onMade={(id) => navigation.navigate({ view: "invoice", id })}
+      />
+    ),
+    debt: (
+      <OpeningDebtDialog account={account} onClose={close} onSaved={changed} />
+    ),
+    notice: <NoticeDialog account={account} onClose={close} />,
+  };
   return {
+    collect: () => setOpen("collect"),
     actions: [
+      {
+        id: "charge",
+        label: "Borç yaz",
+        isWrite: true,
+        onSelect: () => setOpen("charge"),
+      },
+      {
+        id: "make-invoice",
+        label: "Fatura kes",
+        isWrite: true,
+        onSelect: () => setOpen("invoice"),
+      },
+      {
+        id: "deposit",
+        label: "Teminat al",
+        isWrite: true,
+        onSelect: () => setOpen("deposit"),
+      },
       {
         id: "opening",
         label: "Önceki borcunu yaz",
@@ -178,19 +291,7 @@ const useAccountActions = (
         onSelect: letter("no-debt"),
       },
     ],
-    dialog:
-      open === "debt" ? (
-        <OpeningDebtDialog
-          account={account}
-          onClose={close}
-          onSaved={() => {
-            close();
-            onChanged();
-          }}
-        />
-      ) : open === "notice" ? (
-        <NoticeDialog account={account} onClose={close} />
-      ) : null,
+    dialog: open === null ? null : dialogs[open],
   };
 };
 

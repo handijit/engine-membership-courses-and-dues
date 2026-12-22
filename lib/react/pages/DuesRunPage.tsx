@@ -1,0 +1,313 @@
+import { formatDay } from "@handijitcom/app-kit";
+import { useLoad } from "@handijitcom/app-kit/program-react";
+import { useNavigation, Wizard, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  Alert,
+  DataTable,
+  Field,
+  FormGrid,
+  FormGridItem,
+  formatMoney,
+  Input,
+  toast,
+  UISize,
+  UIVariant,
+} from "@handijitcom/ui";
+import type { ReactElement } from "react";
+import { useState } from "react";
+
+import { ReasonDialog } from "../dialogs/reason";
+import { DayField, today, useEngine, useSaid } from "../kit";
+import { PickTable } from "../pick";
+import type { Route } from "../routes";
+
+type RunLine = {
+  readonly enrollment: string;
+  readonly name: string;
+  readonly payer: string;
+  readonly service: string;
+  readonly amount: number;
+  readonly usedDays: number;
+  readonly periodDays: number;
+  readonly frozenDays: number;
+  readonly usage: readonly {
+    readonly kind: "refund" | "charge";
+    readonly units: number;
+  }[];
+  readonly total: number;
+};
+type Preview = {
+  readonly token: string;
+  readonly lines: readonly RunLine[];
+  readonly charged: number;
+  readonly frozen: readonly { readonly name: string }[];
+};
+type Posted = {
+  readonly month: string;
+  readonly on: string;
+  readonly count: number;
+  readonly total: number;
+  readonly open: number;
+};
+
+/** The month after this one: what is written ahead. */
+const nextMonth = (): string => {
+  const [year, month] = today().split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
+};
+const monthName = (month: string): string =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString("tr-TR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+
+/** Why a line is not the plain price: days not yet joined, frozen, meals not eaten. */
+const whyOf = (line: RunLine): string =>
+  [
+    line.usedDays < line.periodDays
+      ? `${String(line.usedDays)}/${String(line.periodDays)} gün`
+      : null,
+    line.frozenDays > 0 ? `${String(line.frozenDays)} gün dondurulmuş` : null,
+    ...line.usage.map(({ kind, units }) =>
+      kind === "refund"
+        ? `${String(units)} gün yemek iadesi`
+        : `${String(units)} yarım gün`
+    ),
+  ]
+    .filter(Boolean)
+    .join(" · ") || "–";
+
+/** Toplu aidat: a month's dues seen line by line before they are written, or taken back whole. */
+const DuesRunPage = (): ReactElement => {
+  const { call, term } = useEngine();
+  const navigation = useNavigation<Route>();
+  const said = useSaid();
+  const [month, setMonth] = useState(nextMonth);
+  const [dueOn, setDueOn] = useState(`${nextMonth()}-05`);
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  const [reversing, setReversing] = useState<Posted | null>(null);
+  const posted = useLoad(() => call<readonly Posted[]>("billing.run.list"), []);
+  const lines = (preview?.lines ?? []).filter(
+    ({ enrollment }) => !left.has(enrollment)
+  );
+  const total = lines.reduce((sum, line) => sum + line.total, 0);
+  const toDues = (): void => navigation.navigate({ view: "dues", tab: "due" });
+  return (
+    <>
+      <Wizard
+        title="Toplu aidat"
+        finishLabel={`${String(lines.length)} aidatı yaz`}
+        onCancel={toDues}
+        isDirty={preview !== null}
+        testId="dues-run"
+        steps={[
+          {
+            id: "month",
+            label: "Ay",
+            render: () => (
+              <div className="hd-membership-stack">
+                <FormGrid>
+                  <FormGridItem span={6}>
+                    <Field label="Hangi ayın aidatı" isRequired>
+                      {(props) => (
+                        <Input
+                          {...props}
+                          type="month"
+                          value={month}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            setMonth(next);
+                            if (next !== "") setDueOn(`${next}-05`);
+                          }}
+                        />
+                      )}
+                    </Field>
+                  </FormGridItem>
+                  <FormGridItem span={6}>
+                    <DayField
+                      label="Son ödeme günü"
+                      value={dueOn}
+                      onChange={setDueOn}
+                    />
+                  </FormGridItem>
+                </FormGrid>
+                {(posted.data ?? []).length > 0 && (
+                  <DataTable<Posted>
+                    label="Yazılmış aidatlar"
+                    rows={posted.data ?? []}
+                    getRowKey={(row) => `${row.month} ${row.on}`}
+                    columns={[
+                      {
+                        key: "month",
+                        label: "Yazılmış aylar",
+                        isAlwaysVisible: true,
+                        render: (row) => monthName(row.month),
+                      },
+                      {
+                        key: "on",
+                        label: "Yazıldığı gün",
+                        render: (row) => formatDay(row.on),
+                      },
+                      {
+                        key: "count",
+                        label: "Kişi",
+                        isNumeric: true,
+                        render: (row) => row.count,
+                      },
+                      {
+                        key: "total",
+                        label: "Tutar",
+                        isMoney: true,
+                        render: (row) => formatMoney(row.total),
+                      },
+                      {
+                        key: "open",
+                        label: "Ödenmeyen",
+                        isMoney: true,
+                        render: (row) => formatMoney(row.open),
+                      },
+                      {
+                        key: "back",
+                        srLabel: "Geri al",
+                        align: "end",
+                        render: (row) => (
+                          <WriteButton
+                            type="button"
+                            variant={UIVariant.SECONDARY}
+                            size={UISize.SMALL}
+                            onClick={() => setReversing(row)}
+                          >
+                            Geri al
+                          </WriteButton>
+                        ),
+                      },
+                    ]}
+                  />
+                )}
+              </div>
+            ),
+            validate: async () => {
+              if (month === "") return "Ayı seçin.";
+              const read = await call<Preview>("billing.run.preview", {
+                month,
+              });
+              setPreview(read);
+              setLeft(new Set());
+              return read.lines.length === 0
+                ? read.charged > 0
+                  ? `${monthName(month)} aidatı zaten yazılmış.`
+                  : "Bu ay aidat yazılacak kimse yok."
+                : null;
+            },
+          },
+          {
+            id: "lines",
+            label: "Kontrol",
+            render: () => (
+              <div className="hd-membership-stack">
+                <p className="hd-membership-note">
+                  {`${monthName(month)} · ${String(lines.length)} kişi · toplam ${formatMoney(total)} · son ödeme ${formatDay(dueOn)}`}
+                </p>
+                {(preview?.charged ?? 0) > 0 && (
+                  <Alert tone="info">
+                    {`${String(preview?.charged)} kişinin bu ayki aidatı daha önce yazılmış; yeniden yazılmaz.`}
+                  </Alert>
+                )}
+                {(preview?.frozen.length ?? 0) > 0 && (
+                  <Alert tone="info">
+                    {`Ay boyunca dondurulmuş, aidat yazılmaz: ${(preview?.frozen ?? []).map(({ name }) => name).join(", ")}`}
+                  </Alert>
+                )}
+                <PickTable<RunLine>
+                  label="Yazılacak aidatlar"
+                  rows={preview?.lines ?? []}
+                  keyOf={(row) => row.enrollment}
+                  nameOf={(row) => row.name}
+                  left={left}
+                  onChange={setLeft}
+                  emptyMessage="Yazılacak aidat yok."
+                  columns={[
+                    {
+                      key: "name",
+                      label: term("person"),
+                      isAlwaysVisible: true,
+                      render: (row) => row.name,
+                    },
+                    {
+                      key: "payer",
+                      label: "Ödeyen",
+                      render: (row) => row.payer,
+                    },
+                    {
+                      key: "service",
+                      label: term("service"),
+                      render: (row) => row.service,
+                    },
+                    { key: "why", label: "Hesabı", render: whyOf },
+                    {
+                      key: "total",
+                      label: "Tutar",
+                      isMoney: true,
+                      render: (row) => formatMoney(row.total),
+                    },
+                  ]}
+                />
+              </div>
+            ),
+            validate: () =>
+              lines.length === 0 ? "En az bir satır seçin." : null,
+          },
+        ]}
+        onFinish={async () => {
+          const { count } = await call<{ count: number }>("billing.run.post", {
+            month,
+            token: preview?.token,
+            dueOn,
+            exclude: [...left],
+          });
+          toDues();
+          await said(
+            `${String(count)} kişiye ${monthName(month)} aidatı yazıldı.`,
+            toDues,
+            () =>
+              call("billing.run.reverse", {
+                month,
+                on: today(),
+                reason: "Geri alındı",
+              })
+          );
+        }}
+      />
+      {reversing !== null && (
+        <ReasonDialog
+          title={`${monthName(reversing.month)} aidatını geri al`}
+          description="Ödemesi alınmış satırlar yerinde kalır, ötekiler ters kayıtla kapanır."
+          submitLabel="Geri al"
+          onClose={() => setReversing(null)}
+          onSubmit={async (reason) => {
+            const { reversed, kept } = await call<{
+              reversed: number;
+              kept: number;
+            }>("billing.run.reverse", {
+              month: reversing.month,
+              on: reversing.on,
+              reason,
+            });
+            toast.success(`${String(reversed)} aidat geri alındı.`, {
+              ...(kept === 0
+                ? {}
+                : {
+                    description: `Ödemesi alınmış ${String(kept)} satır yerinde kaldı.`,
+                  }),
+            });
+            posted.reload();
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+export { DuesRunPage, monthName };

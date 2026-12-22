@@ -1,37 +1,38 @@
-import {
-  ProgramRecordDialog,
-  useLoad,
-} from "@handijitcom/app-kit/program-react";
-import {
-  formatBalance,
-  ListPage,
-  useNavigation,
-} from "@handijitcom/app-kit/react";
+import { useNavigation } from "@handijitcom/app-kit/react";
 import { HELD_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
-import { DataTable, StatusBadge } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useState } from "react";
 
-import {
-  countText,
-  LIST_LIMIT,
-  numberOf,
-  textOf,
-  useEngine,
-  useOption,
-} from "../kit";
-import type { Page, Row } from "../kit";
+import { badge, balance, count, name, text } from "../columns";
+import { useEngine, useOption } from "../kit";
+import type { Row } from "../kit";
+import { ListScreen, listTab } from "../list";
 import type { Route, UnitsTab } from "../routes";
 
-const TABS: readonly {
+const STATES: readonly {
   readonly id: UnitsTab;
   readonly label: string;
   readonly filters: Readonly<Record<string, unknown>>;
+  readonly empty?: string;
 }[] = [
-  { id: "debtors", label: "Borçlu", filters: { owed: { from: 1 } } },
-  { id: "rented", label: "Kiracılı", filters: { holding: ["rented"] } },
-  { id: "empty", label: "Boş", filters: { holding: ["empty"] } },
+  {
+    id: "debtors",
+    label: "Borçlu",
+    filters: { owed: { from: 1 } },
+    empty: "Borçlu yok.",
+  },
+  {
+    id: "rented",
+    label: "Kiracılı",
+    filters: { holding: ["rented"] },
+    empty: "Kiracılı yok.",
+  },
+  {
+    id: "empty",
+    label: "Boş",
+    filters: { holding: ["empty"] },
+    empty: "Boş yok.",
+  },
   { id: "all", label: "Tümü", filters: {} },
 ];
 
@@ -67,98 +68,41 @@ const UnitsPage = ({
 }: {
   readonly tab?: UnitsTab;
 }): ReactElement => {
-  const { call, lower, term } = useEngine();
+  const { lower, term } = useEngine();
   const navigation = useNavigation<Route>();
   const optionOf = useOption();
   const hasFlats = useHasFlats();
-  const [search, setSearch] = useState("");
-  const [isAdding, setAdding] = useState(false);
-  const counts = useLoad(
-    () =>
-      hasFlats
-        ? Promise.all(
-            TABS.map(({ filters }) =>
-              call<Page>("units.unit:list", { filters, limit: 1 })
-            )
-          ).then((pages) => pages.map(({ total }) => total))
-        : Promise.resolve([]),
-    []
-  );
-  const list = useLoad(
-    () =>
-      call<Page>("units.unit:list", {
-        filters: TABS.find(({ id }) => id === tab)?.filters ?? {},
-        limit: LIST_LIMIT,
-        ...(search === "" ? {} : { search }),
-      }),
-    [tab, search]
-  );
-  const add = {
-    label: `Yeni ${lower("unit")}`,
-    onClick: () => setAdding(true),
-  };
+  const states = hasFlats ? STATES : STATES.slice(-1);
   return (
-    <>
-      <ListPage
-        title={term("unit.plural")}
-        primaryAction={add}
-        {...(hasFlats
-          ? {
-              tabs: {
-                items: TABS.map(({ id, label }, index) => ({
-                  id,
-                  label,
-                  count: counts.data?.[index] ?? null,
-                })),
-                activeId: tab,
-                onChange: (id: string) => {
-                  setSearch("");
-                  navigation.replace({ view: "units", tab: id as UnitsTab });
-                },
-              },
-            }
-          : {})}
-        search={{ value: search, onChange: setSearch, placeholder: "Ad" }}
-        footer={{ count: countText(list.data, "kayıt") }}
-        isLoading={list.isLoading && list.data === null}
-        error={list.error}
-        onRetry={list.reload}
-        isEmpty={list.data?.rows.length === 0}
-        isFiltered={search !== ""}
-        onClearFilter={() => setSearch("")}
-        empty={
-          tab === "all"
+    <ListScreen
+      title={term("unit.plural")}
+      activeId={tab}
+      routeOf={(id) => ({ view: "units", tab: id as UnitsTab })}
+      testId="units"
+      tabs={states.map(({ id, label, filters, empty }) =>
+        listTab({
+          id,
+          label,
+          filters,
+          source: "units.unit",
+          record: "unit",
+          fields: newFields(hasFlats),
+          noun: "kayıt",
+          empty: empty ?? `Henüz ${lower("unit")} yok.`,
+          ...(empty === undefined
             ? {
-                title: `Henüz ${lower("unit")} yok.`,
-                description:
+                emptyHint:
                   "Tek tek ekleyin ya da Ayarlar › İçe ve dışa aktarma'dan Excel listenizi alın.",
-                action: add,
               }
-            : {
-                title:
-                  tab === "debtors"
-                    ? "Borçlu yok."
-                    : tab === "rented"
-                      ? "Kiracılı yok."
-                      : "Boş yok.",
-              }
-        }
-        testId="units"
-      >
-        <DataTable<Row>
-          label={term("unit.plural")}
-          rows={list.data?.rows ?? []}
-          getRowKey={(row) => row.id}
-          onRowActivate={(row) =>
-            navigation.navigate({ view: "unit", id: row.id })
-          }
-          columns={[
-            {
-              key: "path",
-              label: term("unit"),
-              isAlwaysVisible: true,
-              render: (row) => textOf(row, "path"),
-            },
+            : {}),
+          onOpen: (row: Row) =>
+            navigation.navigate({ view: "unit", id: row.id }),
+          add: {
+            label: `Yeni ${lower("unit")}`,
+            onSaved: (unit) => navigation.navigate({ view: "unit", id: unit }),
+          },
+          columns: [
+            name(term("unit"), "path"),
             {
               key: "kind",
               label: "Tür",
@@ -166,62 +110,19 @@ const UnitsPage = ({
             },
             ...(hasFlats
               ? [
-                  {
-                    key: "owner",
-                    label: "Malik",
-                    render: (row: Row) => textOf(row, "owner") ?? "–",
-                  },
-                  {
-                    key: "occupant",
-                    label: "Oturan",
-                    render: (row: Row) => textOf(row, "occupant") ?? "–",
-                  },
-                  {
-                    key: "holding",
-                    label: "Durum",
-                    render: (row: Row) => {
-                      const holding = textOf(row, "holding");
-                      return holding === null ? (
-                        "–"
-                      ) : (
-                        <StatusBadge tone={HOLDING_TONES[holding] ?? "neutral"}>
-                          {optionOf("unit", "holding", holding)}
-                        </StatusBadge>
-                      );
-                    },
-                  },
-                  {
-                    key: "owed",
-                    label: "Hesap",
-                    isNumeric: true,
-                    render: (row: Row) =>
-                      formatBalance(numberOf(row, "owed") ?? 0),
-                  },
+                  text("owner", "Malik"),
+                  text("occupant", "Oturan"),
+                  badge("holding", "Durum", HOLDING_TONES, (value) =>
+                    optionOf("unit", "holding", value)
+                  ),
+                  balance("owed"),
                 ]
-              : [
-                  {
-                    key: "capacity",
-                    label: "Kapasite",
-                    isNumeric: true,
-                    render: (row: Row) => numberOf(row, "capacity") ?? "–",
-                  },
-                ]),
-          ]}
-        />
-      </ListPage>
-      {isAdding && (
-        <ProgramRecordDialog
-          record="unit"
-          fields={newFields(hasFlats)}
-          title={add.label}
-          onClose={() => setAdding(false)}
-          onSaved={(row) =>
-            navigation.navigate({ view: "unit", id: String(row.id) })
-          }
-        />
+              : [count("capacity", "Kapasite")]),
+          ],
+        })
       )}
-    </>
+    />
   );
 };
 
-export { newFields, UnitsPage, useHasFlats };
+export { UnitsPage, useHasFlats };
