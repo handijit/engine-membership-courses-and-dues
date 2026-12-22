@@ -471,6 +471,28 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     endsOn: daysFrom(today, 4),
   });
 
+  // A summer term that is over and waits to be closed.
+  const summer = add("program.period", {
+    name: "Yaz dönemi",
+    kind: "term",
+    starts_on: daysFrom(today, -190),
+    ends_on: daysFrom(today, -100),
+  });
+  const evening = add("program.group", {
+    name: "Başlangıç akşam",
+    period: summer.id,
+    skill: branch.id,
+    level: a1.id,
+    instructor: teacher.id,
+    capacity: 10,
+  });
+  for (const { id } of [can, deniz])
+    call("program.member.move", {
+      contact: id,
+      to: evening.id,
+      on: daysFrom(today, -180),
+    });
+
   // The lessons: past ones closed but the last, one today, the rest ahead.
   for (const [of, weekday, startsAt] of [
     [saturday, 6, "10:00"],

@@ -228,9 +228,11 @@ describe("the people", () => {
 describe("the smaller cases of a card", () => {
   it("reads a card another part wrote, and a filter left empty", () => {
     const club = openClub();
-    const { id } = club
-      .engine()
-      .services.party.contacts.save({ kind: "customer", name: "Ham Kart" });
+    const { id } = club.engine().services.party.contacts.save({
+      kind: "customer",
+      entity: "person",
+      name: "Ham Kart",
+    });
     expect(club.get("party.contact", id)).toMatchObject({
       photo_consent: false,
     });
@@ -287,8 +289,9 @@ describe("two cards of one person", () => {
       (table) =>
         db
           .prepare(
-            `SELECT 1 FROM pragma_index_list(?) l JOIN pragma_index_info(l.name) i
-             WHERE l."unique" = 1 AND i.name = 'contact_id'`
+            // By its text: an index over an expression names no column of its own.
+            `SELECT 1 FROM sqlite_master WHERE type = 'index' AND tbl_name = ?
+               AND sql LIKE 'CREATE UNIQUE%contact_id%'`
           )
           .get(table) !== undefined
     );

@@ -70,6 +70,7 @@ import { ServicesPage } from "./pages/ServicesPage";
 import { SettingsScreen } from "./pages/SettingsScreen";
 import { SheetPage } from "./pages/SheetPage";
 import { StaffPage } from "./pages/StaffPage";
+import { TermPage } from "./pages/TermPage";
 import { TodayPage } from "./pages/TodayPage";
 import { UnitPage } from "./pages/UnitPage";
 import { UnitsPage } from "./pages/UnitsPage";
@@ -333,6 +334,12 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <GroupsPage
             key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "term":
+        return (
+          <TermPage
+            {...(route.period === undefined ? {} : { period: route.period })}
           />
         );
       case "group":

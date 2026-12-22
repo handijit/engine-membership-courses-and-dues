@@ -1,8 +1,9 @@
 import { useNavigation } from "@handijitcom/app-kit/react";
 import type { ReactElement } from "react";
 
+import { RowButton } from "../buttons";
 import { badge, count, day, name, reference, text } from "../columns";
-import { GROUP_TONES, useEngine, useOpen, useOption } from "../kit";
+import { capital, GROUP_TONES, useEngine, useOpen, useOption } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { GroupsTab, Route } from "../routes";
@@ -34,7 +35,8 @@ const GroupsPage = ({
 }: {
   readonly tab?: GroupsTab;
 }): ReactElement => {
-  const { lower, term } = useEngine();
+  const { lower, profile, term } = useEngine();
+  const canClose = profile.isModuleOn("term");
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const optionOf = useOption();
@@ -44,6 +46,18 @@ const GroupsPage = ({
       activeId={tab}
       routeOf={(id) => ({ view: "groups", tab: id as GroupsTab })}
       testId="groups"
+      moreActions={
+        canClose
+          ? [
+              {
+                id: "term",
+                label: `${capital(lower("period.acc"))} kapat`,
+                isWrite: true,
+                onSelect: () => navigation.navigate({ view: "term" }),
+              },
+            ]
+          : []
+      }
       tabs={[
         ...STATES.map(({ id, label, empty }) =>
           listTab({
@@ -94,6 +108,27 @@ const GroupsPage = ({
               label: "Durum",
               render: (row) => optionOf("period", "state", row["state"]),
             },
+            ...(canClose
+              ? [
+                  {
+                    key: "act",
+                    srLabel: "İşlemler",
+                    align: "end" as const,
+                    render: (row: Row) =>
+                      row["state"] === "over" ? (
+                        <RowButton
+                          label="Kapat"
+                          onClick={() =>
+                            navigation.navigate({
+                              view: "term",
+                              period: row.id,
+                            })
+                          }
+                        />
+                      ) : null,
+                  },
+                ]
+              : []),
           ],
         }),
         listTab({

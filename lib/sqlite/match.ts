@@ -16,7 +16,7 @@ import { formatPhone } from "@handijitcom/tr";
 
 import { PARTICIPANT_ROLES, requiredOf } from "./documents";
 import type { People, Recipient } from "./people";
-import { nameOf } from "./rows";
+import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE } from "./services";
 import type { Till } from "./till";
@@ -97,8 +97,6 @@ const LIST: TemplateDefinition = {
 <p>Toplam {{total}} kişi.</p>
 {{> footer}}`,
 };
-
-const dayText = (day: string): string => day.split("-").reverse().join(".");
 
 /** `match`: the matches, who plays and travels, what they still owe and what it all cost. */
 const createMatches = (

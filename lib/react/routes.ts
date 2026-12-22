@@ -63,6 +63,7 @@ type Route =
   | { readonly view: "units"; readonly tab?: UnitsTab }
   | { readonly view: "unit"; readonly id: string; readonly tab?: string }
   | { readonly view: "groups"; readonly tab?: GroupsTab }
+  | { readonly view: "term"; readonly period?: string }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
   | { readonly view: "flow"; readonly tab?: FlowTab }
   | { readonly view: "route"; readonly id: string; readonly tab?: string }

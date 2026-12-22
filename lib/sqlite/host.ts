@@ -28,6 +28,8 @@ import { createDues } from "./dues";
 import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
 import { createEquipment } from "./equipment";
+import { createTerm } from "./term";
+import { termModule } from "./modules/term";
 import { registerExamOutputs } from "./exam-outputs";
 import { createExams } from "./exams";
 import { createFunds, registerFundOutputs } from "./fund";
@@ -176,6 +178,7 @@ const createMembershipDataHost = ({
       const allocation = createAllocation(world, accounts);
       const budgets = createBudgets(world, allocation);
       const funds = createFunds(world, allocation);
+      const levels = createLevels(world, assessments);
       registerOutputs(world, { accounts, letters, people });
       registerBoardOutputs(world, board);
       registerLessonOutputs(world, { book, schedule });
@@ -214,7 +217,7 @@ const createMembershipDataHost = ({
         ...assessmentModule(world, {
           assessments,
           certificates: createCertificates(world, people),
-          levels: createLevels(world, assessments),
+          levels,
         }),
         ...examsModule(world, createExams(world, { groups, people })),
         ...equipmentModule(world, createEquipment(world, people)),
@@ -226,6 +229,10 @@ const createMembershipDataHost = ({
         ...treasuryModule(world, { deposits, statements, till }),
         ...allocationModule(world, { allocation, budgets }),
         ...fundModule(world, funds),
+        ...termModule(
+          world,
+          createTerm(world, { dues, enrollments, groups, levels, pricing })
+        ),
         ...shellModule(world, people),
         ...dashboardModule(world),
         ...transferModule(world),

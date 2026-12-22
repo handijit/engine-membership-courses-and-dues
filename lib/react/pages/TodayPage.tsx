@@ -46,6 +46,7 @@ type Tiles = {
     readonly isResolution?: true;
     readonly isMaintenance?: true;
     readonly contract?: string;
+    readonly period?: string;
   }[];
 };
 type Debtor = {
@@ -93,9 +94,11 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
                 ? { view: "facility", tab: "plans" }
                 : row.contract !== undefined
                   ? { view: "contract", id: row.contract }
-                  : row.contact !== null
-                    ? { view: "person", id: row.contact }
-                    : { view: "bank" };
+                  : row.period !== undefined
+                    ? { view: "term", period: row.period }
+                    : row.contact !== null
+                      ? { view: "person", id: row.contact }
+                      : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;

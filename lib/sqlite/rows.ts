@@ -25,4 +25,7 @@ const pageOf = (
   return { rows: ordered.slice(offset, offset + limit), total: found.length };
 };
 
-export { nameOf, pageOf };
+/** A day as the user reads it: 22.12.2026. */
+const dayText = (day: string): string => day.split("-").reverse().join(".");
+
+export { dayText, nameOf, pageOf };

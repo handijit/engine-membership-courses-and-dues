@@ -20,7 +20,7 @@ import {
 import { foldTurkish, formatPhone } from "@handijitcom/tr";
 
 import type { People } from "./people";
-import { nameOf } from "./rows";
+import { dayText, nameOf } from "./rows";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
@@ -142,7 +142,6 @@ const SHEET: TemplateDefinition = {
 {{> footer}}`,
 };
 
-const dayText = (day: string): string => day.split("-").reverse().join(".");
 const runLabel = (run: Run): string =>
   (ROUTE_RUNS.find(({ value }) => value === run) as { label: string }).label;
 const person = (id: string) => ({ type: CONTACT_TYPE, id });

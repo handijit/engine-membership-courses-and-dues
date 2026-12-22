@@ -48,6 +48,7 @@ const ENGINE_TERMS = createTerms({
   period: "Dönem",
   "period.plural": "Dönemler",
   "period.acc": "dönemi",
+  "period.gen": "dönemin",
   level: "Seviye",
   "level.plural": "Seviyeler",
   "level.acc": "seviyeyi",

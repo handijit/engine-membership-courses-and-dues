@@ -432,6 +432,26 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(isModuleOn("term")
+      ? [
+          {
+            id: "term",
+            title: `Biten ${term("period.acc").toLocaleLowerCase("tr")} kapatmak`,
+            summary: `${term("group.plural")} > Diğer işlemler > ${term("period.acc")} kapat.`,
+            body: (
+              <p>
+                Program seviye geçecekleri ve yeni gruplarını önerir; her satırı
+                değiştirebilirsiniz. Süresi biten kayıtlar bugünkü fiyatla
+                yenilenir, süresi devam edenler olduğu gibi sürer. Önce bütün
+                yoklamaları alın: kapatılan dönem yeniden açılmaz.
+              </p>
+            ),
+            keywords: ["dönem", "kapat", "seviye", "yeni dönem", "aktar"],
+            screens: ["term", "groups"],
+            route: { view: "term" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("units")
       ? [
           {

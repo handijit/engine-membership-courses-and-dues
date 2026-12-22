@@ -13,7 +13,7 @@ import type { RecordService } from "@handijitcom/engine-kit";
 import { fieldOf, inClause, tableView } from "@handijitcom/engine-kit/sqlite";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { nameOf } from "./rows";
+import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE, PROGRAM_ACTOR } from "./services";
 import type { MembershipWorld } from "./world";
@@ -253,7 +253,6 @@ const createFacility = ({
         isLate: (state.dueOn as string) < today,
       }));
   };
-  const dayText = (day: string): string => day.split("-").reverse().join(".");
 
   hooks.inUse.push((type, id) => {
     if (type === CONTACT_TYPE)

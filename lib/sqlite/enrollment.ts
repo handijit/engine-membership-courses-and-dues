@@ -24,7 +24,7 @@ import type { Dues } from "./dues";
 import { ENROLLMENT_TYPE } from "./dues";
 import type { Groups } from "./groups";
 import type { People } from "./people";
-import { isPeriodic } from "./pricing";
+import { isPeriodic, mostInstalments } from "./pricing";
 import type { Price, Pricing } from "./pricing";
 import { MEMBERSHIP_TABLE } from "./schema";
 import {
@@ -103,6 +103,23 @@ type Enrollments = {
     readonly enrollments: readonly string[];
     readonly startsOn: string;
   }) => readonly Enrolled[];
+  /** Writes the enrolment that follows one of a closed period, in its new group. */
+  readonly carry: (given: {
+    readonly enrollment: string;
+    readonly group: string;
+    readonly service: string;
+    readonly startsOn: string;
+    readonly together: ReadonlySet<string>;
+  }) => Enrolled;
+  /** The price of what follows an enrolment: today's, in as many instalments as the old one. */
+  readonly nextPrice: (
+    old: RecordServiceRow,
+    given: {
+      readonly service: string;
+      readonly startsOn: string;
+      readonly together?: ReadonlySet<string>;
+    }
+  ) => Price;
   readonly enrolUnits: (given: {
     readonly service: string;
     /** Null: every flat someone lives in. */
@@ -221,6 +238,13 @@ const createEnrollments = (
   const numbers = createSequences(data);
   const numberOf = (): string =>
     numbers.next("membership.enrollment", { prefix: "K", width: 5 }).text;
+
+  /** The period an enrolment belongs to: its group's. */
+  const periodOf = (group: string | null): string | null =>
+    group === null
+      ? null
+      : ((world.record("group").get(group)?.["period"] as
+          string | null | undefined) ?? null);
 
   const lowLimit = (): number =>
     world.settings.read("entitlement.low_threshold") as number;
@@ -348,6 +372,7 @@ const createEnrollments = (
         account_id: party.accounts.ensure(contact).id,
         service_id: service.id,
         group_id: value("group"),
+        period_id: periodOf(value("group") as string | null),
         starts_on: startsOn,
         ends_on: value("ends_on"),
         status: "active",
@@ -515,10 +540,7 @@ const createEnrollments = (
       service_id: service.id,
       group_id: group,
       unit_object_id: unit,
-      period_id:
-        group === null
-          ? null
-          : (world.record("group").get(group)?.["period"] ?? null),
+      period_id: periodOf(group),
       starts_on: startsOn,
       ends_on: endsOn,
       status: "active",
@@ -585,6 +607,48 @@ const createEnrollments = (
     accounts.settle(account);
     return { enrollment, contact, account };
   };
+
+  const nextPrice: Enrollments["nextPrice"] = (
+    old,
+    { service, startsOn, together = new Set() }
+  ) => {
+    const plan = old["billing_plan"] as PlanId | null;
+    return pricing.price({
+      service,
+      contact: old["contact"] as string,
+      on: clock.today(),
+      installments: Math.min(
+        plan === null ? 1 : billingSchedule.getPlan(plan).installments.length,
+        mostInstalments(pricing.need(service))
+      ),
+      firstDueOn: startsOn,
+      together,
+    });
+  };
+  /** Writes the enrolment that follows another: the same person and payer. */
+  const follow = (
+    old: RecordServiceRow,
+    {
+      group,
+      isFirstCharged,
+      price,
+      startsOn,
+    }: Pick<EnrollmentStart, "group" | "isFirstCharged" | "price" | "startsOn">
+  ): Enrolled =>
+    start({
+      service: price.service.id,
+      contact: old["contact"] as string,
+      account: old["account"] as string,
+      group,
+      unit: old["unit"] as string | null,
+      startsOn,
+      endsOn: null,
+      price,
+      hasContract: true,
+      isSure: true,
+      isFirstCharged,
+      source: { type: ENROLLMENT_TYPE, id: old.id },
+    });
 
   const activeUnits = (service: string): ReadonlySet<string> =>
     new Set(
@@ -776,31 +840,27 @@ const createEnrollments = (
             "Yeni süre, eskisi bittikten sonra başlar.",
             "startsOn"
           );
-        const plan = old["billing_plan"] as PlanId | null;
-        const count =
-          plan === null ? 1 : billingSchedule.getPlan(plan).installments.length;
-        const contact = old["contact"] as string;
-        return start({
-          service: old["service"] as string,
-          contact,
-          account: old["account"] as string,
-          group: old["group"] as string | null,
-          unit: old["unit"] as string | null,
-          startsOn,
-          endsOn: null,
-          price: pricing.price({
+        return follow(old, {
+          price: nextPrice(old, {
             service: old["service"] as string,
-            contact,
-            on: clock.today(),
-            installments: count,
-            firstDueOn: startsOn,
+            startsOn,
           }),
-          hasContract: true,
-          isSure: true,
+          group: old["group"] as string | null,
+          startsOn,
           isFirstCharged: true,
-          source: { type: ENROLLMENT_TYPE, id },
         });
       }),
+    // Dues of the new period come with its months' runs.
+    carry: ({ enrollment, group, ...given }) => {
+      const old = needActive(enrollment);
+      return follow(old, {
+        price: nextPrice(old, given),
+        group,
+        startsOn: given.startsOn,
+        isFirstCharged: false,
+      });
+    },
+    nextPrice,
     enrolUnits: ({ service, units: asked, startsOn }) => {
       const taken = activeUnits(service);
       const every =

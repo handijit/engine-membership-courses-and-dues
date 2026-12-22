@@ -20,6 +20,8 @@ type PriceAsk = {
   readonly discounts?: readonly string[];
   readonly installments?: number;
   readonly firstDueOn?: string;
+  /** People who count as enrolled beside those who are: they go on to the new period together. */
+  readonly together?: ReadonlySet<string>;
 };
 
 type Price = {
@@ -42,6 +44,13 @@ const isPeriodic = (service: Readonly<Record<string, unknown>>): boolean =>
     service["billing_period"] as string
   );
 
+/** The most instalments a service is sold in. */
+const mostInstalments = (service: RecordServiceRow): number =>
+  isPeriodic(service)
+    ? 1
+    : ((service["max_installments"] as number | null) ??
+      (service["billing_period"] === "installments" ? 60 : 1));
+
 const createPricing = (world: MembershipWorld, people: People): Pricing => {
   const { data, services } = world;
   const isEnrolled = (contact: string): boolean =>
@@ -60,7 +69,11 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
       );
     return row;
   };
-  const hasSibling = (contact: string | null, guardian: string | null) =>
+  const hasSibling = (
+    contact: string | null,
+    guardian: string | null,
+    together: ReadonlySet<string> | undefined
+  ) =>
     [
       ...(contact === null ? [] : people.siblings(contact)),
       ...(guardian === null
@@ -70,7 +83,7 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
             .filter(({ kind, isTheirs }) => kind === "guardian" && !isTheirs)
             .map(({ contact: child }) => child)
             .filter((child) => child !== contact)),
-    ].some(isEnrolled);
+    ].some((each) => together?.has(each) === true || isEnrolled(each));
   return {
     need,
     price: ({
@@ -81,12 +94,10 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
       discounts = [],
       installments = 1,
       firstDueOn = on,
+      together,
     }) => {
       const service = need(serviceId);
-      const most = isPeriodic(service)
-        ? 1
-        : ((service["max_installments"] as number | null) ??
-          (service["billing_period"] === "installments" ? 60 : 1));
+      const most = mostInstalments(service);
       if (installments > most)
         throw membershipError(
           "INVALID",
@@ -102,7 +113,7 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
           listPrice: list,
           at: `${on}T12:00`,
           facts: {
-            sibling: hasSibling(contact, guardian),
+            sibling: hasSibling(contact, guardian, together),
             cash: installments === 1 && !isPeriodic(service),
           },
           selected: discounts,
@@ -122,4 +133,4 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
 };
 
 export type { Price, PriceAsk, Pricing };
-export { createPricing, isPeriodic };
+export { createPricing, isPeriodic, mostInstalments };

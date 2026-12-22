@@ -213,6 +213,8 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "fund.view": "read",
     "fund.levy.preview": "read",
     "fund.levy.post": "write",
+    "term.close.preview": "read",
+    "term.close.run": "write",
     "treasury.expense.reverse": "write",
     "treasury.transfer": "write",
     "treasury.session.read": "write",

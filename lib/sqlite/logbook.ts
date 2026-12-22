@@ -10,6 +10,7 @@ import type { People, Recipient } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { takeBackRow } from "./take-back";
 import type { MembershipWorld } from "./world";
+import { dayText } from "./rows";
 
 /** A person's day in the log: the text under each kind that was written. */
 type LogRow = {
@@ -106,8 +107,6 @@ const grouped = (
     groups.set(row[key], [...(groups.get(row[key]) ?? []), row]);
   return groups;
 };
-
-const dayText = (day: string): string => day.split("-").reverse().join(".");
 
 /** `logbook`: what each did in the day, written for the whole class and told to the guardians. */
 const createLogbook = (

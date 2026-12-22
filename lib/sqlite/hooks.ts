@@ -68,6 +68,8 @@ type Waiting = {
   readonly isMaintenance?: true;
   /** A contract that is ending: its page opens instead. */
   readonly contract?: string;
+  /** A period that is over and not closed: its closing opens instead. */
+  readonly period?: string;
 };
 
 /**

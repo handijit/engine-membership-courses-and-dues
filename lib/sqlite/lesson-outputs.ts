@@ -9,9 +9,7 @@ import {
 import type { AttendanceBook } from "./attendance-book";
 import type { Schedule } from "./schedule";
 import type { MembershipWorld } from "./world";
-
-/** `GG.AA.YYYY` of a day. */
-const dayText = (day: string): string => day.split("-").reverse().join(".");
+import { dayText } from "./rows";
 
 const TIMETABLE: TemplateDefinition = {
   key: "membership.timetable",
