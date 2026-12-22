@@ -219,8 +219,6 @@ it.each(["course", "site"])(
           "membership_service",
           "scheduling_session",
         ],
-        // A flat called "1" is not the search row 1.
-        loose: ["asset_object.name"],
       })
     ).toEqual([]);
   }

@@ -63,10 +63,6 @@ const sampleModule = (
       services.party.ledger.rebuildBalances();
       services.stock.rebuild();
       services.scheduling.rebuild();
-      // The full-text indexes hold no mark: the words of what went would answer for a new record.
-      services.assets.objects.rebuildSearch();
-      services.products.search.rebuild();
-      services.attachments.rebuildTextIndex();
     },
   });
 
