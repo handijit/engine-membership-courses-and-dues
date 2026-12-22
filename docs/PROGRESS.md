@@ -20,12 +20,15 @@ the payment plan (`price`), a payment's distribution, lateness and who is charge
 (`usage`), the refund of YASAL.md (`refund`), clashes (`clash`), the gate's decision (`gate`), who suits a
 group (`groups`). What a domain package computes is called, never copied.
 
+The third slice: `commission`, `assessment`, `exams`, `handover`, `logbook`, `routes`, `gate`, `equipment`,
+`match`, `board`, `facility`, `contracts`, `allocation`, `fund`, `term` and `billing.legal`, each with its screens;
+the guided tours; the duties of ux section 6 within their clicks (`host/tests/duties.e2e.ts`); every kind of
+import from a CSV and an Excel file (`host/tests/imports.e2e.ts`).
+
 ## Next
 
-The third slice: `commission`, `assessment`, `exams`, `handover`, `logbook`, `routes`, `gate`, `equipment`,
-`match`, `board`, `facility`, `contracts`, `allocation`, `fund`, `term`, and `billing.legal` (the file of a
-debt taken to court, S11, with the site's tab "Hukuki takipte"). Their places in the menu are in section 6 of
-the contract and in the ux document. `gate` goes first: `lib/shared/rules/gate.ts` decides already.
+The closing runs of the third slice: `npm run verify` with `WORLDS=200`, `npm run test:host` (the QA of both
+kinds with it) and the volumes of `scale.test.ts`. Then the programs on the engine.
 
 ## Hooks the next modules plug into
 
@@ -41,12 +44,13 @@ the contract and in the ux document. `gate` goes first: `lib/shared/rules/gate.t
 
 ## Open
 
-- `proxy_for_contact_id` (a vote by proxy): with the board.
 - Nothing runs `documents.expiry.scan`: the list is read live.
-- The contract's scenarios that need a module of the third slice.
 
 ## Pitfalls
 
+- A field an import looks records up by (`import.duplicates`, `key`) stands in the `sorts` of its `tableView`:
+  engine-kit 2.14.0 writes broken SQL for another one when `name` has a direction of its own.
+- A record that is never removed gives `undoInsert`, or its import cannot be taken back.
 - A `ref` field's name comes in the row as `<field>_name` (`nameOf`).
 - The words of a kind are read when asked (`program.text`): the kind is chosen while the file is open.
 - A boolean in a record dialog is a switch: a test presses Space on it (`toggle`).

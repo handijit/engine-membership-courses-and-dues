@@ -148,6 +148,10 @@ const TermPage = ({
   const risen = people.filter(
     (person) => choiceOf(person).isUp && !person.isMoved
   ).length;
+  // Left as they are, for they have a place already: they are not among those who stop.
+  const placed = people.filter(
+    (person) => person.isPlaced && !going.includes(person)
+  ).length;
   const summary: readonly (readonly [string, string])[] = [
     ...(risen > 0 ? [["Seviye geçen", `${String(risen)} kişi`] as const] : []),
     ["Yeni kaydı yapılacak", `${String(newer.length)} kişi`],
@@ -170,7 +174,10 @@ const TermPage = ({
           ] as const,
         ]
       : []),
-    ["Devam etmeyen", `${String(people.length - going.length)} kişi`],
+    ...(placed > 0
+      ? [["Yeri zaten var", `${String(placed)} kişi`] as const]
+      : []),
+    ["Devam etmeyen", `${String(people.length - going.length - placed)} kişi`],
   ];
   const leave = (): void =>
     navigation.navigate({ view: "groups", tab: "periods" });

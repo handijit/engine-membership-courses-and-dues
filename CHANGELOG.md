@@ -29,6 +29,8 @@ All notable changes to this package are documented here. The format follows
 - Faults and maintenance, contracts of sponsors and firms, shares of an expense with its meters, the budget and funds;
   the closing of a period; late debts pursued at law; the report a manager hands over.
 - Guided tours of the program and of each main task.
+- Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
+  reversed, for written money is never removed.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
-- Requires @handijitcom/engine-kit ^2.13.0, @handijitcom/app-kit ^8.4.1, @handijitcom/data ^2.14.0 and
+- Requires @handijitcom/engine-kit ^2.14.0, @handijitcom/app-kit ^8.5.0, @handijitcom/data ^2.14.0 and
   @handijitcom/domain-party ^1.12.0.
