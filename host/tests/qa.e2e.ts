@@ -692,13 +692,10 @@ const importsOf = (
   reversed: { "treasury.expense": "Geri alındı" },
 });
 const IMPORTS = {
-  Kurs: importsOf(
-    { contact: "Fatma Şahin", service: "Konuşma kulübü" },
-    "Kasa"
-  ),
+  Kurs: importsOf({ contact: "Emre Uslu", service: "Konuşma kulübü" }, "Kasa"),
   // The building's till is empty, and a till never pays what it does not hold.
   "Site yönetimi": importsOf(
-    { contact: "Nermin Aydın", service: "Aylık aidat" },
+    { contact: "Sevgi Arslan", service: "Aylık aidat" },
     "Ziraat Bankası"
   ),
 };
@@ -751,6 +748,33 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
       {
         out: join(import.meta.dirname, `../qa-report/tours-${kind}`),
         checks: ["tours"],
+      }
+    );
+    await host.close();
+    assertQaPassed(report);
+  });
+
+  test(`QA imports: ${kind}`, async () => {
+    test.setTimeout(30 * 60_000);
+    const { app: host, page } = await launchHost();
+    await passFirstStart(page, {
+      company: "Demir Ticaret",
+      isSample: true,
+      kind,
+    });
+    const report = await runQa(
+      page,
+      defineQa({
+        app: app(host),
+        allow,
+        routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
+        viewports: [{ width: 1280, height: 800 }],
+        themes: ["light"],
+        imports: IMPORTS[kind],
+      }),
+      {
+        out: join(import.meta.dirname, `../qa-report/imports-${kind}`),
+        checks: ["imports"],
       }
     );
     await host.close();
