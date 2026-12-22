@@ -48,8 +48,6 @@ kinds with it) and the volumes of `scale.test.ts`. Then the programs on the engi
 
 ## Pitfalls
 
-- A field an import looks records up by (`import.duplicates`, `key`) stands in the `sorts` of its `tableView`:
-  engine-kit 2.14.0 writes broken SQL for another one when `name` has a direction of its own.
 - A record that is never removed gives `undoInsert`, or its import cannot be taken back.
 - A `ref` field's name comes in the row as `<field>_name` (`nameOf`).
 - The words of a kind are read when asked (`program.text`): the kind is chosen while the file is open.
