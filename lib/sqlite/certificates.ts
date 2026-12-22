@@ -3,7 +3,7 @@ import { randomInt } from "node:crypto";
 import { createSequences, createStore } from "@handijitcom/data/sqlite";
 import { instantToZonedTime } from "@handijitcom/date";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
-import type { Evaluation } from "@handijitcom/domain-assessment";
+import type { Evaluation, RecordRef } from "@handijitcom/domain-assessment";
 import {
   membershipError,
   OUTPUT_NAMES,
@@ -115,7 +115,7 @@ const createCertificates = (
       .flatMap((evaluation: Evaluation) => {
         const level = one<{ name: string }>(
           `SELECT l.name FROM membership_group g JOIN membership_level l ON l.id = g.level_id WHERE g.id = ?`,
-          evaluation.context?.id ?? ""
+          (evaluation.context as RecordRef).id
         );
         return level === undefined ? [] : [{ evaluation, level: level.name }];
       })
@@ -222,15 +222,19 @@ const createCertificates = (
   );
   const kindOf = (value: unknown): CertificateKind | undefined =>
     definition.certificateKinds.find((kind) => kind.value === value);
+  const valid = (id: string) => {
+    const row = need(id);
+    if (row["cancelled_at"] !== null)
+      throw membershipError("BLOCKED", "İptal edilmiş belge basılmaz.");
+    return row;
+  };
   outputs.register({
     code: "certificate",
     layouts: { "A4-landscape": PAPER },
     title: (id) =>
       `${OUTPUT_NAMES["certificate"] as string} ${String(need(id)["no"])}`,
     data: (id, company) => {
-      const row = need(id);
-      if (row["cancelled_at"] !== null)
-        throw membershipError("BLOCKED", "İptal edilmiş belge basılmaz.");
+      const row = valid(id);
       const kind = kindOf(row["kind"]) as CertificateKind;
       const issuedOn = instantToZonedTime(
         Date.parse(row["issued_at"] as string)
@@ -252,6 +256,11 @@ const createCertificates = (
     },
     // What was handed out does not change with the records.
     frozen: () => true,
+    // Asked at every printing, the kept copy's too: a cancelled one is not given again.
+    live: (id) => {
+      valid(id);
+      return {};
+    },
   });
 
   return {
@@ -261,12 +270,9 @@ const createCertificates = (
       if (kind === undefined)
         throw membershipError("INVALID", "Belgenin türünü seçin.", "kind");
       const { contact } = wordsOf(enrollment, kind, clock.today());
-      const drawCode = (): string => {
-        const code = String(randomInt(10_000_000, 100_000_000));
-        return store.count({ where: "verify_code = ?", params: [code] }) === 0
-          ? code
-          : drawCode();
-      };
+      let code: string;
+      do code = String(randomInt(10_000_000, 100_000_000));
+      while (store.count({ where: "verify_code = ?", params: [code] }) > 0);
       return store.insert({
         contact_id: contact,
         enrollment_id: enrollment,
@@ -275,7 +281,7 @@ const createCertificates = (
           prefix: kind.prefix,
           width: 5,
         }).text,
-        verify_code: drawCode(),
+        verify_code: code,
         issued_at: clock.now(),
       })["id"] as string;
     },

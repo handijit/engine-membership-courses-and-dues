@@ -39,6 +39,8 @@ type ListTab<Item extends { readonly id: string } = Row> = {
   /** The record whose form a row and "Yeni …" open, by its definition's id. */
   readonly record?: string;
   readonly fields?: readonly string[];
+  /** What a new one starts with. */
+  readonly initial?: Readonly<Record<string, unknown>> | undefined;
   /** The page's one primary: opens the record's form, or what `onClick` does. */
   readonly add?: {
     readonly label: string;
@@ -195,6 +197,7 @@ const ListScreen = ({
           record={record}
           row={dialog.row}
           fields={tab.fields ?? formFields(recordOf(record))}
+          {...(tab.initial === undefined ? {} : { initial: tab.initial })}
           title={
             dialog.row === null
               ? (add?.label ?? "")

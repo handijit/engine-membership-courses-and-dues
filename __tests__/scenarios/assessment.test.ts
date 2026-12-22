@@ -452,6 +452,14 @@ describe("the next level", () => {
       },
     ]);
     expect(whys()[1]).toBe("Değerlendirmeye girmedi");
+    // One more template in the same period: each is judged by one evaluation of theirs.
+    const other = template(club, { name: "Ara karne" });
+    club.call("assessment.enter", {
+      ...place,
+      template: other.id,
+      rows: [{ contact: ada.id, scores: { k1: 90, k2: 90, k3: 90 } }],
+    });
+    expect(propose().people.map(({ score }) => score)).toEqual([90, null]);
     const move = (): readonly string[] =>
       club.call("assessment.levels.move", {
         ...place,
@@ -574,7 +582,24 @@ describe("certificates", () => {
     expect(
       club.why("party.contact:remove", { id: ada.id, version: ada.version })
     ).not.toBe("");
+    club.call("schedule.session.save", {
+      group: group.id,
+      startsAt: `${TODAY}T12:00`,
+      duration: 30,
+    });
+    const [, half] = club.call<Page>("attendance.sessions", { view: "today" })
+      .rows as unknown as [Row, Row];
+    club.call("attendance.mark", {
+      session: half.id,
+      contact: ada.id,
+      status: "present",
+    });
+    const [marked] = sheet(club, place).people;
+    expect(paper(club, "report-card", marked?.evaluation as string)).toContain(
+      "2 dersin 2 tanesine geldi"
+    );
     const draft = issue("attendance");
+    expect(paper(club, "certificate", draft)).toContain("2 saat ders");
     club.call("assessment.certificate.cancel", { id: draft, reason: "Fazla" });
     expect(() => paper(club, "certificate", draft)).toThrow("basılmaz");
   });
@@ -599,6 +624,22 @@ describe("certificates", () => {
         isSure: true,
       }
     );
+    // Passing in a group without a level is no level passed.
+    const hobby = club.add("program.group", { name: "Kulüp" });
+    club.call("program.member.move", {
+      contact: ada.id,
+      to: hobby.id,
+      on: "2026-12-01",
+    });
+    club.call("assessment.enter", {
+      template: template(club, { name: "Kulüp karnesi" }).id,
+      group: hobby.id,
+      period: period.id,
+      rows: [{ contact: ada.id, result: "passed" }],
+    });
+    expect(
+      club.why("assessment.certificate.issue", { enrollment, kind: "level" })
+    ).toContain("seviye değerlendirmesi yok");
     club.call("assessment.enter", {
       template: marks.id,
       group: group.id,
@@ -615,6 +656,10 @@ describe("certificates", () => {
       enrollment,
       kind: "level",
     });
+    const byHand = sheet(club, { template: marks.id, group: group.id });
+    expect(
+      paper(club, "report-card", byHand.people[0]?.evaluation as string)
+    ).not.toContain("Ortalama");
     const html = paper(club, "certificate", id);
     expect(html).toContain("değerlendirmesini geçmiştir");
     expect(html).toContain("01.12.2026 – 20.12.2026");

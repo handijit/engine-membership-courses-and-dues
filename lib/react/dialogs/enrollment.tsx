@@ -23,6 +23,7 @@ import { useState } from "react";
 
 import {
   DayField,
+  NumberField,
   RecordChoice,
   today,
   useEngine,
@@ -39,30 +40,6 @@ type DialogProps = {
   readonly onSaved: () => void;
 };
 
-const NumberField = ({
-  label,
-  value,
-  onChange,
-  error,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly onChange: (digits: string) => void;
-  readonly error: string | undefined;
-}): ReactElement => (
-  <Field label={label} isRequired error={error}>
-    {(props) => (
-      <Input
-        {...props}
-        inputMode="numeric"
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
-        }
-      />
-    )}
-  </Field>
-);
 const WhyField = ({
   value,
   onChange,

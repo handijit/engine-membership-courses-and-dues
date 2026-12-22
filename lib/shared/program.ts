@@ -34,6 +34,7 @@ const MENU_ITEMS = Object.freeze([
   "flow",
   "logbook",
   "assessment",
+  "exams",
   "gate",
   "visitors",
   "dues",
@@ -55,6 +56,7 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     flow: "handover",
     logbook: "logbook",
     assessment: "assessment",
+    exams: "exams",
     gate: "gate",
     visitors: "gate",
   });

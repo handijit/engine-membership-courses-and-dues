@@ -1,7 +1,6 @@
 import type {
   AssessmentTemplateDetail,
   AssessmentTemplateId,
-  Criterion,
   Evaluation,
   EvaluationId,
   Rubric,
@@ -17,6 +16,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { foldTurkish } from "@handijitcom/tr";
 
+import { codesOf } from "./codes";
 import type { People } from "./people";
 import { presenceOf } from "./presence";
 import { GROUP_TYPE } from "./roster";
@@ -150,15 +150,9 @@ const createAssessments = (
   const { evaluations, reports, templates } = assessments;
   const all = <Row>(sql: string, ...params: (string | number | null)[]) =>
     data.db.prepare(sql).all(...params) as Row[];
-  const need = (id: string): AssessmentTemplateDetail => {
-    const template = templates.get(id as AssessmentTemplateId);
-    if (template === null)
-      throw membershipError(
-        "NOT_FOUND",
-        "Şablon bulunamadı; silinmiş olabilir."
-      );
-    return template;
-  };
+  /** A template on file: the record's channels and the lists ask for no other. */
+  const need = (id: string): AssessmentTemplateDetail =>
+    templates.get(id as AssessmentTemplateId) as AssessmentTemplateDetail;
 
   const view = tableView(data, {
     table: ASSESSMENT_TABLES.template,
@@ -179,27 +173,6 @@ const createAssessments = (
       };
     },
   });
-  /** A criterion renamed or moved is the one it was, so what was scored on it is still compared. */
-  const codesOf = (
-    before: readonly Criterion[],
-    rows: readonly { readonly label: string }[]
-  ): readonly string[] => {
-    const named = rows.map(
-      ({ label }) => before.find((each) => each.label === label)?.code
-    );
-    const kept = rows.map((_, index) => {
-      const inPlace = before[index]?.code;
-      return (
-        named[index] ??
-        (inPlace === undefined || named.includes(inPlace) ? null : inPlace)
-      );
-    });
-    let last = Math.max(
-      0,
-      ...before.map(({ code }) => Number(code.replace(/\D/g, "")))
-    );
-    return kept.map((code) => code ?? `k${String((last += 1))}`);
-  };
   const template: RecordService = {
     list: view.list,
     get: view.get,
@@ -211,7 +184,7 @@ const createAssessments = (
         section: string | null;
         weight: number | null;
       }[];
-      const codes = codesOf(before?.rubric.criteria ?? [], rows);
+      const codes = codesOf(before?.rubric.criteria ?? [], rows, "k");
       return templates.save({
         ...(before === null || version === null
           ? { id: null }
@@ -223,7 +196,7 @@ const createAssessments = (
         scale: {
           min: value("scale_min") as number,
           max: value("scale_max") as number,
-          levels: (value("levels") ?? []) as readonly {
+          levels: value("levels") as readonly {
             from: number;
             label: string;
           }[],

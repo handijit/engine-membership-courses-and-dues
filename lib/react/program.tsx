@@ -40,6 +40,9 @@ import { LatePage } from "./pages/LatePage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { LessonPage } from "./pages/LessonPage";
 import { AssessmentPage } from "./pages/AssessmentPage";
+import { ExamPage } from "./pages/ExamPage";
+import { ExamQuestionsPage } from "./pages/ExamQuestionsPage";
+import { ExamsPage } from "./pages/ExamsPage";
 import { LogbookPage } from "./pages/LogbookPage";
 import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
@@ -325,6 +328,23 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             {...(route.day === undefined ? {} : { day: route.day })}
           />
         );
+      case "exams":
+        return (
+          <ExamsPage
+            key={imports}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "exam":
+        return (
+          <ExamPage
+            key={`${route.id} ${String(imports)}`}
+            id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "exam-questions":
+        return <ExamQuestionsPage key={route.id} id={route.id} />;
       case "assessment":
         return (
           <AssessmentPage

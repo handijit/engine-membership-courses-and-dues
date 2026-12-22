@@ -15,6 +15,7 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   "boarding-sheet": "Servis biniş föyü",
   "report-card": "Karne",
   certificate: "Sertifika",
+  "exam-report": "Deneme karnesi",
   "commission-statement": "Hakediş dökümü",
 });
 

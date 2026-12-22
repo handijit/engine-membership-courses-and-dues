@@ -266,15 +266,18 @@ export const SAMPLE: SampleScript = (call, { today }) => {
 
   const fatma = person("Fatma Şahin", "0542 318 90 12", "guardian");
   const ada = person("Ada Şahin", null, "student", {
+    person_no: "101",
     birth_date: "2015-04-12",
     school: "Atatürk İlkokulu",
     allergies: "Fıstık",
     photo_consent: true,
   });
   const can = person("Can Şahin", null, "student", {
+    person_no: "102",
     birth_date: "2013-09-30",
   });
   const selin = person("Selin Arslan", "0536 902 11 74", "student", {
+    person_no: "103",
     tax_number: "10000000146",
     address: "Moda Cad. No: 14 D: 3",
     district: "Kadıköy",
@@ -312,7 +315,9 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       installments: 5,
     });
   // A pack of two lessons, and a stay that ends this week: both are to be asked to go on.
-  const deniz = person("Deniz Aksoy", "0532 555 14 20", "student");
+  const deniz = person("Deniz Aksoy", "0532 555 14 20", "student", {
+    person_no: "104",
+  });
   enroll(deniz, { service: lessonPack.id, startsOn: daysFrom(today, -20) });
   enroll(selin, { service: trialPack.id, startsOn: daysFrom(today, -5) });
   enroll(deniz, {
@@ -416,6 +421,55 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       },
       { contact: selin.id, scores: { k1: 60, k2: 45, k3: 55, k4: 70 } },
     ],
+  });
+
+  // Two mock exams of one publisher: a gap in one topic, and one whose net fell.
+  const mocks = [
+    { name: "TYT Deneme 1", held_on: daysFrom(today, -21) },
+    { name: "TYT Deneme 2", held_on: daysFrom(today, -3) },
+  ].map((mock) =>
+    add("exams.exam", {
+      ...mock,
+      exam_type: "TYT",
+      publisher: "Deniz Yayınları",
+      wrong_per_right: 4,
+      choice_count: 5,
+      sections: [
+        { label: "Türkçe", question_count: 10 },
+        { label: "Matematik", question_count: 10 },
+      ],
+      booklets: [{ code: "A", key: "ABCDEABCDEEDCBAEDCBA", order: null }],
+    })
+  );
+  const marks = [
+    ["ABCDEABCDEEDCBAEDCBA", "ABCDEABC  EDCB   CBA"],
+    ["ABCDEABCDAEDCBAED   ", "ABCDEABCDEEDCBAEDC  "],
+    ["ABCDEABCDEEDCBA     ", "ABCDEAB   EDC       "],
+    ["ABCDEABCDEEDABAEACBA", "ABCDEABCDEEDCAAEACBA"],
+  ] as const;
+  mocks.forEach((mock, at) => {
+    call("exams.questions.save", {
+      exam: mock.id,
+      version: mock.version,
+      changes: [
+        ...[0, 1, 2, 3].map((index) => ({ index, topic: "Paragraf" })),
+        ...[10, 11, 12, 13].map((index) => ({ index, topic: "Sayılar" })),
+        ...[15, 16, 17].map((index) => ({ index, topic: "Problemler" })),
+        ...[18, 19].map((index) => ({ index, topic: "Olasılık" })),
+      ],
+    });
+    call("exams.import", {
+      exam: mock.id,
+      rows: [
+        ["Öğrenci No", "Adı Soyadı", "Kitapçık", "Cevaplar"],
+        ...marks.map((row, place) => [
+          String(101 + place),
+          "",
+          "A",
+          row[at] as string,
+        ]),
+      ],
+    });
   });
 
   // After-school care: one is here, one was fetched, two are waited for on a weekday.

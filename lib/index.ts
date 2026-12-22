@@ -57,6 +57,7 @@ export {
   SERVICE_RECORDS,
 } from "./shared/records";
 export * from "./shared/records/assessment";
+export * from "./shared/records/exams";
 export * from "./shared/records/attachments";
 export * from "./shared/records/billing";
 export * from "./shared/records/catalog";

@@ -9,6 +9,7 @@ import {
   CardChecklist,
   CashCoin,
   CheckSquare,
+  ClipboardData,
   Collection,
   DoorOpen,
   Gear,
@@ -103,6 +104,13 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "assessment" },
     matches: ["marks"],
     icon: <Award />,
+  },
+  exams: {
+    label: "Denemeler",
+    term: "exam.plural",
+    route: { view: "exams" },
+    matches: ["exam", "exam-questions"],
+    icon: <ClipboardData />,
   },
   gate: {
     label: "Giriş",

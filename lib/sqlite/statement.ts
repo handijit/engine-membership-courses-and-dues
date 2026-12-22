@@ -1,12 +1,4 @@
-import { createImportProfiles } from "@handijitcom/data/sqlite";
-import {
-  carryMapping,
-  detectHeaderRow,
-  headersOf,
-  suggestMapping,
-  toHeaderMapping,
-} from "@handijitcom/data";
-import type { ColumnMapping, WireCell } from "@handijitcom/data";
+import type { ColumnMapping } from "@handijitcom/data";
 import type { Account, AccountId, Contact } from "@handijitcom/domain-party";
 import type { MovementId } from "@handijitcom/domain-treasury";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
@@ -20,10 +12,11 @@ import type {
 
 import type { Accounts } from "./account";
 import type { Billing } from "./billing";
+import { createSheetFiles } from "./sheet-file";
+import type { Cells } from "./sheet-file";
 import type { Till } from "./till";
 import type { MembershipWorld } from "./world";
 
-type Cells = readonly (readonly WireCell[])[];
 type StatementFile = {
   /** The bank account the file is of. */
   readonly account: string;
@@ -100,11 +93,8 @@ type Statements = {
   readonly unmatch: (line: string, reason: string) => void;
 };
 
-const PROFILE = "bank-statement";
 /** A payer's name with the very amount owed: what the user confirms together, seeing the list. */
 const SURE_SCORE = 60;
-/** Rows looked at for the headers: a bank writes the account's name and dates above them. */
-const SAMPLE_ROWS = 40;
 
 /** Whether the columns say enough to read a line: its day and its money. */
 const isMapped = (mapping: ColumnMapping): boolean =>
@@ -136,10 +126,8 @@ const createStatements = (
     hooks,
     services: { matching, party, treasury },
   } = world;
-  const profiles = createImportProfiles(data);
+  const files = createSheetFiles(data, { kind: "bank-statement", isMapped });
   const fields = statementFields();
-  const profileOf = (account: string) =>
-    profiles.list(PROFILE).find(({ name }) => name === account);
   const needBank = (account: string): void => {
     const found = treasury.listAccounts().find(({ id }) => id === account);
     if (found === undefined || found.kind === "cash")
@@ -152,17 +140,12 @@ const createStatements = (
 
   const parse = ({ account, rows, mapping: given }: StatementFile) => {
     needBank(account);
-    const sample = rows
-      .slice(0, SAMPLE_ROWS)
-      .map((row) => row.map((cell) => (cell === null ? "" : String(cell))));
-    const header = detectHeaderRow(sample, fields);
-    const headers = headersOf(sample, header);
-    const kept = profileOf(account)?.settings.mapping;
-    const mapping =
-      given ??
-      (kept === undefined
-        ? suggestMapping(headers, fields)
-        : carryMapping(kept, headers, fields));
+    const { header, headers, isRemembered, mapping } = files.columns(
+      account,
+      rows,
+      fields,
+      given
+    );
     const { lines, issues } = isMapped(mapping)
       ? readStatement(rows.slice(header + 1), mapping, {
           firstRow: header + 2,
@@ -171,8 +154,7 @@ const createStatements = (
     return {
       headers,
       mapping,
-      isRemembered:
-        given === undefined && kept !== undefined && isMapped(mapping),
+      isRemembered,
       lines,
       issues,
     };
@@ -296,18 +278,7 @@ const createStatements = (
         fileName,
         lines,
       });
-      const known = profileOf(file.account);
-      const settings = {
-        format: "sheet" as const,
-        sheet: null,
-        headerRow: null,
-        delimiter: null,
-        fixedWidth: null,
-        mapping: toHeaderMapping(mapping, headers),
-      };
-      if (known === undefined)
-        profiles.save({ kind: PROFILE, name: file.account, settings });
-      else profiles.update(known.id, known.version, { settings });
+      files.remember(file.account, { headers, mapping });
       return {
         id: statement?.id ?? null,
         added: lineIds.length,

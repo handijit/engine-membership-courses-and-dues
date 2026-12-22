@@ -163,6 +163,29 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("exams")
+      ? [
+          {
+            id: "exams",
+            title: "Deneme sonuçlarını almak ve etüt açmak",
+            summary: `${term("exam.plural")} > Yeni ${term("exam").toLocaleLowerCase("tr-TR")}: anahtarı yazın, Sonuç dosyası yükle; sonra Etüt grubu önerisi.`,
+            body: (
+              <p>
+                Dersleri, soru sayılarını ve cevap anahtarını bir kez yazın.
+                Yayının ya da optik okuyucunun dosyasını yükleyince sütunları
+                bir kez eşleştirirsiniz; aynı yayının sonraki dosyasında
+                hatırlanır. Dosyadaki numara kimsede yoksa kimin olduğunu seçin.
+                Cevaplar ve konular sayfasında soruların konusunu yazarsanız
+                konu eksikleri ve etüt grubu önerisi çıkar. Neti düşenler
+                Rehberlik sekmesindedir.
+              </p>
+            ),
+            keywords: ["deneme", "sınav", "net", "optik", "etüt", "rehberlik"],
+            screens: ["exams", "exam", "exam-questions"],
+            route: { view: "exams" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("assessment")
       ? [
           {

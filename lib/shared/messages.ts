@@ -90,6 +90,8 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   "gate.debt_block": false,
   "leads.stage_alert_days": 3,
   "handover.late_min": 20,
+  "exams.drop_net": 5,
+  "exams.study_miss_pct": 50,
 });
 
 export type { MessageText };

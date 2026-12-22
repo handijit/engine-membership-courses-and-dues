@@ -12,7 +12,7 @@ import type { Engine } from "@handijitcom/app-kit/program-react";
 import { useOpen as useOpenRoute } from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { Combobox, DateField, Field, toast } from "@handijitcom/ui";
+import { Combobox, DateField, Field, Input, toast } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -344,6 +344,32 @@ const DayField = ({
   </Field>
 );
 
+/** A whole number typed: a count, a number of days. */
+const NumberField = ({
+  label,
+  value,
+  onChange,
+  error,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly onChange: (digits: string) => void;
+  readonly error?: string | undefined;
+}): ReactElement => (
+  <Field label={label} isRequired error={error}>
+    {(props) => (
+      <Input
+        {...props}
+        inputMode="numeric"
+        value={value}
+        onChange={(event) =>
+          onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
+        }
+      />
+    )}
+  </Field>
+);
+
 const today = (): string => todayIso();
 
 /** "12 öğrenci", or how many of them are drawn when the list is longer. */
@@ -363,6 +389,7 @@ export {
   DayField,
   GROUP_TONES,
   LIST_LIMIT,
+  NumberField,
   numberOf,
   RecordChoice,
   textOf,

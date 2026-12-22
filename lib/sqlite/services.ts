@@ -107,6 +107,7 @@ type MembershipServices = {
   readonly opportunities: ReturnType<typeof createOpportunityService>;
   readonly matching: ReturnType<typeof createMatchingService>;
   readonly assessments: ReturnType<typeof createAssessmentService>;
+  readonly exams: ReturnType<typeof createExamAnalysisService>;
   readonly commissions: ReturnType<typeof createCommissionService>;
   readonly routes: ReturnType<typeof createRouteService>;
 };
@@ -332,6 +333,7 @@ const createServices = (
     opportunities,
     matching,
     assessments,
+    exams,
     commissions,
     routes,
     tasks: createTaskService({
