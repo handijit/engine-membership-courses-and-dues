@@ -31,6 +31,7 @@ import { EnrollmentPage } from "./pages/EnrollmentPage";
 import { EnrollmentsPage } from "./pages/EnrollmentsPage";
 import { EarningsPage } from "./pages/EarningsPage";
 import { EnrollPage } from "./pages/EnrollPage";
+import { FlowPage } from "./pages/FlowPage";
 import { GatePage } from "./pages/GatePage";
 import { GroupPage } from "./pages/GroupPage";
 import { GroupsPage } from "./pages/GroupsPage";
@@ -294,6 +295,13 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <GroupPage
             key={route.id}
             id={route.id}
+            {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "flow":
+        return (
+          <FlowPage
+            key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
           />
         );

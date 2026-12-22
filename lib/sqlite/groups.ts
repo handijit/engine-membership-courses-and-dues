@@ -118,6 +118,7 @@ const createGroups = (
     "staff_ratio",
     "birth_year_from",
     "birth_year_to",
+    "arrives_at",
     "status",
   ];
   const record = tableRecord(data, {

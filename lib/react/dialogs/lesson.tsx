@@ -595,4 +595,4 @@ const SheetDialog = ({
   );
 };
 
-export { LessonDialog, SeriesDialog, SessionDialog, SheetDialog };
+export { LessonDialog, SeriesDialog, SessionDialog, SheetDialog, TimeField };

@@ -44,28 +44,41 @@ type Rosters = {
   readonly lesson: (session: string) => Lesson | null;
   /** The people of a lesson: its group's of that day and those who come to this one only. */
   readonly of: (lesson: Lesson, contact?: string) => readonly RosterRow[];
+  /** The lesson a person comes in for: one of theirs that starts soon or goes on, not marked yet. */
+  readonly comingTo: (
+    contact: string,
+    at: { readonly date: string; readonly time: string }
+  ) => Lesson | null;
 };
+
+/** How long before its hour a lesson's people may come in for it. */
+const EARLY_MINUTES = 30;
+
+/** The minutes of a clock time from midnight. */
+const minutesOf = (time: string): number =>
+  Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** Statuses of one who is not coming: they hold no place in the list to be marked. */
 const GONE = "'cancelled_on_time', 'offer_expired', 'waiting', 'offered'";
 
-const createRosters = ({ data }: Pick<MembershipWorld, "data">): Rosters => ({
-  lesson: (session) =>
-    (data.db
-      .prepare(
-        `SELECT s.id, s.version, CASE WHEN s.group_type = '${GROUP_TYPE}' THEN s.group_id END AS "group",
+const createRosters = ({ data }: Pick<MembershipWorld, "data">): Rosters => {
+  const rosters: Omit<Rosters, "comingTo"> = {
+    lesson: (session) =>
+      (data.db
+        .prepare(
+          `SELECT s.id, s.version, CASE WHEN s.group_type = '${GROUP_TYPE}' THEN s.group_id END AS "group",
            COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt,
            s.duration_min AS duration, s.status, s.attendance_closed_at AS closedAt
          FROM scheduling_session s WHERE s.id = ? AND s.deleted_at IS NULL`
-      )
-      .get(session) as Lesson | undefined) ?? null,
-  of: ({ id, group, startsAt }, contact) => {
-    const day = startsAt.slice(0, 10);
-    // The enrolment of a lesson: the one that is for its group, else for its service, else one with rights.
-    return (
-      data.db
-        .prepare(
-          `WITH people AS (
+        )
+        .get(session) as Lesson | undefined) ?? null,
+    of: ({ id, group, startsAt }, contact) => {
+      const day = startsAt.slice(0, 10);
+      // The enrolment of a lesson: the one that is for its group, else for its service, else one with rights.
+      return (
+        data.db
+          .prepare(
+            `WITH people AS (
              SELECT m.contact_id AS contact FROM membership_group_member m
                WHERE m.group_id = ?2 AND m.deleted_at IS NULL AND m.makeup = 0 AND m.starts_on <= ?3
                  AND (m.ends_on IS NULL OR m.ends_on >= ?3)
@@ -94,31 +107,62 @@ const createRosters = ({ data }: Pick<MembershipWorld, "data">): Rosters => ({
              LEFT JOIN scheduling_attendance a ON a.session_id = ?1 AND a.contact_id = h.contact AND a.deleted_at IS NULL
            WHERE a.status IS NULL OR a.status NOT IN (${GONE}) OR ?4 IS NOT NULL
            ORDER BY c.name_sort, c.id`
+          )
+          .all(id, group, day, contact ?? null) as (Omit<
+          RosterRow,
+          "isMakeup" | "isFrozen" | "isUsed" | "isShort"
+        > & {
+          isMakeup: number;
+          isFrozen: number;
+          isUsed: number;
+          unit: string | null;
+        })[]
+      ).map(({ unit, isMakeup, isFrozen, isUsed, ...row }) => ({
+        ...row,
+        isMakeup: isMakeup === 1,
+        isFrozen: isFrozen === 1,
+        isUsed: isUsed === 1,
+        isShort:
+          isUsed === 0 &&
+          isMakeup === 0 &&
+          (unit === "session" || unit === "minute") &&
+          ["present", "late", "absent", "cancelled_late"].includes(
+            row.status ?? ""
+          ),
+      }));
+    },
+  };
+  return {
+    ...rosters,
+    comingTo: (contact, { date, time }) => {
+      const now = minutesOf(time);
+      const lessons = data.db
+        .prepare(
+          `SELECT id FROM scheduling_session WHERE starts_at BETWEEN ?1 || 'T00:00' AND ?1 || 'T23:59'
+             AND status <> 'cancelled' AND deleted_at IS NULL ORDER BY starts_at, id`
         )
-        .all(id, group, day, contact ?? null) as (Omit<
-        RosterRow,
-        "isMakeup" | "isFrozen" | "isUsed" | "isShort"
-      > & {
-        isMakeup: number;
-        isFrozen: number;
-        isUsed: number;
-        unit: string | null;
-      })[]
-    ).map(({ unit, isMakeup, isFrozen, isUsed, ...row }) => ({
-      ...row,
-      isMakeup: isMakeup === 1,
-      isFrozen: isFrozen === 1,
-      isUsed: isUsed === 1,
-      isShort:
-        isUsed === 0 &&
-        isMakeup === 0 &&
-        (unit === "session" || unit === "minute") &&
-        ["present", "late", "absent", "cancelled_late"].includes(
-          row.status ?? ""
-        ),
-    }));
-  },
-});
+        .all(date) as { id: string }[];
+      for (const { id } of lessons) {
+        const lesson = rosters.lesson(id) as Lesson;
+        const start = minutesOf(lesson.startsAt.slice(11));
+        if (
+          lesson.closedAt !== null ||
+          now < start - EARLY_MINUTES ||
+          now >= start + lesson.duration
+        )
+          continue;
+        const [row] = rosters.of(lesson, contact);
+        if (
+          row !== undefined &&
+          !row.isFrozen &&
+          (row.status ?? "enrolled") === "enrolled"
+        )
+          return lesson;
+      }
+      return null;
+    },
+  };
+};
 
 export type { Lesson, RosterRow, Rosters };
-export { createRosters, GROUP_TYPE, SESSION_TYPE };
+export { createRosters, GROUP_TYPE, minutesOf, SESSION_TYPE };

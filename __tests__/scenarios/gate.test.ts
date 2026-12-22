@@ -133,11 +133,11 @@ describe("the gate", () => {
     at("2026-12-22T13:00");
     enter("K1");
     at("2026-12-22T15:00");
-    expect(enter("K1").person?.remaining).toBe(1);
-    club.call("gate.pass.reverse", {
-      pass: first.pass,
-      reason: "Yanlış kart okundu",
-    });
+    const again = enter("K1");
+    expect(again.person?.remaining).toBe(1);
+    // The day's right comes back once none of its entries stands.
+    for (const { pass } of [first, again])
+      club.call("gate.pass.reverse", { pass, reason: "Yanlış kart okundu" });
     at("2026-12-23T10:00");
     enter("K1");
     at("2026-12-23T11:00");
@@ -190,6 +190,10 @@ describe("the gate", () => {
     const guest = club.person("Can Ak");
     card(club, guest.id, "K2");
     expect(enter("K2").message).toBe("Geçerli üyeliği yok.");
+    const { id, version } = club.get("party.contact", guest.id);
+    expect(club.why("party.contact:remove", { id, version })).toContain(
+      "Girişi olan kişi silinmez"
+    );
     const later = join(club, membership(club), {
       person: { name: "Ece Su" },
       startsOn: "2027-01-10",
@@ -336,5 +340,11 @@ describe("the visitors", () => {
     const left = club.get("gate.visitor", courier.id);
     club.call("gate.visitor:remove", { id: left.id, version: left.version });
     expect(page({})).toBe(1);
+    club.call("units.unit:remove", { id: row.id, version: row.version });
+    const nobody = club.person("Hiç Gelmeyen");
+    club.call("party.contact:remove", {
+      id: nobody.id,
+      version: nobody.version,
+    });
   });
 });

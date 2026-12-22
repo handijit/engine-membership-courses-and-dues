@@ -102,6 +102,27 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("flow")
+      ? [
+          {
+            id: "flow",
+            title: "Varışı almak, teslim etmek",
+            summary: `${term("flow")} > Geldi; giderken Teslim et ve teslim alanı seçin.`,
+            body: (
+              <p>
+                Bugün beklenenler listede hazır gelir. Gelince Geldi&apos;ye,
+                giderken Teslim et&apos;e basın. Teslim alan listede yoksa adını
+                ve velinin nasıl onayladığını yazın. Teslim alabilecekleri{" "}
+                {term("person.gen").toLocaleLowerCase("tr-TR")} kartında Yakın
+                ekle ile belirlersiniz.
+              </p>
+            ),
+            keywords: ["varış", "teslim", "geç", "veli", "geldi", "gelmedi"],
+            screens: ["flow"],
+            route: { view: "flow" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("gate")
       ? [
           {

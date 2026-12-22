@@ -277,6 +277,7 @@ const TABLES = {
       birth_year_from: optionalWhole("$ BETWEEN 1900 AND 2200"),
       birth_year_to: optionalWhole("$ BETWEEN 1900 AND 2200"),
       scope_value: optionalText,
+      arrives_at: optionalClockTime,
       series_id: optionalRef("scheduling_series"),
       status: required,
     },

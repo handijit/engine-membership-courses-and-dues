@@ -42,8 +42,6 @@ const ENTRY_TYPE = "membership.entry";
 const MOVEMENT_TYPE = "entitlement.movement";
 const UNIT_TYPE = "asset.object";
 const DESK = { code: "GIRIS", name: "Giriş", kind: "screen" } as const;
-/** How long before its hour a lesson's people may come in for it. */
-const EARLY_MINUTES = 30;
 
 /** The company's day and hour of an instant, as SQL (Türkiye keeps UTC+3 all year). */
 const localDay = (column: string): string => `date(${column}, '+3 hours')`;
@@ -190,29 +188,6 @@ const createGate = (
       open.find(({ remaining }) => remaining > 0)
     );
   };
-  /** The lesson a person comes in for: one of theirs that starts soon or goes on, not marked yet. */
-  const lessonOf = ({ subject, local }: HolderFacts): RecordRef | null => {
-    const minutes = (time: string): number =>
-      Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-    const now = minutes(local.time);
-    const lessons = data.db
-      .prepare(
-        `SELECT id FROM scheduling_session WHERE substr(starts_at, 1, 10) = ? AND status <> 'cancelled'
-           AND deleted_at IS NULL ORDER BY starts_at, id`
-      )
-      .all(local.date) as { id: string }[];
-    for (const { id } of lessons) {
-      const lesson = rosters.lesson(id);
-      if (lesson === null || lesson.closedAt !== null) continue;
-      const start = minutes(lesson.startsAt.slice(11));
-      if (now < start - EARLY_MINUTES || now >= start + lesson.duration)
-        continue;
-      const [row] = rosters.of(lesson, subject.id);
-      if (row !== undefined && (row.status ?? "enrolled") === "enrolled")
-        return { type: SESSION_TYPE, id };
-    }
-    return null;
-  };
 
   const control = createEntryControlService(data, {
     steps: gateSteps({
@@ -268,14 +243,14 @@ const createGate = (
     },
     // Coming in is being there: the lesson's list is marked by the same reading.
     matchSession: (facts) => {
-      const lesson = lessonOf(facts);
-      if (lesson !== null)
-        attendance.mark(
-          lesson.id,
-          [{ contact: facts.subject.id, status: "present" }],
-          "card"
-        );
-      return lesson;
+      const lesson = rosters.comingTo(facts.subject.id, facts.local);
+      if (lesson === null) return null;
+      attendance.mark(
+        lesson.id,
+        [{ contact: facts.subject.id, status: "present" }],
+        "card"
+      );
+      return { type: SESSION_TYPE, id: lesson.id };
     },
     repeatSec: () => settings.read("gate.repeat_sec") as number,
   });
@@ -426,12 +401,11 @@ const createGate = (
       control.passes.reverse(pass as PassId, { reason });
     },
     inside: () =>
-      control.gate.inside().flatMap(({ enteredAt, subject }) => {
-        const contact = party.contacts.get(subject.id as never);
-        return contact === null
-          ? []
-          : [{ contact: contact.id, name: contact.name, since: enteredAt }];
-      }),
+      control.gate.inside().map(({ enteredAt, subject: { id } }) => ({
+        contact: id,
+        name: people.need(id).name,
+        since: enteredAt,
+      })),
     passes: ({ contact, from, isRefused, limit, offset, search = "", to }) => {
       const where = `t.reverses_id IS NULL AND (?1 IS NULL OR t.passed_at >= strftime('%Y-%m-%dT%H:%M:%S', ?1, '-3 hours'))
         AND (?2 IS NULL OR t.passed_at < strftime('%Y-%m-%dT%H:%M:%S', ?2, '+1 day', '-3 hours'))

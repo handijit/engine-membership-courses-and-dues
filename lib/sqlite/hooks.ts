@@ -58,6 +58,8 @@ type Waiting = {
   /** The lead, or the group whose line, it opens instead. */
   readonly lead?: string;
   readonly queue?: string;
+  /** One who is waited for since their hour: the day's flow opens instead. */
+  readonly isLate?: true;
   /** The list of enrolments it opens instead. */
   readonly enrollments?: "ending" | "low";
 };

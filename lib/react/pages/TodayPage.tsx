@@ -41,6 +41,7 @@ type Tiles = {
     readonly lesson?: string;
     readonly lead?: string;
     readonly queue?: string;
+    readonly isLate?: true;
     readonly enrollments?: "ending" | "low";
   }[];
 };
@@ -79,11 +80,13 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
       ? { view: "leads" }
       : row.queue !== undefined
         ? { view: "leads", tab: "queue" }
-        : row.enrollments !== undefined
-          ? { view: "enrollments", tab: row.enrollments }
-          : row.contact !== null
-            ? { view: "person", id: row.contact }
-            : { view: "bank" };
+        : row.isLate === true
+          ? { view: "flow", tab: "late" }
+          : row.enrollments !== undefined
+            ? { view: "enrollments", tab: row.enrollments }
+            : row.contact !== null
+              ? { view: "person", id: row.contact }
+              : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;
@@ -100,10 +103,14 @@ const lackText = ({ missing, ending }: Lacking): string =>
 
 /** Bugün: what is to be done today, whose papers and payments wait, and the one main action. */
 const TodayPage = (): ReactElement => {
-  const { call, has, lower, profile, term } = useEngine();
+  const { call, lower, profile, term } = useEngine();
   const said = useSaid();
   const navigation = useNavigation<Route>();
   const slots = useSlots();
+  // Six boxes stand side by side: of those that say who is here, one is drawn.
+  const hasFlow = profile.menu.includes("flow");
+  const hasRoll = profile.menu.includes("attendance");
+  const hasGate = profile.menu.includes("gate") && !hasFlow;
   const checklistSeen = useSeen("checklist");
   const [isAdding, setAdding] = useState(false);
   const load = useLoad(
@@ -123,15 +130,23 @@ const TodayPage = (): ReactElement => {
             limit: WAITING,
           }),
         lessons: () =>
-          has("attendance")
+          hasRoll
             ? call<Page>("attendance.sessions", { view: "today", limit: 1 })
             : Promise.resolve(null),
         unclosed: () =>
-          has("attendance")
+          hasRoll
             ? call<Page>("attendance.sessions", { view: "unclosed", limit: 1 })
             : Promise.resolve(null),
+        arrived: () =>
+          hasFlow
+            ? call<Page>("handover.day", { view: "arrived", limit: 1 })
+            : Promise.resolve(null),
+        delayed: () =>
+          hasFlow
+            ? call<Page>("handover.day", { view: "late", limit: 1 })
+            : Promise.resolve(null),
         inside: () =>
-          profile.menu.includes("gate")
+          hasGate
             ? call<readonly unknown[]>("gate.inside")
             : Promise.resolve(null),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
@@ -259,7 +274,7 @@ const TodayPage = (): ReactElement => {
             onOpen: () =>
               navigation.navigate({ view: "people", tab: "active" }),
           },
-          ...(profile.menu.includes("gate")
+          ...(hasGate
             ? [
                 {
                   id: "inside",
@@ -270,7 +285,31 @@ const TodayPage = (): ReactElement => {
                 },
               ]
             : []),
-          ...(has("attendance")
+          ...(hasFlow
+            ? [
+                ...(hasRoll
+                  ? []
+                  : [
+                      {
+                        id: "arrived",
+                        label: "Gelen",
+                        count: data?.arrived?.total ?? 0,
+                        tone: "info" as const,
+                        onOpen: () =>
+                          navigation.navigate({ view: "flow", tab: "arrived" }),
+                      },
+                    ]),
+                {
+                  id: "delayed",
+                  label: "Geç kalan",
+                  count: data?.delayed?.total ?? 0,
+                  tone: "danger" as const,
+                  onOpen: () =>
+                    navigation.navigate({ view: "flow", tab: "late" }),
+                },
+              ]
+            : []),
+          ...(hasRoll
             ? [
                 {
                   id: "lessons",

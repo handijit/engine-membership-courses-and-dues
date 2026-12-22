@@ -65,7 +65,11 @@ const GroupPage = ({
   readonly id: string;
   readonly tab?: string;
 }): ReactElement => {
-  const { call, lower, term } = useEngine();
+  const { call, has, lower, term } = useEngine();
+  const placeFields = [
+    ...PLACE_FIELDS,
+    ...(has("handover") ? ["arrives_at"] : []),
+  ];
   const navigation = useNavigation<Route>();
   const open = useOpen();
   const optionOf = useOption();
@@ -224,7 +228,7 @@ const GroupPage = ({
                     title="Yeri ve zamanı"
                     record="group"
                     row={row}
-                    fields={PLACE_FIELDS.slice(1)}
+                    fields={placeFields.slice(1)}
                     openers={{ room: open("unit", textOf(row, "room")) }}
                     onEdit={() => setDialog({ kind: "place" })}
                   />
@@ -245,7 +249,7 @@ const GroupPage = ({
         <ProgramRecordDialog
           record="group"
           row={row}
-          fields={dialog.kind === "place" ? PLACE_FIELDS : RULE_FIELDS}
+          fields={dialog.kind === "place" ? placeFields : RULE_FIELDS}
           title={named.name}
           onClose={close}
           onSaved={changed}

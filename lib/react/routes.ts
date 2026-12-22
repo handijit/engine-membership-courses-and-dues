@@ -12,6 +12,8 @@ type ServicesTab = "active" | "all" | "discounts" | "items";
 type LeadsTab =
   "new" | "contacted" | "trial" | "lost" | "all" | "queue" | "rules";
 type GateTab = "desk" | "today" | "refused" | "all" | "rules";
+type FlowTab =
+  "expected" | "late" | "arrived" | "picked_up" | "absent" | "rules";
 type VisitorsTab = "inside" | "today" | "all";
 type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
 type EnrollmentsTab =
@@ -46,6 +48,7 @@ type Route =
   | { readonly view: "unit"; readonly id: string; readonly tab?: string }
   | { readonly view: "groups"; readonly tab?: GroupsTab }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
+  | { readonly view: "flow"; readonly tab?: FlowTab }
   | { readonly view: "gate"; readonly tab?: GateTab }
   | { readonly view: "visitors"; readonly tab?: VisitorsTab }
   | { readonly view: "dues"; readonly tab?: DuesTab }
@@ -72,6 +75,7 @@ export type {
   CashTab,
   DuesTab,
   EnrollmentsTab,
+  FlowTab,
   GateTab,
   GroupsTab,
   InvoicesTab,

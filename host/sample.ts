@@ -388,6 +388,25 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     priority: 0,
   });
 
+  // After-school care: one is here, one was fetched, two are waited for on a weekday.
+  const care = add("program.group", {
+    name: "Etüt",
+    kind: "study",
+    arrives_at: "13:30",
+  });
+  for (const child of [ada, can, selin, deniz])
+    call("program.member.move", {
+      contact: child.id,
+      from: null,
+      to: care.id,
+      on: daysFrom(today, -30),
+      reason: "Etüt kaydı",
+      isSure: true,
+    });
+  for (const child of [ada, can])
+    call("handover.arrive", { contact: child.id });
+  call("handover.pickup", { contact: can.id, by: fatma.id });
+
   // The cards of two at the door: one is in, the other has no membership.
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });

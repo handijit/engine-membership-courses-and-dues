@@ -24,6 +24,7 @@ import { createDuesRuns } from "./dues-run";
 import { createEnrollments } from "./enrollment";
 import { createGate } from "./gate";
 import { createGroups } from "./groups";
+import { createHandover } from "./handover";
 import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLeads } from "./leads";
@@ -39,6 +40,7 @@ import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
 import { enrollmentModule } from "./modules/enrollment";
 import { gateModule } from "./modules/gate";
+import { handoverModule } from "./modules/handover";
 import { leadsModule } from "./modules/leads";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
@@ -166,6 +168,10 @@ const createMembershipDataHost = ({
         ...leadsModule(world, { leads, queue }),
         ...commissionModule(world, createCommission(world, { rosters, till })),
         ...gateModule(world, gate),
+        ...handoverModule(
+          world,
+          createHandover(world, { attendance, people, rosters })
+        ),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

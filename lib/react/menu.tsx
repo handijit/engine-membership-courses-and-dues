@@ -1,6 +1,7 @@
 import type { MenuItemId } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactNode } from "react";
 import {
+  ArrowLeftRight,
   BarChart,
   Building,
   Calendar3,
@@ -80,6 +81,12 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     route: { view: "groups" },
     matches: ["group"],
     icon: <Collection />,
+  },
+  flow: {
+    label: "Günün akışı",
+    term: "flow",
+    route: { view: "flow" },
+    icon: <ArrowLeftRight />,
   },
   gate: {
     label: "Giriş",

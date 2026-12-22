@@ -220,6 +220,11 @@ const GROUP = defineRecord({
     },
     birth_year_from: { ...year, label: "En erken doğum yılı" },
     birth_year_to: { ...year, label: "En geç doğum yılı" },
+    arrives_at: {
+      kind: "time-of-day",
+      label: "Varış saati",
+      help: "Ders programı olmayan grupta kişiler hafta içi bu saatte beklenir.",
+    },
     status: {
       kind: "choice",
       label: "Durum",
