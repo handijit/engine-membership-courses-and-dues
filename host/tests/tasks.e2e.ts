@@ -553,3 +553,54 @@ test("a month of a building: dues, payments, late ones, the bank", async () => {
   });
   await app.close();
 });
+
+test("a month's dues are taken back by the message and by the month's row, but for what was paid", async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await passFirstStart(page, {
+    company: "Çınar Sitesi",
+    isSample: true,
+    kind: "Site yönetimi",
+  });
+  const dues = "Borçlar ve tahsilat";
+  const debtOf = (name: RegExp) => row(page, name).textContent();
+  // The flat's own account: its owner has one of their own as well.
+  const flat = /A Blok \/ 1 · Orhan Çelik/;
+  await menu(page, dues);
+  await tab(page, /^Tümü/);
+  const before = await debtOf(flat);
+  await more(page, "Toplu aidat");
+  await button(page, /aidatı yaz$/).click();
+  await expect(
+    page.getByText(/kişiye .* aidatı yazıldı/).first()
+  ).toBeVisible();
+  await tab(page, /^Tümü/);
+  await expect(row(page, flat)).not.toHaveText(before ?? "");
+  // Taken back by its message at once: the debt is as it was. Then written again.
+  await button(page, "Geri al").click();
+  await expect(page.getByText("Geri alındı.").first()).toBeVisible();
+  await tab(page, /^Tümü/);
+  await expect(row(page, flat)).toHaveText(before ?? "");
+  await more(page, "Toplu aidat");
+  await button(page, /aidatı yaz$/).click();
+  await tab(page, /^Tümü/);
+  await expect(row(page, flat)).not.toHaveText(before ?? "");
+  // One flat pays all it owes, the new month with it: that line stays.
+  await button(row(page, /A Blok \/ 2 · Tolga Er/), "Tahsil et").click();
+  await button(dialog(page), /Tahsil et/).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await more(page, "Toplu aidat");
+  await button(
+    page.getByRole("table").getByRole("row").nth(1),
+    "Geri al"
+  ).click();
+  await dialog(page).getByLabel("Neden", { exact: false }).fill("Yanlış ay");
+  await button(dialog(page), "Geri al").click();
+  await expect(page.getByText(/aidat geri alındı/).first()).toBeVisible();
+  await expect(page.getByText(/satır yerinde kaldı/).first()).toBeVisible();
+  await menu(page, dues);
+  await tab(page, /^Tümü/);
+  await expect(row(page, flat)).toHaveText(before ?? "");
+  await app.close();
+});
