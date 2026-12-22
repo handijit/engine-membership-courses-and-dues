@@ -4,9 +4,8 @@ import {
   createDocTemplateStore,
   createOutputs,
 } from "@handijitcom/doc-template/sqlite";
-import type { PartyStore } from "@handijitcom/domain-party/sqlite";
-import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { SETTING_DEFAULTS } from "@handijitcom/engine-membership-courses-and-dues";
+import { serviceRecordOps } from "@handijitcom/engine-kit";
+import type { RecordDefinition, RecordService } from "@handijitcom/engine-kit";
 import {
   companyLetterhead,
   createCompanyClock,
@@ -15,56 +14,88 @@ import {
 import type {
   CompanyClock,
   EngineWorld,
+  OperationTable,
   OperationWorld,
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
+import {
+  messageDefaults,
+  SETTING_DEFAULTS,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { createParty } from "./party";
+import { createHooks } from "./hooks";
+import type { MembershipHooks } from "./hooks";
+import { createLists } from "./lists";
+import type { Lists } from "./lists";
+import type { LiveProgram } from "./live-program";
 import { SETTING_TABLE } from "./schema";
+import { createServices } from "./services";
+import type { MembershipServices } from "./services";
 
 /** What a world is made with. */
 type WorldOptions = {
-  readonly program: MembershipProgramDefinition;
+  readonly definition: MembershipProgramDefinition;
+  readonly program: LiveProgram;
   /** The documents' stylesheet (`readDocumentCss()`). */
   readonly stylesheet: string;
 };
 
 /** One open file's services (`createWorld`). */
 type MembershipWorld = EngineWorld & {
-  readonly program: MembershipProgramDefinition;
+  readonly definition: MembershipProgramDefinition;
+  /** The program as the kind chosen at the first start says it. */
+  readonly program: LiveProgram;
   readonly data: DataContext;
   readonly operations: OperationWorld;
   readonly clock: CompanyClock;
   readonly settings: SettingStore;
   readonly outputs: Outputs;
-  /** The cards, their accounts and the ledger. */
-  readonly party: PartyStore;
+  /** The domain packages' services. */
+  readonly services: MembershipServices;
+  /** What the later modules and the sector add to the earlier ones. */
+  readonly hooks: MembershipHooks;
+  readonly lists: Lists;
+  /**
+   * A record's channels over the service that keeps it, known from then on to the records that
+   * refer to it.
+   */
+  readonly bridge: (id: string, service: RecordService) => OperationTable;
+  /** The service of a record a module bridged. */
+  readonly record: (id: string) => RecordService;
 };
 
 /**
  * One open file's services, made once and handed to every module: engine-kit's world, the
- * company's clock, the settings and the outputs. A module adds the domain services it owns.
+ * company's clock, the settings, the outputs and the domain packages.
  */
 const createWorld = (
   engine: EngineWorld,
-  { program, stylesheet }: WorldOptions
+  { definition, program, stylesheet }: WorldOptions
 ): MembershipWorld => {
   const { context, undo } = engine;
   const { data, transaction } = context;
+  const hooks = createHooks(context.events);
+  const records = new Map<string, RecordService>();
   const operations: OperationWorld = {
     isModuleOn: program.isModuleOn,
     track: undo.track,
     transaction,
   };
+  const clock = createCompanyClock(data);
   return {
     ...engine,
+    definition,
     program,
     data,
     operations,
-    clock: createCompanyClock(data),
+    clock,
     settings: createSettingStore(data, {
       table: SETTING_TABLE,
-      defaults: SETTING_DEFAULTS,
+      defaults: {
+        ...SETTING_DEFAULTS,
+        ...messageDefaults(definition.personMark),
+      },
     }),
     outputs: createOutputs({
       data,
@@ -72,7 +103,27 @@ const createWorld = (
       company: () => companyLetterhead(data),
       stylesheet,
     }),
-    party: createParty(data, context.events),
+    hooks,
+    services: createServices(context, clock, hooks),
+    lists: createLists(data),
+    bridge: (id, service) => {
+      records.set(id, service);
+      return serviceRecordOps(
+        definition.records.find(
+          (record) => record.id === id
+        ) as RecordDefinition,
+        service,
+        {
+          track: undo.track,
+          isModuleOn: program.isModuleOn,
+          text: program.text,
+          transaction,
+          batches: engine.serviceImports,
+          refs: (record) => records.get(record),
+        }
+      );
+    },
+    record: (id) => records.get(id) as RecordService,
   };
 };
 

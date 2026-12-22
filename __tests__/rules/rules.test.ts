@@ -17,11 +17,7 @@ import {
 import type { GatePorts } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
-const discount = (
-  name: string,
-  pct2: number,
-  more: Partial<Rule> = {}
-): Rule =>
+const discount = (name: string, pct2: number, more: Partial<Rule> = {}): Rule =>
   ({
     id: name,
     version: 1,
@@ -118,10 +114,7 @@ describe("rule 1, the discounts", () => {
 
   it("never goes below nothing", () => {
     expect(
-      net(1_000, [
-        discount("a", 10_000),
-        discount("b", 10_000, { order: 1 }),
-      ])
+      net(1_000, [discount("a", 10_000), discount("b", 10_000, { order: 1 })])
     ).toBe(0);
     expect(paymentPlan(0, 4, "2027-01-31")).toEqual([]);
   });

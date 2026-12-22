@@ -1,17 +1,46 @@
+export { ATTACHMENTS_CHANNEL } from "./shared/bridge";
 export {
   MEMBERSHIP_CHANNELS,
   MEMBERSHIP_OPERATIONS,
   MEMBERSHIP_OUTPUT_CHANNELS,
 } from "./shared/channels";
-export { MESSAGE_TEXTS, SETTING_DEFAULTS } from "./shared/messages";
-export { MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
+export { membershipError } from "./shared/errors";
+export type { MembershipErrorCode } from "./shared/errors";
+export {
+  DEFAULT_WARN_DAYS,
+  DOCUMENT_KIND,
+  VALUE_LIST_RECORDS,
+  VALUE_LISTS,
+  VALUE_SEEDS,
+  valueRef,
+} from "./shared/lists";
+export type { ValueListCode, ValueSeed } from "./shared/lists";
+export {
+  MESSAGE_TEXTS,
+  messageDefaults,
+  SETTING_DEFAULTS,
+  SETUP_KIND,
+} from "./shared/messages";
+export type { MessageText } from "./shared/messages";
+export { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { MembershipModule } from "./shared/modules";
-export { OUTPUT_NAMES } from "./shared/outputs";
+export { omit } from "./shared/omit";
+export { LETTER_KINDS, OUTPUT_NAMES } from "./shared/outputs";
+export type { LetterKind } from "./shared/outputs";
+export { ENGINE_PRESETS, mergePresets } from "./shared/presets";
+export type {
+  DiscountSeed,
+  LateRuleSeed,
+  Presets,
+  RevenueItemSeed,
+} from "./shared/presets";
 export { defineMembershipProgram, MENU_ITEMS } from "./shared/program";
 export type {
   MenuItemId,
   MembershipProgramDefinition,
   MembershipProgramSpec,
+  ProgramFace,
+  SetupKind,
 } from "./shared/program";
 export {
   ALL_RECORDS,
@@ -20,6 +49,14 @@ export {
   RECORDS,
   SERVICE_RECORDS,
 } from "./shared/records";
-export { REPORT_GROUPS, REPORTS } from "./shared/reports";
+export * from "./shared/records/attachments";
+export * from "./shared/records/catalog";
+export * from "./shared/records/common";
+export * from "./shared/records/party";
+export * from "./shared/records/program";
+export * from "./shared/records/staff";
+export * from "./shared/records/units";
+export { membershipReports, REPORT_GROUPS } from "./shared/reports";
+export type { ReportWords } from "./shared/reports";
 export { ENGINE_TERMS } from "./shared/terms";
 export * from "./shared/rules";

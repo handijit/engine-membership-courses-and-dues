@@ -1,8 +1,9 @@
+import { addDays } from "@handijitcom/date";
 import {
+  membershipReports,
   REPORT_GROUPS,
-  REPORTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import { operationTable } from "@handijitcom/engine-kit/sqlite";
+import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { reportOutput } from "@handijitcom/report/print";
 import {
@@ -10,27 +11,61 @@ import {
   registerReportFunctions,
 } from "@handijitcom/report/sqlite";
 
+import { DUE_BY } from "../account";
+import { nothing } from "../input";
 import type { MembershipWorld } from "../world";
 
-/** `dashboard`: Raporlar, each report as a page, a printout and an Excel file. */
+/** `dashboard`: Bugün's figures and Raporlar, each report as a page, a printout and an Excel file. */
 const dashboardModule = ({
   clock,
   db,
+  hooks,
   operations,
   outputs,
   program,
+  services: { party, tasks },
 }: MembershipWorld): OperationTable => {
   registerReportFunctions(db.raw);
   const reports = createReportOperations({
     db: db.raw,
-    definitions: () => REPORTS,
+    // Built when asked: the words are those of the kind chosen at the first start.
+    definitions: () =>
+      membershipReports({ term: program.term, today: clock.today }),
     groups: REPORT_GROUPS,
     isModuleOn: program.isModuleOn,
     today: clock.today,
     now: clock.now,
   });
   outputs.register(reportOutput(reports));
-  return operationTable(operations, "dashboard", reports.operations);
+  return operationTable(operations, "dashboard", {
+    ...reports.operations,
+    /** The boxes of Bugün and what waits there, from every module that has something waiting. */
+    "dashboard.tiles": operation({
+      input: nothing,
+      run: () => {
+        const today = clock.today();
+        const count = (sql: string): number =>
+          (db.raw.prepare(sql).get() as { count: number }).count;
+        return {
+          day: today,
+          people: count(
+            "SELECT COUNT(*) AS count FROM party_contact WHERE deleted_at IS NULL AND status = 'active'"
+          ),
+          groups: count(
+            "SELECT COUNT(*) AS count FROM membership_group WHERE deleted_at IS NULL AND status = 'open'"
+          ),
+          receivables: party.ledger.receivables({ today, dueBy: DUE_BY }),
+          tasks: tasks.listTasks({
+            status: "open",
+            dueBefore: addDays(today, 1),
+            offset: 0,
+            limit: 1,
+          }).total,
+          waiting: hooks.waiting.flatMap((source) => source()),
+        };
+      },
+    }),
+  });
 };
 
 export { dashboardModule };

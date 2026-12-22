@@ -1,13 +1,47 @@
 import { checkProfile } from "@handijitcom/engine-kit";
-import type { TermWords, TextRef } from "@handijitcom/engine-kit";
+import type {
+  FieldMap,
+  RecordDefinition,
+  TermWords,
+  TextRef,
+} from "@handijitcom/engine-kit";
 
-import { MODULE_LIST, MODULE_NEEDS } from "./modules";
+import { VALUE_LISTS } from "./lists";
+import { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./modules";
+import { ENGINE_PRESETS, mergePresets } from "./presets";
+import type { FullPresets, Presets } from "./presets";
+import { ALL_RECORDS } from "./records";
+import { CONTACT, contactRecord, ROLES } from "./records/party";
+import type { PersonRole } from "./records/party";
+import { UNIT, UNIT_KINDS, unitRecord } from "./records/units";
+import type { UnitKind } from "./records/units";
 import { ENGINE_TERMS } from "./terms";
 
 /** The sidebar's items the engine has, Bugün first and Raporlar last. */
-const MENU_ITEMS = Object.freeze(["today", "reports"] as const);
+const MENU_ITEMS = Object.freeze([
+  "today",
+  "people",
+  "units",
+  "groups",
+  "reports",
+] as const);
 
 type MenuItemId = (typeof MENU_ITEMS)[number];
+
+/** What a kind of business says over the program: a course, a crammer, a study centre. */
+type SetupKind = {
+  /** Kept in the setting `setup.kind`; never changes. */
+  readonly value: string;
+  readonly label: string;
+  /** One line under the choice at the first start. */
+  readonly description?: string;
+  readonly menu?: readonly MenuItemId[];
+  readonly modules?: readonly string[];
+  readonly terms?: TermWords;
+  readonly presets?: Presets;
+  /** The page the program opens on. Default the menu's first. */
+  readonly start?: MenuItemId;
+};
 
 /** What a program's sector file says (engine document section 8). */
 type MembershipProgramSpec = {
@@ -17,16 +51,37 @@ type MembershipProgramSpec = {
   readonly name: string;
   /** The logo's pictogram (`@handijitcom/program-identity`). */
   readonly glyph: string;
+  /** The roles a person may have, the first the one the program is about. */
+  readonly roles?: readonly PersonRole[];
+  /** How the ready texts name whom they are written to (`{öğrenci}`). Default `kişi`. */
+  readonly personMark?: string;
+  /** The sector's own fields of a person (allergies, the school, the licence no). */
+  readonly personFields?: FieldMap;
+  /** The kinds of place it has, the first a new one's. */
+  readonly unitKinds?: readonly UnitKind[];
   /** The sidebar, in order; default every item of the engine. */
   readonly menu?: readonly MenuItemId[];
   /** The program's modules; default every module of the engine. */
   readonly modules?: readonly string[];
   /** The sector's words over the engine's. */
   readonly terms?: TermWords;
+  readonly presets?: Presets;
+  /** The choice of the first start, made once (ORTAK section 8); none: the program is one kind. */
+  readonly setup?: {
+    readonly label: string;
+    readonly kinds: readonly SetupKind[];
+  };
 };
 
-/** A program on the engine: the one object its three processes read. */
-type MembershipProgramDefinition = Readonly<Required<MembershipProgramSpec>> & {
+/** A program as one kind of business sees it. */
+type ProgramFace = {
+  readonly menu: readonly MenuItemId[];
+  readonly modules: readonly string[];
+  readonly start: MenuItemId;
+  readonly terms: TermWords;
+  readonly presets: FullPresets;
+  /** Every record with the program's own fields and kinds. */
+  readonly records: readonly RecordDefinition[];
   readonly isModuleOn: (module: string) => boolean;
   /** A word of the program; the key itself when it has none. */
   readonly term: (key: string) => string;
@@ -36,38 +91,128 @@ type MembershipProgramDefinition = Readonly<Required<MembershipProgramSpec>> & {
   readonly text: (ref: TextRef) => string;
 };
 
+/** A program on the engine: the one object its three processes read. */
+type MembershipProgramDefinition = ProgramFace & {
+  readonly id: string;
+  readonly name: string;
+  readonly glyph: string;
+  readonly roles: readonly PersonRole[];
+  readonly personMark: string;
+  readonly setup: MembershipProgramSpec["setup"] | null;
+  /** The program of a kind chosen at the first start; before that, and without a choice, itself. */
+  readonly forKind: (kind: string | null) => ProgramFace;
+};
+
+const OWNER = "defineMembershipProgram";
+
 /** Builds a program from its sector's definition; a mistake in it is a `TypeError` at start. */
 const defineMembershipProgram = ({
   id,
   name,
   glyph,
+  roles = ROLES,
+  personMark = "kişi",
+  personFields = {},
+  unitKinds = UNIT_KINDS.map(({ value }) => value),
   menu = MENU_ITEMS,
   modules = MODULE_LIST,
   terms = {},
+  presets = {},
+  setup,
 }: MembershipProgramSpec): MembershipProgramDefinition => {
-  checkProfile(
-    { menu, modules },
-    {
-      owner: "defineMembershipProgram",
+  if (roles.length === 0 || unitKinds.length === 0)
+    throw new TypeError(`${OWNER}: give at least one role and one unit kind`);
+  for (const field of Object.keys(personFields))
+    if (Object.hasOwn(CONTACT.fields, field))
+      throw new TypeError(`${OWNER}: a person already has a field "${field}"`);
+
+  const face = (kind: Partial<SetupKind>): ProgramFace => {
+    const own = {
+      menu: kind.menu ?? menu,
+      modules: kind.modules ?? modules,
+    };
+    checkProfile(own, {
+      owner: OWNER,
       knownItems: MENU_ITEMS,
       knownModules: MODULE_LIST,
       moduleNeeds: MODULE_NEEDS,
-    }
+    });
+    const missing = BASE_MODULES.filter(
+      (module) => !own.modules.includes(module)
+    );
+    if (missing.length > 0)
+      throw new TypeError(
+        `${OWNER}: every program has the modules ${missing.join(", ")}`
+      );
+    const lists = mergePresets(
+      mergePresets(ENGINE_PRESETS, presets),
+      kind.presets
+    );
+    for (const list of Object.keys(lists.lists))
+      if (!(VALUE_LISTS as readonly string[]).includes(list))
+        throw new TypeError(`${OWNER}: unknown value list "${list}"`);
+    const words = { ...terms, ...kind.terms };
+    // A renamed word the sentences decline brings its forms; a bare label has none.
+    ENGINE_TERMS.assertComplete(
+      Object.fromEntries(
+        Object.entries(words).filter(([key]) =>
+          Object.hasOwn(
+            ENGINE_TERMS.words,
+            `${key.replace(/\.(?:plural|acc|gen)$/, "")}.plural`
+          )
+        )
+      )
+    );
+    const term = ENGINE_TERMS.of(words);
+    const isModuleOn = (module: string): boolean =>
+      own.modules.includes(module);
+    const contact = contactRecord({
+      roles,
+      fields: personFields,
+      hasGroups: isModuleOn("program"),
+    });
+    const unit = unitRecord(unitKinds);
+    return Object.freeze({
+      ...own,
+      start: kind.start ?? (own.menu[0] as MenuItemId),
+      terms: ENGINE_TERMS.all(words),
+      presets: lists,
+      records: ALL_RECORDS.map((record) =>
+        record.id === CONTACT.id
+          ? contact
+          : record.id === UNIT.id
+            ? unit
+            : record
+      ),
+      isModuleOn,
+      term,
+      lookup: ENGINE_TERMS.lookup(words),
+      text: (ref: TextRef) => (typeof ref === "string" ? ref : term(ref.term)),
+    });
+  };
+
+  const base = face({});
+  const kinds = new Map(
+    (setup?.kinds ?? []).map((kind) => [kind.value, face(kind)])
   );
-  const term = ENGINE_TERMS.of(terms);
   return Object.freeze({
+    ...base,
     id,
     name,
     glyph,
-    menu,
-    modules,
-    terms: ENGINE_TERMS.all(terms),
-    isModuleOn: (module: string) => modules.includes(module),
-    term,
-    lookup: ENGINE_TERMS.lookup(terms),
-    text: (ref: TextRef) => (typeof ref === "string" ? ref : term(ref.term)),
+    roles,
+    personMark,
+    setup: setup ?? null,
+    forKind: (kind: string | null) =>
+      kind === null ? base : (kinds.get(kind) ?? base),
   });
 };
 
-export type { MenuItemId, MembershipProgramDefinition, MembershipProgramSpec };
+export type {
+  MenuItemId,
+  MembershipProgramDefinition,
+  MembershipProgramSpec,
+  ProgramFace,
+  SetupKind,
+};
 export { defineMembershipProgram, MENU_ITEMS };

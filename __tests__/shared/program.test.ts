@@ -1,54 +1,105 @@
 import {
+  ALL_RECORDS,
+  BASE_MODULES,
   defineMembershipProgram,
   isExported,
   isImported,
+  MEMBERSHIP_CHANNELS,
+  membershipReports,
   MENU_ITEMS,
   MESSAGE_TEXTS,
+  messageDefaults,
   MODULE_LIST,
   OUTPUT_NAMES,
-  RECORDS,
-  REPORTS,
-  SERVICE_RECORDS,
-  SETTING_DEFAULTS,
-  MEMBERSHIP_CHANNELS,
+  REPORT_GROUPS,
 } from "@handijitcom/engine-membership-courses-and-dues";
+import type { MembershipProgramSpec } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 const SPEC = { id: "deneme", name: "Deneme", glyph: "program-frame" };
+const define = (spec: Partial<MembershipProgramSpec> = {}) =>
+  defineMembershipProgram({ ...SPEC, ...spec });
+
+const TEAM = {
+  group: "Takım",
+  "group.plural": "Takımlar",
+  "group.acc": "takımı",
+  "group.gen": "takımın",
+};
 
 describe("a program on the engine", () => {
   it("has the engine's whole menu and every module unless its sector names fewer", () => {
-    const program = defineMembershipProgram(SPEC);
+    const program = define();
     expect(program.menu).toEqual(MENU_ITEMS);
     expect(program.modules).toEqual(MODULE_LIST);
+    expect(program.start).toBe("today");
     expect(program.isModuleOn("core")).toBe(true);
     expect(program.isModuleOn("unknown")).toBe(false);
+    expect(program.setup).toBeNull();
+    expect(program.forKind(null).menu).toEqual(MENU_ITEMS);
   });
 
-  it("refuses a module set that lacks what one of its modules needs", () => {
-    expect(() =>
-      defineMembershipProgram({
-        ...SPEC,
-        modules: MODULE_LIST.filter((module) => module !== "core"),
-      })
-    ).toThrow(TypeError);
+  // S18: a set of modules that cannot work stops the start.
+  it("refuses a sector file that cannot work", () => {
+    for (const spec of [
+      { modules: MODULE_LIST.filter((module) => module !== "core") },
+      { modules: MODULE_LIST.filter((module) => module !== "messaging") },
+      { roles: [] },
+      { unitKinds: [] },
+      { personFields: { name: { kind: "text", label: "Ad" } } },
+      { presets: { lists: { yok: [] } } },
+      { terms: { group: "Takım" } },
+    ] as Partial<MembershipProgramSpec>[])
+      expect(() => define(spec)).toThrow(TypeError);
   });
 
   it("says the engine's words the sector's way", () => {
-    const program = defineMembershipProgram({
-      ...SPEC,
-      terms: {
-        record: "Dosya",
-        "record.plural": "Dosyalar",
-        "record.acc": "dosyayı",
+    const program = define({ terms: { ...TEAM, "role.member": "Sporcu" } });
+    expect(program.term("group")).toBe("Takım");
+    expect(program.term("role.member")).toBe("Sporcu");
+    expect(program.lookup("group.plural")).toBe("Takımlar");
+    expect(program.lookup("unknown")).toBeUndefined();
+    expect(program.text({ term: "group" })).toBe("Takım");
+    expect(program.text("Ad")).toBe("Ad");
+    expect(program.terms["group.acc"]).toBe("takımı");
+  });
+
+  it("is of the kind chosen at its first start", () => {
+    const program = define({
+      setup: {
+        label: "Ne açıyorsunuz?",
+        kinds: [
+          { value: "club", label: "Kulüp", terms: TEAM, start: "groups" },
+          {
+            value: "gym",
+            label: "Salon",
+            menu: ["today", "people", "reports"],
+            start: "people",
+            modules: BASE_MODULES,
+          },
+        ],
       },
     });
-    expect(program.term("record")).toBe("Dosya");
-    expect(program.lookup("record.plural")).toBe("Dosyalar");
-    expect(program.lookup("unknown")).toBeUndefined();
-    expect(program.text({ term: "record" })).toBe("Dosya");
-    expect(program.text("Ad")).toBe("Ad");
-    expect(program.terms["record.acc"]).toBe("dosyayı");
+    expect(program.forKind("club")).toMatchObject({ start: "groups" });
+    expect(program.forKind("club").term("group")).toBe("Takım");
+    const gym = program.forKind("gym");
+    expect(gym.isModuleOn("program")).toBe(false);
+    expect(gym.start).toBe("people");
+    const columns = (face: typeof gym): string[] =>
+      (face.records.find(({ id }) => id === "contact")?.list.columns ?? []).map(
+        ({ field }) => field
+      );
+    expect(columns(gym)).toContain("units");
+    expect(columns(program.forKind("club"))).toContain("group");
+    // A program without flats says nothing of owners.
+    const rooms = define({ unitKinds: ["hall"] }).records.find(
+      ({ id }) => id === "unit"
+    );
+    expect(rooms?.list.columns.map(({ field }) => field)).not.toContain(
+      "owner"
+    );
+    expect(rooms?.list.filters?.map(({ id }) => id)).not.toContain("owed");
+    expect(program.forKind("yok").term("group")).toBe("Grup");
   });
 });
 
@@ -57,22 +108,29 @@ describe("the engine's lists", () => {
     expect(MEMBERSHIP_CHANNELS.all).toContain("core.settings.get");
     expect(MEMBERSHIP_CHANNELS.all).not.toContain("outputs.render");
     expect(MEMBERSHIP_CHANNELS.internal).toContain("outputs.render");
-    expect(MEMBERSHIP_CHANNELS.writes).toContain("core.settings.save");
+    expect(MEMBERSHIP_CHANNELS.writes).toContain("program.member.move");
     expect(MEMBERSHIP_CHANNELS.writes).not.toContain("dashboard.report.page");
   });
 
   it("puts every record and report in a module of the engine", () => {
-    for (const { module } of [...RECORDS, ...SERVICE_RECORDS])
-      expect(MODULE_LIST).toContain(module);
-    for (const { group } of REPORTS) expect(MODULE_LIST).toContain(group);
+    for (const { module } of ALL_RECORDS) expect(MODULE_LIST).toContain(module);
+    const { term } = define();
+    const reports = membershipReports({ term, today: () => "2026-12-22" });
+    const groups = REPORT_GROUPS.map(({ id }) => id);
+    for (const { group } of reports) {
+      expect(groups).toContain(group);
+      expect(MODULE_LIST).toContain(group);
+    }
   });
 
   it("has a default for every message text, with only the marks the text fills", () => {
+    const defaults = messageDefaults("öğrenci");
     for (const { setting, marks } of MESSAGE_TEXTS) {
-      const known = new Set([...marks, "müşteri", "firma", "telefon"]);
-      const used = [
-        ...String(SETTING_DEFAULTS[setting]).matchAll(/\{([^}]+)\}/gu),
-      ].map((match) => match[1] as string);
+      const known = new Set([...marks, "öğrenci", "firma", "telefon"]);
+      const used = [...String(defaults[setting]).matchAll(/\{([^}]+)\}/gu)].map(
+        (match) => match[1] as string
+      );
+      expect(used.length).toBeGreaterThan(0);
       expect(used.filter((mark) => !known.has(mark))).toEqual([]);
     }
   });

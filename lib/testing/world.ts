@@ -40,6 +40,8 @@ type TestWorld = {
   ) => T;
   /** The code an operation refuses with; undefined when it does not. */
   readonly refusal: (channel: string, input?: unknown) => string | undefined;
+  /** Any request main sends the data process (a backup's copy, its list of files). */
+  readonly request: (request: DataRequest) => unknown;
   /** Rows of the file through a second, read-only connection. */
   readonly read: <R = Record<string, unknown>>(
     sql: string,
@@ -130,6 +132,7 @@ const createTestWorld = ({
     answer,
     call,
     refusal,
+    request: ask,
     read: <R = Record<string, unknown>>(
       sql: string,
       ...params: (string | number | null)[]

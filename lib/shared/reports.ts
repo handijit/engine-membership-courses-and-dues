@@ -1,9 +1,132 @@
+import { debtorsReport } from "@handijitcom/domain-party";
 import type { ReportDefinition, ReportGroup } from "@handijitcom/report";
 
-/** The engine's reports (Raporlar): the screen, printout and Excel of each come from it. */
-const REPORTS: readonly ReportDefinition[] = Object.freeze([]);
+import { DEFAULT_WARN_DAYS } from "./lists";
+import { GROUP_STATUSES } from "./records/program";
+
+/** What the reports are written with: the program's words, and today where a report asks it. */
+type ReportWords = {
+  readonly term: (key: string) => string;
+  readonly today: () => string;
+};
 
 /** Raporlar's headings: the modules that have reports, in order. */
-const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([]);
+const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
+  { id: "party", label: "Borçlar" },
+  { id: "program", label: "Gruplar" },
+  { id: "attachments", label: "Belgeler" },
+]);
 
-export { REPORT_GROUPS, REPORTS };
+const lower = (text: string): string => text.toLocaleLowerCase("tr");
+
+/** Who fills which group and how full it is. */
+const groupFill = ({ term, today }: ReportWords): ReportDefinition => ({
+  id: "group-fill",
+  group: "program",
+  title: `${term("group")} doluluğu`,
+  description: `Açık ${lower(term("group.plural"))}, kaç kişi olduğu ve boş yer.`,
+  keywords: "kontenjan doluluk mevcut",
+  source: () => ({
+    sql: `SELECT g.id AS id, g.name AS name, g.name_sort AS name_sort,
+        COALESCE(p.name, '') AS period, COALESCE(l.name, '') AS level,
+        COALESCE(e.name, '') AS instructor, g.status AS status, g.capacity AS capacity,
+        COUNT(m.id) AS members,
+        CASE WHEN g.capacity IS NULL THEN NULL ELSE MAX(g.capacity - COUNT(m.id), 0) END AS free
+      FROM membership_group g
+      LEFT JOIN membership_group_member m ON m.group_id = g.id AND m.deleted_at IS NULL
+        AND m.starts_on <= ?1 AND (m.ends_on IS NULL OR m.ends_on >= ?1)
+      LEFT JOIN membership_period p ON p.id = g.period_id
+      LEFT JOIN membership_level l ON l.id = g.level_id
+      LEFT JOIN employee_staff e ON e.id = g.instructor_id
+      WHERE g.deleted_at IS NULL GROUP BY g.id`,
+    params: [today()],
+  }),
+  rowKey: "id",
+  columns: [
+    { key: "name", label: term("group"), kind: "text", sort: "name_sort" },
+    { key: "period", label: term("period"), kind: "text" },
+    { key: "level", label: term("level"), kind: "text" },
+    { key: "instructor", label: term("staff"), kind: "text" },
+    {
+      key: "members",
+      label: "Kişi",
+      kind: "integer",
+      total: "sum",
+      sort: true,
+    },
+    { key: "capacity", label: "Kontenjan", kind: "integer", total: "sum" },
+    {
+      key: "free",
+      label: "Boş yer",
+      kind: "integer",
+      total: "sum",
+      sort: true,
+    },
+  ],
+  fields: ["status"],
+  filters: [
+    {
+      key: "status",
+      label: "Durum",
+      type: "choice",
+      column: "status",
+      options: GROUP_STATUSES.map(({ value, label }) => ({ value, label })),
+      default: "open",
+    },
+  ],
+  sort: { key: "name", direction: "asc" },
+});
+
+/** The documents that run out, and those that did: licences, visas, health reports. */
+const documentExpiry = ({ term, today }: ReportWords): ReportDefinition => ({
+  id: "document-expiry",
+  group: "attachments",
+  title: "Süresi yaklaşan belgeler",
+  description: "Biten ve bitmek üzere olan belgeler, en yakını önce.",
+  keywords: "lisans vize sağlık raporu bitiş",
+  source: () => ({
+    sql: `SELECT d.id AS id, c.id AS contact_id, c.name AS name, c.name_sort AS name_sort,
+        COALESCE(c.phone_e164, '') AS phone, COALESCE(v.label, 'Diğer') AS kind, d.number AS number,
+        d.expires_on AS expires_on,
+        CAST(julianday(d.expires_on) - julianday(?1) AS INTEGER) AS days_left,
+        d.expires_on < ?1 AS is_over
+      FROM attachment_document d
+      JOIN party_contact c ON c.id = d.entity_id AND c.deleted_at IS NULL AND c.status = 'active'
+      LEFT JOIN membership_value v ON v.list_code = 'document_kind' AND v.code = d.category
+        AND v.deleted_at IS NULL
+      WHERE d.entity_type = 'party.contact' AND d.deleted_at IS NULL AND d.expires_on IS NOT NULL
+        AND d.expires_on <= date(?1, '+' ||
+          COALESCE(json_extract(v.attributes_json, '$.warnDays'), ${DEFAULT_WARN_DAYS}) || ' days')
+        AND NOT EXISTS (SELECT 1 FROM attachment_document n WHERE n.entity_type = d.entity_type
+          AND n.entity_id = d.entity_id AND n.category = d.category AND n.category <> ''
+          AND n.deleted_at IS NULL AND (n.expires_on IS NULL OR n.expires_on > d.expires_on))`,
+    params: [today()],
+  }),
+  rowKey: "id",
+  columns: [
+    { key: "name", label: term("person"), kind: "text", sort: "name_sort" },
+    { key: "phone", label: "Telefon", kind: "text" },
+    { key: "kind", label: term("documentKind"), kind: "text" },
+    { key: "number", label: "Belge no", kind: "code" },
+    { key: "expires_on", label: "Bitiş", kind: "date", sort: true },
+    { key: "days_left", label: "Kalan gün", kind: "integer" },
+  ],
+  fields: ["contact_id", "is_over"],
+  filters: [{ key: "search", label: "Ara", type: "search", column: "name" }],
+  sort: { key: "expires_on", direction: "asc" },
+});
+
+/** The engine's reports: the screen, printout and Excel of each come from its definition. */
+const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
+  debtorsReport({
+    id: "debtors",
+    group: "party",
+    dueBy: "terms",
+    partyLabel: words.term("account"),
+  }),
+  groupFill(words),
+  documentExpiry(words),
+];
+
+export type { ReportWords };
+export { membershipReports, REPORT_GROUPS };

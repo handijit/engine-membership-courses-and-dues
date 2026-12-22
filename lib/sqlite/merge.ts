@@ -1,5 +1,10 @@
+import { createStore, mergeRecords } from "@handijitcom/data/sqlite";
 import type { DataContext } from "@handijitcom/data/sqlite";
-import type { TableDefinition } from "@handijitcom/data";
+import type { Row, TableDefinition } from "@handijitcom/data";
+import { omit } from "@handijitcom/engine-membership-courses-and-dues";
+
+import { MEMBERSHIP_TABLE, MEMBERSHIP_TABLES } from "./schema";
+import type { MembershipTableName } from "./schema";
 
 /** A package's face that moves what it keeps about a merged card (ORTAK section 17). */
 type SubjectMover = {
@@ -78,5 +83,127 @@ const moveReferences = (
   }
 };
 
+type StoredRow = Row & { readonly id: string; readonly version: number };
+
+/**
+ * The tables where a person stands once per subject: the columns that, with the person, may
+ * hold one live row. The two rows of a merged pair are made one, the kept person's staying.
+ */
+const ONE_PER_PERSON = {
+  person: [],
+  pickup: ["on_date"],
+  invitation: ["subject_type", "subject_id"],
+  match_player: ["match_id"],
+  meeting_attendee: ["meeting_id", "unit_object_id"],
+} as const satisfies Partial<Record<MembershipTableName, readonly string[]>>;
+
+/** What the row that stays takes from the one that goes: only what it does not know. */
+const filled = (kept: Row, gone: Row): Row =>
+  Object.fromEntries(
+    Object.entries(gone).filter(
+      ([column, value]) =>
+        value !== null && value !== "" && (kept[column] ?? "") === ""
+    )
+  );
+
+/** The sector's own fields a person's row keeps. */
+const fieldsOf = (row: Row): Row =>
+  JSON.parse(row["fields_json"] as string) as Row;
+
+/** One row of two: what stays says all it can, and what named the other names it. */
+const joinRows = (
+  data: DataContext,
+  table: MembershipTableName,
+  kept: StoredRow,
+  gone: StoredRow,
+  patch: Row
+): void => {
+  const definition = MEMBERSHIP_TABLE[table];
+  if (Object.keys(patch).length > 0)
+    createStore(data, definition).update(kept.id, kept.version, patch);
+  mergeRecords(data, {
+    table: definition,
+    fromId: gone.id,
+    toId: kept.id,
+    references: referencesTo(MEMBERSHIP_TABLES, definition.name),
+  });
+};
+
+/** Both people's stays are one person's now: those in one group that touch become one stay. */
+const joinMemberships = (data: DataContext, from: string, to: string): void => {
+  const store = createStore(data, MEMBERSHIP_TABLE.group_member);
+  const of = (contact: string, more = ""): StoredRow[] =>
+    store.list({
+      where: `contact_id = ?${more}`,
+      params: [contact],
+      orderBy: "starts_on",
+    }) as StoredRow[];
+  for (const { id, version } of of(from))
+    store.update(id, version, { contact_id: to });
+  const LAST = "9999-12-31";
+  const endOf = (row: StoredRow): string => (row["ends_on"] as string) ?? LAST;
+  const last = new Map<string, StoredRow>();
+  for (const row of of(to, " AND makeup = 0")) {
+    const group = row["group_id"] as string;
+    const before = last.get(group);
+    if (before === undefined || (row["starts_on"] as string) > endOf(before)) {
+      last.set(group, row);
+      continue;
+    }
+    const end = endOf(before) > endOf(row) ? endOf(before) : endOf(row);
+    joinRows(data, "group_member", before, row, {
+      ends_on: end === LAST ? null : end,
+    });
+    last.set(group, store.get(before.id) as StoredRow);
+  }
+};
+
+/** The engine's rows of two people who are one: joined where one is enough, the rest moved. */
+const mergePeople = (data: DataContext, from: string, to: string): void => {
+  for (const [table, subject] of Object.entries(ONE_PER_PERSON) as [
+    keyof typeof ONE_PER_PERSON,
+    readonly string[],
+  ][]) {
+    const store = createStore(data, MEMBERSHIP_TABLE[table]);
+    const of = (contact: string): StoredRow[] =>
+      store.list({
+        where: "contact_id = ?",
+        params: [contact],
+      }) as StoredRow[];
+    const kept = of(to);
+    for (const gone of of(from)) {
+      const twin = kept.find((row) =>
+        subject.every((column) => row[column] === gone[column])
+      );
+      if (twin === undefined) continue;
+      const patch = omit(filled(twin, gone), "fields_json");
+      joinRows(data, table, twin, gone, {
+        ...patch,
+        ...(table === "person"
+          ? {
+              fields_json: {
+                ...filled({}, fieldsOf(gone)),
+                ...filled({}, fieldsOf(twin)),
+              },
+            }
+          : {}),
+      });
+    }
+  }
+  joinMemberships(data, from, to);
+  moveReferences(
+    data,
+    referencesTo(MEMBERSHIP_TABLES, "party_contact"),
+    from,
+    to
+  );
+};
+
 export type { CardMove, CardMovers };
-export { createCardMove, moveReferences, referencesTo };
+export {
+  createCardMove,
+  mergePeople,
+  moveReferences,
+  ONE_PER_PERSON,
+  referencesTo,
+};

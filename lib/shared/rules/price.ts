@@ -6,7 +6,11 @@ import {
   evaluateRules,
   PROMOTION_TEXTS,
 } from "@handijitcom/domain-promotion";
-import type { Evaluation, Rule } from "@handijitcom/domain-promotion";
+import type {
+  EvaluateInput,
+  Evaluation,
+  Rule,
+} from "@handijitcom/domain-promotion";
 
 /** What a discount may ask of an enrolment, in the words a reason shows. */
 const DISCOUNT_FACTS = Object.freeze({
@@ -35,7 +39,7 @@ const discountInput = ({
   at,
   facts = {},
   selected = [],
-}: PriceQuestion) => ({
+}: PriceQuestion): EvaluateInput => ({
   basket: {
     at,
     lines: [

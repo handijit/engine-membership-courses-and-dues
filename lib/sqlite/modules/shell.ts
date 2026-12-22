@@ -1,26 +1,77 @@
+import {
+  CONTACT,
+  EMPLOYEE,
+  GROUP,
+  SERVICE,
+  UNIT,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { RecordServiceRow } from "@handijitcom/engine-kit";
 import { firstRunOps, searchOps } from "@handijitcom/engine-kit/sqlite";
 import type {
   OperationTable,
   SearchSource,
 } from "@handijitcom/engine-kit/sqlite";
+import { formatPhone } from "@handijitcom/tr";
 
 import type { MembershipWorld } from "../world";
 
-/** What Ctrl+K finds; each module gives its own source. */
-type ShellOptions = {
-  readonly sources: readonly SearchSource[];
-  /** Whether the file has a record of its own: a restored one never asks for the first start. */
-  readonly hasRecords: () => boolean;
-};
+/** The records a business writes itself; what a new file starts with does not make it one in use. */
+const WRITTEN = [CONTACT, UNIT, SERVICE, GROUP, EMPLOYEE] as const;
 
 /** `shell`: the first start and the search in the top bar. */
-const shellModule = (
-  { data, operations, settings }: MembershipWorld,
-  { hasRecords, sources }: ShellOptions
-): OperationTable => ({
-  ...firstRunOps(operations, { data, settings, hasRecords }),
-  ...searchOps(operations, { sources }),
-});
+const shellModule = (world: MembershipWorld): OperationTable => {
+  const { data, operations, program, settings } = world;
+  const find = (record: string, search: string, limit: number) =>
+    world.record(record).list({
+      search,
+      filters: {},
+      sort: { field: "name", direction: "asc" },
+      offset: 0,
+      limit,
+    });
+  const source = (
+    record: { readonly id: string; readonly module: string },
+    hit: (row: RecordServiceRow) => { title: string; subtitle: string }
+  ): SearchSource => ({
+    module: record.module,
+    find: (text, limit) =>
+      find(record.id, text, limit).rows.map((row) => ({
+        kind: record.id,
+        id: row.id,
+        ...hit(row),
+      })),
+  });
+  return {
+    ...firstRunOps(operations, {
+      data,
+      settings,
+      hasRecords: () =>
+        WRITTEN.some((record) => find(record.id, "", 1).total > 0),
+    }),
+    ...searchOps(operations, {
+      sources: [
+        source(CONTACT, (row) => ({
+          title: row["name"] as string,
+          subtitle: [
+            ...(row["role"] === null
+              ? []
+              : [program.term(`role.${String(row["role"])}`)]),
+            formatPhone(row["phone"]),
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        })),
+        source(UNIT, (row) => ({
+          title: row["path"] as string,
+          subtitle: (row["occupant"] as string | null) ?? "",
+        })),
+        source(GROUP, (row) => ({
+          title: row["name"] as string,
+          subtitle: `${String(row["members"])} kişi`,
+        })),
+      ],
+    }),
+  };
+};
 
-export type { ShellOptions };
 export { shellModule };

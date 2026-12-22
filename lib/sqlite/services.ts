@@ -1,0 +1,245 @@
+import { mergePermissions } from "@handijitcom/access";
+import type { DataContext } from "@handijitcom/data/sqlite";
+import { createAssessmentService } from "@handijitcom/domain-assessment/sqlite";
+import { createAssetService } from "@handijitcom/domain-asset/sqlite";
+import type { AssetService } from "@handijitcom/domain-asset/sqlite";
+import { createAttachmentStore } from "@handijitcom/domain-attachment/sqlite";
+import { BILLING_SCHEDULE_MOVEMENT_KINDS } from "@handijitcom/domain-billing-schedule";
+import { createBillingScheduleService } from "@handijitcom/domain-billing-schedule/sqlite";
+import type { BillingScheduleService } from "@handijitcom/domain-billing-schedule/sqlite";
+import {
+  CASE_FILE_PERMISSIONS,
+  CASE_FILE_TYPE,
+  CASE_FILE_WORKFLOW,
+} from "@handijitcom/domain-case-file";
+import { createCaseFileService } from "@handijitcom/domain-case-file/sqlite";
+import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
+import { createCommercialDocumentService } from "@handijitcom/domain-commercial-document/sqlite";
+import { createCommissionService } from "@handijitcom/domain-commission/sqlite";
+import { createContractService } from "@handijitcom/domain-contract/sqlite";
+import { createDynamicFormService } from "@handijitcom/domain-dynamic-form/sqlite";
+import { createEmployeeService } from "@handijitcom/domain-employee/sqlite";
+import type { EmployeeService } from "@handijitcom/domain-employee/sqlite";
+import { createEntitlementService } from "@handijitcom/domain-entitlement/sqlite";
+import { createEntryControlService } from "@handijitcom/domain-entry-control/sqlite";
+import { createExamAnalysisService } from "@handijitcom/domain-exam-analysis/sqlite";
+import { createOpportunityService } from "@handijitcom/domain-opportunity/sqlite";
+import type { Account, AccountId, Contact } from "@handijitcom/domain-party";
+import { createPartyStore } from "@handijitcom/domain-party/sqlite";
+import type { PartyStore } from "@handijitcom/domain-party/sqlite";
+import { createProductService } from "@handijitcom/domain-product/sqlite";
+import { createPromotionService } from "@handijitcom/domain-promotion/sqlite";
+import { createTaskService } from "@handijitcom/domain-reminder";
+import type { TaskService } from "@handijitcom/domain-reminder";
+import {
+  createFollowupService,
+  createSqliteReminderStore,
+} from "@handijitcom/domain-reminder/sqlite";
+import { createRouteService } from "@handijitcom/domain-route/sqlite";
+import { createSchedulingService } from "@handijitcom/domain-scheduling/sqlite";
+import { createStockService } from "@handijitcom/domain-stock/sqlite";
+import { createTreasuryService } from "@handijitcom/domain-treasury/sqlite";
+import type { TreasuryService } from "@handijitcom/domain-treasury/sqlite";
+import { createWorkOrderService } from "@handijitcom/domain-work-order/sqlite";
+import type {
+  CompanyClock,
+  EngineContext,
+} from "@handijitcom/engine-kit/sqlite";
+import { DISCOUNT_FACTS } from "@handijitcom/engine-membership-courses-and-dues";
+import { createMatchingService } from "@handijitcom/matching/sqlite";
+import { WORKFLOW_PERMISSIONS } from "@handijitcom/workflow";
+import { createWorkflowService } from "@handijitcom/workflow/sqlite";
+
+import type { MembershipHooks } from "./hooks";
+import {
+  createCardMove,
+  mergePeople,
+  moveReferences,
+  referencesTo,
+} from "./merge";
+import { MEMBERSHIP_TABLES } from "./schema";
+
+/** Who a file's steps are written by: a program has no users, and the flow's ledger wants a name. */
+const PROGRAM_ACTOR = "program";
+
+const CONTACT_TYPE = "party.contact";
+const ACCOUNT_TYPE = "party.account";
+
+const ACCOUNT_REFERENCES = referencesTo(MEMBERSHIP_TABLES, "party_account");
+
+/** What is settled against a bank statement's lines: the treasury's live movements. */
+const SETTLED_SQL = `SELECT statement_line_id AS line_id, amount FROM treasury_movement
+  WHERE statement_line_id IS NOT NULL AND deleted_at IS NULL
+    AND reversed_by IS NULL AND reversal_of IS NULL`;
+
+/** The domain packages' services of one open file. */
+type MembershipServices = {
+  readonly party: PartyStore;
+  readonly treasury: TreasuryService;
+  readonly billingSchedule: BillingScheduleService;
+  readonly documents: ReturnType<typeof createCommercialDocumentService>;
+  readonly employee: EmployeeService;
+  readonly assets: AssetService;
+  readonly attachments: ReturnType<typeof createAttachmentStore>;
+  readonly entitlements: ReturnType<typeof createEntitlementService>;
+  readonly promotions: ReturnType<typeof createPromotionService>;
+  readonly tasks: TaskService;
+  /** An application's file and its stages; the modules over them come with their parts. */
+  readonly caseFiles: ReturnType<typeof createCaseFileService>;
+  readonly workflow: ReturnType<typeof createWorkflowService>;
+};
+
+/** Makes the domain packages' services over the file, each told what the others need. */
+const createServices = (
+  { data, events }: EngineContext,
+  clock: CompanyClock,
+  hooks: MembershipHooks
+): MembershipServices => {
+  const onEvent = events.emit;
+  // Whose moments are business facts (a till's day, a file's stage): they read the company's
+  // moment, which a sample moves to its past; every other row keeps the file's own stamp.
+  const facts: DataContext = { ...data, now: clock.now };
+
+  /** Every package in the chain that names a card: a module's package is added here with its tables. */
+  const moveCard = createCardMove(() => ({
+    subjects: [
+      assessments,
+      assets,
+      attachments,
+      caseFiles,
+      commissions,
+      contracts,
+      employee,
+      entitlements,
+      entryControl,
+      exams,
+      followups,
+      forms,
+      matching,
+      opportunities,
+      products,
+      promotions,
+      routes,
+      scheduling,
+      stock,
+      workOrders,
+    ],
+    accounts: [treasury, documents, billingSchedule],
+  }));
+
+  const treasury = createTreasuryService(facts, {
+    ledger: () => party.ledger,
+    onEvent,
+    requireReversalReason: true,
+  });
+  const party = createPartyStore(data, {
+    cash: treasury.cashBridge,
+    kinds: BILLING_SCHEDULE_MOVEMENT_KINDS,
+    onEvent,
+    isContactInUse: (contactId) =>
+      hooks.inUse
+        .map((check) => check(CONTACT_TYPE, contactId))
+        .find((why) => why !== null) ?? null,
+    onContactMerge: (from, to) => {
+      moveCard(CONTACT_TYPE, from, to);
+      mergePeople(data, from, to);
+    },
+    onAccountMerge: (from, to) => {
+      moveCard(ACCOUNT_TYPE, from, to);
+      moveReferences(data, ACCOUNT_REFERENCES, from, to);
+    },
+  });
+  /** Whom an account is of: an account has its contact as long as it lives. */
+  const contactOf = (accountId: string): Contact =>
+    party.contacts.get(
+      (party.accounts.get(accountId as AccountId) as Account).contactId
+    ) as Contact;
+
+  const billingSchedule = createBillingScheduleService(data, {
+    ledger: party.ledger,
+    onEvent,
+  });
+  const documents = createCommercialDocumentService(data, {
+    ledger: () => party.ledger,
+    partyOf: (accountId) => {
+      const contact = contactOf(accountId);
+      return { ...contact, phone: contact.phoneE164 };
+    },
+    // An invoice is the paper of a charge already on the account: it writes no second debt.
+    unpostedTypes: [...SALES_INVOICE_TYPES, "proforma"],
+    onEvent,
+  });
+  const followups = createFollowupService({ context: data, triggers: [] });
+  const employee = createEmployeeService(data, {
+    contacts: party.contacts,
+    onEvent,
+  });
+  const products = createProductService(data, { onEvent });
+  const assets = createAssetService(data, { onEvent });
+  const attachments = createAttachmentStore(data);
+  const stock = createStockService(data, { onEvent });
+  const entitlements = createEntitlementService(data, { onEvent });
+  const forms = createDynamicFormService(data, { onEvent });
+  const promotions = createPromotionService(data, {
+    facts: DISCOUNT_FACTS,
+    onEvent,
+  });
+  const scheduling = createSchedulingService(data, { onEvent });
+  const commissions = createCommissionService(data, {
+    staff: employee.staff,
+    onEvent,
+  });
+  const contracts = createContractService(data);
+  const assessments = createAssessmentService(data, { forms });
+  const exams = createExamAnalysisService(data);
+  const routes = createRouteService(data);
+  const entryControl = createEntryControlService(data);
+  const matching = createMatchingService(data, {
+    accountType: "treasury.account",
+    partyType: ACCOUNT_TYPE,
+    settledSql: SETTLED_SQL,
+  });
+  // The flow is made last: the records that move by it read it on every call.
+  const flow = (): typeof workflow => workflow;
+  const workOrders = createWorkOrderService(data, {
+    workflow: flow,
+    party: party as never,
+  });
+  const caseFiles = createCaseFileService(facts, {
+    workflow: flow,
+    attachments,
+    actor: () => PROGRAM_ACTOR,
+  });
+  const opportunities = createOpportunityService(data, { caseFiles });
+  const workflow: ReturnType<typeof createWorkflowService> =
+    createWorkflowService(facts, {
+      workflows: [CASE_FILE_WORKFLOW],
+      subjects: { [CASE_FILE_TYPE]: caseFiles.subject },
+      // No program has users (ORTAK): whoever is at the computer may do every step.
+      permissions: { has: () => true },
+      permissionRegistry: mergePermissions(
+        WORKFLOW_PERMISSIONS,
+        CASE_FILE_PERMISSIONS
+      ),
+    });
+  return {
+    party,
+    treasury,
+    billingSchedule,
+    documents,
+    employee,
+    assets,
+    attachments,
+    entitlements,
+    promotions,
+    caseFiles,
+    workflow,
+    tasks: createTaskService({
+      store: createSqliteReminderStore({ context: data }),
+      now: clock.now,
+    }),
+  };
+};
+
+export type { MembershipServices };
+export { ACCOUNT_TYPE, CONTACT_TYPE, createServices };

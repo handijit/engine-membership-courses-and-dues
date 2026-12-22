@@ -1,10 +1,14 @@
 import {
+  ATTACHMENTS_CHANNEL,
   defineMembershipProgram,
   OUTPUT_NAMES,
   MEMBERSHIP_CHANNELS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { membershipProgramOptions } from "@handijitcom/engine-membership-courses-and-dues/main";
-import { exposeMembershipProgramBridge } from "@handijitcom/engine-membership-courses-and-dues/preload";
+import {
+  exposeMembershipProgramBridge,
+  MEMBERSHIP_PRELOAD_CHANNELS,
+} from "@handijitcom/engine-membership-courses-and-dues/preload";
 import { contextBridge } from "electron";
 import { expect, it } from "vitest";
 
@@ -32,4 +36,8 @@ it("exposes one bridge, window.desktop", () => {
     "desktop",
     expect.anything()
   );
+  // Written there by hand, so that the preload bundles nothing else.
+  expect(Object.keys(MEMBERSHIP_PRELOAD_CHANNELS.invoke)).toEqual([
+    ATTACHMENTS_CHANNEL,
+  ]);
 });

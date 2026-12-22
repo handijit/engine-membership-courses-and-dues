@@ -123,10 +123,16 @@ describe("the data process", () => {
         id: "az",
         name: "Az",
         glyph: "program-frame",
-        modules: MODULE_LIST.filter((module) => module !== "dashboard"),
+        menu: ["today", "people", "reports"],
+        modules: MODULE_LIST.filter((module) => module !== "program"),
       }),
     });
-    expect(world.refusal("dashboard.report.list")).toBe("ENGINE_MODULE_OFF");
+    expect(world.refusal("program.group.members", { group: "1" })).toBe(
+      "ENGINE_MODULE_OFF"
+    );
+    expect(() => world.call("program.group:list", {})).toThrow(
+      "Bu bölüm bu programda kapalı."
+    );
   });
 
   it("takes a sector's tables and operations", () => {

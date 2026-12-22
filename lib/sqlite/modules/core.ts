@@ -4,8 +4,16 @@ import {
   settingsOps,
 } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
+import {
+  DOCUMENT_KIND,
+  membershipError,
+  SETUP_KIND,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import type { SetupKind } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
+import { nothing } from "../input";
+import { installPresets } from "../presets";
 import type { MembershipWorld } from "../world";
 
 /** A message text of Ayarlar › Mesaj metinleri: never empty. */
@@ -15,9 +23,23 @@ const messageText = z
   .min(1, "Mesaj metni boş kalmaz.")
   .max(4000);
 
+const SCHEMAS: Readonly<Record<string, z.ZodType>> = {
+  "entitlement.low_threshold": z.number().int().min(0).max(1000),
+  "attendance.unclosed_alert_min": z.number().int().min(0).max(1440),
+  "attendance.absence_threshold": z.number().int().min(1).max(365),
+  "waitlist.offer_min": z.number().int().min(1).max(43_200),
+  "gate.repeat_sec": z.number().int().min(0).max(86_400),
+  "gate.debt_block": z.boolean(),
+  "leads.stage_alert_days": z.number().int().min(1).max(365),
+  "billing.manual_receipt": z.boolean(),
+  "handover.late_min": z.number().int().min(1).max(1440),
+  // Chosen once, at the first start (`core.setup.apply`).
+  [SETUP_KIND]: z.never("Kurulum türü sonradan değişmez."),
+};
+
 /** The rule of a setting's value, by its key; a setting without one keeps any JSON value. */
 const schemaOf = (key: string): z.ZodType | undefined =>
-  key.startsWith("messaging.text.") ? messageText : undefined;
+  key.startsWith("messaging.text.") ? messageText : SCHEMAS[key];
 
 const outputItem = z.object({
   output: z.string(),
@@ -26,26 +48,47 @@ const outputItem = z.object({
   params: z.record(z.string(), z.unknown()).optional(),
 });
 
-/** `core`: the settings, the program's words and the outputs main asks for. */
-const coreModule = ({
-  operations,
-  outputs,
-  program,
-  settings,
-}: MembershipWorld): OperationTable => ({
-  ...settingsOps(operations, {
-    settings,
-    schemaOf,
-    terms: program.terms,
-  }),
-  ...operationTable(operations, "core", {
-    "outputs.render": operation({ input: outputItem, run: outputs.render }),
-    "outputs.merge": operation({
-      input: z.object({ items: z.array(outputItem).min(1) }),
-      run: ({ items }) => outputs.merge(items),
+/** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
+const coreModule = (world: MembershipWorld): OperationTable => {
+  const { bridge, definition, lists, operations, outputs, program, settings } =
+    world;
+  return {
+    ...bridge(DOCUMENT_KIND.id, lists.record("document_kind")),
+    ...settingsOps(operations, { settings, schemaOf }),
+    ...operationTable(operations, "core", {
+      // The words of the kind chosen: they are read when asked, not when the file opened.
+      "core.terms.get": operation({
+        input: nothing,
+        run: () => program.face().terms,
+      }),
+      "core.setup.apply": operation({
+        input: z.object({ kind: z.string() }),
+        write: true,
+        run: ({ kind }) => {
+          const chosen = definition.setup?.kinds.find(
+            ({ value }) => value === kind
+          );
+          if (chosen === undefined)
+            throw membershipError("INVALID", "Bir seçenek seçin.", "kind");
+          if (settings.read(SETUP_KIND) !== null)
+            throw membershipError(
+              "WRONG_STATUS",
+              "Kurulum türü seçilmiş; sonradan değişmez."
+            );
+          settings.save(SETUP_KIND, (chosen as SetupKind).value);
+          program.become(kind);
+          installPresets(world);
+          return { kind, start: program.face().start };
+        },
+      }),
+      "outputs.render": operation({ input: outputItem, run: outputs.render }),
+      "outputs.merge": operation({
+        input: z.object({ items: z.array(outputItem).min(1) }),
+        run: ({ items }) => outputs.merge(items),
+      }),
+      "outputs.excel": operation({ input: outputItem, run: outputs.excel }),
     }),
-    "outputs.excel": operation({ input: outputItem, run: outputs.excel }),
-  }),
-});
+  };
+};
 
 export { coreModule };

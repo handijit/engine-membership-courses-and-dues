@@ -1,6 +1,9 @@
 import type { DataHost } from "@handijitcom/data/node";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { RECORDS } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  RECORDS,
+  SETUP_KIND,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { createEngineDataHost } from "@handijitcom/engine-kit/sqlite";
 import type {
   EngineModule,
@@ -8,13 +11,28 @@ import type {
   SampleScript,
 } from "@handijitcom/engine-kit/sqlite";
 
+import { createAccounts } from "./account";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
+import { createGroups } from "./groups";
+import { createLetters } from "./letters";
+import { createLiveProgram } from "./live-program";
+import { attachmentsModule } from "./modules/attachments";
+import { catalogModule } from "./modules/catalog";
 import { coreModule } from "./modules/core";
 import { dashboardModule } from "./modules/dashboard";
+import { messagingModule } from "./modules/messaging";
+import { partyModule } from "./modules/party";
+import { programModule } from "./modules/program";
 import { sampleModule } from "./modules/sample";
 import { shellModule } from "./modules/shell";
+import { staffModule } from "./modules/staff";
 import { transferModule } from "./modules/transfer";
+import { unitsModule } from "./modules/units";
+import { registerOutputs } from "./outputs";
+import { createPeople } from "./people";
+import { installPresets, installUnitTypes } from "./presets";
 import { ENGINE } from "./schema";
+import { createUnits } from "./units";
 import { createWorld } from "./world";
 import type { MembershipWorld } from "./world";
 
@@ -36,12 +54,14 @@ const NO_SAMPLE: SampleScript = () => undefined;
 
 /** The data process's host of a program on the engine, over `data.sqlite`. */
 const createMembershipDataHost = ({
-  program,
+  program: definition,
   stylesheet,
   sector = {},
   now,
-}: MembershipDataHostOptions): DataHost =>
-  createEngineDataHost({
+}: MembershipDataHostOptions): DataHost => {
+  // The modules and the words are read when asked: the kind is chosen while the file is open.
+  const program = createLiveProgram(definition);
+  return createEngineDataHost({
     engine: ENGINE,
     databaseFile: "data.sqlite",
     modules: MEMBERSHIP_MIGRATION_CHAIN,
@@ -53,10 +73,31 @@ const createMembershipDataHost = ({
       ? {}
       : { sector: { modules: sector.modules } }),
     operations: (engine) => {
-      const world = createWorld(engine, { program, stylesheet });
+      const world = createWorld(engine, { definition, program, stylesheet });
+      engine.context.transaction(() => {
+        const kind = world.settings.read(SETUP_KIND) as string | null;
+        program.become(kind);
+        installUnitTypes(world);
+        // A program with a choice of kind gets its lists when the kind is chosen.
+        if (definition.setup === null || kind !== null) installPresets(world);
+      });
+      const accounts = createAccounts(world);
+      const people = createPeople(world);
+      const letters = createLetters(world, { accounts, people });
+      registerOutputs(world, { accounts, letters, people });
       const operations = {
         ...coreModule(world),
-        ...shellModule(world, { sources: [], hasRecords: () => false }),
+        ...partyModule(world, { accounts, people }),
+        ...staffModule(world),
+        ...catalogModule(world, { people }),
+        ...unitsModule(world, createUnits(world, { accounts, people })),
+        ...messagingModule(world, people),
+        ...attachmentsModule(world, { letters, people }),
+        ...programModule(world, {
+          groups: createGroups(world, people),
+          people,
+        }),
+        ...shellModule(world),
         ...dashboardModule(world),
         ...transferModule(world),
         ...sampleModule(world, sector.sample ?? NO_SAMPLE),
@@ -66,6 +107,7 @@ const createMembershipDataHost = ({
       return operations;
     },
   });
+};
 
 export type { MembershipDataHostOptions };
 export { createMembershipDataHost };
