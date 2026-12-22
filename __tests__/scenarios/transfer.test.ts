@@ -100,7 +100,7 @@ describe("bringing a list in and taking it back", () => {
       { name: "Ece Ak", source: "referral", stage: "new" },
     ]);
     expect(club.call("leads.opportunity:import-preview", leads)).toMatchObject({
-      rows: [{ candidates: [{ fields: ["phone", "name"] }] }],
+      rows: [{ candidates: [{ fields: ["phone"] }] }],
     });
     club.answer("leads.opportunity:import-undo", batch);
     expect(club.page("leads.opportunity").total).toBe(0);

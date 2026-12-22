@@ -97,7 +97,12 @@ const createLeads = (
       CASE WHEN f.state = 'cancelled' THEN l.code END AS lost_reason,
       CAST(julianday('${clock.today()}') - julianday(substr(f.stage_entered_at, 1, 10)) AS INTEGER) AS days`,
     search: "c.search",
-    sorts: { opened_on: "f.opened_on", name: "c.name_sort" },
+    // The phone too: an import looks for a file's numbers in this order.
+    sorts: {
+      opened_on: "f.opened_on",
+      name: "c.name_sort",
+      phone: "c.phone",
+    },
     filters: {
       stage: "f.stage",
       source: "t.source",

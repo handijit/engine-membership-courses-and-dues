@@ -20,6 +20,7 @@ import {
 
 import { inClause } from "@handijitcom/engine-kit/sqlite";
 import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
+import { MOVEMENT_TYPE } from "./allocation";
 import type { MembershipWorld } from "./world";
 
 const KINDS = MONEY_ACCOUNT_KINDS.map(({ value }) => value) as AccountKind[];
@@ -44,6 +45,8 @@ type Till = {
   readonly open: (account: string) => TreasuryAccountId;
   /** Money that left, by what it was for; an income category brings it in. */
   readonly spend: (spent: SpentOn) => Movement;
+  /** Reverses a written expense: its money is back where it left. */
+  readonly takeBack: (expense: string, why: string) => void;
   /** The expense group of a name, made when the business has none. */
   readonly expenseOf: (name: string) => string;
   /** The tills with what each should hold, their days opened. */
@@ -64,7 +67,7 @@ type Till = {
 const createTill = ({
   clock,
   data,
-  services: { treasury },
+  services: { costs, treasury },
 }: Pick<MembershipWorld, "clock" | "data" | "services">): Till => {
   const base = accountRecord(treasury, { kinds: KINDS, today: clock.today });
   const accounts = {
@@ -203,6 +206,11 @@ const createTill = ({
   };
 
   const takeBack: Till["takeBack"] = (expense, why) => {
+    if (costs.runs.allocated([{ type: MOVEMENT_TYPE, id: expense }]).length > 0)
+      throw membershipError(
+        "BLOCKED",
+        "Bu gider dairelere dağıtılmış; önce Dağıtılan sekmesinden dağıtımı geri alın."
+      );
     treasury.takeBack(expense as never, { reason: why });
   };
 

@@ -38,7 +38,7 @@ it("the handover report of a building leaves nothing out", () => {
     "Takipteki kararlar",
     "Süren sözleşmeler",
   ]);
-  const sum = (rows: Record<string, unknown>[], key: string): number =>
+  const sum = (rows: readonly Record<string, unknown>[], key: string): number =>
     rows.reduce((total, row) => total + (row[key] as number), 0);
   expect(sum(part("Borçlular"), "amount")).toBe(
     sum(rowsOf("debtors", { as_of: TODAY }), "balance")
