@@ -642,7 +642,7 @@ const allow = [
   // The member's own card at the door, and a card as a way to pay.
   "Kartı okutun",
   "Kart, QR ya da numara",
-  /^Okuyucu kodu kendisi yazar\./u,
+  "Kartı yanında değilse",
   "Aynı kart kaç saniye sonra yeniden okunsun",
   "Üst üste okutulan kart ikinci kez sayılmaz.",
   "Kart (TL)",
