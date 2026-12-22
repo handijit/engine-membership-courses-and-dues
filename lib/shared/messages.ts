@@ -60,7 +60,7 @@ const TEXTS: Readonly<Record<string, string>> = {
     "Merhaba {kişi}, {belge} belgenizin süresi {tarih} günü bitiyor. Yenisini getirmenizi rica ederiz. {firma}",
   renewal:
     "Merhaba {kişi}, {hizmet} üyeliğiniz {tarih} günü bitiyor. Yenilemek için bize yazabilirsiniz. {firma} {telefon}",
-  daySummary: "Merhaba {kişi}, {tarih} gününün özeti: {özet} {firma}",
+  daySummary: "Merhaba {kişi}, {tarih} gününün özeti: {özet}. {firma}",
   late: "Merhaba {kişi}, saat {saat} oldu, çocuğunuz henüz gelmedi. Bilgi verir misiniz? {firma} {telefon}",
   routeChange:
     "Merhaba {kişi}, {güzergâh} güzergâhında {tarih} günü için değişiklik: {değişiklik}",

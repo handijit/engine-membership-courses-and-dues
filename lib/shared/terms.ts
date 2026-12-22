@@ -87,6 +87,7 @@ const ENGINE_TERMS = createTerms({
   "payRule.plural": "Ücret kuralları",
   "payRule.acc": "ücret kuralını",
   flow: "Günün akışı",
+  logbook: "Günlük kayıt",
   gate: "Giriş",
   visitor: "Ziyaretçi",
   "visitor.plural": "Ziyaretçiler",

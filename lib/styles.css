@@ -74,3 +74,10 @@
 .hd-membership-gate[data-answer="no"] > strong {
   color: var(--hd-danger-fg);
 }
+
+/* The pickers over a grid: the group and the day side by side. */
+.hd-membership-pickers {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 180px;
+  gap: var(--hd-space-3);
+}

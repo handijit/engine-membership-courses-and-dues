@@ -407,6 +407,16 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     call("handover.arrive", { contact: child.id });
   call("handover.pickup", { contact: can.id, by: fatma.id });
 
+  call("logbook.enterForGroup", {
+    group: care.id,
+    day: today,
+    entries: [
+      { contact: ada.id, kind: "meal", text: "hepsini yedi" },
+      { contact: ada.id, kind: "homework", text: "matematik bitti" },
+      { contact: can.id, kind: "homework", text: "okuma yarım kaldı" },
+    ],
+  });
+
   // The cards of two at the door: one is in, the other has no membership.
   person("Emre Uslu", "0530 218 44 09", "student", { card_no: "100235" });
   for (const code of ["100234", "100235"]) call("gate.enter", { code });

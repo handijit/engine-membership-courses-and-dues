@@ -110,6 +110,7 @@ const TodayPage = (): ReactElement => {
   // Six boxes stand side by side: of those that say who is here, one is drawn.
   const hasFlow = profile.menu.includes("flow");
   const hasRoll = profile.menu.includes("attendance");
+  const hasLog = profile.menu.includes("logbook") && !hasRoll;
   const hasGate = profile.menu.includes("gate") && !hasFlow;
   const checklistSeen = useSeen("checklist");
   const [isAdding, setAdding] = useState(false);
@@ -136,6 +137,13 @@ const TodayPage = (): ReactElement => {
         unclosed: () =>
           hasRoll
             ? call<Page>("attendance.sessions", { view: "unclosed", limit: 1 })
+            : Promise.resolve(null),
+        logs: () =>
+          hasLog
+            ? call<readonly { people: number; written: number }[]>(
+                "logbook.groups",
+                { day: today() }
+              )
             : Promise.resolve(null),
         arrived: () =>
           hasFlow
@@ -328,6 +336,19 @@ const TodayPage = (): ReactElement => {
                       view: "attendance",
                       tab: "unclosed",
                     }),
+                },
+              ]
+            : []),
+          ...(hasLog
+            ? [
+                {
+                  id: "unwritten",
+                  label: `Günlüğü eksik ${lower("group")}`,
+                  count: (data?.logs ?? []).filter(
+                    ({ people, written }) => written < people
+                  ).length,
+                  tone: "warning" as const,
+                  onOpen: () => navigation.navigate({ view: "logbook" }),
                 },
               ]
             : []),

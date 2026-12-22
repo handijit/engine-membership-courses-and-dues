@@ -73,6 +73,13 @@ type MembershipHooks = {
   /** Why a person's card, a group or a unit may not go; null when it may. */
   readonly inUse: ((type: string, id: string) => string | null)[];
   readonly waiting: (() => readonly Waiting[])[];
+  /** Why a thing may not be written in the day's log (a dose without its instruction); null when it may. */
+  readonly logRules: ((entry: {
+    readonly contact: string;
+    readonly day: string;
+    readonly kind: string;
+    readonly text: string;
+  }) => string | null)[];
   /** Run after "Geri al": what a package works out from its rows is worked out anew. */
   readonly undone: (() => void)[];
   /**
@@ -86,6 +93,7 @@ const createHooks = (events: EventBus): MembershipHooks => ({
   events: events as unknown as EventBus<MembershipEvent>,
   inUse: [],
   waiting: [],
+  logRules: [],
   undone: [],
   seating: { contact: null },
 });

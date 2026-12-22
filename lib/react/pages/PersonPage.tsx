@@ -60,6 +60,7 @@ import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import type { Route } from "../routes";
 import { ENROLLMENT_TONES } from "./EnrollmentsPage";
 import { badge, count, day, money, name, text } from "../columns";
+import { LogTable } from "../logs";
 import { PassTable } from "../passes";
 import { useSlots } from "../slots";
 
@@ -455,6 +456,16 @@ const PersonPage = ({
                   label: "Girişler",
                   frame: "cards" as const,
                   content: <PassTable person={id} />,
+                },
+              ]
+            : []),
+          ...(profile.menu.includes("logbook")
+            ? [
+                {
+                  id: "logbook",
+                  label: "Günlük",
+                  frame: "cards" as const,
+                  content: <LogTable person={id} />,
                 },
               ]
             : []),

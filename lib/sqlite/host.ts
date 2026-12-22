@@ -29,6 +29,7 @@ import { createInvoices } from "./invoices";
 import { registerLessonOutputs } from "./lesson-outputs";
 import { createLeads } from "./leads";
 import { createLetters } from "./letters";
+import { createLogbook } from "./logbook";
 import { writeGuard } from "./locks";
 import { createLiveProgram } from "./live-program";
 import { attachmentsModule } from "./modules/attachments";
@@ -42,6 +43,7 @@ import { enrollmentModule } from "./modules/enrollment";
 import { gateModule } from "./modules/gate";
 import { handoverModule } from "./modules/handover";
 import { leadsModule } from "./modules/leads";
+import { logbookModule } from "./modules/logbook";
 import { messagingModule } from "./modules/messaging";
 import { partyModule } from "./modules/party";
 import { programModule } from "./modules/program";
@@ -172,6 +174,7 @@ const createMembershipDataHost = ({
           world,
           createHandover(world, { attendance, people, rosters })
         ),
+        ...logbookModule(world, createLogbook(world, people)),
         ...billingModule(world, { billing, invoices, runs }),
         ...treasuryModule(world, { deposits, statements, till }),
         ...shellModule(world, people),

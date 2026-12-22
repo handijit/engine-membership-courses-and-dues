@@ -7,6 +7,8 @@ import type {
 } from "@handijitcom/engine-kit";
 
 import { VALUE_LISTS } from "./lists";
+import { LOG_KINDS } from "./logbook";
+import type { LogKind } from "./logbook";
 import { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./modules";
 import { ENGINE_PRESETS, mergePresets } from "./presets";
 import type { FullPresets, Presets } from "./presets";
@@ -28,6 +30,7 @@ const MENU_ITEMS = Object.freeze([
   "attendance",
   "groups",
   "flow",
+  "logbook",
   "gate",
   "visitors",
   "dues",
@@ -47,6 +50,7 @@ const MENU_MODULES: Partial<Readonly<Record<MenuItemId, string>>> =
     attendance: "attendance",
     groups: "program",
     flow: "handover",
+    logbook: "logbook",
     gate: "gate",
     visitors: "gate",
   });
@@ -67,6 +71,8 @@ type SetupKind = {
   readonly modules?: readonly string[];
   readonly terms?: TermWords;
   readonly presets?: Presets;
+  /** The columns of its day log; default the program's. */
+  readonly logKinds?: readonly LogKind[];
   /** The page the program opens on. Default the menu's first. */
   readonly start?: MenuItemId;
 };
@@ -94,6 +100,8 @@ type MembershipProgramSpec = {
   /** The sector's words over the engine's. */
   readonly terms?: TermWords;
   readonly presets?: Presets;
+  /** The columns of its day log (meals, sleep, homework); default the engine's. */
+  readonly logKinds?: readonly LogKind[];
   /** The choice of the first start, made once (ORTAK section 8); none: the program is one kind. */
   readonly setup?: {
     readonly label: string;
@@ -108,6 +116,7 @@ type ProgramFace = {
   readonly start: MenuItemId;
   readonly terms: TermWords;
   readonly presets: FullPresets;
+  readonly logKinds: readonly LogKind[];
   /** Every record with the program's own fields and kinds. */
   readonly records: readonly RecordDefinition[];
   readonly isModuleOn: (module: string) => boolean;
@@ -148,6 +157,7 @@ const defineMembershipProgram = (
     modules = MODULE_LIST,
     terms = {},
     presets = {},
+    logKinds = LOG_KINDS,
     setup,
   } = spec;
   if (roles.length === 0 || unitKinds.length === 0)
@@ -216,6 +226,7 @@ const defineMembershipProgram = (
       start: kind.start ?? (own.menu[0] as MenuItemId),
       terms: ENGINE_TERMS.all(words),
       presets: lists,
+      logKinds: kind.logKinds ?? logKinds,
       records: ALL_RECORDS.map((record) =>
         record.id === CONTACT.id
           ? contact

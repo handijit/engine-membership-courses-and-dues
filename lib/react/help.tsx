@@ -123,6 +123,26 @@ const helpOf = ({
           },
         ]
       : []),
+    ...(menu.includes("logbook")
+      ? [
+          {
+            id: "logbook",
+            title: "Günlük yazmak, veliye özet vermek",
+            summary: `${term("logbook")} > ${group} seçin, satırlara yazın, Kaydet; sonra Veli özeti.`,
+            body: (
+              <p>
+                Her satır bir {person}, her sütun günün bir işi. Enter alt
+                satıra, Tab yan sütuna geçer. Veli özeti yazılanları toplar:
+                hepsini yazdırın ya da velisine tek tek mesaj yazın. Mesajı siz
+                gönderirsiniz.
+              </p>
+            ),
+            keywords: ["günlük", "öğün", "uyku", "ödev", "özet", "veli"],
+            screens: ["logbook"],
+            route: { view: "logbook" as const },
+          },
+        ]
+      : []),
     ...(menu.includes("gate")
       ? [
           {

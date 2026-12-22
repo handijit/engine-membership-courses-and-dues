@@ -12,6 +12,7 @@ import {
   DoorOpen,
   Gear,
   House,
+  JournalText,
   People,
   PersonBadge,
   PersonPlus,
@@ -87,6 +88,12 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     term: "flow",
     route: { view: "flow" },
     icon: <ArrowLeftRight />,
+  },
+  logbook: {
+    label: "Günlük kayıt",
+    term: "logbook",
+    route: { view: "logbook" },
+    icon: <JournalText />,
   },
   gate: {
     label: "Giriş",

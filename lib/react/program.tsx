@@ -39,6 +39,7 @@ import { InvoicePage, InvoicesPage } from "./pages/InvoicePages";
 import { LatePage } from "./pages/LatePage";
 import { LeadsPage } from "./pages/LeadsPage";
 import { LessonPage } from "./pages/LessonPage";
+import { LogbookPage } from "./pages/LogbookPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
@@ -303,6 +304,14 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <FlowPage
             key={imports}
             {...(route.tab === undefined ? {} : { tab: route.tab })}
+          />
+        );
+      case "logbook":
+        return (
+          <LogbookPage
+            key={imports}
+            {...(route.group === undefined ? {} : { group: route.group })}
+            {...(route.day === undefined ? {} : { day: route.day })}
           />
         );
       case "gate":

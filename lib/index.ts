@@ -23,6 +23,8 @@ export {
   SETTING_DEFAULTS,
   SETUP_KIND,
 } from "./shared/messages";
+export { LOG_KINDS } from "./shared/logbook";
+export type { LogKind } from "./shared/logbook";
 export type { MessageText } from "./shared/messages";
 export { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { MembershipModule } from "./shared/modules";

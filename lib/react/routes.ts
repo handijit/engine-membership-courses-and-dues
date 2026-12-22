@@ -49,6 +49,11 @@ type Route =
   | { readonly view: "groups"; readonly tab?: GroupsTab }
   | { readonly view: "group"; readonly id: string; readonly tab?: string }
   | { readonly view: "flow"; readonly tab?: FlowTab }
+  | {
+      readonly view: "logbook";
+      readonly group?: string;
+      readonly day?: string;
+    }
   | { readonly view: "gate"; readonly tab?: GateTab }
   | { readonly view: "visitors"; readonly tab?: VisitorsTab }
   | { readonly view: "dues"; readonly tab?: DuesTab }
