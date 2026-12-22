@@ -43,6 +43,8 @@ export default mergeConfig(
   { ...preset, test: { ...preset.test, projects } },
   {
     test: {
+      // Each worker opens whole engine files; more of them slow the machine and each other.
+      maxWorkers: 3,
       // The house packages that import Electron go through Vite, so the alias above reaches them.
       server: {
         deps: { inline: [/@handijitcom\/(electron|license|app-kit)/] },
