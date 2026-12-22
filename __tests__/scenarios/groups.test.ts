@@ -336,3 +336,12 @@ describe("the periods, the levels and the groups", () => {
     ]);
   });
 });
+
+it("gives the next free code when a person has written the one that was due", () => {
+  const club = openClub();
+  const group = (values: Record<string, unknown>): string =>
+    club.add("program.group", { name: "Grup", ...values })["code"] as string;
+  expect(group({ code: "g001" })).toBe("g001");
+  expect(group({})).toBe("G002");
+  expect(() => group({ code: "G002" })).toThrow("Bu kod “Grup” kaydında");
+});
