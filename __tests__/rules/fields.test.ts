@@ -17,10 +17,13 @@ const WHOLE_FORMS = new Set([
   "report_template",
   "share_key",
 ]);
+/** The document's own window (domain-attachment 1.10) asks for these, on the tab "Belgeler". */
+const PAPER_FIELDS = new Set(["document.issued_on", "document.expires_on"]);
 const isWritten = (line: string): boolean => {
   const [record, field] = line.split(".") as [string, string];
   return (
     WHOLE_FORMS.has(record) ||
+    PAPER_FIELDS.has(line) ||
     // The new person's window and "Rolü ve numarası" build the name from the program's roles.
     (record === "contact" && field.startsWith("role_")) ||
     // "Önceki borcunu yaz" on the account, and the import.

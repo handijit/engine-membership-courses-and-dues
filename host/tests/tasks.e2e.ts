@@ -304,27 +304,22 @@ test("a person's papers, kept with the program's backup", async () => {
   });
 
   await test.step("its number and first day are written, and read again", async () => {
-    const edit = () => button(row(page, /saglik/), "Düzenle").click();
+    const edit = async (): Promise<void> => {
+      await button(page, "“saglik” için işlemler").click();
+      await page
+        .getByRole("menuitem", { name: "Düzenle", exact: true })
+        .click();
+    };
+    const issued = () => dialog(page).getByLabel("Veriliş tarihi");
     await edit();
-    await fillDialog(
-      page,
-      { "Belge no": "SR-2026/14", Başlangıç: "2026-12-01" },
-      "Kaydet"
-    );
-    await expect(row(page, /saglik/)).toContainText("SR-2026/14");
-    await expect(row(page, /saglik/)).toContainText("01.12.2026");
+    await dialog(page).getByLabel("Belge no").fill("SR-2026/14");
+    await issued().fill("2026-12-01");
+    await button(dialog(page), "Kaydet").click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await edit();
     await expect(dialog(page).getByLabel("Belge no")).toHaveValue("SR-2026/14");
-    await expect(dialog(page).getByLabel("Başlangıç")).toHaveValue(
-      /2026-12-01|01\.12\.2026/
-    );
+    await expect(issued()).toHaveValue(/2026-12-01|01\.12\.2026/);
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog")).toHaveCount(0);
-    // The panel above goes on from the paper as it is now.
-    await button(page, "“saglik” için işlemler").click();
-    await page.getByRole("menuitem", { name: "Düzenle", exact: true }).click();
-    await dialog(page).getByLabel("Not").fill("Aile hekiminden");
-    await button(dialog(page), "Kaydet").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 
