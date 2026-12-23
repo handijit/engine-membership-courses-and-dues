@@ -27,14 +27,18 @@ const dashboardModule = ({
   outputs,
   program,
   record,
-  services: { party, tasks },
+  services: { assets, party, tasks },
 }: MembershipWorld): OperationTable => {
   registerReportFunctions(db.raw);
   const reports = createReportOperations({
     db: db.raw,
     // Built when asked: the words are those of the kind chosen at the first start.
     definitions: () =>
-      membershipReports({ term: program.term, today: clock.today }),
+      membershipReports({
+        term: program.term,
+        today: clock.today,
+        settlePlans: assets.plans.settle,
+      }),
     groups: REPORT_GROUPS,
     isModuleOn: program.isModuleOn,
     today: clock.today,

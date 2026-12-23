@@ -283,4 +283,63 @@ describe("maintenance", () => {
     const empty = club.add("units.unit", { name: "B Blok", kind: "block" });
     club.call("units.unit:remove", { id: empty.id, version: empty.version });
   });
+
+  it("is in the list and the handover report again when its removal or its change is taken back", () => {
+    const club = openClub();
+    const block = club.add("units.unit", { name: "A Blok", kind: "block" });
+    const lift = club.add("facility.plan", {
+      name: "Asansör",
+      unit: block.id,
+      months: 1,
+      starts_on: "2026-11-10",
+    });
+    const listed = (): unknown[] =>
+      club
+        .page("facility.plan", {
+          sort: { field: "due_on", direction: "asc" },
+        })
+        .rows.map((row) => [row["name"], row["due_on"]]);
+    const handed = (): unknown[] =>
+      club
+        .call<{ rows: { values: Record<string, unknown> }[] }>(
+          "dashboard.report.page",
+          { id: "building-handover", request: { filters: {} } }
+        )
+        .rows.map(({ values }) => values)
+        .filter((row) => row["part_name"] === "Bakım planları")
+        .map((row) => [row["name"], row["date"]]);
+    const was = [["Asansör", "2026-12-10"]];
+    expect([listed(), handed()]).toEqual([was, was]);
+
+    // Each is asked first after a "Geri al": neither leans on the other's reading.
+    const remove = () =>
+      club.call("facility.plan:remove", {
+        id: lift.id,
+        version: club.get("facility.plan", lift.id).version,
+      });
+    remove();
+    expect([listed(), handed()]).toEqual([[], []]);
+    club.undo();
+    expect(listed()).toEqual(was);
+    remove();
+    club.undo();
+    expect(handed()).toEqual(was);
+
+    const stretch = () =>
+      club.change("facility.plan", club.get("facility.plan", lift.id), {
+        starts_on: "2026-12-20",
+      });
+    stretch();
+    expect([listed(), handed()]).toEqual(
+      Array.from({ length: 2 }, () => [["Asansör", "2027-01-20"]])
+    );
+    club.undo();
+    expect(handed()).toEqual(was);
+    stretch();
+    club.undo();
+    expect(listed()).toEqual(was);
+    stretch();
+    club.undo();
+    expect(club.get("facility.plan", lift.id)["due_on"]).toBe("2026-12-10");
+  });
 });

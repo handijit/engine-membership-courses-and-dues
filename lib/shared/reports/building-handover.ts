@@ -22,15 +22,20 @@ const PARTS = [
  * What a manager leaves to the next: the money there is, who owes, what is still to be done and
  * what binds the building. As things stand today: it is printed the day the work changes hands.
  */
-const buildingHandover = ({ today }: ReportWords): ReportDefinition => ({
+const buildingHandover = ({
+  settlePlans,
+  today,
+}: ReportWords): ReportDefinition => ({
   id: "building-handover",
   group: "facility",
   title: "Devir teslim raporu",
   description:
     "Yeni yönetime bırakılanlar: kasa, banka, borçlular, açık işler, kararlar ve sözleşmeler.",
   keywords: "yönetici değişikliği yönetim devri teslim tutanak",
-  source: () => ({
-    sql: `SELECT x.*, CASE x.part ${PARTS.map((part, index) => `WHEN ${String(index)} THEN '${part}'`).join(" ")} END AS part_name FROM (
+  source: () => {
+    settlePlans();
+    return {
+      sql: `SELECT x.*, CASE x.part ${PARTS.map((part, index) => `WHEN ${String(index)} THEN '${part}'`).join(" ")} END AS part_name FROM (
       SELECT 'a-' || a.id AS id, 0 AS part, a.name AS name, COALESCE(a.iban, '') AS detail, NULL AS date,
         (SELECT COALESCE(SUM(m.amount), 0) FROM treasury_movement m WHERE m.account_id = a.id AND m.deleted_at IS NULL) AS amount
       FROM treasury_account a WHERE a.deleted_at IS NULL AND a.is_active = 1
@@ -64,8 +69,9 @@ const buildingHandover = ({ today }: ReportWords): ReportDefinition => ({
       SELECT 'k-' || k.id, 7, a.name, COALESCE(k.title, ''), k.ends_on, k.amount
       FROM contract_contract k JOIN party_account a ON a.id = k.account_id
       WHERE k.deleted_at IS NULL AND k.status = 'active' AND k.ends_on >= ?1) x`,
-    params: [today()],
-  }),
+      params: [today()],
+    };
+  },
   rowKey: "id",
   columns: [
     { key: "part_name", label: "Bölüm", kind: "text", sort: "part" },

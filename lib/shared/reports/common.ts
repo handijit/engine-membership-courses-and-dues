@@ -4,6 +4,8 @@ import type { ReportColumn, ReportFilter } from "@handijitcom/report";
 type ReportWords = {
   readonly term: (key: string) => string;
   readonly today: () => string;
+  /** Works out the next days of the maintenance plans (`plans.settle`), before a report reads them. */
+  readonly settlePlans: () => unknown;
 };
 
 /** Money of an item (`t`) that was not taken back since. */

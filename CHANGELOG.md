@@ -40,9 +40,11 @@ All notable changes to this package are documented here. The format follows
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
+- A maintenance plan whose removal or change is taken back has its next day again, in the list and in the handover report.
 - An invoice's printed line adds up: its unit price is without VAT, as its amount is.
 - The people, the accounts, those who owe, the enrolments and the leads are found by a telephone however it is typed and
   by its last four digits; a flat by who owns it or lives in it today, their telephone too.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
 - Requires @handijitcom/engine-kit ^2.22.0, @handijitcom/app-kit ^8.12.2, @handijitcom/data ^2.17.0,
-  @handijitcom/domain-party ^1.14.1 and @handijitcom/domain-commercial-document ^2.21.0.
+  @handijitcom/domain-party ^1.14.2, @handijitcom/domain-asset ^1.4.0 and
+  @handijitcom/domain-commercial-document ^2.21.0.

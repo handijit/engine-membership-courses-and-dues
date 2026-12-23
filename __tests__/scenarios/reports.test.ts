@@ -43,6 +43,7 @@ describe("the reports", () => {
       .call<{ reports: { id: string }[] }[]>("dashboard.report.list")
       .flatMap(({ reports }) => reports.map(({ id }) => id));
     const written = membershipReports({
+      settlePlans: () => 0,
       term: (key) => key,
       today: () => TODAY,
     });

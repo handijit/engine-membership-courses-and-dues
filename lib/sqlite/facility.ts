@@ -236,9 +236,16 @@ const createFacility = ({
       unit: (value) => inClause("t.object_id", value),
     },
   });
+  // A plan written or brought back since has no next day until the package works it out.
   const plans: RecordService = {
-    list: planView.list,
-    get: planView.get,
+    list: (query) => {
+      assets.plans.settle();
+      return planView.list(query);
+    },
+    get: (id) => {
+      assets.plans.settle();
+      return planView.get(id);
+    },
     save: ({ id, version, values }, previous) => {
       const value = fieldOf(values, previous);
       return assets.plans.save({

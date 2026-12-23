@@ -43,7 +43,11 @@ const timeReports = (
   time: ReturnType<typeof stopwatch>["time"]
 ): void => {
   // The whole definitions: the list the screen draws says nothing of their filters.
-  const reports = membershipReports({ term: (key) => key, today: () => TODAY });
+  const reports = membershipReports({
+    term: (key) => key,
+    today: () => TODAY,
+    settlePlans: () => 0,
+  });
   const read = (id: string, request: object): unknown =>
     club.call("dashboard.report.page", {
       id,
