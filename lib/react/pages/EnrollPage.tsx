@@ -284,7 +284,7 @@ const PlanTable = ({ price }: { readonly price: Preview }): ReactElement => (
   </div>
 );
 
-/** Yeni kayıt: who, what and which group, the discounts and the plan, the contract. */
+/** A new enrolment: who, what and which group, the discounts and the plan, the contract. */
 const EnrollPage = ({
   lead,
   contact,
@@ -436,7 +436,7 @@ const EnrollPage = ({
   };
   return (
     <Wizard
-      title="Yeni kayıt"
+      title={`Yeni ${lower("enrollment")}`}
       finishLabel="Kaydet"
       testId="enroll"
       isDirty={
