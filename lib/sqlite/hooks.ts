@@ -88,8 +88,11 @@ type MembershipHooks = {
     readonly kind: string;
     readonly text: string;
   }) => string | null)[];
-  /** Run after "Geri al": what a package works out from its rows is worked out anew. */
-  readonly undone: (() => void)[];
+  /**
+   * Run after "Geri al" with the tables it wrote back: what a package works out from its rows is
+   * worked out anew when they were among them.
+   */
+  readonly undone: ((tables: ReadonlySet<string>) => void)[];
   /**
    * Who is being given a seat: one of the group already has theirs, so they are not counted
    * against themselves.

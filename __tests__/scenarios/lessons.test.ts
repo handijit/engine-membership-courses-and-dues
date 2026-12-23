@@ -163,6 +163,32 @@ describe("the lesson plan", () => {
     ).toMatchObject({ count: 9, clashes: [] });
   });
 
+  it("works the lessons' places out anew only when a lesson is taken back", () => {
+    const club = openClub();
+    const { group } = course(club);
+    club.call("schedule.series.create", {
+      group: group.id,
+      from: "2026-12-21",
+      until: "2027-01-10",
+      slots: [{ weekday: 2, startsAt: "19:00", duration: 60 }],
+    });
+    const { db } = club.engine().data;
+    const titles = (): unknown =>
+      db.prepare("SELECT DISTINCT title FROM scheduling_allocation").all();
+    // A mark on the worked out rows: it stays until they are written anew.
+    db.exec("UPDATE scheduling_allocation SET title = 'işaret'");
+    club.person("Ece Kaya");
+    club.undo();
+    expect(titles()).toEqual([{ title: "işaret" }]);
+    club.call("schedule.session.save", {
+      group: group.id,
+      startsAt: "2027-02-02T19:00",
+      duration: 60,
+    });
+    club.undo();
+    expect(titles()).not.toContainEqual({ title: "işaret" });
+  });
+
   it("ends a group's weeks from a day, moves one lesson and refuses what cannot be", () => {
     const club = openClub();
     const { group } = course(club);

@@ -117,8 +117,11 @@ const createSchedule = (
   } = world;
   for (const [kind, subject] of Object.entries(RESOURCE_KINDS))
     scheduling.resources.register(kind, { subjectTypes: [subject] });
-  // The board's holdings are worked out from the lessons: a lesson taken back takes them along.
-  hooks.undone.push(() => scheduling.rebuild());
+  // The board's holdings are worked out from the lessons: a lesson taken back takes them along. All
+  // of them are written anew, which takes seconds after some years, so only for a lesson.
+  hooks.undone.push((tables) => {
+    if (tables.has("scheduling_session")) scheduling.rebuild();
+  });
 
   /** The board's resource of a person, a place or a group; opened when it is first used. */
   const resourceOf = (

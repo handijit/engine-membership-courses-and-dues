@@ -114,8 +114,9 @@ const coreModule = (world: MembershipWorld): OperationTable => {
               "WRONG_STATUS",
               "Ardından başka bir değişiklik yapıldı; bu değişiklik artık geri alınmaz."
             );
+          const tables = takeBack.tablesOf(last);
           undo.undo();
-          for (const refresh of hooks.undone) refresh();
+          for (const refresh of hooks.undone) refresh(tables);
           return { label: last.label };
         },
       }),

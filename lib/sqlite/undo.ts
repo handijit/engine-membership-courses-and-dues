@@ -17,6 +17,8 @@ type TakeBack = {
    * which only a reversing act puts right.
    */
   readonly isOpen: (step: UndoStep) => boolean;
+  /** The tables the step wrote. */
+  readonly tablesOf: (step: UndoStep) => ReadonlySet<string>;
 };
 
 const createTakeBack = (
@@ -25,6 +27,8 @@ const createTakeBack = (
 ): TakeBack => {
   const { journal } = data;
   const tables = moduleTables([...MEMBERSHIP_MIGRATION_CHAIN, ...sector]);
+  const written = ({ from, to }: UndoStep) =>
+    journal.read({ after: from, limit: to - from });
   let closedAt = 0;
   return {
     transaction: (work) => {
@@ -36,14 +40,13 @@ const createTakeBack = (
       if (last > before && undo.steps().length === steps) closedAt = last;
       return result;
     },
-    isOpen: ({ from, to }) =>
-      to > closedAt &&
-      journal
-        .read({ after: from, limit: to - from })
-        .every(
-          ({ op, table }) =>
-            op === "event" || tables.get(table).behaviour !== "ledger"
-        ),
+    isOpen: (step) =>
+      step.to > closedAt &&
+      written(step).every(
+        ({ op, table }) =>
+          op === "event" || tables.get(table).behaviour !== "ledger"
+      ),
+    tablesOf: (step) => new Set(written(step).map(({ table }) => table)),
   };
 };
 
