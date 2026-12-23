@@ -54,6 +54,7 @@ import {
   textOf,
   today,
   useEngine,
+  useHistory,
   useOpen,
   useOption,
   useSaid,
@@ -782,21 +783,14 @@ const Enrolled = ({
 
 /** Yoklama: the lessons the person came to and those they missed, the newest first. */
 const Attendance = ({ person }: { readonly person: string }): ReactElement => {
-  const { call, term } = useEngine();
+  const { term } = useEngine();
   const open = useOpen();
-  const page = useLoad(
-    () =>
-      call<Page<Attended>>("attendance.history", {
-        contact: person,
-        limit: LIST_LIMIT,
-      }),
-    [person]
-  );
+  const page = useHistory<Attended>("attendance.history", { contact: person });
   return (
-    <TableCard>
+    <TableCard {...page.footer}>
       <DataTable<Attended>
         label={term("attendance")}
-        rows={[...(page.data?.rows ?? [])]}
+        rows={page.rows}
         getRowKey={(row) => row.id}
         emptyMessage={page.error ?? "Henüz gelmemiş."}
         columns={[

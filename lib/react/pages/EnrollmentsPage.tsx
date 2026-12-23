@@ -6,13 +6,14 @@ import { badge, count, day, name, text } from "../columns";
 import { RenewDialog, UnitsDialog } from "../dialogs/enrollment";
 import {
   attempt,
+  everyRow,
   textOf,
   today,
   useEngine,
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Page, Row } from "../kit";
+import type { Row } from "../kit";
 import { dayAfter } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
@@ -57,9 +58,8 @@ const EnrollmentsPage = ({
   const hasFlats = useHasFlats();
   const renewAll = (): void =>
     void attempt(async () => {
-      const { rows } = await call<Page>("enrollment.enrollment:list", {
+      const rows = await everyRow(call, "enrollment.enrollment:list", {
         filters: { ending: true },
-        limit: 200,
       });
       // One day for all: after the last of them is over.
       const last = rows.map(renewalDay).sort().at(-1);

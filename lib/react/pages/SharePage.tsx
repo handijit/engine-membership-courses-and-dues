@@ -53,7 +53,7 @@ const SharePage = ({
   const said = useSaid();
   const load = useLoad(async () => {
     const [expenses, keys] = await Promise.all([
-      call<Page<OpenExpense>>("allocation.expenses", {}),
+      call<Page<OpenExpense>>("allocation.expenses", { limit: 5000 }),
       call<Page>("allocation.key:list", { limit: LIST_LIMIT }),
     ]);
     const meters = [

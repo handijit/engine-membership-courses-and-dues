@@ -625,7 +625,7 @@ const createAllocation = (
                LEFT JOIN billingschedule_accrual a ON a.source_type = '${RUN_TYPE}' AND a.source_id = r.id AND a.reversal_of IS NULL
                LEFT JOIN party_open_item i ON i.movement_id = a.party_movement_id AND a.reversed_by IS NULL
              WHERE r.kind = 'actual' AND r.reverses_id IS NULL AND r.source_id IS ?1
-             GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC LIMIT 500`
+             GROUP BY r.id ORDER BY r.created_at DESC, r.id DESC`
           )
           .all(source ?? null) as (Omit<PostedShare, "isTakenBack"> & {
           isTakenBack: number;

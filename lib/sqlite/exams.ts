@@ -576,7 +576,7 @@ const createExams = (
     person: (contact) => {
       people.need(contact);
       const subject = contactRef(contact);
-      const history = exams.analysis.history({ subject, limit: 50 });
+      const history = exams.analysis.history({ subject, limit: 5000 });
       return {
         exams: history.map((entry, at) => ({
           id: exams.results.list({ examId: entry.examId, subject })[0]
@@ -597,7 +597,7 @@ const createExams = (
           gap: entry.target?.overall?.gap ?? null,
         })),
         quickTests: exams.quickTests
-          .list({ subject, limit: 500 })
+          .list({ subject, limit: 5000 })
           .map(({ id, rate, section, takenOn, tally, topic, version }) => ({
             id: id as string,
             version,

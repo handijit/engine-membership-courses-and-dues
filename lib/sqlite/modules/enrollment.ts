@@ -145,7 +145,7 @@ const enrollmentModule = (
       }),
       "enrollment.renew": operation({
         input: z.object({
-          enrollments: z.array(id).min(1).max(1000),
+          enrollments: z.array(id).min(1).max(5000),
           startsOn: day,
         }),
         write: true,

@@ -476,17 +476,23 @@ const createAssessments = (
     sheet,
     cards,
     standing: (group, period) => {
-      const done = evaluations.list({
-        period: { type: PERIOD_TYPE, id: period },
-        limit: 5000,
+      // Read by the group and by the person: a big school's period has more than one answer holds.
+      const of = { period: { type: PERIOD_TYPE, id: period }, limit: 5000 };
+      const here = evaluations.list({
+        ...of,
+        context: { type: GROUP_TYPE, id: group },
       });
-      return peopleOf(group, period, done).map((person) => ({
+      return peopleOf(group, period, here).map((person) => ({
         ...person,
         evaluation:
-          done
-            .filter(({ subject }) => subject.id === person.contact)
-            .sort((a, b) => b.evaluatedOn.localeCompare(a.evaluatedOn))[0] ??
-          null,
+          evaluations
+            .list({
+              ...of,
+              subject: { type: CONTACT_TYPE, id: person.contact },
+            })
+            .toSorted((a, b) =>
+              b.evaluatedOn.localeCompare(a.evaluatedOn)
+            )[0] ?? null,
       }));
     },
     enter: ({ group, period: periodId, rows, template: templateId }) => {

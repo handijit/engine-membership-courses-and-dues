@@ -18,7 +18,7 @@ import { useNotices } from "../dialogs/account";
 import { CollectFor, CollectFrom } from "../dialogs/collect";
 import {
   attempt,
-  LIST_LIMIT,
+  everyRow,
   numberOf,
   textOf,
   useEngine,
@@ -26,7 +26,7 @@ import {
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Named, Page, Row } from "../kit";
+import type { Named, Row } from "../kit";
 import { LEGAL_TONES } from "../legal";
 import { ListScreen, listTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
@@ -180,9 +180,8 @@ const DuesPage = ({
             label: `${term("notice")} yazdır`,
             onSelect: () =>
               void attempt(async () => {
-                const { rows } = await call<Page>("party.account:list", {
+                const rows = await everyRow(call, "party.account:list", {
                   filters: { overdue: true },
-                  limit: LIST_LIMIT,
                 });
                 if (rows.length === 0) {
                   toast.info("Gecikmiş borç yok.");

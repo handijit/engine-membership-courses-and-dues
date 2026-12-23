@@ -79,6 +79,8 @@ type Statements = {
     readonly account?: string | undefined;
     readonly statement?: string | undefined;
     readonly statuses?: readonly StatementLineStatus[] | undefined;
+    /** Words of the sender or the description. */
+    readonly search?: string | undefined;
     readonly offset: number;
     readonly limit: number;
   }) => {
@@ -285,11 +287,12 @@ const createStatements = (
         known: duplicates.length,
       };
     },
-    lines: ({ account, statement, statuses, offset, limit }) => {
+    lines: ({ account, statement, statuses, search, offset, limit }) => {
       const page = matching.lines.list({
         ...(account === undefined ? {} : { accountId: account }),
         ...(statement === undefined ? {} : { importId: statement }),
         ...(statuses === undefined ? {} : { statuses }),
+        ...(search === undefined ? {} : { search }),
         offset,
         limit,
       });

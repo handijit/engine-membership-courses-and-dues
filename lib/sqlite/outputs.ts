@@ -13,6 +13,7 @@ import {
 
 import { DUE_BY } from "./account";
 import type { Accounts } from "./account";
+import { everyRow } from "./every";
 import type { LetterAsk, Letters } from "./letters";
 import type { People } from "./people";
 import { moneyText } from "./rows";
@@ -150,19 +151,19 @@ const registerOutputs = (
           dueOn: null,
         };
       });
-    return party.ledger
-      .debtors({
+    return everyRow(2000, (page) =>
+      party.ledger.debtors({
         today: clock.today(),
         overdueOnly: overdue === true,
         dueBy: DUE_BY,
-        limit: 2000,
+        ...page,
       })
-      .rows.map((row) => ({
-        account: row.name,
-        phone: people.need(row.contactId).phoneE164 || null,
-        title: `Borç ${moneyText(row.balance)}`,
-        dueOn: row.dueDate,
-      }));
+    ).map((row) => ({
+      account: row.name,
+      phone: people.need(row.contactId).phoneE164 || null,
+      title: `Borç ${moneyText(row.balance)}`,
+      dueOn: row.dueDate,
+    }));
   };
   outputs.register({
     code: "call-list",

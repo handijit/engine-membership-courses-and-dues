@@ -24,7 +24,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
-import { attempt, LIST_LIMIT, RecordChoice, useEngine, useSave } from "../kit";
+import {
+  attempt,
+  everyRow,
+  LIST_LIMIT,
+  RecordChoice,
+  useEngine,
+  useSave,
+} from "../kit";
 import type { Named, Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import { PickTable } from "../pick";
@@ -289,10 +296,9 @@ const BankPage = ({
   );
   /** Shows the lines the program is sure of; answers whether there is any. */
   const showSure = async (statement?: string): Promise<boolean> => {
-    const { rows } = await lines({
+    const rows = await everyRow<Line>(call, "treasury.statement.lines", {
       statuses: ["waiting", "partial"],
       ...(statement === undefined ? {} : { statement }),
-      limit: 500,
     });
     const found = rows.filter(({ suggested }) => suggested?.isSure === true);
     setSure(found.length === 0 ? null : found);
@@ -382,20 +388,11 @@ const BankPage = ({
           listTab<Line>({
             id,
             label,
-            source: async ({ search, limit }) => {
-              const page = await lines({
+            source: (query) =>
+              lines({
                 ...(statuses === undefined ? {} : { statuses }),
-                limit: search === undefined ? limit : 500,
-              });
-              if (search === undefined) return page;
-              const words = search.toLocaleLowerCase("tr");
-              const rows = page.rows.filter((row) =>
-                `${row.description} ${row.sender ?? ""}`
-                  .toLocaleLowerCase("tr")
-                  .includes(words)
-              );
-              return { rows: rows.slice(0, LIST_LIMIT), total: rows.length };
-            },
+                ...query,
+              }),
             noun: "satır",
             empty,
             placeholder: "Gönderen ya da açıklama",

@@ -1,11 +1,9 @@
-import { useLoad } from "@handijitcom/app-kit/program-react";
 import { TableCard } from "@handijitcom/app-kit/react";
 import { DataTable, formatDateTime, StatusBadge } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
-import { LIST_LIMIT, useEngine } from "./kit";
-import type { Page } from "./kit";
+import { useHistory } from "./kit";
 
 /** A pass of the door (`gate.passes`). */
 type Pass = {
@@ -55,17 +53,12 @@ const PASS_COLUMNS: readonly DataTableColumn<Pass>[] = [
 
 /** Girişler: when a person came and went, and why they were refused. */
 const PassTable = ({ person }: { readonly person: string }): ReactElement => {
-  const { call } = useEngine();
-  const page = useLoad(
-    () =>
-      call<Page<Pass>>("gate.passes", { contact: person, limit: LIST_LIMIT }),
-    [person]
-  );
+  const page = useHistory<Pass>("gate.passes", { contact: person });
   return (
-    <TableCard>
+    <TableCard {...page.footer}>
       <DataTable<Pass>
         label="Girişler"
-        rows={[...(page.data?.rows ?? [])]}
+        rows={page.rows}
         getRowKey={(row) => row.id}
         emptyMessage={page.error ?? "Henüz girişi yok."}
         columns={[...PASS_COLUMNS]}

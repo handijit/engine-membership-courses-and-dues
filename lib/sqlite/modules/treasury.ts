@@ -10,7 +10,9 @@ import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues"
 import { z } from "zod";
 
 import type { Deposits } from "../deposits";
+import { everyRow } from "../every";
 import { day, id, kurus, nothing, reason } from "../input";
+import { dayText } from "../rows";
 import type { Statements } from "../statement";
 import type { Till } from "../till";
 import type { MembershipWorld } from "../world";
@@ -120,12 +122,20 @@ const treasuryModule = (
         }));
       },
     }),
+    // The closed days, the newest first; one is found by its date as it is read ("21.12.2026").
     "treasury.session.list": operation({
       input: z.object({
+        search: z.string().trim().max(200).default(""),
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(200).default(50),
       }),
-      run: (page) => treasury.listSessions(page),
+      run: ({ limit, offset, search }) => {
+        const days = everyRow(500, treasury.listSessions).filter(
+          ({ closingDate }) =>
+            closingDate !== null && dayText(closingDate).includes(search)
+        );
+        return { rows: days.slice(offset, offset + limit), total: days.length };
+      },
     }),
     "treasury.deposit.list": operation({
       input: z.object({ account: id.optional() }),
@@ -177,6 +187,7 @@ const treasuryModule = (
           .optional(),
         offset: z.number().int().min(0).default(0),
         limit: z.number().int().min(1).max(500).default(200),
+        search: z.string().trim().max(200).default(""),
       }),
       run: statements.lines,
     }),
@@ -191,7 +202,7 @@ const treasuryModule = (
             })
           )
           .min(1, "En az bir satır seçin.")
-          .max(500),
+          .max(5000),
       }),
       write: true,
       run: ({ decisions }) => statements.match(decisions),

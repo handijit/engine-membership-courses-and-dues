@@ -1,7 +1,4 @@
-import {
-  ProgramRecordDialog,
-  useLoad,
-} from "@handijitcom/app-kit/program-react";
+import { ProgramRecordDialog } from "@handijitcom/app-kit/program-react";
 import { TableCard, WriteButton } from "@handijitcom/app-kit/react";
 import { FAULT_STATUSES } from "@handijitcom/engine-membership-courses-and-dues";
 import { DataTable, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
@@ -10,8 +7,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { day } from "./columns";
-import { formFields, textOf, useEngine, useScreenNavigation } from "./kit";
-import type { Named, Page, Row } from "./kit";
+import {
+  formFields,
+  textOf,
+  useEngine,
+  useHistory,
+  useScreenNavigation,
+} from "./kit";
+import type { Named, Row } from "./kit";
 
 const FAULT_TONES: Readonly<Record<string, StatusTone>> = {
   open: "warning",
@@ -81,22 +84,18 @@ const faultColumns = ({
 
 /** Arızalar: a place's own, the newest first. */
 const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
-  const { call, lower, recordOf, term } = useEngine();
+  const { lower, recordOf, term } = useEngine();
   const navigation = useScreenNavigation();
   const [isAdding, setAdding] = useState(false);
-  const load = useLoad(
-    () =>
-      call<Page>("facility.request:list", {
-        filters: { unit: [unit.id] },
-        limit: 200,
-      }),
-    [unit.id]
-  );
+  const load = useHistory<Row>("facility.request:list", {
+    filters: { unit: [unit.id] },
+  });
   const open = (id: string): void => navigation.navigate({ view: "fault", id });
   const label = `Yeni ${lower("fault")}`;
   return (
     <>
       <TableCard
+        {...load.footer}
         title={term("fault.plural")}
         toolbar={
           <WriteButton
@@ -111,10 +110,11 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
       >
         <DataTable<Row>
           label={term("fault.plural")}
-          rows={load.data?.rows ?? []}
+          rows={load.rows}
           getRowKey={({ id }) => id}
           emptyMessage={
-            load.isLoading ? "Yükleniyor…" : "Burada arıza yazılmamış."
+            load.error ??
+            (load.isLoading ? "Yükleniyor…" : "Burada arıza yazılmamış.")
           }
           onRowActivate={({ id }) => open(id)}
           columns={[...faultColumns({ hasStatus: true, hasUnit: false })]}

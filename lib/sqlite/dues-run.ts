@@ -333,7 +333,7 @@ const createDuesRuns = (
              SUM(COALESCE(i.open_amount, 0)) AS open
            FROM billingschedule_accrual r LEFT JOIN party_open_item i ON i.movement_id = r.party_movement_id
            WHERE ${RUN_LINES} AND r.accrual_key LIKE 'dues:%' GROUP BY r.period, r.date
-           ORDER BY r.period DESC, r.date DESC LIMIT 60`
+           ORDER BY r.period DESC, r.date DESC`
         )
         .all() as PostedRun[],
     reverse: ({ month, on, reason }) => {

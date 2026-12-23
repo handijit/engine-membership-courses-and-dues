@@ -358,18 +358,8 @@ const CashPage = ({
           listTab<CashSession>({
             id: "days",
             label: "Gün sonları",
-            source: async ({ search, limit }) => {
-              const page = await call<Page<CashSession>>(
-                "treasury.session.list",
-                { limit: LIST_LIMIT }
-              );
-              const rows = page.rows.filter(
-                ({ closingDate }) =>
-                  closingDate !== null &&
-                  includes(formatDay(closingDate), search)
-              );
-              return { rows: rows.slice(0, limit), total: rows.length };
-            },
+            source: (query) =>
+              call<Page<CashSession>>("treasury.session.list", query),
             noun: "gün",
             empty: "Henüz kapanmış gün yok.",
             placeholder: "Tarih (21.12.2026)",

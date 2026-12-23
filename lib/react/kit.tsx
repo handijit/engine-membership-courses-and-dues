@@ -17,7 +17,14 @@ import {
 } from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { Combobox, DateField, Field, Input, toast } from "@handijitcom/ui";
+import {
+  Combobox,
+  DateField,
+  Field,
+  Input,
+  Pagination,
+  toast,
+} from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useMemo, useState } from "react";
@@ -33,6 +40,8 @@ type Row = Readonly<Record<string, unknown>> & {
 type Page<Item = Row> = {
   readonly rows: readonly Item[];
   readonly total: number;
+  /** Where a record's own list goes on; null on its last page. */
+  readonly nextCursor?: string | null;
 };
 type Named = { readonly id: string; readonly name: string };
 
@@ -418,6 +427,102 @@ const NumberField = ({
 
 const today = (): string => todayIso();
 
+type Call = <Answer>(channel: string, input: unknown) => Promise<Answer>;
+
+/**
+ * The pages of a list from the first on. A record's own list (`<record>:list`) goes on from the
+ * cursor its last page answered; the engine's other lists from how many rows were read.
+ */
+async function* pagesOf<Item>(
+  call: Call,
+  channel: string,
+  query: Readonly<Record<string, unknown>>
+): AsyncGenerator<Page<Item>> {
+  let read = 0;
+  let next: object = {};
+  let part: Page<Item>;
+  do {
+    part = await call<Page<Item>>(channel, {
+      ...query,
+      ...next,
+      limit: LIST_LIMIT,
+    });
+    yield part;
+    read += part.rows.length;
+    next = channel.endsWith(":list")
+      ? { cursor: part.nextCursor }
+      : { offset: read };
+  } while (part.rows.length > 0 && read < part.total);
+}
+
+/** Every row of a list, a page at a time: for what is done with all of them at once. */
+const everyRow = async <Item = Row,>(
+  call: Call,
+  channel: string,
+  query: Readonly<Record<string, unknown>>
+): Promise<readonly Item[]> => {
+  const rows: Item[] = [];
+  for await (const part of pagesOf<Item>(call, channel, query))
+    rows.push(...part.rows);
+  return rows;
+};
+
+/** The page a history is turned to; the last one when rows were taken away meanwhile. */
+const pageAt = async <Item,>(
+  pages: AsyncGenerator<Page<Item>>,
+  at: number
+): Promise<Page<Item>> => {
+  let found: Page<Item> = { rows: [], total: 0 };
+  let read = 0;
+  for await (const part of pages) {
+    found = part;
+    read += 1;
+    if (read === at) break;
+  }
+  return found;
+};
+
+/**
+ * What was written of one thing over the years, the newest first: a page of it, and under the
+ * table the pages before it once there is more than one.
+ */
+const useHistory = <Item,>(
+  channel: string,
+  query: Readonly<Record<string, unknown>>
+): {
+  readonly rows: Item[];
+  readonly error: string | null;
+  readonly isLoading: boolean;
+  readonly reload: () => void;
+  readonly footer: { readonly footer?: ReactElement };
+} => {
+  const { call } = useEngine();
+  const [page, setPage] = useState(1);
+  const load = useLoad(
+    () => pageAt(pagesOf<Item>(call, channel, query), page),
+    [channel, JSON.stringify(query), page]
+  );
+  const pages = Math.ceil((load.data?.total ?? 0) / LIST_LIMIT);
+  return {
+    rows: [...(load.data?.rows ?? [])],
+    error: load.error,
+    isLoading: load.isLoading,
+    reload: load.reload,
+    footer:
+      pages > 1
+        ? {
+            footer: (
+              <Pagination
+                page={page}
+                totalPages={pages}
+                onPageChange={setPage}
+              />
+            ),
+          }
+        : {},
+  };
+};
+
 /** "12 öğrenci", or how many of them are drawn when the list is longer. */
 const countText = (page: Page<unknown> | null, noun: string): string =>
   page === null
@@ -433,6 +538,7 @@ export {
   capital,
   countText,
   DayField,
+  everyRow,
   GROUP_TONES,
   LIST_LIMIT,
   NumberField,
@@ -441,6 +547,7 @@ export {
   textOf,
   today,
   useEngine,
+  useHistory,
   useOpen,
   useOption,
   useSaid,
