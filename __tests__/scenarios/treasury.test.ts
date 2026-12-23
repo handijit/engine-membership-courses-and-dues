@@ -514,6 +514,13 @@ describe("the bank's statement", () => {
     expect(waiting).toBe(60);
     const sure = lines.filter(({ suggested }) => suggested !== null);
     expect(sure).toHaveLength(50);
+    // One line is looked for by its sender, the others by what the bank wrote.
+    expect(page({ search: "Firma55" })).toMatchObject({
+      total: 1,
+      rows: [{ sender: "Firma55 Ticaret" }],
+    });
+    expect(page({ search: "HAVALE" }).rows).toHaveLength(10);
+    expect(page({ search: "Firma99" })).toMatchObject({ total: 0, rows: [] });
     expect(
       club.call("treasury.statement.match", {
         decisions: sure.map(({ id, suggested }) => ({

@@ -302,7 +302,11 @@ test("a person's papers, kept with the program's backup", async () => {
     await page.getByRole("menuitem", { name: "Düzenle", exact: true }).click();
     await dialog(page)
       .getByLabel("Son geçerlilik tarihi")
-      .fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+      .fill(
+        new Date(Date.now() + 5 * 86_400_000).toLocaleDateString("sv-SE", {
+          timeZone: "Europe/Istanbul",
+        })
+      );
     await button(dialog(page), "Kaydet").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await more(page, "Mesaj yaz");

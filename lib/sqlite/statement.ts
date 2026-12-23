@@ -80,7 +80,7 @@ type Statements = {
     readonly statement?: string | undefined;
     readonly statuses?: readonly StatementLineStatus[] | undefined;
     /** Words of the sender or the description. */
-    readonly search?: string | undefined;
+    readonly search: string;
     readonly offset: number;
     readonly limit: number;
   }) => {
@@ -292,7 +292,7 @@ const createStatements = (
         ...(account === undefined ? {} : { accountId: account }),
         ...(statement === undefined ? {} : { importId: statement }),
         ...(statuses === undefined ? {} : { statuses }),
-        ...(search === undefined ? {} : { search }),
+        search,
         offset,
         limit,
       });
