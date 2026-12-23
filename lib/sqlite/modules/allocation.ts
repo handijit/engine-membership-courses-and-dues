@@ -27,7 +27,7 @@ const how = z.object({
   round: day.optional(),
 });
 const sharing = how.extend({
-  expenses: z.array(id).min(1, "Dağıtılacak gideri seçin.").max(500),
+  expenses: z.array(id).min(1, "Dağıtılacak gideri seçin.").max(5000),
 });
 /** A meter's value in thousandths. */
 const value = z

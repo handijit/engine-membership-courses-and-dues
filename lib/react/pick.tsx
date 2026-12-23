@@ -1,4 +1,9 @@
-import { DataTable, SearchField, TableCheckbox } from "@handijitcom/ui";
+import {
+  DataTable,
+  formatNumber,
+  SearchField,
+  TableCheckbox,
+} from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -38,7 +43,19 @@ const PickTable = <Item,>({
   const found = rows.filter((row) =>
     nameOf(row).toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))
   );
-  const isAll = left.size === 0 && rows.length > 0;
+  const isIn = (row: Item): boolean => !left.has(keyOf(row));
+  // The box over the column is about what the search found, drawn or not; the rest stays as it is.
+  const isAll = found.length > 0 && found.every(isIn);
+  const all = (): void => {
+    const next = new Set(left);
+    for (const row of found)
+      if (isAll) next.add(keyOf(row));
+      else next.delete(keyOf(row));
+    onChange(next);
+  };
+  const seen = found.slice(0, drawn);
+  const chosen = rows.filter(isIn).length;
+  const unseen = chosen - seen.filter(isIn).length;
   return (
     <div className="hd-membership-stack">
       {rows.length > SEARCHED && (
@@ -51,7 +68,7 @@ const PickTable = <Item,>({
       )}
       <DataTable<Item>
         label={label}
-        rows={found.slice(0, drawn)}
+        rows={seen}
         getRowKey={keyOf}
         emptyMessage={emptyMessage}
         columns={[
@@ -60,20 +77,20 @@ const PickTable = <Item,>({
             title: "Seç",
             label: (
               <TableCheckbox
-                label="Hepsini seç"
-                checked={isAll}
-                disabled={rows.length === 0}
-                isIndeterminate={!isAll && left.size < rows.length}
-                onChange={() =>
-                  onChange(isAll ? new Set(rows.map(keyOf)) : new Set())
+                label={
+                  search === "" ? "Hepsini seç" : "Bulunanların hepsini seç"
                 }
+                checked={isAll}
+                disabled={found.length === 0}
+                isIndeterminate={!isAll && found.some(isIn)}
+                onChange={all}
               />
             ),
             isAlwaysVisible: true,
             render: (row) => (
               <TableCheckbox
                 label={`${nameOf(row)} seçili`}
-                checked={!left.has(keyOf(row))}
+                checked={isIn(row)}
                 onChange={() => {
                   const next = new Set(left);
                   if (!next.delete(keyOf(row))) next.add(keyOf(row));
@@ -86,14 +103,12 @@ const PickTable = <Item,>({
         ]}
       />
       {found.length > DRAWN_ROWS && (
-        <RowCount
-          drawn={Math.min(drawn, found.length)}
-          total={found.length}
-          onMore={more}
-        />
+        <RowCount drawn={seen.length} total={found.length} onMore={more} />
       )}
-      {found.slice(drawn).some((row) => !left.has(keyOf(row))) && (
-        <p className="hd-membership-note">Görünmeyenler de seçili.</p>
+      {rows.length > SEARCHED && (
+        <p className="hd-membership-note">
+          {`${formatNumber(chosen)} kayıt seçili${unseen === 0 ? "" : `, ${formatNumber(unseen)} tanesi şu an listede görünmüyor`}.`}
+        </p>
       )}
     </div>
   );

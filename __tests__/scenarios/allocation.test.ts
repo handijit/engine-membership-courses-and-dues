@@ -210,6 +210,17 @@ describe("S12: an expense is shared among the flats", () => {
     ).toBe(3);
   });
 
+  it("more expenses than one sharing holds are refused in words", () => {
+    const { club } = building();
+    expect(
+      club.why("allocation.run.preview", {
+        expenses: Array.from({ length: 501 }, () => spend(club, 1_000)),
+        key: keyOf(club, "Arsa payına göre"),
+        payer: "owner",
+      })
+    ).toContain("en çok 500 gider");
+  });
+
   it("by the owners' shares: the parts add up to it, the tenant pays his own", () => {
     const { club, flats } = building();
     const fuel = spend(club, 100_001, undefined, { description: "Yakıt" });

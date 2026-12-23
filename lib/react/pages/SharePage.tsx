@@ -42,6 +42,9 @@ type OpenExpense = {
   readonly key: string | null;
 };
 
+/** The expenses one sharing holds (domain-cost-allocation's own limit). */
+const MOST_EXPENSES = 500;
+
 /** Gider dağıt: the expenses, how they are shared, and every flat's part before it is written. */
 const SharePage = ({
   expense,
@@ -153,7 +156,11 @@ const SharePage = ({
             />
           ),
           validate: () =>
-            taken.length === 0 ? "Dağıtılacak gideri seçin." : null,
+            taken.length === 0
+              ? "Dağıtılacak gideri seçin."
+              : taken.length > MOST_EXPENSES
+                ? `Bir dağıtımda en çok ${String(MOST_EXPENSES)} gider olabilir; ${String(taken.length)} gider seçili. Kalanını ikinci dağıtımda seçin.`
+                : null,
         },
         {
           id: "how",
