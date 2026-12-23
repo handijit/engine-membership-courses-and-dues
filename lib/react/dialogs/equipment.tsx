@@ -145,6 +145,7 @@ const IssueDialog = ({
               <Select<string>
                 {...props}
                 label="Beden"
+                isDisabled={item === null}
                 placeholder={item === null ? "Önce malzeme seçin" : "Seçin"}
                 options={sizes.map((size) => ({
                   value: size.id,

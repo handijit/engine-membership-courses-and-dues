@@ -248,7 +248,7 @@ const DuesPage = ({
                   noun: "dosya",
                   empty: "Hukuki takipte borç yok.",
                   emptyHint:
-                    "Gecikmiş borcu, ödeyenin hesap sayfasında Diğer işlemler › Hukuki takibe al ile başlatın.",
+                    "Gecikmiş borcu, ödeyenin sayfasında Diğer işlemler › Hukuki takibe al ile başlatın.",
                   placeholder: "Ad ya da dosya no",
                   onOpen: (row: Row) =>
                     navigation.navigate({

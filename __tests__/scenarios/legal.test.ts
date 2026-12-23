@@ -107,7 +107,7 @@ it("moves a file on, closes it, takes it up again and removes it", () => {
   club.call("billing.legal:remove", { id: second, version });
   expect(files(club)).toMatchObject([{ id: file }]);
   expect(club.why("billing.legal:save", { stage: "opened" })).toContain(
-    "hesap sayfasından başlatılır"
+    "ödeyenin sayfasından başlatılır"
   );
   expect(
     club.why("billing.legal.open", {

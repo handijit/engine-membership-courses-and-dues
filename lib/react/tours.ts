@@ -22,7 +22,7 @@ const WORDS: Partial<Readonly<Record<MenuItemId, string>>> = {
   today:
     "Günün özeti buradadır. Bir kutuya tıklayınca listesi açılır; Bekleyenler’de bugün yapılacaklar durur.",
   people:
-    "Herkesin kartı burada: iletişim bilgisi, yakınları, belgeleri, kaydı ve hesabı kendi sayfasındadır.",
+    "Herkesin kartı burada: iletişim bilgisi, yakınları, belgeleri, kaydı ve borcu kendi sayfasındadır.",
   units:
     "Her dairenin maliki, kiracısı ve borcu kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.",
   attendance:
@@ -252,15 +252,15 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
     {
       id: "statement",
       needs: ["dues"],
-      title: "Hesap dökümünü yazdırın",
+      title: "Borç ve ödeme dökümünü yazdırın",
       summary: "Bütün borç ve ödemeler, istediğiniz tarihler arasında.",
       steps: [
         step(
           "find",
           tab("Tümü"),
           [
-            "Hesabı bulun",
-            "Adı arayıp satıra tıklayın. Hesap açılınca dökümün üstündeki Yazdır, seçili tarihlerin dökümünü hazırlar.",
+            "Ödeyeni bulun",
+            "Adı arayıp satıra tıklayın. Açılan sayfada dökümün üstündeki Yazdır, seçili tarihlerin dökümünü hazırlar.",
           ],
           { view: "dues", tab: "all" }
         ),
@@ -276,8 +276,8 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
           "make",
           tab("Tümü"),
           [
-            "Hesaptan başlayın",
-            "Hesabı açın, Açık borçlar kartındaki Fatura kes ile satırları seçin.",
+            "Ödeyenden başlayın",
+            "Ödeyenin sayfasını açın, Açık borçlar kartındaki Fatura kes ile satırları seçin.",
           ],
           { view: "dues", tab: "all" }
         ),

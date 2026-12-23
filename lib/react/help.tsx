@@ -384,10 +384,10 @@ const helpOf = ({
             summary: `${term("dues")} > ${term("account.plural")} > Yeni ${term("account").toLocaleLowerCase("tr-TR")}.`,
             body: (
               <p>
-                Birkaç kişinin borcunu aynı kişi ödüyorsa ortak bir hesap açın:
-                kimin ödediğini ve kimler için ödendiğini seçin. Programa
-                geçmeden önceki borcu Diğer işlemler&apos;den Önceki borcunu yaz
-                ile girin.
+                Birkaç kişinin borcunu aynı kişi ödüyorsa borçları tek yerde
+                toplayın: kimin ödediğini ve kimler için ödendiğini seçin.
+                Programa geçmeden önceki borcu Diğer işlemler&apos;den Önceki
+                borcunu yaz ile girin.
               </p>
             ),
             keywords: ["borç", "aile", "hesap", "önceki borç", "devir"],
@@ -552,8 +552,7 @@ const helpOf = ({
           {
             id: "legal",
             title: "Gecikmiş borcu hukuki takibe almak",
-            summary:
-              "Ödeyenin hesap sayfası > Diğer işlemler > Hukuki takibe al.",
+            summary: "Ödeyenin sayfası > Diğer işlemler > Hukuki takibe al.",
             body: (
               <p>
                 Takibe alınacak gecikmiş borçları seçin; dosya no ve avukat

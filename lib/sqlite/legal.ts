@@ -109,7 +109,7 @@ const createLegal = (
         if (previous === null)
           throw membershipError(
             "INVALID",
-            "Hukuki takip, ödeyenin hesap sayfasından başlatılır."
+            "Hukuki takip, ödeyenin sayfasından başlatılır."
           );
         const file = previous.id;
         const value = fieldOf(values, previous);

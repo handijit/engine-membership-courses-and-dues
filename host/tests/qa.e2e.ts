@@ -657,6 +657,12 @@ const TARGETS = {
   "Cumartesi sabah: yer boşaldı": "Adaylar",
   // Whatever the number is by then: it follows the day and what was pressed before.
   ...Object.fromEntries(
+    Array.from({ length: 100 }, (_, count) => [
+      `Geç kalan ${String(count)} Listeyi gör →`,
+      "Günün akışı",
+    ])
+  ),
+  ...Object.fromEntries(
     ["kaydın bitmesine bir haftadan az kaldı", "kaydın hakkı azaldı"].flatMap(
       (line) =>
         Array.from({ length: 100 }, (_, count) => [
@@ -666,7 +672,7 @@ const TARGETS = {
     )
   ),
   "Kayda çevir": "Yeni kayıt",
-  "Yaz dönemi bitti, kapatılmadı": "Dönemi kapat",
+  "Yaz dönemi bitti, kapatılmadı": "Dönem kapatma",
 };
 
 /** The screens that only write: their way in is greyed while the program is read-only. */
