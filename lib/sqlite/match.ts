@@ -87,10 +87,10 @@ const LIST: TemplateDefinition = {
   source: `{{> letterhead}}
 <p>{{where}}</p>
 <table class="hd-table">
-<thead><tr><th class="hd-right">Sıra</th><th>Ad</th><th>Görevi</th><th>Doğum tarihi</th><th>Telefon</th></tr></thead>
+<thead><tr><th class="num">Sıra</th><th>Ad</th><th>Görevi</th><th>Doğum tarihi</th><th>Telefon</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td class="hd-right">{{row.no}}</td><td>{{row.name}}</td><td>{{row.role}}</td><td>{{row.birth}}</td><td>{{row.phone}}</td></tr>
+<tr><td class="num">{{row.no}}</td><td>{{row.name}}</td><td>{{row.role}}</td><td>{{row.birth}}</td><td>{{row.phone}}</td></tr>
 {{/each}}
 </tbody>
 </table>

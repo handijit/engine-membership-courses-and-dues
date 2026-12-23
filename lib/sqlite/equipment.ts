@@ -86,10 +86,10 @@ const LIST: TemplateDefinition = {
   paper: "A4",
   source: `{{> letterhead}}
 <table class="hd-table">
-<thead><tr><th>Malzeme</th><th>Beden</th><th class="hd-right">Adet</th><th>Verildi</th></tr></thead>
+<thead><tr><th>Malzeme</th><th>Beden</th><th class="num">Adet</th><th>Verildi</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td>{{row.item}}</td><td>{{row.size}}</td><td class="hd-right">{{row.qty}}</td><td>{{row.day}}</td></tr>
+<tr><td>{{row.item}}</td><td>{{row.size}}</td><td class="num">{{row.qty}}</td><td>{{row.day}}</td></tr>
 {{/each}}
 </tbody>
 </table>

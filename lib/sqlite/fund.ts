@@ -214,10 +214,10 @@ const REPORT: TemplateDefinition = {
 <h2>Toplananlar</h2>
 {{#if levies}}
 <table class="hd-table">
-<thead><tr><th>Tarih</th><th>Ne için</th><th class="hd-right">İstenen</th><th class="hd-right">Ödenen</th></tr></thead>
+<thead><tr><th>Tarih</th><th>Ne için</th><th class="num">İstenen</th><th class="num">Ödenen</th></tr></thead>
 <tbody>
 {{#each levies as levy}}
-<tr><td>{{levy.on}}</td><td>{{levy.label}}</td><td class="hd-right">{{levy.asked}}</td><td class="hd-right">{{levy.paid}}</td></tr>
+<tr><td>{{levy.on}}</td><td>{{levy.label}}</td><td class="num">{{levy.asked}}</td><td class="num">{{levy.paid}}</td></tr>
 {{/each}}
 </tbody>
 </table>
@@ -225,10 +225,10 @@ const REPORT: TemplateDefinition = {
 <h2>Harcananlar</h2>
 {{#if expenses}}
 <table class="hd-table">
-<thead><tr><th>Tarih</th><th>Açıklama</th><th class="hd-right">Tutar</th></tr></thead>
+<thead><tr><th>Tarih</th><th>Açıklama</th><th class="num">Tutar</th></tr></thead>
 <tbody>
 {{#each expenses as expense}}
-<tr><td>{{expense.on}}</td><td>{{expense.name}}</td><td class="hd-right">{{expense.amount}}</td></tr>
+<tr><td>{{expense.on}}</td><td>{{expense.name}}</td><td class="num">{{expense.amount}}</td></tr>
 {{/each}}
 </tbody>
 </table>

@@ -45,8 +45,8 @@ const CONTRACT: TemplateDefinition = {
 ${FACTS}
 {{#if plan}}
 <table class="hd-table">
-<thead><tr><th>Ödeme</th><th>Son gün</th><th class="hd-num">Tutar</th></tr></thead>
-<tbody>{{#each plan as line}}<tr><td>{{line.name}}</td><td>{{line.dueOn | day}}</td><td class="hd-num">{{line.amount | money}}</td></tr>{{/each}}</tbody>
+<thead><tr><th>Ödeme</th><th>Son gün</th><th class="num">Tutar</th></tr></thead>
+<tbody>{{#each plan as line}}<tr><td>{{line.name}}</td><td>{{line.dueOn | day}}</td><td class="num">{{line.amount | money}}</td></tr>{{/each}}</tbody>
 </table>
 {{/if}}
 ${ACCOUNT_LINE_PARTIAL}

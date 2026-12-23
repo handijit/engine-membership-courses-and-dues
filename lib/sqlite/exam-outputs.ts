@@ -20,26 +20,26 @@ const CARD: TemplateDefinition = {
 </table>
 <h2>Dersler</h2>
 <table class="hd-table">
-<thead><tr><th>Ders</th><th class="hd-num">Soru</th><th class="hd-num">Doğru</th><th class="hd-num">Yanlış</th><th class="hd-num">Boş</th><th class="hd-num">Net</th>{{#if hasGroup}}<th class="hd-num">{{groupWord}} ort.</th>{{/if}}<th class="hd-num">Kurum ort.</th></tr></thead>
+<thead><tr><th>Ders</th><th class="num">Soru</th><th class="num">Doğru</th><th class="num">Yanlış</th><th class="num">Boş</th><th class="num">Net</th>{{#if hasGroup}}<th class="num">{{groupWord}} ort.</th>{{/if}}<th class="num">Kurum ort.</th></tr></thead>
 <tbody>
 {{#each sections as row}}
-<tr><td>{{row.label}}</td><td class="hd-num">{{row.questions}}</td><td class="hd-num">{{row.correct}}</td><td class="hd-num">{{row.wrong}}</td><td class="hd-num">{{row.blank}}</td><td class="hd-num"><strong>{{row.net | amount}}</strong></td>{{#if hasGroup}}<td class="hd-num">{{row.group | amount}}</td>{{/if}}<td class="hd-num">{{row.all | amount}}</td></tr>
+<tr><td>{{row.label}}</td><td class="num">{{row.questions}}</td><td class="num">{{row.correct}}</td><td class="num">{{row.wrong}}</td><td class="num">{{row.blank}}</td><td class="num"><strong>{{row.net | amount}}</strong></td>{{#if hasGroup}}<td class="num">{{row.group | amount}}</td>{{/if}}<td class="num">{{row.all | amount}}</td></tr>
 {{/each}}
-<tr><td><strong>Toplam</strong></td><td class="hd-num">{{total.questions}}</td><td class="hd-num">{{total.correct}}</td><td class="hd-num">{{total.wrong}}</td><td class="hd-num">{{total.blank}}</td><td class="hd-num"><strong>{{total.net | amount}}</strong></td>{{#if hasGroup}}<td></td>{{/if}}<td></td></tr>
+<tr><td><strong>Toplam</strong></td><td class="num">{{total.questions}}</td><td class="num">{{total.correct}}</td><td class="num">{{total.wrong}}</td><td class="num">{{total.blank}}</td><td class="num"><strong>{{total.net | amount}}</strong></td>{{#if hasGroup}}<td></td>{{/if}}<td></td></tr>
 </tbody>
 </table>
 {{#if hasTopics}}
 <h2>Çalışılacak konular</h2>
 <table class="hd-table">
-<thead><tr><th>Konu</th><th class="hd-num">Soru</th><th class="hd-num">Yanlış</th><th class="hd-num">Boş</th></tr></thead>
-<tbody>{{#each topics as row}}<tr><td>{{row.topic}}</td><td class="hd-num">{{row.questions}}</td><td class="hd-num">{{row.wrong}}</td><td class="hd-num">{{row.blank}}</td></tr>{{/each}}</tbody>
+<thead><tr><th>Konu</th><th class="num">Soru</th><th class="num">Yanlış</th><th class="num">Boş</th></tr></thead>
+<tbody>{{#each topics as row}}<tr><td>{{row.topic}}</td><td class="num">{{row.questions}}</td><td class="num">{{row.wrong}}</td><td class="num">{{row.blank}}</td></tr>{{/each}}</tbody>
 </table>
 {{/if}}
 {{#if hasHistory}}
 <h2>Önceki denemeler</h2>
 <table class="hd-table">
-<thead><tr><th>Tarih</th><th>Deneme</th><th class="hd-num">Net</th><th class="hd-num">Sıra</th></tr></thead>
-<tbody>{{#each history as row}}<tr><td>{{row.heldOn}}</td><td>{{row.name}}</td><td class="hd-num">{{row.net | amount}}</td><td class="hd-num">{{row.rank}}</td></tr>{{/each}}</tbody>
+<thead><tr><th>Tarih</th><th>Deneme</th><th class="num">Net</th><th class="num">Sıra</th></tr></thead>
+<tbody>{{#each history as row}}<tr><td>{{row.heldOn}}</td><td>{{row.name}}</td><td class="num">{{row.net | amount}}</td><td class="num">{{row.rank}}</td></tr>{{/each}}</tbody>
 </table>
 {{/if}}
 {{> footer}}`,

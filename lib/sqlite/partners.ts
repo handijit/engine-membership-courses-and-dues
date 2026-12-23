@@ -479,8 +479,8 @@ const PAPER: TemplateDefinition = {
 {{#each terms as term}}<p>{{term}}</p>{{/each}}{{/if}}
 {{#if plan}}<h2>Ödeme planı</h2>
 <table class="hd-table">
-<thead><tr><th>Son ödeme günü</th><th class="hd-right">Tutar</th></tr></thead>
-<tbody>{{#each plan as line}}<tr><td>{{line.dueOn}}</td><td class="hd-right">{{line.amount}}</td></tr>{{/each}}</tbody>
+<thead><tr><th>Son ödeme günü</th><th class="num">Tutar</th></tr></thead>
+<tbody>{{#each plan as line}}<tr><td>{{line.dueOn}}</td><td class="num">{{line.amount}}</td></tr>{{/each}}</tbody>
 </table>{{/if}}
 <div class="hd-signs">
 {{#each signs as sign}}<div><div class="hd-sign__title">{{sign}}</div><div class="hd-sign__caption">Ad, tarih, imza</div></div>{{/each}}

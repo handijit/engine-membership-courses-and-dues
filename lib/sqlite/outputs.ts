@@ -31,10 +31,10 @@ const LETTER_TEMPLATE: TemplateDefinition = {
 {{#each before as line}}<p>{{line}}</p>{{/each}}
 {{#if debts}}
 <table class="hd-table">
-<thead><tr><th>Borç</th><th>Vade</th><th class="hd-num">Kalan</th></tr></thead>
+<thead><tr><th>Borç</th><th>Vade</th><th class="num">Kalan</th></tr></thead>
 <tbody>
 {{#each debts as debt}}
-<tr><td>{{debt.label}}</td><td>{{debt.dueOn | day}}</td><td class="hd-num">{{debt.open | money}}</td></tr>
+<tr><td>{{debt.label}}</td><td>{{debt.dueOn | day}}</td><td class="num">{{debt.open | money}}</td></tr>
 {{/each}}
 </tbody>
 </table>

@@ -114,10 +114,10 @@ const CARD: TemplateDefinition = {
 {{#each sections as section}}
 {{#if section.title}}<h2>{{section.title}}</h2>{{/if}}
 <table class="hd-table">
-<thead><tr><th>Ölçüt</th><th class="hd-num">Puan</th>{{#if hasLevels}}<th>Karşılığı</th>{{/if}}{{#if previous}}<th class="hd-num">{{previous}}</th>{{/if}}</tr></thead>
+<thead><tr><th>Ölçüt</th><th class="num">Puan</th>{{#if hasLevels}}<th>Karşılığı</th>{{/if}}{{#if previous}}<th class="num">{{previous}}</th>{{/if}}</tr></thead>
 <tbody>
 {{#each section.rows as row}}
-<tr><td>{{row.label}}</td><td class="hd-num">{{row.score}}</td>{{#if hasLevels}}<td>{{row.level}}</td>{{/if}}{{#if previous}}<td class="hd-num">{{row.before}}</td>{{/if}}</tr>
+<tr><td>{{row.label}}</td><td class="num">{{row.score}}</td>{{#if hasLevels}}<td>{{row.level}}</td>{{/if}}{{#if previous}}<td class="num">{{row.before}}</td>{{/if}}</tr>
 {{/each}}
 </tbody>
 </table>

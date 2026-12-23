@@ -38,10 +38,10 @@ ${SIGNS}
 {{#if rows}}
 <h2>Çağrıyı aldım</h2>
 <table class="hd-table">
-<thead><tr><th class="hd-right">Sıra</th>{{#if hasUnits}}<th>{{unitLabel}}</th>{{/if}}<th>Ad</th><th>Tarih</th><th>İmza</th></tr></thead>
+<thead><tr><th class="num">Sıra</th>{{#if hasUnits}}<th>{{unitLabel}}</th>{{/if}}<th>Ad</th><th>Tarih</th><th>İmza</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td class="hd-right">{{row.no}}</td>{{#if row.unit}}<td>{{row.unit}}</td>{{/if}}<td>{{row.name}}</td><td></td><td></td></tr>
+<tr><td class="num">{{row.no}}</td>{{#if row.unit}}<td>{{row.unit}}</td>{{/if}}<td>{{row.name}}</td><td></td><td></td></tr>
 {{/each}}
 </tbody>
 </table>
@@ -52,10 +52,10 @@ const ROLL = template(
   "list",
   `<p>{{where}}</p>
 <table class="hd-table">
-<thead><tr><th class="hd-right">Sıra</th>{{#if hasUnits}}<th>{{unitLabel}}</th><th class="hd-right">Arsa payı</th>{{/if}}<th>Ad</th>{{#if hasUnits}}<th>Vekili</th>{{/if}}<th>İmza</th></tr></thead>
+<thead><tr><th class="num">Sıra</th>{{#if hasUnits}}<th>{{unitLabel}}</th><th class="num">Arsa payı</th>{{/if}}<th>Ad</th>{{#if hasUnits}}<th>Vekili</th>{{/if}}<th>İmza</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td class="hd-right">{{row.no}}</td>{{#if row.unit}}<td>{{row.unit}}</td><td class="hd-right">{{row.share}}</td>{{/if}}<td>{{row.name}}</td>{{#if row.unit}}<td>{{row.proxy}}</td>{{/if}}<td>{{row.here}}</td></tr>
+<tr><td class="num">{{row.no}}</td>{{#if row.unit}}<td>{{row.unit}}</td><td class="num">{{row.share}}</td>{{/if}}<td>{{row.name}}</td>{{#if row.unit}}<td>{{row.proxy}}</td>{{/if}}<td>{{row.here}}</td></tr>
 {{/each}}
 </tbody>
 </table>

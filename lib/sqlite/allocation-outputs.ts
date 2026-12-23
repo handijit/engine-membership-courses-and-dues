@@ -23,20 +23,20 @@ const BASIS = template(
   `{{#each lines as line}}<p>{{line}}</p>{{/each}}
 <h2>Dağıtılan giderler</h2>
 <table class="hd-table">
-<thead><tr><th>Gider</th><th>Dağıtım</th><th class="hd-right">Tutar</th></tr></thead>
+<thead><tr><th>Gider</th><th>Dağıtım</th><th class="num">Tutar</th></tr></thead>
 <tbody>
 {{#each costs as cost}}
-<tr><td>{{cost.name}}</td><td>{{cost.key}}</td><td class="hd-right">{{cost.amount}}</td></tr>
+<tr><td>{{cost.name}}</td><td>{{cost.key}}</td><td class="num">{{cost.amount}}</td></tr>
 {{/each}}
-<tr><td><strong>Toplam</strong></td><td></td><td class="hd-right"><strong>{{total}}</strong></td></tr>
+<tr><td><strong>Toplam</strong></td><td></td><td class="num"><strong>{{total}}</strong></td></tr>
 </tbody>
 </table>
 <h2>Paylar</h2>
 <table class="hd-table">
-<thead><tr><th>{{unitLabel}}</th><th>Ödeyen</th><th>Nasıl hesaplandı</th><th class="hd-right">Pay</th></tr></thead>
+<thead><tr><th>{{unitLabel}}</th><th>Ödeyen</th><th>Nasıl hesaplandı</th><th class="num">Pay</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td>{{row.unit}}</td><td>{{row.name}}</td><td>{{row.basis}}</td><td class="hd-right">{{row.amount}}</td></tr>
+<tr><td>{{row.unit}}</td><td>{{row.name}}</td><td>{{row.basis}}</td><td class="num">{{row.amount}}</td></tr>
 {{/each}}
 </tbody>
 </table>`
@@ -46,20 +46,20 @@ const PLAN = template(
   `{{#each lines as line}}<p>{{line}}</p>{{/each}}
 <h2>Tahmini gelir ve gider</h2>
 <table class="hd-table">
-<thead><tr><th>Kalem</th><th>Dağıtım</th><th class="hd-right">Yıllık tutar</th></tr></thead>
+<thead><tr><th>Kalem</th><th>Dağıtım</th><th class="num">Yıllık tutar</th></tr></thead>
 <tbody>
 {{#each items as item}}
-<tr><td>{{item.name}}</td><td>{{item.key}}</td><td class="hd-right">{{item.amount}}</td></tr>
+<tr><td>{{item.name}}</td><td>{{item.key}}</td><td class="num">{{item.amount}}</td></tr>
 {{/each}}
-<tr><td><strong>Dairelerden toplanacak</strong></td><td></td><td class="hd-right"><strong>{{total}}</strong></td></tr>
+<tr><td><strong>Dairelerden toplanacak</strong></td><td></td><td class="num"><strong>{{total}}</strong></td></tr>
 </tbody>
 </table>
 <h2>Kat maliklerinin payları</h2>
 <table class="hd-table">
-<thead><tr><th>{{unitLabel}}</th><th>Malik</th><th class="hd-right">Yıllık pay</th><th class="hd-right">Aylık avans</th><th>İmza</th></tr></thead>
+<thead><tr><th>{{unitLabel}}</th><th>Malik</th><th class="num">Yıllık pay</th><th class="num">Aylık avans</th><th>İmza</th></tr></thead>
 <tbody>
 {{#each rows as row}}
-<tr><td>{{row.unit}}</td><td>{{row.name}}</td><td class="hd-right">{{row.amount}}</td><td class="hd-right">{{row.monthly}}</td><td></td></tr>
+<tr><td>{{row.unit}}</td><td>{{row.name}}</td><td class="num">{{row.amount}}</td><td class="num">{{row.monthly}}</td><td></td></tr>
 {{/each}}
 </tbody>
 </table>
