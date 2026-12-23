@@ -303,6 +303,11 @@ const EnrollPage = ({
   const [guardian, setGuardian] = useState<Person>(NOBODY);
   const [group, setGroup] = useState<string | null>(givenGroup ?? null);
   const [service, setService] = useState<Named | null>(null);
+  // What the page came filled with: leaving it as it was drops nothing of the user's.
+  const [filled, setFilled] = useState<{
+    readonly contact: string | null;
+    readonly service: string | null;
+  }>({ contact: null, service: null });
   const [startsOn, setStartsOn] = useState(today);
   const [endsOn, setEndsOn] = useState("");
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -345,6 +350,10 @@ const EnrollPage = ({
         : await call<Row>("catalog.service:get", known.service);
     if (wanted !== undefined)
       setService({ id: wanted.id, name: textOf(wanted, "name") ?? "" });
+    setFilled({
+      contact: known?.contact ?? null,
+      service: wanted?.id ?? null,
+    });
     return discounts.rows.filter(
       (row) => row["active"] !== false && row["when"] === "manual"
     );
@@ -430,7 +439,11 @@ const EnrollPage = ({
       title="Yeni kayıt"
       finishLabel="Kaydet"
       testId="enroll"
-      isDirty={isGiven(person) || taken !== null}
+      isDirty={
+        (isGiven(person) && (person.isNew || contactId !== filled.contact)) ||
+        (service?.id ?? null) !== filled.service ||
+        group !== (givenGroup ?? null)
+      }
       isLoading={opened.isLoading && opened.data === null}
       error={opened.error}
       onRetry={opened.reload}

@@ -45,3 +45,33 @@ test("a slow save does not pull the user back", async () => {
   await heading(page, "Raporlar");
   await app.close();
 });
+
+test("a form that came filled asks nothing until the user changes it", async () => {
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await passFirstStart(page, {
+    company: "Demir Kurs",
+    isSample: true,
+    kind: "Kurs",
+  });
+  const leave = button(page, "Kaydetmeden devam et");
+  const convert = async (): Promise<void> => {
+    await menu(page, "Adaylar");
+    await button(page, "Kayda çevir").first().click();
+    await heading(page, "Yeni kayıt");
+    // The one who asked is chosen already.
+    await expect(page.getByRole("combobox").first()).not.toHaveText("Seçin");
+  };
+  await convert();
+  await menu(page, "Raporlar");
+  await heading(page, "Raporlar");
+  await expect(leave).toHaveCount(0);
+
+  await convert();
+  await page.getByRole("radio", { name: /^Yeni/ }).first().click();
+  await page.getByRole("textbox", { name: /^Ad/ }).first().fill("Ece Güneş");
+  await menu(page, "Raporlar");
+  await leave.click();
+  await heading(page, "Raporlar");
+  await app.close();
+});

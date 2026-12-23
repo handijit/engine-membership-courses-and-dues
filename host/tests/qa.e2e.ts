@@ -15,6 +15,8 @@ import type { QaPage } from "@handijitcom/qa";
 import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { formatMoney } from "@handijitcom/app-kit";
+
 import { PROGRAM } from "../program";
 import {
   answerDialogs,
@@ -31,6 +33,13 @@ const asPage = (page: QaPage): Page => page as unknown as Page;
 /** A menu item; a screen left with something entered on it (a chosen file) asks first. */
 const menu = async (page: Page, item: string): Promise<void> => {
   await press(page, item);
+  // The question is drawn a frame after the press.
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))
+      )
+  );
   const leave = page.getByRole("button", { name: "Kaydetmeden devam et" });
   if (await leave.isVisible()) await leave.click();
 };
@@ -652,7 +661,6 @@ const allow = [
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
 const TARGETS = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
-  "2.400,00 TL borçlu": "Borçlar ve tahsilat",
   "Hesabı kapalı": "Borçlar ve tahsilat",
   "Cumartesi sabah: yer boşaldı": "Adaylar",
   // Whatever the number is by then: it follows the day and what was pressed before.
@@ -672,7 +680,25 @@ const TARGETS = {
     )
   ),
   "Kayda çevir": "Yeni kayıt",
+  "Gerçekleşenle karşılaştır": "Bütçe ve gerçekleşen",
+  // What a flat owes follows the month: its link opens the account in Borçlar ve tahsilat.
+  ...Object.fromEntries(
+    Array.from({ length: 1000 }, (_, count) => [
+      `${formatMoney((count * 10_000) as never)} borçlu`,
+      "Borçlar ve tahsilat",
+    ])
+  ),
   "Yaz dönemi bitti, kapatılmadı": "Dönem kapatma",
+  "Asansör bakımı": "Arıza ve bakım",
+  ...Object.fromEntries(
+    Array.from({ length: 100 }, (_, count) => [
+      `Kapanmamış arıza ${String(count)} Listeyi gör →`,
+      "Arıza ve bakım",
+    ])
+  ),
+  // The decision's number carries the year the sample was made in.
+  [`Yönetim kurulu kararı ${String(new Date().getFullYear())}/1: Yıllık bakım için üç firmadan teklif alınmasına karar verildi.`]:
+    "Toplantılar ve kararlar",
 };
 
 /** The screens that only write: their way in is greyed while the program is read-only. */
@@ -726,6 +752,9 @@ const IMPORTS = {
     "Ziraat Bankası"
   ),
 };
+
+/** `QA_SCREENS="Ders|Grup"`: the button tour of these screens alone. */
+const PICKED = process.env["QA_SCREENS"]?.split("|");
 
 for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
   test(`QA gates: ${kind}`, async () => {
@@ -811,8 +840,20 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
   // Every button of every screen, a few screens at a time: pressing them changes the data, so each
   // group starts on a sample of its own. What a button does depends on neither theme nor size.
   const GROUP = 5;
-  for (let from = 0; from < ROUTES[kind].length; from += GROUP) {
-    const group = ROUTES[kind].slice(from, from + GROUP);
+  const screens = ROUTES[kind].filter(
+    ({ name }) => PICKED === undefined || PICKED.includes(name)
+  );
+  for (let from = 0; from < screens.length; from += GROUP) {
+    // A button pressed on the screen before may have changed something there: the menu then asks.
+    const group = screens.slice(from, from + GROUP).map((route) => {
+      const { open } = route;
+      return typeof open === "object" && "menu" in open
+        ? {
+            ...route,
+            open: (page: QaPage) => menu(asPage(page), open.menu),
+          }
+        : route;
+    });
     test(`QA buttons: ${group.map(({ name }) => name).join(", ")}`, async () => {
       test.setTimeout(30 * 60_000);
       const { app: host, page } = await launchHost();
