@@ -209,7 +209,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
           isOpen
           variant="destructive"
           title={`${name} silinsin mi?`}
-          description="Hesap listeden kalkar; kişiler ve hareketler kayıtlarda durur."
+          description="Listeden kalkar; kişiler ve hareketler kayıtlarda durur."
           confirmLabel="Sil"
           onClose={() => setDialog(null)}
           onConfirm={() =>

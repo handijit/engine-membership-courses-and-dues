@@ -69,7 +69,7 @@ const PaymentDialog = ({
       "Ödeme türü",
       PAY_METHODS.find(({ value }) => value === data.method)?.label ?? "–",
     ],
-    ["Girdiği hesap", data.accountName],
+    ["Girdiği yer", data.accountName],
     ["Makbuz no", data.number ?? "–"],
     ["Durum", data.isTakenBack ? "Geri alındı" : "Geçerli"],
   ];
@@ -134,7 +134,7 @@ const DebtDialog = ({
     return (
       <ReasonDialog
         title={`Borcu geri al · ${debt.label}`}
-        description="Borç ters kayıtla kapanır; yapılmış ödemesi hesabın başka borcuna geçer."
+        description="Borç ters kayıtla kapanır; yapılmış ödemesi başka borca geçer."
         submitLabel="Geri al"
         onClose={onClose}
         onSubmit={async (reason) => {

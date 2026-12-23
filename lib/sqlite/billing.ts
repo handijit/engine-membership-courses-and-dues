@@ -97,7 +97,7 @@ const createBilling = (
     if (party.accounts.get(id as AccountId) === null)
       throw membershipError(
         "NOT_FOUND",
-        "Hesap bulunamadı; silinmiş olabilir."
+        "Borçlu bulunamadı; silinmiş olabilir."
       );
     return id as AccountId;
   };

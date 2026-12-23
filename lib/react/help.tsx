@@ -315,10 +315,11 @@ const helpOf = ({
             summary: `${term("gate")} > kartı okutun: geçebilir mi, hakkı kaldı mı hemen görünür.`,
             body: (
               <p>
-                {term("gate")} sayfası açıkken kartı ya da QR kodu okutun, kartı
-                yoksa numarasını yazıp Enter&apos;a basın. Geçemeyenin nedeni
-                yazar; yine de alacaksanız Yine de geçir&apos;e basıp nedenini
-                yazın. Kart numarası kişinin sayfasında Numarası bölümündedir.
+                {term("gate")} sayfası açıkken kartı okutun, QR kodu da olur;
+                kartı yanında değilse numarasını yazıp Enter&apos;a basın.
+                Geçemeyenin nedeni yazar; yine de alacaksanız Yine de
+                geçir&apos;e basıp nedenini yazın. Kart numarası kişinin
+                sayfasında Numarası bölümündedir.
               </p>
             ),
             keywords: ["giriş", "kart", "qr", "turnike", "kapı"],

@@ -22,12 +22,12 @@ const WORDS: Partial<Readonly<Record<MenuItemId, string>>> = {
   today:
     "Günün özeti buradadır. Bir kutuya tıklayınca listesi açılır; Bekleyenler’de bugün yapılacaklar durur.",
   people:
-    "Herkesin kartı burada: iletişim bilgisi, yakınları, belgeleri, kaydı ve borcu kendi sayfasındadır.",
+    "Herkes burada: iletişim bilgisi, yakınları, belgeleri, kaydı ve borcu kendi sayfasındadır.",
   units:
     "Her dairenin maliki, kiracısı ve borcu kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.",
   attendance:
     "Günün yoklamaları burada durur. Satıra tıklayıp gelenleri işaretleyin, sonra yoklamayı kapatın.",
-  gate: "Okutulan kart buraya düşer: kimin girdiği, girişi reddedilenin nedeniyle birlikte görünür.",
+  gate: "Girişler buraya düşer: kimin girdiği, girişi reddedilenin nedeniyle birlikte görünür.",
   flow: "Kim geldi, kim bekleniyor, kim teslim edildi: gün boyunca bu sayfa açık durabilir.",
   meetings:
     "Toplantı çağrısı, hazirun, oylama ve karar defteri aynı sayfadadır.",

@@ -144,7 +144,7 @@ const LatePage = (): ReactElement => {
         toast.success(
           `${String(count)} borca ${formatMoney(total)} gecikme bedeli yazıldı.`,
           {
-            description: "Yanlış yazılan, hesabın borçlarından geri alınır.",
+            description: "Yanlış yazılan, borcun kendisinden geri alınır.",
             // Who paid late since owes the compensation only: there is no overdue debt to write of.
             ...(owing.length === 0
               ? {}

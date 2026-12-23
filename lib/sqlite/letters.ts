@@ -133,7 +133,7 @@ const createLetters = (
     if (flat === undefined)
       throw membershipError(
         "BLOCKED",
-        "Aidat ihtarı yalnız bir dairenin hesabı için yazılır."
+        "Aidat ihtarı yalnız bir dairenin borcu için yazılır."
       );
     const debts = overdueOf(record, name);
     const today = clock.today();

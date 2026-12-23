@@ -124,3 +124,32 @@ export const clickCounter = async (page: Page) => {
     });
   return Object.assign(task, { restart: set });
 };
+
+export type Row = Readonly<Record<string, unknown>>;
+export type Rows = { readonly rows: readonly Row[] };
+
+/** Asks the program what its own screens ask, to write in seconds what takes a user years. */
+export const ask = <Answer>(
+  page: Page,
+  channel: string,
+  inputs: readonly unknown[]
+): Promise<Answer[]> =>
+  page.evaluate(
+    async (asked) => {
+      const { desktop } = window as unknown as {
+        desktop: {
+          invoke: Record<string, (request: unknown) => Promise<unknown>>;
+        };
+      };
+      const answers: unknown[] = [];
+      for (const input of asked.inputs)
+        answers.push(
+          await desktop.invoke["program:invoke"]?.({
+            channel: asked.channel,
+            input,
+          })
+        );
+      return answers as never;
+    },
+    { channel, inputs }
+  );

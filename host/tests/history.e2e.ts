@@ -1,40 +1,10 @@
 // What a page holds is not all there is: the older rows are a page away, and a search looks in all.
 import { expect, test } from "@playwright/test";
-import type { Page } from "@playwright/test";
-
-import { button, menu, more, openRow, row, tab } from "./drive";
+import { ask, button, menu, more, openRow, row, tab } from "./drive";
+import type { Row, Rows } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 const FAULTS = 201;
-
-type Row = Readonly<Record<string, unknown>>;
-type Rows = { readonly rows: readonly Row[] };
-
-/** Asks the program what its own screens ask, to write in seconds what takes a user years. */
-const ask = <Answer>(
-  page: Page,
-  channel: string,
-  inputs: readonly unknown[]
-): Promise<Answer[]> =>
-  page.evaluate(
-    async (asked) => {
-      const { desktop } = window as unknown as {
-        desktop: {
-          invoke: Record<string, (request: unknown) => Promise<unknown>>;
-        };
-      };
-      const answers: unknown[] = [];
-      for (const input of asked.inputs)
-        answers.push(
-          await desktop.invoke["program:invoke"]?.({
-            channel: asked.channel,
-            input,
-          })
-        );
-      return answers as never;
-    },
-    { channel, inputs }
-  );
 
 test("a flat's 201st fault and an old bank line are reached", async () => {
   test.setTimeout(180_000);

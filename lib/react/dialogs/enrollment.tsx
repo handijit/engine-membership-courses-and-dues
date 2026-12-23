@@ -378,7 +378,7 @@ const CancelDialog = ({
       }
       isSubmitting={save.isSaving}
       isSubmitDisabled={sum === null}
-      submitDisabledReason="Hesap çıkmadan iptal edilmez."
+      submitDisabledReason="Tutarlar çıkmadan iptal edilmez."
       isDirty={reason !== ""}
       error={save.error}
       onSubmit={async () => {

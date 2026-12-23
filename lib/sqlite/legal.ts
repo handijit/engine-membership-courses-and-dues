@@ -127,7 +127,7 @@ const createLegal = (
           if (openFile(previous["account"] as string) !== null)
             throw membershipError(
               "CONFLICT",
-              "Bu hesabın süren başka bir takip dosyası var."
+              "Bu borçlunun süren başka bir takip dosyası var."
             );
           files.reopen(file, {
             reason: "Takip yeniden açıldı",
@@ -149,7 +149,7 @@ const createLegal = (
     open: ({ account: id, movements, reference, note }) => {
       const account = party.accounts.get(id as AccountId);
       if (account === null)
-        throw membershipError("NOT_FOUND", "Hesap bulunamadı.");
+        throw membershipError("NOT_FOUND", "Borçlu bulunamadı.");
       const due = new Map(
         accounts
           .openDebts(id)

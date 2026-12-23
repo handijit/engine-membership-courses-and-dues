@@ -257,7 +257,7 @@ const accountRecord = ({
     if (save.id === null && save.values["kind"] === "person")
       throw membershipError(
         "INVALID",
-        "Kişinin kendi hesabı kişiyle birlikte açılır.",
+        "Kişi eklenince borçları kendi sayfasında tutulur; ayrıca açılmaz.",
         "kind"
       );
   };

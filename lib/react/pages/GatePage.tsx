@@ -315,7 +315,7 @@ const GatePage = ({
           isAlwaysVisible: true,
           render: ({ contact, name }) =>
             name === null ? (
-              "Tanınmayan kart"
+              "Tanınmadı"
             ) : (
               <Reference text={name} onOpen={open("person", contact)} />
             ),

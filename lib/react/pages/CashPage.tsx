@@ -1,8 +1,9 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteButton } from "@handijitcom/app-kit/react";
-import { TransferDialog } from "@handijitcom/domain-treasury/react";
+import { formatCashDifference } from "@handijitcom/domain-treasury";
 import type { CashSession } from "@handijitcom/domain-treasury";
+import { TransferDialog } from "@handijitcom/domain-treasury/react";
 import {
   formatMoney,
   StatusBadge,
@@ -75,6 +76,9 @@ const CashPage = ({
   const accounts = useLoad(
     () => call<Page>("treasury.account:list", { limit: LIST_LIMIT }),
     [revision]
+  );
+  const tills = (accounts.data?.rows ?? []).filter(
+    (row) => row["kind"] === "cash"
   );
   const close = (): void => setAct(null);
   const again = (): void => setRevision((round) => round + 1);
@@ -377,6 +381,22 @@ const CashPage = ({
                 isAlwaysVisible: true,
                 render: (row) => formatDay(row.closingDate as string),
               },
+              // Two tills close on one day: each row says whose it is.
+              ...(tills.length > 1
+                ? [
+                    {
+                      key: "till",
+                      label: "Kasa",
+                      isAlwaysVisible: true,
+                      render: (row: CashSession) =>
+                        String(
+                          tills.find(({ id }) => id === row.accountId)?.[
+                            "name"
+                          ] ?? "–"
+                        ),
+                    },
+                  ]
+                : []),
               {
                 key: "expected",
                 label: "Kasada olması gereken",
@@ -393,12 +413,7 @@ const CashPage = ({
                 key: "difference",
                 label: "Fark",
                 isMoney: true,
-                render: (row) => {
-                  const difference = row.difference ?? 0;
-                  return difference === 0
-                    ? formatMoney(0)
-                    : `${difference > 0 ? "Fazla" : "Eksik"} ${formatMoney(Math.abs(difference))}`;
-                },
+                render: (row) => formatCashDifference(row.difference ?? 0),
               },
               { key: "note", label: "Not", render: (row) => row.note ?? "–" },
             ],

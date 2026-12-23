@@ -300,6 +300,45 @@ describe("the day end", () => {
   });
 });
 
+describe("the day end of two tills", () => {
+  it("keeps the money in the first till and closes both, each with its own difference", () => {
+    const club = openClub();
+    const ada = accountOf(club, "Ada");
+    collect(club, ada, 20_000);
+    // Its name sorts before the first one's; it takes nothing it is not given.
+    const canteen = club.add("treasury.account", {
+      name: "Akşam kasası",
+      kind: "cash",
+    });
+    collect(club, ada, 30_000);
+    collect(club, ada, 10_000, "card");
+    const tills = day(club);
+    expect(tills.map(({ summary }) => summary.expected)).toEqual([50_000, 0]);
+    expect(tills.map(({ accountId }) => accountId === canteen.id)).toEqual([
+      false,
+      true,
+    ]);
+    expect(tills.map(({ comparisons }) => comparisons.length)).toEqual([1, 0]);
+    const closed = club.call<{ id: string; difference: number }[]>(
+      "treasury.session.close",
+      {
+        counts: tills.map(({ summary }, at) => ({
+          sessionId: summary.session.id,
+          counted: at === 0 ? 49_500 : 700,
+          note: "Bozuk para",
+        })),
+      }
+    );
+    expect(closed.map(({ difference }) => difference)).toEqual([-500, 700]);
+    expect(paper(club, "cash-close", closed[0]?.id as string)).toContain(
+      "Eksik 5,00"
+    );
+    expect(paper(club, "cash-close", closed[1]?.id as string)).toContain(
+      "Fazla 7,00"
+    );
+  });
+});
+
 /** Defects found in the till of the retail engine, asked of this one. */
 describe("the day end of an unusual day", () => {
   const morning = (on: string): number => Date.parse(`${on}T07:00:00Z`);

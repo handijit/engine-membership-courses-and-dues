@@ -114,5 +114,5 @@ it("moves a file on, closes it, takes it up again and removes it", () => {
       account: "0198f0a0-0000-7000-8000-000000000000",
       movements,
     })
-  ).toContain("Hesap bulunamadı");
+  ).toContain("Borçlu bulunamadı");
 });

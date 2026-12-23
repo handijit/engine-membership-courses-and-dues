@@ -3,7 +3,6 @@ import { uniqueKey } from "@handijitcom/data";
 import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import type {
   AccountKind,
-  CashSession,
   Category,
   CategoryId,
   CategoryKind,
@@ -300,18 +299,16 @@ const createTill = ({
       // There is a till from the first day on.
       treasury.accountFor({ method: "cash" });
       return {
-        tills: treasury.listAccounts({ kind: "cash" }).map(({ id }, index) => {
-          open(id);
-          const { id: session } = treasury.currentSession(id) as CashSession;
-          return {
+        tills: treasury
+          .dayTills({ date: clock.today() })
+          .map(({ account: { id }, session }, index) => ({
             accountId: id,
-            summary: treasury.sessionSummary(session),
+            summary: treasury.sessionSummary(session.id),
             comparisons:
               index > 0 || card(id) <= 0
                 ? []
                 : [{ label: "Kart", expected: card(id) as Kurus }],
-          };
-        }),
+          })),
       };
     },
   };
