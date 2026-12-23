@@ -515,15 +515,13 @@ const partyModule = (
       }),
       "party.account.debtors": operation({
         input: z.object({
-          search: z.string().default(""),
           overdue: z.boolean().default(false),
           offset: z.number().int().min(0).default(0),
           limit: z.number().int().min(1).max(500).default(100),
         }),
-        run: ({ search, overdue, offset, limit }) => {
+        run: ({ overdue, offset, limit }) => {
           const page = party.ledger.debtors({
             today: clock.today(),
-            search,
             overdueOnly: overdue,
             dueBy: DUE_BY,
             offset,

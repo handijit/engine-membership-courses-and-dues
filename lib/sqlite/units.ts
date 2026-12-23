@@ -9,7 +9,7 @@ import type {
 } from "@handijitcom/domain-asset";
 import type { AccountId, ContactId } from "@handijitcom/domain-party";
 import type { RecordService } from "@handijitcom/engine-kit";
-import { fieldOf } from "@handijitcom/engine-kit/sqlite";
+import { fieldOf, hasWord, searchOver } from "@handijitcom/engine-kit/sqlite";
 import type { Clause } from "@handijitcom/engine-kit/sqlite";
 import {
   HELD_KINDS,
@@ -68,6 +68,13 @@ const holder = (role: OwnershipRole, column: string, today: string): string =>
       AND w.from_date <= '${today}' AND (w.to_date IS NULL OR w.to_date >= '${today}')
     ORDER BY w.from_date DESC LIMIT 1)`;
 
+/** One word of a search in the card of who holds the unit (`t`) today, their telephone too. */
+const heldBySearched = (today: string): string =>
+  `t.id IN (SELECT w.object_id FROM asset_ownership w JOIN party_account a ON a.id = w.party_id
+      JOIN party_contact c ON c.id = a.contact_id
+    WHERE w.deleted_at IS NULL AND w.from_date <= '${today}' AND (w.to_date IS NULL OR w.to_date >= '${today}')
+      AND ${hasWord("c.search")})`;
+
 /** What every account the unit ever had still owes. */
 const OWED = `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b WHERE b.account_id IN (
   SELECT w.party_id FROM asset_ownership w WHERE w.object_id = t.id AND w.deleted_at IS NULL)), 0)`;
@@ -101,7 +108,7 @@ const createUnits = (
     (party.accounts.get(accountId as AccountId) as { contactId: string })
       .contactId;
 
-  const { list, get } = tableView(data, {
+  const { list: listed, get } = tableView(data, {
     table: ASSET_TABLES.object,
     // A meter is a thing of its flat, no place.
     where: `y.code <> '${METER_TYPE}'`,
@@ -119,6 +126,11 @@ const createUnits = (
     },
     name: "p.code_key, length(t.code), t.code_key",
     filters: {
+      said: (value) =>
+        searchOver(
+          [hasWord("t.search"), heldBySearched(clock.today())],
+          (value as readonly [string])[0]
+        ),
       kind: "y.code",
       parent: "t.parent_id",
       holding: (value) => {
@@ -133,6 +145,10 @@ const createUnits = (
       owed: (value): Clause => rangeClause(OWED, value),
     },
   });
+
+  /** A flat is asked for by who owns or lives in it as often as by its number. */
+  const list: RecordService["list"] = ({ search, filters, ...query }) =>
+    listed({ ...query, search: "", filters: { ...filters, said: [search] } });
 
   /** The codes of what stands in a place follow its name. */
   const renameChildren = (parent: ObjectDetail): void => {

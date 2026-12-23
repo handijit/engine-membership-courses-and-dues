@@ -31,7 +31,7 @@ const StaffPage = ({
     source: "staff.employee",
     record: "employee",
     noun: lower("staff"),
-    placeholder: "Ad ya da telefon",
+    placeholder: "Ad",
     add: { label: `Yeni ${lower("staff")}` },
     columns: [
       name(),

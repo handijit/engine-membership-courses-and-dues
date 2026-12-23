@@ -87,6 +87,9 @@ const UnitsPage = ({
           record: "unit",
           fields: newFields(hasFlats),
           noun: "kayıt",
+          ...(hasFlats
+            ? { placeholder: `${term("apartment")}, ad ya da telefon` }
+            : {}),
           empty: empty ?? `Henüz ${lower("unit")} yok.`,
           ...(empty === undefined
             ? {

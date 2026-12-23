@@ -45,6 +45,8 @@ kinds with it) and the volumes of `scale.test.ts`. Then the programs on the engi
 ## Open
 
 - Nothing runs `documents.expiry.scan`: the list is read live.
+- The staff list is not found by telephone: domain-employee's `staff.list` does not read it. When it does, the
+  placeholder of `StaffPage.tsx` says so and `search.test.ts` covers it.
 
 ## Pitfalls
 

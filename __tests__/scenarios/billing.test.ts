@@ -97,6 +97,28 @@ const charge = (
 const paper = (club: Club, output: string, record: string): string =>
   club.call<{ html: string }>("outputs.render", { output, record }).html;
 
+/** The lines of a printed invoice as the reader sees them, by the heads of their columns. */
+const printedLines = (html: string) => {
+  const cells = (row: string): string[] =>
+    [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/gs)].map(([, text]) =>
+      String(text)
+    );
+  const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
+  const [heads = [], ...rows] = table.split("<tr>").slice(1).map(cells);
+  const figure = (row: readonly string[], head: string): number => {
+    expect(heads).toContain(head);
+    const [said = "0"] =
+      /[\d.]+(?:,\d+)?/.exec(row[heads.indexOf(head)] as string) ?? [];
+    return Number(said.replaceAll(".", "").replace(",", "."));
+  };
+  return rows.map((row) => ({
+    quantity: figure(row, "Miktar"),
+    unitPrice: figure(row, "Birim fiyat"),
+    discount: figure(row, "İskonto"),
+    amount: figure(row, "Tutar"),
+  }));
+};
+
 describe("the month's dues", () => {
   it("S03: 120 enrolments, 10 frozen, 5 from the middle of the month; a second run writes nothing", () => {
     const club = openClub();
@@ -472,6 +494,30 @@ describe("invoices", () => {
     expect(club.refusal("billing.invoice.detail", { invoice: "yok" })).toBe(
       "NOT_FOUND"
     );
+  });
+
+  it("prints lines that add up: quantity × unit price − discount = amount, before VAT", () => {
+    const club = openClub();
+    company(club);
+    const ada = club.accountOf(club.person("Ada Kaya").id);
+    const accruals = [120_000, 99_999, 33_333].map((amount, index) =>
+      charge(club, ada, amount, {
+        description: `Aidat ${String(index + 1)}`,
+      })
+    );
+    const { id, version } = club.call<{ id: string; version: number }>(
+      "billing.invoice.draft",
+      { account: ada, accruals }
+    );
+    club.call("billing.invoice.issue", { invoice: id, version });
+    const lines = printedLines(paper(club, "invoice", id));
+    expect(lines.map(({ amount }) => amount)).toEqual([
+      1090.91, 909.08, 303.03,
+    ]);
+    for (const { quantity, unitPrice, discount, amount } of lines)
+      expect((quantity * unitPrice - discount).toFixed(2)).toBe(
+        amount.toFixed(2)
+      );
   });
 
   it("numbers a payer's invoice in the e-Fatura series once their account says so", () => {
