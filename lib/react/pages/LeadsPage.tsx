@@ -293,7 +293,6 @@ const LeadsPage = ({
     source: "leads.opportunity",
     record: "lead",
     fields: LEAD_FIELDS,
-    noun: lower("lead"),
     placeholder: "Ad ya da telefon",
     add: { label: `Yeni ${lower("lead")}` },
     columns: [
@@ -353,7 +352,6 @@ const LeadsPage = ({
             source: "leads.queue",
             record: "queue_entry",
             fields: ["contact", "group", "service", "requested_on", "priority"],
-            noun: "kişi",
             empty: "Sırada kimse yok.",
             emptyHint: `Dolu bir ${lower("group")} için bekleyenleri buraya yazın; yer açılınca program sıradakini söyler.`,
             placeholder: "Ad ya da telefon",

@@ -304,7 +304,6 @@ const GatePage = ({
       id,
       label,
       empty,
-      noun: "geçiş",
       placeholder: "Ad",
       source: (query) =>
         call<Page<Pass>>("gate.passes", { ...asked, ...query }),

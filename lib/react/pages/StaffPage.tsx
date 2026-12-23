@@ -30,7 +30,6 @@ const StaffPage = ({
   const people = {
     source: "staff.employee",
     record: "employee",
-    noun: lower("staff"),
     placeholder: "Ad, görev ya da telefon",
     add: { label: `Yeni ${lower("staff")}` },
     columns: [
@@ -72,7 +71,6 @@ const StaffPage = ({
           label: term("skill.plural"),
           source: "staff.skill",
           record: "skill",
-          noun: lower("skill"),
           empty: `Henüz ${lower("skill")} yok.`,
           add: { label: `Yeni ${lower("skill")}` },
           columns: [name(), inUse],
@@ -111,7 +109,6 @@ const StaffPage = ({
                 label: "Kurallar",
                 source: "commission.rule",
                 record: "pay_rule",
-                noun: lower("payRule"),
                 empty: "Henüz ücret kuralı yok.",
                 emptyHint:
                   "Ders, saat ya da kişi başına ne ödendiğini yazın; ay sonunda hakediş buradan hesaplanır.",

@@ -52,6 +52,7 @@ const allocationModule = (
       "allocation.expenses": operation({
         input: z.object({
           search: z.string().max(200).default(""),
+          offset: z.number().int().min(0).default(0),
           limit: z.number().int().min(1).max(5000).default(500),
         }),
         run: (query) => allocation.open(query),

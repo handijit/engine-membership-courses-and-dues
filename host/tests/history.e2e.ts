@@ -33,10 +33,16 @@ test("a flat's 201st fault and an old bank line are reached", async () => {
   await openRow(page, /Orhan Çelik/);
   await tab(page, /^Arızalar/);
   const last = row(page, `Arıza ${String(FAULTS)}.`);
-  await expect(row(page, "Arıza 200.")).toBeVisible();
+  const rest = button(page, "Daha fazla göster");
+  await expect(row(page, "Arıza 100.")).toBeVisible();
+  await expect(page.getByText("201 kayıttan ilk 100 tanesi")).toBeVisible();
   await expect(last).toHaveCount(0);
-  await button(page, /^Sonraki sayfa/).click();
+  await rest.click();
+  await expect(page.getByText("201 kayıttan ilk 200 tanesi")).toBeVisible();
+  await rest.click();
   await expect(last).toBeVisible();
+  await expect(page.getByText("201 kayıt", { exact: true })).toBeVisible();
+  await expect(rest).toHaveCount(0);
 
   const bank = { name: "Uzun Banka", kind: "bank", opening_balance: 0 };
   const [account] = await ask<{ row: Row }>(page, "treasury.account:save", [
@@ -61,7 +67,9 @@ test("a flat's 201st fault and an old bank line are reached", async () => {
   expect(added).toMatchObject({ value: { added: 520 } });
   await menu(page, "Borçlar ve tahsilat");
   await more(page, "Banka ekstresi");
-  await expect(page.getByText(/ilk 200 gösteriliyor/).first()).toBeVisible();
+  await expect(page.getByText("520 kayıttan ilk 100 tanesi")).toBeVisible();
+  await button(page, "Daha fazla göster").click();
+  await expect(page.getByText("520 kayıttan ilk 200 tanesi")).toBeVisible();
   await expect(row(page, /Şule Işık/)).toHaveCount(0);
   await page.getByPlaceholder("Gönderen ya da açıklama").fill("şule");
   await expect(row(page, /Şule Işık/)).toBeVisible();

@@ -81,7 +81,6 @@ const PeoplePage = ({
                   ? (activePeople(profile.roles) as typeof filters)
                   : filters,
               source: "party.contact",
-              noun: lower("person"),
               empty,
               ...(id === "active" || id === "all"
                 ? {
@@ -133,7 +132,6 @@ const PeoplePage = ({
             label: term("documentKind.plural"),
             source: "attachments.kind",
             record: "document_kind",
-            noun: lower("documentKind"),
             empty: `Henüz ${lower("documentKind")} yok.`,
             hint: "Belge bitmeden kaç gün önce uyarılacağı burada yazar",
             add: { label: `Yeni ${lower("documentKind")}` },

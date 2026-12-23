@@ -42,7 +42,6 @@ const MatchesPage = ({
           },
           ...(id === "all" ? {} : { filters: { status: [id] } }),
         }),
-      noun: lower("match"),
       placeholder: "Rakip ya da yer",
       onOpen: (row) => open("match", row.id)?.(),
       add: {

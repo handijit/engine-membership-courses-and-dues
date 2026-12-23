@@ -164,7 +164,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await expect(page.getByText("İki kayıt birleştirildi.")).toBeVisible();
     await expect(row(page, /Fatma Kaya/)).toBeVisible();
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("1 öğrenci", { exact: true })).toBeVisible();
+    await expect(page.getByText("1 kayıt", { exact: true })).toBeVisible();
   });
   await app.close();
 });
@@ -384,7 +384,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await test.step("the registered person is used, not written twice", async () => {
     await menu(page, "Öğrenciler");
     await tab(page, /^Tümü/);
-    const people = page.getByText(/^\d+ öğrenci$/).first();
+    const people = page.getByText(/^\d+ kayıt$/).first();
     const before = await people.textContent();
     await menu(page, "Kayıtlar");
     await button(page, "Yeni kayıt").click();

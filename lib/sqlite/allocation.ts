@@ -132,6 +132,7 @@ type Allocation = {
   /** The expenses no run in force shares and no fund pays, the latest first. */
   readonly open: (query: {
     readonly search: string;
+    readonly offset: number;
     readonly limit: number;
   }) => {
     readonly rows: readonly OpenExpense[];
@@ -507,7 +508,7 @@ const createAllocation = (
     remember,
     shares: (sharing, { isForecast = false } = {}) =>
       work(sharing, isForecast).lines,
-    open: ({ search, limit }) => {
+    open: ({ search, offset, limit }) => {
       const wanted = uniqueKey(search);
       const rows = (
         data.db
@@ -521,10 +522,12 @@ const createAllocation = (
         uniqueKey(`${category} ${description} ${party ?? ""}`).includes(wanted)
       );
       return {
-        rows: rows.slice(0, limit).map(({ categoryId, ...row }) => ({
-          ...row,
-          key: keyOf(categoryId)?.id ?? null,
-        })),
+        rows: rows
+          .slice(offset, offset + limit)
+          .map(({ categoryId, ...row }) => ({
+            ...row,
+            key: keyOf(categoryId)?.id ?? null,
+          })),
         total: rows.length,
       };
     },

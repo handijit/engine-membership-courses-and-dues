@@ -35,7 +35,6 @@ const PartnersPage = ({
       record: "partner_contract",
       fields: formFields(recordOf("partner_contract")),
       ...(states === null ? {} : { filters: { state: [...states] } }),
-      noun: lower("partnerContract"),
       placeholder: `${term("partner")} ya da konu`,
       onOpen: (row) => open(row.id),
       add: { label: `Yeni ${lower("partnerContract")}`, onSaved: open },

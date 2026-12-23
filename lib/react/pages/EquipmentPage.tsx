@@ -38,7 +38,6 @@ const EquipmentPage = ({
       ...(emptyHint === undefined ? {} : { emptyHint }),
       source: (query) =>
         call<Page<Issue>>("equipment.issues", { ...query, view: id }),
-      noun: "kayıt",
       placeholder: `${term("person")} ya da malzeme`,
       add: { label: "Malzeme ver", onClick: () => setDialog("one") },
       columns: [
@@ -90,7 +89,6 @@ const EquipmentPage = ({
             label: "Malzeme ve bedenler",
             source: "equipment.item",
             record: "equipment_item",
-            noun: lower("equipmentItem"),
             empty: "Henüz malzeme eklenmemiş.",
             initial: { sizes: [{ size: ONE_SIZE, stock: 0 }] },
             add: { label: `Yeni ${lower("equipmentItem")}` },

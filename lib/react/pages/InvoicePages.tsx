@@ -33,12 +33,11 @@ const InvoicesPage = ({
 }: {
   readonly tab?: InvoicesTab;
 }): ReactElement => {
-  const { lower, term } = useEngine();
+  const { term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const rows = {
     source: "billing.invoice",
-    noun: lower("invoice"),
     placeholder: "Numara ya da ad",
     onOpen: (row: Row) => navigation.navigate({ view: "invoice", id: row.id }),
     columns: [

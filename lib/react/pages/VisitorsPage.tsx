@@ -45,7 +45,6 @@ const VisitorsPage = ({
       source: "gate.visitor",
       record: "visitor",
       fields: FIELDS,
-      noun: lower("visitor"),
       placeholder: "Ad ya da plaka",
       add: { label: `Yeni ${lower("visitor")}` },
       columns: [

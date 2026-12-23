@@ -150,7 +150,6 @@ const CashPage = ({
             label: term("expense.plural"),
             source: "treasury.expense",
             record: "expense",
-            noun: lower("expense"),
             empty: `Henüz ${lower("expense")} yok.`,
             placeholder: "Kime, kalem ya da açıklama",
             add: { label: "Gider ekle" },
@@ -188,12 +187,8 @@ const CashPage = ({
                 listTab<OpenExpense>({
                   id: "unshared",
                   label: "Dağıtılmadı",
-                  source: ({ search, limit }) =>
-                    call<Page<OpenExpense>>("allocation.expenses", {
-                      limit,
-                      ...(search === undefined ? {} : { search }),
-                    }),
-                  noun: lower("expense"),
+                  source: (query) =>
+                    call<Page<OpenExpense>>("allocation.expenses", query),
                   empty: `Dağıtılmamış ${lower("expense")} yok.`,
                   placeholder: "Kime, kalem ya da açıklama",
                   hint: "Aidatla karşılanan gider dağıtılmaz",
@@ -241,16 +236,18 @@ const CashPage = ({
                 listTab<PostedShare>({
                   id: "shared",
                   label: "Dağıtılan",
-                  source: async ({ search, limit }) => {
+                  source: async ({ search, limit, offset = 0 }) => {
                     const rows = (
                       await call<readonly PostedShare[]>(
                         "allocation.run.list",
                         {}
                       )
                     ).filter((row) => includes(row.label, search));
-                    return { rows: rows.slice(0, limit), total: rows.length };
+                    return {
+                      rows: rows.slice(offset, offset + limit),
+                      total: rows.length,
+                    };
                   },
-                  noun: "dağıtım",
                   empty: "Henüz dağıtılan gider yok.",
                   placeholder: "Gider kalemi ya da ay",
                   columns: postedColumns({
@@ -267,13 +264,15 @@ const CashPage = ({
           listTab<Held>({
             id: "deposits",
             label: "Teminatlar",
-            source: async ({ search, limit }) => {
+            source: async ({ search, limit, offset = 0 }) => {
               const rows = (
                 await call<readonly Held[]>("treasury.deposit.list", {})
               ).filter((row) => includes(row.name, search));
-              return { rows: rows.slice(0, limit), total: rows.length };
+              return {
+                rows: rows.slice(offset, offset + limit),
+                total: rows.length,
+              };
             },
-            noun: "teminat",
             empty: "Emanette teminat yok.",
             hint: "Teminat borçtan düşülmez",
             add: {
@@ -338,7 +337,6 @@ const CashPage = ({
                   source: "fund.fund",
                   record: "fund",
                   fields: formFields(recordOf("fund")),
-                  noun: lower("fund"),
                   empty: `Henüz ${lower("fund")} yok.`,
                   emptyHint:
                     "Çatı, asansör, demirbaş gibi aidat dışında toplanan para için bir fon açın.",
@@ -364,7 +362,6 @@ const CashPage = ({
             label: "Gün sonları",
             source: (query) =>
               call<Page<CashSession>>("treasury.session.list", query),
-            noun: "gün",
             empty: "Henüz kapanmış gün yok.",
             placeholder: "Tarih (21.12.2026)",
             hint: "Satıra tıklayınca gün sonu tutanağı açılır",
@@ -423,7 +420,6 @@ const CashPage = ({
             label: term("moneyAccount.plural"),
             source: "treasury.account",
             record: "money_account",
-            noun: "kasa ve banka",
             empty: "Henüz kasa ya da banka yok.",
             add: { label: "Kasa ya da banka ekle" },
             columns: [
@@ -442,7 +438,6 @@ const CashPage = ({
             label: term("cashCategory.plural"),
             source: "treasury.category",
             record: "cash_category",
-            noun: lower("cashCategory"),
             empty: `Henüz ${lower("cashCategory")} yok.`,
             add: { label: `Yeni ${lower("cashCategory")}` },
             columns: [
@@ -462,7 +457,6 @@ const CashPage = ({
                   label: term("shareKey.plural"),
                   source: "allocation.key",
                   record: "share_key",
-                  noun: lower("shareKey"),
                   empty: `Henüz ${lower("shareKey")} yok.`,
                   add: { label: `Yeni ${lower("shareKey")}` },
                   columns: [name(), text("parts", "Nasıl")],

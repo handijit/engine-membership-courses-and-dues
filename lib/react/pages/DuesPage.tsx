@@ -85,7 +85,6 @@ const DuesPage = ({
   };
   const accounts = {
     source: "party.account",
-    noun: "ödeyen",
     placeholder: "Ad ya da telefon",
     onOpen: (row: Row) => navigation.navigate(routeOf(row)),
     columns: [
@@ -219,7 +218,6 @@ const DuesPage = ({
             id: "families",
             label: term("account.plural"),
             filters: { kind: ["family", "unit"] },
-            noun: lower("account"),
             empty: `Henüz ${lower("account")} yok.`,
             record: "account",
             // A flat's account opens with its holder; one opened by hand is a family's.
@@ -244,7 +242,6 @@ const DuesPage = ({
                   source: "billing.legal",
                   record: "legal",
                   filters: { open: true },
-                  noun: "dosya",
                   empty: "Hukuki takipte borç yok.",
                   emptyHint:
                     "Gecikmiş borcu, ödeyenin sayfasında Diğer işlemler › Hukuki takibe al ile başlatın.",
@@ -271,7 +268,6 @@ const DuesPage = ({
             label: "Kurallar",
             source: "catalog.late-rule",
             record: "late_rule",
-            noun: lower("lateRule"),
             empty: `Henüz ${lower("lateRule")} yok.`,
             hint: `Kural, ${lower("revenueItem.plural")} içinde seçildiği kalemin geciken borcuna uygulanır`,
             add: { label: `Yeni ${lower("lateRule")}` },

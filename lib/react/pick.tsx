@@ -3,8 +3,10 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-/** The most rows drawn at once; the search finds the others. */
-const DRAWN = 200;
+import { DRAWN_ROWS, RowCount, useDrawn } from "./kit";
+
+/** A list longer than this is searched. */
+const SEARCHED = 20;
 
 /** Rows of a preview each taken in or left out, all of them in at first. */
 const PickTable = <Item,>({
@@ -32,13 +34,14 @@ const PickTable = <Item,>({
   readonly searchLabel?: string;
 }): ReactElement => {
   const [search, setSearch] = useState("");
+  const { drawn, more } = useDrawn(search);
   const found = rows.filter((row) =>
     nameOf(row).toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"))
   );
   const isAll = left.size === 0 && rows.length > 0;
   return (
     <div className="hd-membership-stack">
-      {rows.length > DRAWN / 10 && (
+      {rows.length > SEARCHED && (
         <SearchField
           label={`${searchLabel} ara`}
           placeholder={searchLabel}
@@ -48,7 +51,7 @@ const PickTable = <Item,>({
       )}
       <DataTable<Item>
         label={label}
-        rows={found.slice(0, DRAWN)}
+        rows={found.slice(0, drawn)}
         getRowKey={keyOf}
         emptyMessage={emptyMessage}
         columns={[
@@ -82,10 +85,15 @@ const PickTable = <Item,>({
           ...columns,
         ]}
       />
-      {found.length > DRAWN && (
-        <p className="hd-membership-note">
-          {`${String(found.length)} satırdan ilk ${String(DRAWN)} tanesi gösteriliyor; ötekiler de seçili. Aramayla bulun.`}
-        </p>
+      {found.length > DRAWN_ROWS && (
+        <RowCount
+          drawn={Math.min(drawn, found.length)}
+          total={found.length}
+          onMore={more}
+        />
+      )}
+      {found.slice(drawn).some((row) => !left.has(keyOf(row))) && (
+        <p className="hd-membership-note">Görünmeyenler de seçili.</p>
       )}
     </div>
   );

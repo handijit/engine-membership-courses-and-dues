@@ -9,14 +9,16 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
 import {
-  countText,
+  DRAWN_ROWS,
   formFields,
-  LIST_LIMIT,
+  readRows,
+  RowCount,
   textOf,
+  useDrawn,
   useEngine,
   useScreenNavigation,
 } from "./kit";
-import type { Page, Row } from "./kit";
+import type { Page, Part, Row } from "./kit";
 import type { Route } from "./routes";
 
 type ListPageProps = ComponentProps<typeof ListPage>;
@@ -30,14 +32,9 @@ type ListTab<Item extends { readonly id: string } = Row> = {
   /** The record's channels ("program.group"), or how its rows are read. */
   readonly source:
     | string
-    | ((query: {
-        readonly search?: string;
-        readonly limit: number;
-      }) => Promise<Page<Item>>);
+    | ((query: Part & { readonly search?: string }) => Promise<Page<Item>>);
   readonly filters?: Readonly<Record<string, unknown>>;
   readonly columns: readonly DataTableColumn<Item>[];
-  /** "12 grup". */
-  readonly noun: string;
   readonly empty: string;
   readonly emptyHint?: string;
   readonly placeholder?: string;
@@ -102,7 +99,7 @@ const ListScreen = ({
   const tab = all.find(({ id }) => id === activeId) ?? (all[0] as ListTab);
   const read = (
     { source, filters }: ListTab,
-    query: { readonly search?: string; readonly limit: number }
+    query: Part & { readonly search?: string }
   ): Promise<Page> =>
     typeof source === "string"
       ? call<Page>(`${source}:list`, {
@@ -119,13 +116,15 @@ const ListScreen = ({
       ),
     [revision, changes, all.length]
   );
+  const { drawn, more } = useDrawn(JSON.stringify([tab.id, search]));
   const list = useLoad(async () => {
-    const query = {
-      limit: LIST_LIMIT,
-      ...(search === "" ? {} : { search }),
-    };
-    return { of: tab.id, page: await read(tab, query) };
-  }, [tab.id, search, revision, changes]);
+    const page = await readRows<Row>(
+      (part) => read(tab, { ...part, ...(search === "" ? {} : { search }) }),
+      DRAWN_ROWS,
+      drawn
+    );
+    return { of: tab.id, page };
+  }, [tab.id, search, drawn, revision, changes]);
   // The rows of the tab left are of another kind: they are never drawn in the new one's columns.
   const page = list.data?.of === tab.id ? list.data.page : null;
   const { add, record } = tab;
@@ -172,7 +171,16 @@ const ListScreen = ({
         }}
         moreActions={[...(tab.moreActions ?? []), ...moreActions]}
         footer={{
-          count: countText(page, tab.noun),
+          count:
+            page === null ? (
+              ""
+            ) : (
+              <RowCount
+                drawn={page.rows.length}
+                total={page.total}
+                onMore={more}
+              />
+            ),
           ...(tab.hint === undefined ? {} : { hint: tab.hint }),
         }}
         isLoading={list.isLoading && page === null}
@@ -240,7 +248,6 @@ const rulesTab = (panel: ReactNode): ListTab<never> =>
     panel,
     source: () => Promise.resolve({ rows: [], total: 0 }),
     columns: [],
-    noun: "",
     empty: "",
   });
 

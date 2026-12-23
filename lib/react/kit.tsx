@@ -11,6 +11,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import type { Engine } from "@handijitcom/app-kit/program-react";
 import {
+  MoreRows,
   useNavigation,
   useOnScreen,
   useOpen as useOpenRoute,
@@ -22,7 +23,7 @@ import {
   DateField,
   Field,
   Input,
-  Pagination,
+  formatNumber,
   toast,
 } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
@@ -45,8 +46,10 @@ type Page<Item = Row> = {
 };
 type Named = { readonly id: string; readonly name: string };
 
-/** The most rows a list draws; past it the search narrows. */
+/** The rows of a choice's or a rule's list, and of a page read behind the screen. */
 const LIST_LIMIT = 200;
+/** The rows a list draws at first, and brings with each "Daha fazla göster". */
+const DRAWN_ROWS = 100;
 
 /** The screens' context, with the program's own definition. */
 const useEngine = (): Engine<MembershipProgramDefinition> =>
@@ -428,64 +431,80 @@ const NumberField = ({
 const today = (): string => todayIso();
 
 type Call = <Answer>(channel: string, input: unknown) => Promise<Answer>;
+/** Which rows are asked for: how many, and from where on. */
+type Part = {
+  readonly limit: number;
+  readonly cursor?: string;
+  readonly offset?: number;
+};
 
 /**
- * The pages of a list from the first on. A record's own list (`<record>:list`) goes on from the
- * cursor its last page answered; the engine's other lists from how many rows were read.
+ * The first `most` rows of a list, read a page of `limit` at a time. A record's own list goes on
+ * from the cursor its last page answered; the engine's other lists from how many rows were read.
  */
-async function* pagesOf<Item>(
-  call: Call,
-  channel: string,
-  query: Readonly<Record<string, unknown>>
-): AsyncGenerator<Page<Item>> {
-  let read = 0;
-  let next: object = {};
-  let part: Page<Item>;
-  do {
-    part = await call<Page<Item>>(channel, {
-      ...query,
-      ...next,
-      limit: LIST_LIMIT,
-    });
-    yield part;
-    read += part.rows.length;
-    next = channel.endsWith(":list")
-      ? { cursor: part.nextCursor }
-      : { offset: read };
-  } while (part.rows.length > 0 && read < part.total);
-}
+const readRows = async <Item,>(
+  read: (part: Part) => Promise<Page<Item>>,
+  limit: number,
+  most: number
+): Promise<Page<Item>> => {
+  const rows: Item[] = [];
+  let part: Part = { limit };
+  for (;;) {
+    const { nextCursor, rows: found, total } = await read(part);
+    rows.push(...found);
+    if (found.length === 0 || rows.length >= total || rows.length >= most)
+      return { rows, total };
+    part =
+      typeof nextCursor === "string"
+        ? { limit, cursor: nextCursor }
+        : { limit, offset: rows.length };
+  }
+};
 
-/** Every row of a list, a page at a time: for what is done with all of them at once. */
+/** Every row of a list, for what is done with all of them at once. */
 const everyRow = async <Item = Row,>(
   call: Call,
   channel: string,
   query: Readonly<Record<string, unknown>>
-): Promise<readonly Item[]> => {
-  const rows: Item[] = [];
-  for await (const part of pagesOf<Item>(call, channel, query))
-    rows.push(...part.rows);
-  return rows;
+): Promise<readonly Item[]> =>
+  (
+    await readRows<Item>(
+      (part) => call(channel, { ...query, ...part }),
+      LIST_LIMIT,
+      Infinity
+    )
+  ).rows;
+
+/** How many rows a list draws; they start over with another `question` (a tab, a search). */
+const useDrawn = (
+  question: string
+): { readonly drawn: number; readonly more: () => void } => {
+  const [asked, setAsked] = useState({ question, drawn: DRAWN_ROWS });
+  const drawn = asked.question === question ? asked.drawn : DRAWN_ROWS;
+  return {
+    drawn,
+    more: () => setAsked({ question, drawn: drawn + DRAWN_ROWS }),
+  };
 };
 
-/** The page a history is turned to; the last one when rows were taken away meanwhile. */
-const pageAt = async <Item,>(
-  pages: AsyncGenerator<Page<Item>>,
-  at: number
-): Promise<Page<Item>> => {
-  let found: Page<Item> = { rows: [], total: 0 };
-  let read = 0;
-  for await (const part of pages) {
-    found = part;
-    read += 1;
-    if (read === at) break;
-  }
-  return found;
-};
+/** The line under a list, the same in every program: how much of it is drawn, and the rest. */
+const RowCount = ({
+  drawn,
+  total,
+  onMore,
+}: {
+  readonly drawn: number;
+  readonly total: number;
+  readonly onMore: () => void;
+}): ReactElement => (
+  <MoreRows onMore={drawn < total ? onMore : undefined}>
+    {drawn < total
+      ? `${formatNumber(total)} kayıttan ilk ${formatNumber(drawn)} tanesi`
+      : `${formatNumber(total)} kayıt`}
+  </MoreRows>
+);
 
-/**
- * What was written of one thing over the years, the newest first: a page of it, and under the
- * table the pages before it once there is more than one.
- */
+/** What was written of one thing over the years, the newest first, and the line under it. */
 const useHistory = <Item,>(
   channel: string,
   query: Readonly<Record<string, unknown>>
@@ -493,59 +512,57 @@ const useHistory = <Item,>(
   readonly rows: Item[];
   readonly error: string | null;
   readonly isLoading: boolean;
-  readonly reload: () => void;
   readonly footer: { readonly footer?: ReactElement };
 } => {
   const { call } = useEngine();
-  const [page, setPage] = useState(1);
-  const load = useLoad(
-    () => pageAt(pagesOf<Item>(call, channel, query), page),
-    [channel, JSON.stringify(query), page]
+  const question = JSON.stringify([channel, query]);
+  const { drawn, more } = useDrawn(question);
+  const { data, error, isLoading } = useLoad(
+    () =>
+      readRows<Item>(
+        (part) => call(channel, { ...query, ...part }),
+        DRAWN_ROWS,
+        drawn
+      ),
+    [question, drawn]
   );
-  const pages = Math.ceil((load.data?.total ?? 0) / LIST_LIMIT);
   return {
-    rows: [...(load.data?.rows ?? [])],
-    error: load.error,
-    isLoading: load.isLoading,
-    reload: load.reload,
+    rows: [...(data?.rows ?? [])],
+    error,
+    isLoading,
     footer:
-      pages > 1
-        ? {
+      data === null || data.total === 0
+        ? {}
+        : {
             footer: (
-              <Pagination
-                page={page}
-                totalPages={pages}
-                onPageChange={setPage}
+              <RowCount
+                drawn={data.rows.length}
+                total={data.total}
+                onMore={more}
               />
             ),
-          }
-        : {},
+          },
   };
 };
 
-/** "12 öğrenci", or how many of them are drawn when the list is longer. */
-const countText = (page: Page<unknown> | null, noun: string): string =>
-  page === null
-    ? ""
-    : page.total > page.rows.length
-      ? `${String(page.total)} ${noun}; ilk ${String(page.rows.length)} gösteriliyor, aramayla daraltın`
-      : `${String(page.total)} ${noun}`;
-
-export type { AccountRow, Named, Page, Row, Stay };
+export type { AccountRow, Named, Page, Part, Row, Stay };
 export {
   formFields,
   attempt,
   capital,
-  countText,
   DayField,
   everyRow,
+  DRAWN_ROWS,
   GROUP_TONES,
   LIST_LIMIT,
   NumberField,
   numberOf,
+  readRows,
   RecordChoice,
+  RowCount,
   textOf,
   today,
+  useDrawn,
   useEngine,
   useHistory,
   useOpen,

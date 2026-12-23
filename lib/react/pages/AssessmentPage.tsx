@@ -17,7 +17,7 @@ const AssessmentPage = ({
 }: {
   readonly tab?: AssessmentTab;
 }): ReactElement => {
-  const { call, lower, profile, term } = useEngine();
+  const { call, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const [revision, setRevision] = useState(0);
@@ -46,7 +46,6 @@ const AssessmentPage = ({
             id: "cards",
             label: term("reportCard.plural"),
             source: (query) => call<Page<Card>>("assessment.cards", query),
-            noun: lower("reportCard"),
             empty: "Henüz not girilmemiş.",
             add: {
               label: "Not gir",
@@ -62,7 +61,6 @@ const AssessmentPage = ({
                   label: term("certificate.plural"),
                   source: (query) =>
                     call<Page<Certificate>>("assessment.certificates", query),
-                  noun: lower("certificate"),
                   placeholder: "Ad, belge no ya da doğrulama kodu",
                   empty: "Henüz belge verilmemiş.",
                   add: {
@@ -77,7 +75,6 @@ const AssessmentPage = ({
             label: "Şablonlar",
             source: "assessment.template",
             record: "report_template",
-            noun: "şablon",
             empty: "Henüz şablon yok.",
             emptyHint:
               "Neye not vereceğinizi ve puan aralığını burada yazarsınız.",

@@ -30,7 +30,6 @@ const ServicesPage = ({
     source: "catalog.service",
     record: "service",
     fields: NEW_FIELDS,
-    noun: lower("service"),
     onOpen: (row: Row) => navigation.navigate({ view: "service", id: row.id }),
     add: {
       label: `Yeni ${lower("service")}`,
@@ -86,7 +85,6 @@ const ServicesPage = ({
           label: term("discount.plural"),
           source: "catalog.discount",
           record: "discount",
-          noun: lower("discount"),
           empty: `Henüz ${lower("discount")} yok.`,
           hint: "Birleşenler sırayla, kalan tutardan düşülür; tek başına uygulananla karşılaştırılıp yüksek olan verilir",
           add: { label: `Yeni ${lower("discount")}` },
@@ -107,7 +105,6 @@ const ServicesPage = ({
           label: term("revenueItem.plural"),
           source: "catalog.revenue-item",
           record: "revenue_item",
-          noun: lower("revenueItem"),
           empty: `Henüz ${lower("revenueItem")} yok.`,
           hint: "Gelir raporda bu kalemlere göre toplanır",
           add: { label: `Yeni ${lower("revenueItem")}` },

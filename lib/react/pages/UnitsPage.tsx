@@ -86,7 +86,6 @@ const UnitsPage = ({
           source: "units.unit",
           record: "unit",
           fields: newFields(hasFlats),
-          noun: "kayıt",
           ...(hasFlats
             ? { placeholder: `${term("apartment")}, ad ya da telefon` }
             : {}),

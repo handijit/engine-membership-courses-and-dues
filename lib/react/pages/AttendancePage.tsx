@@ -114,7 +114,6 @@ const AttendancePage = ({
                   view: id,
                   ...query,
                 }),
-              noun: lower("lesson"),
               placeholder: term("lesson"),
               onOpen: ({ id: lesson }) =>
                 navigation.navigate({ view: "lesson", id: lesson }),
@@ -124,16 +123,18 @@ const AttendancePage = ({
           listTab<Makeup>({
             id: "makeups",
             label: "Telafi bekleyenler",
-            source: async ({ search = "", limit }) => {
+            source: async ({ search = "", limit, offset = 0 }) => {
               const words = search.toLocaleLowerCase("tr");
               const rows = (
                 await call<readonly Makeup[]>("attendance.makeups")
               ).filter(({ name }) =>
                 name.toLocaleLowerCase("tr").includes(words)
               );
-              return { rows: rows.slice(0, limit), total: rows.length };
+              return {
+                rows: rows.slice(offset, offset + limit),
+                total: rows.length,
+              };
             },
-            noun: lower("lesson"),
             empty: "Telafi bekleyen yok.",
             columns: [
               {

@@ -393,7 +393,6 @@ const BankPage = ({
                 ...(statuses === undefined ? {} : { statuses }),
                 ...query,
               }),
-            noun: "satır",
             empty,
             placeholder: "Gönderen ya da açıklama",
             add: {

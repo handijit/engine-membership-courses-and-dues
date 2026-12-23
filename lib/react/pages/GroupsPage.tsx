@@ -73,7 +73,6 @@ const GroupsPage = ({
             record: "group",
             fields: NEW_FIELDS,
             ...(id === "all" ? {} : { filters: { status: [id] } }),
-            noun: lower("group"),
             empty: empty ?? `Henüz ${lower("group")} yok.`,
             placeholder: "Ad ya da kod",
             onOpen: (row: Row) =>
@@ -102,7 +101,6 @@ const GroupsPage = ({
           label: term("period.plural"),
           source: "program.period",
           record: "period",
-          noun: lower("period"),
           empty: `Henüz ${lower("period")} yok.`,
           add: { label: `Yeni ${lower("period")}` },
           columns: [
@@ -142,7 +140,6 @@ const GroupsPage = ({
           label: term("level.plural"),
           source: "program.level",
           record: "level",
-          noun: lower("level"),
           empty: `Henüz ${lower("level")} yok.`,
           add: { label: `Yeni ${lower("level")}` },
           columns: [

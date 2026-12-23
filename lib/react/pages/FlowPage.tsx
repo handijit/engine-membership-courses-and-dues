@@ -166,7 +166,6 @@ const FlowPage = ({
       id,
       label,
       empty,
-      noun: lower("person"),
       placeholder: `Ad ya da ${lower("group")}`,
       source: (query) =>
         call<Page<Flow>>("handover.day", { view: id, ...query }),
@@ -261,7 +260,6 @@ const FlowPage = ({
                   label: term("route.plural"),
                   source: "routes.route",
                   record: "route",
-                  noun: lower("route"),
                   empty: "Henüz güzergâh yok.",
                   onOpen: ({ id }) =>
                     navigation.navigate({ view: "route", id }),

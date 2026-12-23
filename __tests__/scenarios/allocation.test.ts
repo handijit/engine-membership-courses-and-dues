@@ -193,6 +193,23 @@ describe("the keys expenses are shared by", () => {
 });
 
 describe("S12: an expense is shared among the flats", () => {
+  it("the ones not shared yet are read a page at a time", () => {
+    const { club } = building();
+    for (const description of ["Bir", "İki", "Üç"])
+      spend(club, 10_000, undefined, { description });
+    const page = (offset: number) =>
+      club.call<{ rows: { id: string }[]; total: number }>(
+        "allocation.expenses",
+        { limit: 2, offset }
+      );
+    const [first, second] = [page(0), page(2)];
+    expect([first.rows.length, second.rows.length]).toEqual([2, 1]);
+    expect(second.total).toBe(3);
+    expect(
+      new Set([...first.rows, ...second.rows].map(({ id }) => id)).size
+    ).toBe(3);
+  });
+
   it("by the owners' shares: the parts add up to it, the tenant pays his own", () => {
     const { club, flats } = building();
     const fuel = spend(club, 100_001, undefined, { description: "Yakıt" });

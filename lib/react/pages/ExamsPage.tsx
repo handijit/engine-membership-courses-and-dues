@@ -33,7 +33,6 @@ const ExamsPage = ({
   const list = {
     source: "exams.exam",
     record: "exam",
-    noun: lower("exam"),
     initial: {
       held_on: today(),
       ...(known === null || known === undefined

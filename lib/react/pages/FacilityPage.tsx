@@ -53,7 +53,6 @@ const FacilityPage = ({
       source: "facility.request",
       record: "fault",
       ...(id === "all" ? {} : { filters: { status: [id] } }),
-      noun: lower("fault"),
       placeholder: `Arıza ya da ${lower("unit")}`,
       empty,
       onOpen: (row) => open(row.id),
@@ -78,7 +77,6 @@ const FacilityPage = ({
             label: term("maintenance.plural"),
             source: "facility.plan",
             record: "maintenance",
-            noun: lower("maintenance"),
             empty: `Henüz ${lower("maintenance")} yok.`,
             emptyHint:
               "Asansör, hidrofor ya da jeneratör gibi belli aralıkla bakılanlar; günü yaklaşınca Bugün'de görünür.",
@@ -136,7 +134,6 @@ const FacilityPage = ({
             label: term("faultKind.plural"),
             source: "facility.kind",
             record: "fault_kind",
-            noun: lower("faultKind"),
             empty: `Henüz ${lower("faultKind")} yok.`,
             add: { label: `Yeni ${lower("faultKind")}` },
             columns: [name("Ad", "label"), inUse],

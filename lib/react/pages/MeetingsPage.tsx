@@ -75,7 +75,6 @@ const MeetingsPage = ({
           },
           filters: { status },
         }),
-      noun: "toplantı",
       placeholder: "Yer",
       onOpen: (row) => open(row.id),
       add: { label: "Yeni toplantı", onSaved: open },
@@ -144,7 +143,6 @@ const MeetingsPage = ({
           emptyHint: "Karar, yapılan toplantının sayfasından yazılır.",
           source: (query) =>
             call<Page<Decision>>("board.resolutions", { ...query }),
-          noun: "karar",
           placeholder: "No ya da karar",
           onOpen: ({ meeting }) => open(meeting, "resolutions"),
           columns: [

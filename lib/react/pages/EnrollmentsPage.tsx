@@ -83,7 +83,6 @@ const EnrollmentsPage = ({
       filters,
       empty,
       source: "enrollment.enrollment",
-      noun: lower("enrollment"),
       placeholder: "Ad, telefon ya da kayıt no",
       onOpen: (row: Row) =>
         navigation.navigate({ view: "enrollment", id: row.id }),
