@@ -8,6 +8,7 @@ import type { AttendanceMark } from "@handijitcom/engine-membership-courses-and-
 
 import { ENROLLMENT_TYPE } from "./dues";
 import { ownerOf } from "./enrollment";
+import { ENDS_AT, wallOf } from "./lesson-phase";
 import { SESSION_TYPE } from "./roster";
 import type { Lesson, RosterRow, Rosters } from "./roster";
 import { CONTACT_TYPE } from "./services";
@@ -115,13 +116,6 @@ const createAttendance = (
       )
       .get(session, contact) as
       { id: string; version: number; status: string } | undefined;
-
-  /** The company's wall time a number of minutes ago. */
-  const wallOf = (now: string, minutes: number): string =>
-    new Date(Date.parse(now) - minutes * 60_000)
-      .toLocaleString("sv-SE", { timeZone: "Europe/Istanbul" })
-      .slice(0, 16)
-      .replace(" ", "T");
 
   /** A seat in a lesson; one of its group is not counted against themselves. */
   const seat = (session: string, contact: string, isMakeup: boolean) => {
@@ -267,7 +261,7 @@ const createAttendance = (
         .prepare(
           `SELECT s.id, COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt
            FROM scheduling_session s WHERE s.status = 'planned' AND s.deleted_at IS NULL AND s.starts_at >= ?
-             AND s.starts_at < ? AND strftime('%Y-%m-%dT%H:%M', s.starts_at, '+' || s.duration_min || ' minutes') <= ?
+             AND s.starts_at < ? AND ${ENDS_AT} <= ?
            ORDER BY s.starts_at LIMIT 200`
         )
         .all(

@@ -21,6 +21,8 @@ import type { Route } from "./routes";
 
 type ListPageProps = ComponentProps<typeof ListPage>;
 
+const RULES = "rules";
+
 /** One tab of a list screen: the rows it lists and what a new one is. */
 type ListTab<Item extends { readonly id: string } = Row> = {
   readonly id: string;
@@ -112,9 +114,7 @@ const ListScreen = ({
     () =>
       Promise.all(
         all.map(async (each) =>
-          each.panel === undefined
-            ? (await read(each, { limit: 1 })).total
-            : null
+          hasCount(each) ? (await read(each, { limit: 1 })).total : null
         )
       ),
     [revision, changes, all.length]
@@ -151,10 +151,10 @@ const ListScreen = ({
           ? {}
           : {
               tabs: {
-                items: all.map(({ id, label, panel }, index) => ({
-                  id,
-                  label,
-                  ...(panel === undefined
+                items: all.map((each, index) => ({
+                  id: each.id,
+                  label: each.label,
+                  ...(hasCount(each)
                     ? { count: counts.data?.[index] ?? null }
                     : {}),
                 })),
@@ -223,6 +223,10 @@ const ListScreen = ({
   );
 };
 
+/** Rules are no records to count, in rows or not. */
+const hasCount = ({ id, panel }: ListTab): boolean =>
+  panel === undefined && id !== RULES;
+
 /** Tabs of different rows in one list (each keeps its own row type). */
 const listTab = <Item extends { readonly id: string } = Row>(
   tab: ListTab<Item>
@@ -231,7 +235,7 @@ const listTab = <Item extends { readonly id: string } = Row>(
 /** The "Kurallar" tab, the last of a page's. */
 const rulesTab = (panel: ReactNode): ListTab<never> =>
   listTab({
-    id: "rules",
+    id: RULES,
     label: "Kurallar",
     panel,
     source: () => Promise.resolve({ rows: [], total: 0 }),

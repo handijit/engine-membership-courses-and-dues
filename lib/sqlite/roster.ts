@@ -2,6 +2,8 @@ import type { AttendanceState } from "@handijitcom/engine-membership-courses-and
 
 import { ENROLLMENT_TYPE } from "./dues";
 import { frozenSql, remainingSql } from "./enrollment";
+import { phaseSql, wallOf } from "./lesson-phase";
+import type { LessonPhase } from "./lesson-phase";
 import type { MembershipWorld } from "./world";
 
 const GROUP_TYPE = "membership.group";
@@ -38,6 +40,7 @@ type Lesson = {
   readonly duration: number;
   readonly status: string;
   readonly closedAt: string | null;
+  readonly phase: LessonPhase;
 };
 
 type Rosters = {
@@ -61,14 +64,18 @@ const minutesOf = (time: string): number =>
 /** Statuses of one who is not coming: they hold no place in the list to be marked. */
 const GONE = "'cancelled_on_time', 'offer_expired', 'waiting', 'offered'";
 
-const createRosters = ({ data }: Pick<MembershipWorld, "data">): Rosters => {
+const createRosters = ({
+  clock,
+  data,
+}: Pick<MembershipWorld, "clock" | "data">): Rosters => {
   const rosters: Omit<Rosters, "comingTo"> = {
     lesson: (session) =>
       (data.db
         .prepare(
           `SELECT s.id, s.version, CASE WHEN s.group_type = '${GROUP_TYPE}' THEN s.group_id END AS "group",
            COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt,
-           s.duration_min AS duration, s.status, s.attendance_closed_at AS closedAt
+           s.duration_min AS duration, s.status, s.attendance_closed_at AS closedAt,
+           ${phaseSql(wallOf(clock.now()))} AS phase
          FROM scheduling_session s WHERE s.id = ? AND s.deleted_at IS NULL`
         )
         .get(session) as Lesson | undefined) ?? null,

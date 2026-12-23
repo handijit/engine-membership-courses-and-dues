@@ -6,7 +6,8 @@ import { RowButton } from "../buttons";
 import { LessonDialog, SheetDialog } from "../dialogs/lesson";
 import { useEngine, useOpen, useSaid, useScreenNavigation } from "../kit";
 import type { Page } from "../kit";
-import { lessonTime } from "../lesson";
+import { lessonTime, rollOf } from "../lesson";
+import type { LessonPhase } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { ListTab } from "../list";
 import type { AttendanceTab } from "../routes";
@@ -20,6 +21,7 @@ type LessonRow = {
   readonly startsAt: string;
   readonly duration: number;
   readonly isClosed: boolean;
+  readonly phase: LessonPhase;
   readonly came: number;
   readonly away: number;
 };
@@ -69,12 +71,10 @@ const AttendancePage = ({
     {
       key: "state",
       label: "Yoklama",
-      render: (row) =>
-        row.isClosed ? (
-          <StatusBadge tone="success">Kapandı</StatusBadge>
-        ) : (
-          <StatusBadge tone="warning">Kapanmadı</StatusBadge>
-        ),
+      render: (row) => {
+        const { label, tone } = rollOf(row);
+        return <StatusBadge tone={tone}>{label}</StatusBadge>;
+      },
     },
   ];
   return (

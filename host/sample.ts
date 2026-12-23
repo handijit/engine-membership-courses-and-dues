@@ -459,10 +459,11 @@ export const SAMPLE: SampleScript = (call, { today }) => {
     duration: 60,
     reason: "Ek ders",
   });
-  const held = call<{ rows: { id: string }[] }>("attendance.sessions", {
-    view: "unclosed",
-    limit: 50,
-  }).rows;
+  const held = call<{
+    rows: { id: string; startsAt: string }[];
+  }>("attendance.sessions", { view: "unclosed", limit: 50 }).rows.filter(
+    ({ startsAt }) => startsAt < today
+  );
   for (const [index, { id }] of held.entries()) {
     if (index === 0) continue;
     const [one] = call<{ people: { contact: string }[] }>("attendance.list", {

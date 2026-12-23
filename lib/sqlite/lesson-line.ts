@@ -1,3 +1,5 @@
+import type { LessonPhase } from "./lesson-phase";
+
 /** A lesson as the attendance page lists it. */
 type LessonLine = {
   readonly id: string;
@@ -5,6 +7,7 @@ type LessonLine = {
   readonly startsAt: string;
   readonly duration: number;
   readonly isClosed: boolean;
+  readonly phase: LessonPhase;
   readonly came: number;
   readonly away: number;
 };

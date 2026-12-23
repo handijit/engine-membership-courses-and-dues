@@ -3,6 +3,7 @@ import type { AttendanceState } from "@handijitcom/engine-membership-courses-and
 import { foldTurkish } from "@handijitcom/tr";
 
 import type { AttendanceSessions, LessonLine } from "./lesson-line";
+import { ENDS_AT, phaseSql, wallOf } from "./lesson-phase";
 import { GROUP_TYPE } from "./roster";
 import type { RosterRow, Rosters } from "./roster";
 import type { MembershipWorld } from "./world";
@@ -58,6 +59,7 @@ const createAttendanceBook = (
 ): AttendanceBook => ({
   sessions: ({ view, search, offset, limit }) => {
     const today = clock.today();
+    const wall = wallOf(clock.now());
     const words = foldTurkish(search)
       .split(/\s+/)
       .filter(Boolean)
@@ -67,7 +69,7 @@ const createAttendanceBook = (
       view === "today"
         ? `s.starts_at >= '${today}' AND s.starts_at < '${today}~'`
         : view === "unclosed"
-          ? `s.status = 'planned' AND s.starts_at < '${today}'`
+          ? `s.status = 'planned' AND s.starts_at < '${today}~' AND ${ENDS_AT} <= '${wall}'`
           : `s.starts_at < '${today}~'`,
       ...words.map(() => "s.search LIKE ?"),
     ].join(" AND ");
@@ -85,6 +87,7 @@ const createAttendanceBook = (
           .prepare(
             `SELECT s.id, COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt,
                s.duration_min AS duration, s.attendance_closed_at IS NOT NULL AS isClosed,
+               ${phaseSql(wall)} AS phase,
                (SELECT COUNT(*) FROM scheduling_attendance a WHERE a.session_id = s.id AND a.deleted_at IS NULL
                  AND a.status IN ('present', 'late')) AS came,
                (SELECT COUNT(*) FROM scheduling_attendance a WHERE a.session_id = s.id AND a.deleted_at IS NULL

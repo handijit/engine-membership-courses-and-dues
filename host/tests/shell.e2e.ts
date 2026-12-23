@@ -35,6 +35,55 @@ test("the shared parts work in the built host", async () => {
   await app.close();
 });
 
+// A card reader types wherever the focus is: at the door that is always the card's field.
+test("the door's field waits for the card whatever is pressed", async () => {
+  const { app, page } = await launchHost();
+  page.setDefaultTimeout(10_000);
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+  const field = page.getByRole("textbox", { name: "Kart, QR ya da numara" });
+  const read = async (code: string): Promise<void> => {
+    await page.keyboard.type(code);
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveValue("");
+    await expect(field).toBeFocused();
+  };
+
+  await test.step("when the screen opens, and when its menu item is pressed again", async () => {
+    await menu(page, "Giriş");
+    await expect(field).toBeFocused();
+    await menu(page, "Giriş");
+    await expect(field).toBeFocused();
+  });
+
+  await test.step("after a card, and after a press on the page", async () => {
+    await read("999999");
+    await expect(page.getByTestId("gate-desk")).toContainText("Geçemez");
+    await page.getByRole("heading", { name: "Kartı okutun" }).click();
+    await expect(field).toBeFocused();
+  });
+
+  await test.step("after a window over it closes", async () => {
+    await read("100235");
+    await page.getByRole("button", { name: "Yine de geçir" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(field).toBeFocused();
+  });
+
+  await test.step("when another tab of the page is left", async () => {
+    await tab(page, /^Bugünkü girişler/);
+    await tab(page, /^Giriş ekranı/);
+    await expect(field).toBeFocused();
+  });
+
+  await test.step("the keyboard still walks away from it", async () => {
+    await page.keyboard.press("Tab");
+    await expect(field).not.toBeFocused();
+  });
+  await app.close();
+});
+
 // A day's work is in a backup however the program is closed.
 test("closing the program takes a backup", async () => {
   const { app, page, folder } = await launchHost();

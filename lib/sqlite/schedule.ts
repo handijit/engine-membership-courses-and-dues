@@ -12,6 +12,8 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { People, Recipient } from "./people";
+import { ENDS_AT, phaseSql, wallOf } from "./lesson-phase";
+import type { LessonPhase } from "./lesson-phase";
 import { GROUP_TYPE } from "./roster";
 import type { Rosters } from "./roster";
 import type { MembershipWorld } from "./world";
@@ -61,6 +63,7 @@ type BoardLesson = {
   readonly duration: number;
   readonly status: string;
   readonly isClosed: boolean;
+  readonly phase: LessonPhase;
   readonly instructor: string | null;
   readonly instructorName: string | null;
   readonly room: string | null;
@@ -107,6 +110,7 @@ const createSchedule = (
   { people, rosters }: { readonly people: People; readonly rosters: Rosters }
 ): Schedule => {
   const {
+    clock,
     data,
     hooks,
     services: { scheduling },
@@ -303,8 +307,9 @@ const createSchedule = (
         data.db
           .prepare(
             `SELECT * FROM (SELECT s.id, s.version, COALESCE(s.title, s.group_name, 'Ders') AS title, s.group_id AS "group",
-               s.starts_at AS startsAt, strftime('%Y-%m-%dT%H:%M', s.starts_at, '+' || s.duration_min || ' minutes') AS endsAt,
+               s.starts_at AS startsAt, ${ENDS_AT} AS endsAt,
                s.duration_min AS duration, s.status, s.attendance_closed_at IS NOT NULL AS isClosed,
+               ${phaseSql(wallOf(clock.now()))} AS phase,
                ${held("instructor", "subject_id")} AS instructor, ${held("instructor", "name")} AS instructorName,
                ${held("place", "subject_id")} AS room, ${held("place", "name")} AS roomName,
                (SELECT COUNT(*) FROM (SELECT m.contact_id FROM membership_group_member m WHERE m.group_id = s.group_id

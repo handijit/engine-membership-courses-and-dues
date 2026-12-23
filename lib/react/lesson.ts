@@ -2,6 +2,9 @@ import { formatDay } from "@handijitcom/app-kit";
 import { ATTENDANCE_STATES } from "@handijitcom/engine-membership-courses-and-dues";
 import type { StatusTone } from "@handijitcom/ui";
 
+/** Where a lesson stands against the clock. */
+type LessonPhase = "ahead" | "running" | "over";
+
 /** A lesson as `schedule.board` lists it. */
 type BoardLesson = {
   readonly id: string;
@@ -13,6 +16,7 @@ type BoardLesson = {
   readonly duration: number;
   readonly status: string;
   readonly isClosed: boolean;
+  readonly phase: LessonPhase;
   readonly instructor: string | null;
   readonly instructorName: string | null;
   readonly room: string | null;
@@ -46,6 +50,35 @@ const stateText = (status: string | null): string =>
   ATTENDANCE_STATES.find(({ value }) => value === status)?.label ??
   "İşaretlenmedi";
 
+/** A lesson's roll: only a lesson that is over can have been left open. */
+const rollOf = ({
+  isClosed,
+  phase,
+}: {
+  readonly isClosed: boolean;
+  readonly phase: LessonPhase;
+}): {
+  readonly label: string;
+  /** On the lesson's own page, where the lesson itself could be meant. */
+  readonly title: string;
+  readonly tone: StatusTone;
+} =>
+  isClosed
+    ? { label: "Kapandı", title: "Yoklama kapandı", tone: "success" }
+    : {
+        ahead: {
+          label: "Başlamadı",
+          title: "Başlamadı",
+          tone: "neutral" as const,
+        },
+        running: { label: "Sürüyor", title: "Sürüyor", tone: "info" as const },
+        over: {
+          label: "Kapanmadı",
+          title: "Yoklama kapanmadı",
+          tone: "warning" as const,
+        },
+      }[phase];
+
 const STATE_TONES: Readonly<Record<string, StatusTone>> = {
   present: "success",
   late: "warning",
@@ -60,5 +93,13 @@ const STATE_TONES: Readonly<Record<string, StatusTone>> = {
   cancelled_late: "danger",
 };
 
-export type { BoardLesson };
-export { dayAfter, hourOf, lessonTime, mondayOf, STATE_TONES, stateText };
+export type { BoardLesson, LessonPhase };
+export {
+  dayAfter,
+  hourOf,
+  lessonTime,
+  mondayOf,
+  rollOf,
+  STATE_TONES,
+  stateText,
+};

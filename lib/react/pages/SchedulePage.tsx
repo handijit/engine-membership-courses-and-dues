@@ -83,7 +83,7 @@ const SchedulePage = (): ReactElement => {
     ...(isDay ? { resourceId: lesson.room ?? NO_ROOM } : {}),
     tone: lesson.isClosed
       ? "success"
-      : lesson.startsAt.slice(0, 10) < now
+      : lesson.phase === "over"
         ? "warning"
         : "primary",
     isCancelled: lesson.status === "cancelled",

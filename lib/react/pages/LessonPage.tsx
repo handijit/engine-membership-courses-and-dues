@@ -31,8 +31,8 @@ import {
   useScreenNavigation,
 } from "../kit";
 import type { Named } from "../kit";
-import { lessonTime, STATE_TONES, stateText } from "../lesson";
-import type { BoardLesson } from "../lesson";
+import { lessonTime, rollOf, STATE_TONES, stateText } from "../lesson";
+import type { BoardLesson, LessonPhase } from "../lesson";
 
 type Person = {
   readonly contact: string;
@@ -54,6 +54,7 @@ type LessonList = {
     readonly duration: number;
     readonly status: string;
     readonly closedAt: string | null;
+    readonly phase: LessonPhase;
   };
   readonly people: readonly Person[];
 };
@@ -142,6 +143,8 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   const people = data?.people ?? [];
   const isClosed = lesson !== null && lesson.closedAt !== null;
   const isCancelled = lesson?.status === "cancelled";
+  const roll =
+    lesson === null ? null : rollOf({ isClosed, phase: lesson.phase });
   const waiting = people.filter(
     ({ status }) => status === null || status === "enrolled"
   ).length;
@@ -162,14 +165,12 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
     <>
       <RecordPage
         title={lesson?.name ?? "Ders"}
-        {...(lesson === null
+        {...(lesson === null || roll === null
           ? {}
           : {
               status: isCancelled
                 ? { label: "İptal", tone: "neutral" as const }
-                : isClosed
-                  ? { label: "Yoklama kapandı", tone: "success" as const }
-                  : { label: "Yoklama kapanmadı", tone: "warning" as const },
+                : { label: roll.title, tone: roll.tone },
               meta: `${lessonTime(lesson.startsAt)} · ${String(lesson.duration)} dakika · ${String(people.length)} kişi`,
             })}
         back={{

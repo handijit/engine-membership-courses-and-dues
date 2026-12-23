@@ -347,6 +347,31 @@ describe("attendance", () => {
     });
   });
 
+  it("asks only for the roll of a lesson that is over", () => {
+    // It is noon.
+    const club = openClub();
+    const { group } = course(club);
+    const [done, running, ahead] = ["09:00", "11:00", "17:00"].map((hour) =>
+      lesson(club, group, `2026-12-22T${hour}`)
+    ) as [string, string, string];
+    const phases = { [done]: "over", [running]: "running", [ahead]: "ahead" };
+    expect(club.call("attendance.sessions", { view: "today" })).toMatchObject({
+      total: 3,
+      rows: [done, running, ahead].map((id) => ({ id, phase: phases[id] })),
+    });
+    expect(
+      club.call("attendance.sessions", { view: "unclosed" })
+    ).toMatchObject({ total: 1, rows: [{ id: done }] });
+    for (const [id, phase] of Object.entries(phases)) {
+      expect(club.call("attendance.list", { session: id })).toMatchObject({
+        lesson: { phase },
+      });
+      expect(board(club).find((each) => each.id === id)).toMatchObject({
+        phase,
+      });
+    }
+  });
+
   it("closes a lesson when everyone is marked, and calls who stayed away three times", () => {
     const club = openClub();
     const made = course(club);

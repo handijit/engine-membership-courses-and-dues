@@ -15,7 +15,7 @@ import {
   toast,
   UIVariant,
 } from "@handijitcom/ui";
-import type { ReactElement } from "react";
+import type { ReactElement, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { RowButton } from "../buttons";
@@ -115,6 +115,52 @@ const Decision = ({
   );
 };
 
+const OPEN = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
+
+/** Whether something is open over the page, or the user writes in a field of it. */
+const isBusy = (): boolean =>
+  document.querySelector(OPEN) !== null ||
+  document.activeElement?.matches(
+    "input, textarea, select, [contenteditable]"
+  ) === true;
+
+/**
+ * The reader's field is ready whenever the door's screen is: the focus comes back to it after a
+ * press elsewhere, when a window over the page closes and when the program is returned to. The
+ * keyboard still walks the page.
+ */
+const useReaderFocus = (field: RefObject<HTMLInputElement | null>): void => {
+  useEffect(() => {
+    let isOpen = document.querySelector(OPEN) !== null;
+    let timer = 0;
+    // What closes gives the focus back to its own button first.
+    const take = (): void => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (!isBusy()) field.current?.focus();
+      }, 0);
+    };
+    const onClick = (event: MouseEvent): void => {
+      // A press of the keyboard on a button has no count.
+      if (event.detail > 0) take();
+    };
+    const watcher = new MutationObserver(() => {
+      const wasOpen = isOpen;
+      isOpen = document.querySelector(OPEN) !== null;
+      if (wasOpen && !isOpen) take();
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    document.addEventListener("click", onClick);
+    window.addEventListener("focus", take);
+    return () => {
+      window.clearTimeout(timer);
+      watcher.disconnect();
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("focus", take);
+    };
+  }, [field]);
+};
+
 /** Giriş ekranı: the field the reader writes to, the answer, and those inside. */
 const Desk = ({
   onPassed,
@@ -136,18 +182,14 @@ const Desk = ({
   useEffect(() => {
     if (!isOverriding) field.current?.focus();
   }, [answer, isOverriding]);
+  useReaderFocus(field);
   // A reader types wherever the focus is, and at the door its card is always for the door: after a
   // press elsewhere on the page the first character brings the focus back to the field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.key.length !== 1 || event.key === " ") return;
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      const at = document.activeElement;
-      if (document.querySelector("[role=dialog], [role=alertdialog]") !== null)
-        return;
-      if (at?.matches("input, textarea, select, [contenteditable]") === true)
-        return;
-      field.current?.focus();
+      if (!isBusy()) field.current?.focus();
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
