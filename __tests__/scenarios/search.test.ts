@@ -51,7 +51,7 @@ describe("a list finds a person by telephone", () => {
     );
   });
 
-  it("in the enrolments, the leads and those waiting", () => {
+  it("in the enrolments, the leads, those waiting and the staff", () => {
     const club = openClub();
     const service = serviceOf(club);
     for (const [name, phone] of [
@@ -70,10 +70,16 @@ describe("a list finds a person by telephone", () => {
         requested_on: TODAY,
       });
       club.add("leads.opportunity", { name: `${name} aday`, phone });
+      club.add("staff.employee", {
+        name: `${name} hoca`,
+        title: "Öğretmen",
+        phone,
+      });
     }
     findsBy(names(club, "enrollment.enrollment", "contact_name"), "Ela Çetin");
     findsBy(names(club, "leads.queue", "contact_name"), "Ela Çetin");
     findsBy(names(club, "leads.opportunity"), "Ela Çetin aday");
+    findsBy(names(club, "staff.employee"), "Ela Çetin hoca");
   });
 
   it("in the flats, by who owns one or lives in it today", () => {
