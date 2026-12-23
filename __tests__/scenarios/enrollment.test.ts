@@ -964,7 +964,21 @@ describe("flats", () => {
       ["1", "Malik Bey"],
       ["2", "Kiracı Hanım"],
     ]);
+    const asked = (): readonly unknown[] =>
+      club
+        .call<{
+          lines: { unit: string; payer: string; role: string }[];
+        }>("billing.run.preview", { month: "2027-01" })
+        .lines.map(({ unit, payer, role }) => [unit, payer, role]);
+    expect(asked()).toEqual([
+      ["1", "Malik Bey", "owner"],
+      ["2", "Kiracı Hanım", "tenant"],
+    ]);
     hold(two, "tenant", null, "2026-12-20");
+    expect(asked()).toEqual([
+      ["1", "Malik Bey", "owner"],
+      ["2", "Malik Bey", "owner"],
+    ]);
     expect(rows()).toEqual([
       ["1", "Malik Bey"],
       ["2", "Malik Bey"],

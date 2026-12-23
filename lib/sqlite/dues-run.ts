@@ -32,6 +32,10 @@ type RunLine = {
   readonly name: string;
   readonly account: string;
   readonly payer: string;
+  /** The flat it is asked for, by its place ("A Blok / 1"); null where dues are a person's. */
+  readonly unit: string | null;
+  /** What the payer is to the flat. */
+  readonly role: "owner" | "tenant" | null;
   readonly service: string;
   /** The month's dues by its days. */
   readonly amount: number;
@@ -100,6 +104,12 @@ const COUNTED = Object.freeze({
 /** The lines a run wrote: the ones of the enrolment wizard carry the enrolment's number. */
 const RUN_LINES = `r.reversal_of IS NULL AND r.reversed_by IS NULL AND r.reference = r.period
   AND r.source_type = '${ENROLLMENT_TYPE}'`;
+
+/** What a line's payer (`o`) is to its flat (`p.unit`) on a day; one who is both lives there as its owner. */
+const roleSql = (day: string): string =>
+  `(SELECT w.role FROM asset_ownership w JOIN party_account h ON h.id = w.party_id
+    WHERE w.object_id = p.unit AND h.contact_id = o.id AND w.deleted_at IS NULL AND w.from_date <= '${day}'
+      AND (w.to_date IS NULL OR w.to_date >= '${day}') ORDER BY w.role LIMIT 1)`;
 
 const createDuesRuns = (
   { clock, data, services: { billingSchedule } }: MembershipWorld,
@@ -173,19 +183,25 @@ const createDuesRuns = (
     const next = addMonths(first, 1);
     const payers = data.db
       .prepare(
-        `SELECT p.*, c.name AS person, o.name AS payer FROM (${PAYER_SQL} AND e.status = 'active'
+        `SELECT p.*, c.name AS person, o.name AS payer, u.code AS unitCode, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
              AND s.billing_period IN ('monthly', 'quarterly', 'yearly') AND e.starts_on < ?1
              AND (e.ends_on IS NULL OR e.ends_on >= ?2)
              AND (?3 IS NULL OR e.service_id IN (SELECT value FROM json_each(?3)))) p
            JOIN party_contact c ON c.id = p.contact JOIN party_account a ON a.id = p.account
            JOIN party_contact o ON o.id = a.contact_id
-         ORDER BY c.name_sort, p.number`
+           LEFT JOIN asset_object u ON u.id = p.unit LEFT JOIN asset_object b ON b.id = u.parent_id
+         ORDER BY b.code_key, length(u.code), u.code_key, c.name_sort, p.number`
       )
       .all(
         next,
         first,
         services === undefined ? null : JSON.stringify(services)
-      ) as (DuesPayer & { person: string; payer: string })[];
+      ) as (DuesPayer & {
+      person: string;
+      payer: string;
+      unitCode: string | null;
+      role: RunLine["role"];
+    })[];
     const frozen = new Map<string, Days[]>();
     for (const { id, from, to } of data.db
       .prepare(
@@ -228,6 +244,8 @@ const createDuesRuns = (
         name: payer.person,
         account: payer.account,
         payer: payer.payer,
+        unit: payer.unitCode,
+        role: payer.role,
         service: payer.serviceName,
         amount: line.amount,
         usedDays: line.usedDays,

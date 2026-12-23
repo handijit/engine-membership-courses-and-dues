@@ -254,7 +254,7 @@ const TodayPage = (): ReactElement => {
   const checklist = [
     {
       id: "company",
-      label: "Firma bilgilerinizi girin",
+      label: `${term("company")} bilgilerini girin`,
       hint: "Yazılarda ve belgelerde adınız, adresiniz yazar.",
       isDone: data?.company?.address != null || data?.company?.phone != null,
       onSelect: () =>
@@ -343,7 +343,7 @@ const TodayPage = (): ReactElement => {
             ? [
                 {
                   id: "lessons",
-                  label: "Bugünkü ders",
+                  label: `Bugünkü ${lower("lesson")}`,
                   count: data?.lessons?.total ?? 0,
                   tone: "info" as const,
                   onOpen: () => navigation.navigate({ view: "attendance" }),

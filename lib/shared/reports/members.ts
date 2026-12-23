@@ -199,7 +199,7 @@ const attendance = ({ term }: ReportWords): ReportDefinition => ({
     { key: "name", label: term("person"), kind: "text", sort: "name_sort" },
     { key: "group_name", label: term("group"), kind: "text" },
     { key: "instructor", label: term("staff"), kind: "text" },
-    count("lessons", "Ders"),
+    count("lessons", term("lesson")),
     count("present", "Geldi"),
     count("late", "Geç geldi"),
     count("absent", "Gelmedi"),

@@ -23,6 +23,7 @@ import { SessionDialog } from "../dialogs/lesson";
 import { ReasonDialog } from "../dialogs/reason";
 import {
   attempt,
+  capital,
   RecordChoice,
   useEngine,
   useOpen,
@@ -92,7 +93,7 @@ const AddDialog = ({
     <WriteFormDialog
       isOpen
       onClose={onClose}
-      title="Bu derse kişi ekle"
+      title="Kişi ekle"
       submitLabel="Ekle"
       isSubmitting={save.isSaving}
       error={save.error}
@@ -124,7 +125,7 @@ const AddDialog = ({
 
 /** A lesson: everyone marked on one screen, then closed. */
 const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, lower, print, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
@@ -164,7 +165,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   return (
     <>
       <RecordPage
-        title={lesson?.name ?? "Ders"}
+        title={lesson?.name ?? term("lesson")}
         {...(lesson === null || roll === null
           ? {}
           : {
@@ -221,13 +222,13 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                   : [
                       {
                         id: "add",
-                        label: "Bu derse kişi ekle",
+                        label: "Kişi ekle",
                         isWrite: true,
                         onSelect: () => setDialog("add"),
                       },
                       {
                         id: "edit",
-                        label: "Dersi değiştir",
+                        label: `${capital(lower("lesson.acc"))} değiştir`,
                         isWrite: true,
                         onSelect: () =>
                           void attempt(async () => {
@@ -260,7 +261,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                   : [
                       {
                         id: "cancel",
-                        label: "Dersi iptal et",
+                        label: `${capital(lower("lesson.acc"))} iptal et`,
                         isDanger: true,
                         isWrite: true,
                         onSelect: () => setDialog("cancel"),
@@ -283,7 +284,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                   label={term("attendance")}
                   rows={[...people]}
                   getRowKey={(row) => row.contact}
-                  emptyMessage="Bu derste kimse yok."
+                  emptyMessage="Listede kimse yok."
                   columns={[
                     {
                       key: "name",
@@ -338,9 +339,9 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
       />
       {dialog === "cancel" ? (
         <ReasonDialog
-          title="Ders iptal edilsin mi?"
+          title={`${term("lesson")} iptal edilsin mi?`}
           description="Kimsenin hakkı düşmez. Haber verilecekleri iptalden sonra görürsünüz."
-          submitLabel="Dersi iptal et"
+          submitLabel={`${capital(lower("lesson.acc"))} iptal et`}
           onClose={() => setDialog(null)}
           onSubmit={async (reason) => {
             const { people: told } = await call<{
@@ -348,7 +349,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
             }>("schedule.session.cancel", { session: id, reason });
             load.reload();
             await said(
-              `Ders iptal edildi; ${String(told.length)} kişiye haber verin.`,
+              `${term("lesson")} iptal edildi; ${String(told.length)} kişiye haber verin.`,
               load.reload
             );
           }}
@@ -364,8 +365,8 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
             load.reload();
             await said(
               status === "waiting"
-                ? `Ders dolu; ${contact.name} sıraya yazıldı.`
-                : `${contact.name} derse yazıldı.`,
+                ? `${term("lesson")} dolu; ${contact.name} sıraya yazıldı.`
+                : `${contact.name} listeye yazıldı.`,
               load.reload
             );
           }}

@@ -798,7 +798,7 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
         label={term("attendance")}
         rows={[...(page.data?.rows ?? [])]}
         getRowKey={(row) => row.id}
-        emptyMessage={page.error ?? "Henüz derse gelmemiş."}
+        emptyMessage={page.error ?? "Henüz gelmemiş."}
         columns={[
           {
             key: "time",
@@ -808,7 +808,7 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
           },
           {
             key: "lesson",
-            label: "Ders",
+            label: term("lesson"),
             render: (row) => (
               <Reference
                 text={row.lesson}

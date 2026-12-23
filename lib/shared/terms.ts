@@ -16,6 +16,12 @@ const ENGINE_TERMS = createTerms({
   "account.plural": "Aileler",
   "account.acc": "aileyi",
   "account.gen": "ailenin",
+  /** Whose program it is; a building says "Site". */
+  company: "Firma",
+  lesson: "Ders",
+  "lesson.plural": "Dersler",
+  "lesson.acc": "dersi",
+  "lesson.gen": "dersin",
   schedule: "Ders programı",
   attendance: "Yoklama",
   dues: "Borçlar ve tahsilat",

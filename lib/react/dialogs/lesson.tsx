@@ -14,6 +14,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import {
+  capital,
   DayField,
   RecordChoice,
   today,
@@ -45,7 +46,7 @@ const LessonChoice = ({
   /** Only this group's. */
   readonly group?: string | undefined;
 }): ReactElement => {
-  const { call } = useEngine();
+  const { call, lower, term } = useEngine();
   const lessons = useLoad(
     () =>
       call<readonly BoardLesson[]>("schedule.board", {
@@ -79,8 +80,8 @@ const LessonChoice = ({
           isLoading={lessons.isLoading}
           labels={{
             placeholder: "Seçin",
-            searchPlaceholder: "Ders ya da gün",
-            emptyMessage: "Önümüzdeki üç haftada ders yok.",
+            searchPlaceholder: `${term("lesson")} ya da gün`,
+            emptyMessage: `Önümüzdeki üç haftada ${lower("lesson")} yok.`,
             clearLabel: "Seçimi kaldır",
           }}
         />
@@ -104,6 +105,7 @@ const LessonDialog = ({
   readonly onSubmit: (lesson: string) => Promise<unknown>;
   readonly onClose: () => void;
 }): ReactElement => {
+  const { lower, term } = useEngine();
   const [lesson, setLesson] = useState<string | null>(null);
   const save = useSave(["session"]);
   return (
@@ -117,7 +119,7 @@ const LessonDialog = ({
       error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(() => onSubmit(lesson as string), {
-          session: lesson === null && "Dersi seçin.",
+          session: lesson === null && `${capital(lower("lesson.acc"))} seçin.`,
         });
         if (isDone) onClose();
       }}
@@ -127,7 +129,7 @@ const LessonDialog = ({
       <FormGrid>
         <FormGridItem span={12}>
           <LessonChoice
-            label="Ders"
+            label={term("lesson")}
             value={lesson}
             onChange={setLesson}
             error={save.fieldError("session")}
@@ -224,7 +226,7 @@ const SessionDialog = ({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const said = useSaid();
   const first = lesson?.startsAt ?? startsAt;
   const named = (id: string | null, name: string | null): Named | null =>
@@ -248,7 +250,11 @@ const SessionDialog = ({
     <WriteFormDialog
       isOpen
       onClose={onClose}
-      title={lesson === null ? "Yeni ders" : `Dersi değiştir · ${lesson.title}`}
+      title={
+        lesson === null
+          ? `Yeni ${lower("lesson")}`
+          : `${capital(lower("lesson.acc"))} değiştir · ${lesson.title}`
+      }
       submitLabel="Kaydet"
       isSubmitting={save.isSaving}
       error={save.error}
@@ -275,7 +281,7 @@ const SessionDialog = ({
         onClose();
         onSaved();
         await said(
-          lesson === null ? "Ders eklendi." : "Ders değişti.",
+          `${term("lesson")} ${lesson === null ? "eklendi" : "değişti"}.`,
           onSaved
         );
       }}
@@ -370,7 +376,7 @@ const SeriesDialog = ({
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const said = useSaid();
   const [group, setGroup] = useState<Named | null>(null);
   const [days, setDays] = useState<string[]>([]);
@@ -404,12 +410,14 @@ const SeriesDialog = ({
       isOpen
       onClose={onClose}
       title="Seri oluştur"
-      submitLabel="Dersleri yaz"
+      submitLabel="Programa yaz"
       isSubmitting={save.isSaving}
       isDirty={group !== null || days.length > 0}
       error={save.error}
       footerNote={
-        seen.data === null ? undefined : `${String(seen.data.count)} ders`
+        seen.data === null
+          ? undefined
+          : `${String(seen.data.count)} ${lower("lesson")}`
       }
       onSubmit={async () => {
         let count = 0;
@@ -430,7 +438,7 @@ const SeriesDialog = ({
         if (!isDone) return;
         onClose();
         onSaved();
-        await said(`${String(count)} ders yazıldı.`, onSaved);
+        await said(`${String(count)} ${lower("lesson")} yazıldı.`, onSaved);
       }}
       size="standard"
       testId="series-dialog"
@@ -498,7 +506,7 @@ const SeriesDialog = ({
             <FormGridItem span={12}>
               <Alert
                 tone="warning"
-                title={`${String(clashes.length)} ders çakışıyor`}
+                title={`${String(clashes.length)} ${lower("lesson")} çakışıyor`}
               >
                 {clashes
                   .slice(0, 3)

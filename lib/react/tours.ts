@@ -26,7 +26,7 @@ const WORDS: Partial<Readonly<Record<MenuItemId, string>>> = {
   units:
     "Her dairenin maliki, kiracısı ve borcu kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.",
   attendance:
-    "Günün dersleri burada durur. Derse tıklayıp gelenleri işaretleyin, sonra yoklamayı kapatın.",
+    "Günün yoklamaları burada durur. Satıra tıklayıp gelenleri işaretleyin, sonra yoklamayı kapatın.",
   gate: "Okutulan kart buraya düşer: kimin girdiği, girişi reddedilenin nedeniyle birlikte görünür.",
   flow: "Kim geldi, kim bekleniyor, kim teslim edildi: gün boyunca bu sayfa açık durabilir.",
   meetings:
@@ -155,8 +155,8 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
           "today",
           tab("Bugün"),
           [
-            "Bugünün dersleri",
-            "Dersin satırına tıklayın: herkes listelenir. Kalanlar geldi hepsini birden işaretler, Yoklamayı kapat dersi bitirir.",
+            "Bugünün yoklamaları",
+            "Satıra tıklayın: herkes listelenir. Kalanlar geldi hepsini birden işaretler, Yoklamayı kapat listeyi bitirir.",
           ],
           { view: "attendance", tab: "today" }
         ),
@@ -165,7 +165,7 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
           tab("Kapanmamış"),
           [
             "Unutulanlar",
-            "Yoklaması kapanmamış dersler burada bekler; hakkı düşmesi gereken ders kapanmadan düşmez.",
+            "Bitip de yoklaması kapanmayanlar burada bekler; yoklama kapanmadan kimsenin hakkı düşmez.",
           ],
           { view: "attendance" }
         ),

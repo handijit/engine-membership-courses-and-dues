@@ -35,9 +35,9 @@ type Makeup = {
 };
 
 const VIEWS = [
-  { id: "today", label: "Bugün", empty: "Bugün ders yok." },
+  { id: "today", label: "Bugün", empty: "Bugün {lesson} yok." },
   { id: "unclosed", label: "Kapanmamış", empty: "Kapanmamış yoklama yok." },
-  { id: "all", label: "Tümü", empty: "Henüz ders yok." },
+  { id: "all", label: "Tümü", empty: "Henüz {lesson} yok." },
 ] as const;
 
 /** Yoklama: the lessons of today, those left open, and the lessons owed to who could not come. */
@@ -46,7 +46,7 @@ const AttendancePage = ({
 }: {
   readonly tab?: AttendanceTab;
 }): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, lower, print, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
@@ -60,7 +60,7 @@ const AttendancePage = ({
       isAlwaysVisible: true,
       render: (row) => lessonTime(row.startsAt),
     },
-    { key: "name", label: "Ders", render: (row) => row.name },
+    { key: "name", label: term("lesson"), render: (row) => row.name },
     { key: "came", label: "Gelen", isNumeric: true, render: (row) => row.came },
     {
       key: "away",
@@ -103,10 +103,10 @@ const AttendancePage = ({
             listTab<LessonRow>({
               id,
               label,
-              empty,
+              empty: empty.replace("{lesson}", lower("lesson")),
               ...(id === "all"
                 ? {
-                    emptyHint: `Dersleri ${term("schedule")} sayfasında Seri oluştur ile yazın.`,
+                    emptyHint: `${term("schedule")} sayfasında Seri oluştur ile yazın.`,
                   }
                 : {}),
               source: (query) =>
@@ -114,8 +114,8 @@ const AttendancePage = ({
                   view: id,
                   ...query,
                 }),
-              noun: "ders",
-              placeholder: "Ders",
+              noun: lower("lesson"),
+              placeholder: term("lesson"),
               onOpen: ({ id: lesson }) =>
                 navigation.navigate({ view: "lesson", id: lesson }),
               columns,
@@ -133,7 +133,7 @@ const AttendancePage = ({
               );
               return { rows: rows.slice(0, limit), total: rows.length };
             },
-            noun: "ders",
+            noun: lower("lesson"),
             empty: "Telafi bekleyen yok.",
             columns: [
               {
@@ -149,7 +149,7 @@ const AttendancePage = ({
               },
               {
                 key: "lesson",
-                label: "Gelmediği ders",
+                label: `Gelmediği ${lower("lesson")}`,
                 render: (row) => row.lesson,
               },
               {
@@ -163,7 +163,7 @@ const AttendancePage = ({
                 align: "end",
                 render: (row) => (
                   <RowButton
-                    label="Telafi dersi ver"
+                    label={`Telafi ${lower("lesson.acc")} ver`}
                     onClick={() => setDialog(row)}
                   />
                 ),
@@ -177,14 +177,14 @@ const AttendancePage = ({
               rules={[
                 {
                   key: "attendance.unclosed_alert_min",
-                  label: "Ders bittikten kaç dakika sonra uyarılsın",
-                  hint: "Yoklaması kapanmayan ders Bugün'de görünür.",
+                  label: `${term("lesson")} bittikten kaç dakika sonra uyarılsın`,
+                  hint: `Yoklaması kapanmayan ${lower("lesson")} Bugün'de görünür.`,
                   min: 0,
                   max: 1440,
                 },
                 {
                   key: "attendance.absence_threshold",
-                  label: "Kaç derse gelmeyen bildirilsin",
+                  label: "Kaç kez gelmeyen bildirilsin",
                   min: 1,
                   max: 365,
                 },
@@ -209,7 +209,7 @@ const AttendancePage = ({
       ) : (
         dialog !== null && (
           <LessonDialog
-            title={`Telafi dersi · ${dialog.name}`}
+            title={`Telafi ${lower("lesson.acc")} · ${dialog.name}`}
             submitLabel="Yerini ayır"
             onClose={() => setDialog(null)}
             onSubmit={async (session) => {
@@ -218,7 +218,10 @@ const AttendancePage = ({
                 session,
               });
               again();
-              await said(`${dialog.name} telafi dersine yazıldı.`, again);
+              await said(
+                `${dialog.name} için telafi ${lower("lesson.acc")} yazıldı.`,
+                again
+              );
             }}
           />
         )

@@ -394,7 +394,7 @@ describe("attendance", () => {
     const tasks = club.read<{ title: string }>(
       "SELECT title FROM reminder_task WHERE title LIKE 'Ada%'"
     );
-    expect(tasks).toEqual([{ title: "Ada 3 derse gelmedi; arayın" }]);
+    expect(tasks).toEqual([{ title: "Ada 3 kez gelmedi; arayın" }]);
     expect(
       club.call("attendance.sessions", { view: "unclosed" })
     ).toMatchObject({ total: 0 });
@@ -555,7 +555,7 @@ describe("attendance", () => {
     const waiting = club.engine().hooks.waiting.flatMap((ask) => ask());
     expect(waiting).toMatchObject([
       {
-        text: "A1 Akşam dersinin yoklaması kapanmadı",
+        text: "A1 Akşam yoklaması kapanmadı",
         detail: "22.12 10:00",
       },
     ]);

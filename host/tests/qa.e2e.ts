@@ -310,7 +310,7 @@ const COURSE = [
     name: "Ders",
     open: opening("Yoklama", /Cumartesi sabah/),
     dialogs: [
-      more("Bu derse kişi ekle"),
+      more("Kişi ekle"),
       more("Dersi değiştir"),
       more("Dersi iptal et"),
     ],

@@ -30,6 +30,8 @@ type RunLine = {
   readonly enrollment: string;
   readonly name: string;
   readonly payer: string;
+  readonly unit: string | null;
+  readonly role: "owner" | "tenant" | null;
   readonly service: string;
   readonly amount: number;
   readonly usedDays: number;
@@ -67,7 +69,9 @@ const monthName = (month: string): string =>
     timeZone: "UTC",
   });
 
-/** Why a line is not the plain price: days not yet joined, frozen, meals not eaten. */
+const ROLES = { owner: "malik", tenant: "kiracı" };
+
+/** How a line was reckoned: the plain price, or by days not yet joined, frozen, meals not eaten. */
 const whyOf = (line: RunLine): string =>
   [
     line.usedDays < line.periodDays
@@ -81,7 +85,7 @@ const whyOf = (line: RunLine): string =>
     ),
   ]
     .filter(Boolean)
-    .join(" · ") || "–";
+    .join(" · ") || "Sabit tutar";
 
 /** Toplu aidat: a month's dues seen line by line before they are written, or taken back whole. */
 const DuesRunPage = (): ReactElement => {
@@ -104,6 +108,7 @@ const DuesRunPage = (): ReactElement => {
   const lines = (preview?.lines ?? []).filter(
     ({ enrollment }) => !left.has(enrollment)
   );
+  const hasUnits = (preview?.lines ?? []).some(({ unit }) => unit !== null);
   const total = lines.reduce((sum, line) => sum + line.total, 0);
   const toDues = (): void => navigation.navigate({ view: "dues", tab: "due" });
   return (
@@ -241,11 +246,26 @@ const DuesRunPage = (): ReactElement => {
                   label="Yazılacak aidatlar"
                   rows={preview?.lines ?? []}
                   keyOf={(row) => row.enrollment}
-                  nameOf={(row) => row.name}
+                  nameOf={(row) =>
+                    row.unit === null ? row.name : `${row.unit} ${row.name}`
+                  }
+                  {...(hasUnits
+                    ? { searchLabel: `${term("apartment")} ya da ad` }
+                    : {})}
                   left={left}
                   onChange={setLeft}
                   emptyMessage="Yazılacak aidat yok."
                   columns={[
+                    ...(hasUnits
+                      ? [
+                          {
+                            key: "unit",
+                            label: term("apartment"),
+                            isAlwaysVisible: true,
+                            render: (row: RunLine) => row.unit ?? "–",
+                          },
+                        ]
+                      : []),
                     {
                       key: "name",
                       label: term("person"),
@@ -255,7 +275,10 @@ const DuesRunPage = (): ReactElement => {
                     {
                       key: "payer",
                       label: "Ödeyen",
-                      render: (row) => row.payer,
+                      render: (row) =>
+                        row.role === null
+                          ? row.payer
+                          : `${row.payer} (${ROLES[row.role]})`,
                     },
                     {
                       key: "service",

@@ -309,7 +309,9 @@ const RecordChoice = ({
     return {
       value: row.id,
       label:
-        phone === null ? nameOf(row) : `${nameOf(row)} · ${phone.slice(-4)}`,
+        phone === null
+          ? nameOf(row)
+          : `${nameOf(row)} · tel. sonu ${phone.slice(-4)}`,
     };
   });
   const chosen =

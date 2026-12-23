@@ -36,7 +36,7 @@ const minutesOf = (from: string, to: string): number =>
 
 /** Ders programı: the lessons of the week, the day by room, each opening its attendance. */
 const SchedulePage = (): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, lower, print, term } = useEngine();
   const navigation = useScreenNavigation();
   const isReadOnly = useReadOnly() !== null;
   const now = today();
@@ -142,7 +142,7 @@ const SchedulePage = (): ReactElement => {
               variant={UIVariant.SECONDARY}
               onClick={() => setDialog({})}
             >
-              Tek ders ekle
+              {`Tek ${lower("lesson")} ekle`}
             </WriteButton>
             <WriteButton
               type="button"

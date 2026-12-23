@@ -492,15 +492,15 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await test.step("the rules of a page are kept under it", async () => {
     await menu(page, "Yoklama");
     await tab(page, /^Kurallar/);
-    await page.getByRole("textbox", { name: /Kaç derse/ }).fill("5");
+    await page.getByRole("textbox", { name: /Kaç kez gelmeyen/ }).fill("5");
     await button(page, "Kaydet").click();
     await expect(page.getByText("Kaydedildi.", { exact: true })).toBeVisible();
     await menu(page, "Bugün");
     await menu(page, "Yoklama");
     await tab(page, /^Kurallar/);
-    await expect(page.getByRole("textbox", { name: /Kaç derse/ })).toHaveValue(
-      "5"
-    );
+    await expect(
+      page.getByRole("textbox", { name: /Kaç kez gelmeyen/ })
+    ).toHaveValue("5");
   });
 
   await test.step("an expense and the end of the day", async () => {

@@ -16,6 +16,7 @@ const PickTable = <Item,>({
   onChange,
   columns,
   emptyMessage,
+  searchLabel = "Ad",
 }: {
   readonly label: string;
   readonly rows: readonly Item[];
@@ -27,6 +28,8 @@ const PickTable = <Item,>({
   readonly onChange: (left: ReadonlySet<string>) => void;
   readonly columns: readonly DataTableColumn<Item>[];
   readonly emptyMessage: string;
+  /** What the search looks in, when a row is found by more than a name. */
+  readonly searchLabel?: string;
 }): ReactElement => {
   const [search, setSearch] = useState("");
   const found = rows.filter((row) =>
@@ -37,8 +40,8 @@ const PickTable = <Item,>({
     <div className="hd-membership-stack">
       {rows.length > DRAWN / 10 && (
         <SearchField
-          label="Ad ara"
-          placeholder="Ad"
+          label={`${searchLabel} ara`}
+          placeholder={searchLabel}
           query={search}
           onQueryChange={setSearch}
         />

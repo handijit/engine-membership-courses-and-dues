@@ -230,7 +230,7 @@ const createAttendance = (
         .get(contact, enrollment) as { count: number };
       if (count > 0 && count % limit === 0)
         tasks.addTask({
-          title: `${name} ${count} derse gelmedi; arayın`,
+          title: `${name} ${count} kez gelmedi; arayın`,
           dueDate: clock.today(),
           target: { type: CONTACT_TYPE, id: contact },
         });
@@ -275,7 +275,7 @@ const createAttendance = (
       }[]
     ).map(({ id, name, startsAt }) => ({
       id: `unclosed:${id}`,
-      text: `${name} dersinin yoklaması kapanmadı`,
+      text: `${name} yoklaması kapanmadı`,
       detail: `${startsAt.slice(8, 10)}.${startsAt.slice(5, 7)} ${startsAt.slice(11)}`,
       contact: null,
       lesson: id,
