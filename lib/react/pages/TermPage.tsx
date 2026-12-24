@@ -153,7 +153,9 @@ const TermPage = ({
     (person) => person.isPlaced && !going.includes(person)
   ).length;
   const summary: readonly (readonly [string, string])[] = [
-    ...(risen > 0 ? [["Seviye geçen", `${String(risen)} kişi`] as const] : []),
+    ...(risen > 0
+      ? [[`${term("level")} geçen`, `${String(risen)} kişi`] as const]
+      : []),
     ["Yeni kaydı yapılacak", `${String(newer.length)} kişi`],
     ...(sumOf(false) > 0
       ? [["Yazılacak borç", formatMoney(sumOf(false))] as const]
@@ -373,10 +375,10 @@ const TermPage = ({
                       : [
                           {
                             key: "up",
-                            label: `${group.next} seviyesine geçer`,
+                            label: `${group.next} için geçer`,
                             render: (person: Person) => (
                               <TableCheckbox
-                                label={`${person.name} seviye geçer`}
+                                label={`${person.name} ${lower("level")} geçer`}
                                 checked={choiceOf(person).isUp}
                                 disabled={person.isMoved}
                                 onChange={() => {
@@ -513,7 +515,7 @@ const TermPage = ({
         );
         navigation.navigate({ view: "groups", tab: "open" });
         toast.success(
-          `${textOf(period as Row, "name") ?? ""} kapatıldı. ${String(carried)} kişi devam ediyor${up > 0 ? `, ${String(up)} kişi seviye geçti` : ""}.`
+          `${textOf(period as Row, "name") ?? ""} kapatıldı. ${String(carried)} kişi devam ediyor${up > 0 ? `, ${String(up)} kişi ${lower("level")} geçti` : ""}.`
         );
       }}
     />

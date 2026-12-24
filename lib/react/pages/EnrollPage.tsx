@@ -19,6 +19,7 @@ import {
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import { misfitText } from "../dialogs/member";
 
 import {
   DayField,
@@ -72,11 +73,6 @@ const NOBODY: Person = {
   phone: "",
   birthDate: "",
   nationalId: "",
-};
-const MISFITS: Readonly<Record<string, string>> = {
-  birth_year: "yaşı uymuyor",
-  level: "seviyesi farklı",
-  full: "dolu",
 };
 const orNull = (text: string): string | null =>
   text.trim() === "" ? null : text.trim();
@@ -505,7 +501,9 @@ const EnrollPage = ({
                             each.capacity === null
                               ? `${String(each.members)} kişi`
                               : `${String(each.members)} / ${String(each.capacity)}`,
-                            ...each.misfits.map((one) => MISFITS[one] ?? ""),
+                            ...each.misfits.map((one) =>
+                              misfitText(one, lower)
+                            ),
                           ].join(" · "),
                         }))}
                         value={group}
@@ -564,7 +562,7 @@ const EnrollPage = ({
               {isUnfit && (
                 <FormGridItem span={12}>
                   <Checkbox
-                    label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => MISFITS[one] ?? "").join(", ")}`}
+                    label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}`}
                     checked={isSure}
                     onChange={(event) => setSure(event.target.checked)}
                   />
@@ -692,4 +690,4 @@ const EnrollPage = ({
   );
 };
 
-export { EnrollPage, MISFITS };
+export { EnrollPage };

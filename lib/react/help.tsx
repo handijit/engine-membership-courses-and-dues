@@ -15,6 +15,7 @@ const helpOf = ({
   const people = term("person.plural");
   const person = term("person").toLocaleLowerCase("tr-TR");
   const group = term("group").toLocaleLowerCase("tr-TR");
+  const level = term("level").toLocaleLowerCase("tr-TR");
   return [
     {
       id: "person",
@@ -423,7 +424,7 @@ const helpOf = ({
             body: (
               <p>
                 Kişinin {term("group.plural")} sekmesinde Değiştir&apos;e basın,
-                yeni {group} ve başlangıç gününü seçin. Yaşı ya da seviyesi
+                yeni {group} ve başlangıç gününü seçin. Yaşı ya da {level}{" "}
                 uymayan veya dolu olan için program uyarır; isterseniz yine de
                 eklersiniz.
               </p>
@@ -442,10 +443,10 @@ const helpOf = ({
             summary: `${term("group.plural")} > Diğer işlemler > ${term("period.acc")} kapat.`,
             body: (
               <p>
-                Program seviye geçecekleri ve yeni gruplarını önerir; her satırı
-                değiştirebilirsiniz. Süresi biten kayıtlar bugünkü fiyatla
-                yenilenir, süresi devam edenler olduğu gibi sürer. Önce bütün
-                yoklamaları alın: kapatılan dönem yeniden açılmaz.
+                Program {level} geçecekleri ve yeni gruplarını önerir; her
+                satırı değiştirebilirsiniz. Süresi biten kayıtlar bugünkü
+                fiyatla yenilenir, süresi devam edenler olduğu gibi sürer. Önce
+                bütün yoklamaları alın: kapatılan dönem yeniden açılmaz.
               </p>
             ),
             keywords: ["dönem", "kapat", "seviye", "yeni dönem", "aktar"],

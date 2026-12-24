@@ -75,7 +75,7 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
   });
 };
 
-const levelRecord = ({ data }: MembershipWorld): RecordService =>
+const levelRecord = ({ data, program }: MembershipWorld): RecordService =>
   tableRecord(data, {
     table: MEMBERSHIP_TABLE.level,
     select: `t.track AS track, t.order_no AS order_no, t.name AS name,
@@ -118,7 +118,10 @@ const levelRecord = ({ data }: MembershipWorld): RecordService =>
         )
         .get(levelId);
       if (isUsed !== undefined)
-        throw membershipError("CONFLICT", "Bu seviye kullanılıyor; silinmez.");
+        throw membershipError(
+          "CONFLICT",
+          `Bu ${program.term("level").toLocaleLowerCase("tr")} kullanılıyor; silinmez.`
+        );
     },
   });
 

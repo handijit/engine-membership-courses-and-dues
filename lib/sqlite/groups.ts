@@ -99,14 +99,15 @@ type Groups = {
   readonly move: (move: Move) => void;
 };
 
-const MISFITS: Readonly<Record<GroupMisfit, string>> = {
-  birth_year: "doğum yılı uymuyor",
-  level: "seviyesi farklı",
-  full: "yer yok",
-};
+const misfitText = (misfit: GroupMisfit, level: string): string =>
+  ({
+    birth_year: "doğum yılı uymuyor",
+    level: `${level} farklı`,
+    full: "yer yok",
+  })[misfit];
 
 const createGroups = (
-  { clock, data, hooks }: MembershipWorld,
+  { clock, data, hooks, program }: MembershipWorld,
   people: People
 ): Groups => {
   const members = createStore(data, MEMBERSHIP_TABLE.group_member);
@@ -314,7 +315,7 @@ const createGroups = (
         if (misfits.length > 0 && !isSure)
           throw membershipError(
             "BLOCKED",
-            `${group.name}: ${misfits.map((each) => MISFITS[each]).join(", ")}.`,
+            `${group.name}: ${misfits.map((each) => misfitText(each, program.term("level").toLocaleLowerCase("tr"))).join(", ")}.`,
             "to"
           );
         members.insert({

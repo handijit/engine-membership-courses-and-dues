@@ -34,7 +34,7 @@ const WORDS: Readonly<Record<MenuItemId, Says>> = {
     "Arayan, soran herkesi yazın. Görüşmeleri ve yer bekleyenleri buradan izler, karar vereni kayda çevirirsiniz.",
   units: (face) =>
     face.isModuleOn("program")
-      ? `Her ${lowerOf(face, "unit")} bir kez yazılır; aynı yere aynı saatte iki ders konursa program uyarır.`
+      ? `Her ${lowerOf(face, "unit")} bir kez yazılır; aynı yere aynı saatte iki ${lowerOf(face, "lesson")} konursa program uyarır.`
       : `Her ${lowerOf(face, "unit")} için malik, kiracı ve borç kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.`,
   schedule: () =>
     "Haftanın planı takvimdedir. Tek tek ya da seri olarak ekler, sürükleyip başka saate taşırsınız.",
@@ -264,7 +264,7 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
     },
     {
       id: "late",
-      needs: ["units", "dues"],
+      needs: ["dues"],
       title: "Gecikme bedeli uygulayın",
       summary: `Geciken borçlar, bedelleri ve ${lower("notice")}.`,
       steps: [
@@ -465,7 +465,7 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
       id: "logbook",
       needs: ["logbook"],
       title: "Günlüğü doldurun",
-      summary: "Yemek, uyku ve ilaç; sonra veli özeti.",
+      summary: "Yemek, uyku ve etkinlik; sonra veli özeti.",
       steps: [
         step(
           "sheet",
@@ -611,14 +611,14 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
       needs: ["groups"],
       module: "term",
       title: `Biten ${lower("period.acc")} kapatın`,
-      summary: "Seviye geçişi ve yeni gruplara aktarma.",
+      summary: `${term("level")} geçişi ve yeni ${lower("period.acc")} açma.`,
       steps: [
         step(
           "periods",
           tab(term("period.plural")),
           [
             term("period.plural"),
-            `Günü geçen ${lower("period")} satırındaki Kapat ile kimin seviye geçeceğini ve kimin devam edeceğini seçin; yeni gruplar kendiliğinden açılır.`,
+            `Günü geçen ${lower("period")} satırındaki Kapat ile kimin ${lower("level")} geçeceğini ve kimin devam edeceğini seçin; yeni ${lower("group.plural")} kendiliğinden açılır.`,
           ],
           { view: "groups", tab: "periods" }
         ),

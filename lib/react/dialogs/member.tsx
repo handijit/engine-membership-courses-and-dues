@@ -30,24 +30,24 @@ type Suggestion = {
   readonly misfits: readonly string[];
 };
 
-const MISFITS: Readonly<Record<string, string>> = {
-  birth_year: "yaşı uymuyor",
-  level: "seviyesi farklı",
-  full: "dolu",
-};
+/** Why a group does not suit a person, the level called by the program's word. */
+const misfitText = (code: string, lower: (key: string) => string): string =>
+  code === "level"
+    ? `${lower("level")} farklı`
+    : code === "full"
+      ? "dolu"
+      : "yaşı uymuyor";
 
-const suggestionText = ({
-  name,
-  members,
-  capacity,
-  misfits,
-}: Suggestion): string =>
+const suggestionText = (
+  { name, members, capacity, misfits }: Suggestion,
+  lower: (key: string) => string
+): string =>
   [
     name,
     capacity === null
       ? `${String(members)} kişi`
       : `${String(members)} / ${String(capacity)}`,
-    ...misfits.map((each) => MISFITS[each] ?? ""),
+    ...misfits.map((each) => misfitText(each, lower)),
   ].join(" · ");
 
 /** The open groups for a person, those that suit first. */
@@ -64,7 +64,7 @@ const GroupChoice = ({
   readonly exclude: string | null;
   readonly error: string | undefined;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const groups = useLoad(
     () =>
       call<readonly Suggestion[]>("program.group.suggest", { contact: person }),
@@ -79,7 +79,10 @@ const GroupChoice = ({
           label={term("group")}
           options={(groups.data ?? [])
             .filter((each) => each.id !== exclude)
-            .map((each) => ({ value: each.id, label: suggestionText(each) }))}
+            .map((each) => ({
+              value: each.id,
+              label: suggestionText(each, lower),
+            }))}
           value={value}
           onChange={onChange}
           isLoading={groups.isLoading}
@@ -232,4 +235,4 @@ const MemberDialog = ({
   );
 };
 
-export { MemberDialog };
+export { MemberDialog, misfitText };
