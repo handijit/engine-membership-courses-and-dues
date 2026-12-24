@@ -1,13 +1,23 @@
 import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { Reference, TableCard, WriteButton } from "@handijitcom/app-kit/react";
+import {
+  LeaveQuestion,
+  Reference,
+  TableCard,
+  WriteButton,
+} from "@handijitcom/app-kit/react";
 import { DataTable, UISize, UIVariant } from "@handijitcom/ui";
-import { dateCell, numberCell, textCell } from "@handijitcom/ui/table-cells";
+import {
+  dateCell,
+  numberCell,
+  textCell,
+  useDraftRows,
+} from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "./buttons";
-import { QuickTestDialog, TargetDialog } from "./dialogs/exam";
+import { TargetDialog } from "./dialogs/exam";
 import type { Target } from "./dialogs/exam";
 import { attempt, saveCell, today, useEngine, useOpen, useSaid } from "./kit";
 
@@ -48,6 +58,20 @@ type PersonExam = {
   readonly topics: readonly Topic[];
 };
 
+/** An empty row of the table; four wrongs take a right away, as in most tests. */
+const NEW_TEST: QuickTest = {
+  id: "",
+  version: 0,
+  takenOn: "",
+  section: "",
+  topic: "",
+  questions: 0,
+  correct: 0,
+  wrong: 0,
+  wrongPerRight: 4,
+  net: 0,
+};
+
 /** A net, kept in hundredths: "13,5". */
 const netText = (net: number): string =>
   (net / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 });
@@ -66,7 +90,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
   const { call, print, term } = useEngine();
   const open = useOpen();
   const said = useSaid();
-  const [dialog, setDialog] = useState<"quick" | Target | null>(null);
+  const [dialog, setDialog] = useState<Target | null>(null);
   const load = useLoad(
     () => call<PersonExam>("exams.person", { contact: person }),
     [person]
@@ -89,14 +113,33 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
       await call("exams.quickTest.save", { contact: person, ...test });
       load.reload();
     });
-  const countCell = (field: "questions" | "correct" | "wrong") =>
+  const countCell = (
+    field: "questions" | "correct" | "wrong" | "wrongPerRight",
+    max = 500
+  ) =>
     numberCell<QuickTest>({
       min: 0,
-      max: 500,
+      max,
       value: (row) => row[field],
+      set: (row, count) => ({ ...row, [field]: count ?? 0 }),
       onSave: (row, count) =>
         count === null ? "Sayıyı yazın." : putTest(row, { [field]: count }),
     });
+  const newTests = useDraftRows<QuickTest>({
+    blank: () => ({ ...NEW_TEST, takenOn: today() }),
+    missing: ({ section, questions }) =>
+      section === ""
+        ? "Dersi yazın."
+        : questions === 0
+          ? "Soru sayısını yazın."
+          : null,
+    onSave: ({ id, version, net, ...test }) =>
+      saveCell(async () => {
+        void [id, version, net];
+        await call("exams.quickTest.save", { contact: person, ...test });
+        saved("Mini deneme eklendi.");
+      }),
+  });
   const button = (label: string, onClick: () => void): ReactElement => (
     <WriteButton
       type="button"
@@ -308,11 +351,13 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
       </TableCard>
       <TableCard
         title="Mini denemeler"
-        toolbar={button("Mini deneme ekle", () => setDialog("quick"))}
+        toolbar={button("Mini deneme ekle", newTests.add)}
       >
+        <LeaveQuestion isDirty={newTests.hasUnsaved} />
         <DataTable<QuickTest>
           label="Mini denemeler"
           rows={[...(seen?.quickTests ?? [])]}
+          draftRows={newTests}
           getRowKey={({ id }) => id}
           emptyMessage={load.error ?? "Henüz mini deneme yok."}
           columns={[
@@ -322,6 +367,10 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
               edit: dateCell({
                 max: today(),
                 value: ({ takenOn }) => takenOn,
+                set: (row, takenOn) => ({
+                  ...row,
+                  takenOn: takenOn ?? today(),
+                }),
                 onSave: (row, takenOn) =>
                   takenOn === null ? "Günü seçin." : putTest(row, { takenOn }),
               }),
@@ -334,6 +383,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
               edit: textCell({
                 maxLength: 100,
                 value: ({ section }) => section,
+                set: (row, section) => ({ ...row, section }),
                 onSave: (row, section) =>
                   section === "" ? "Dersi yazın." : putTest(row, { section }),
               }),
@@ -345,6 +395,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
               edit: textCell({
                 maxLength: 200,
                 value: ({ topic }) => topic,
+                set: (row, topic) => ({ ...row, topic }),
                 onSave: (row, topic) => putTest(row, { topic }),
               }),
               render: ({ topic }) => topic || "–",
@@ -369,6 +420,13 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
               isNumeric: true,
               edit: countCell("wrong"),
               render: ({ wrong }) => wrong,
+            },
+            {
+              key: "wrongPerRight",
+              label: "Kaç yanlış bir doğruyu götürür",
+              isNumeric: true,
+              edit: countCell("wrongPerRight", 10),
+              render: ({ wrongPerRight }) => wrongPerRight,
             },
             {
               key: "net",
@@ -398,21 +456,13 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
           ]}
         />
       </TableCard>
-      {dialog === "quick" ? (
-        <QuickTestDialog
+      {dialog !== null && (
+        <TargetDialog
           person={person}
+          target={dialog}
           onClose={() => setDialog(null)}
-          onSaved={() => saved("Mini deneme eklendi.")}
+          onSaved={() => saved("Hedef yazıldı.")}
         />
-      ) : (
-        dialog !== null && (
-          <TargetDialog
-            person={person}
-            target={dialog}
-            onClose={() => setDialog(null)}
-            onSaved={() => saved("Hedef yazıldı.")}
-          />
-        )
       )}
     </>
   );

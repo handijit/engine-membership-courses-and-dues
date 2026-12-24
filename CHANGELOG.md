@@ -84,4 +84,5 @@ All notable changes to this package are documented here. The format follows
 - A lesson is said in the program's own word (Antrenman) in the refusals, the earnings and the help; a program without a
   page of lessons is not shown the texts about them.
 - An invoice's total says the VAT rate by rate when its lines have several.
+- A mock test of one topic is typed in its table: "Mini deneme ekle" opens an empty row, which is saved when it is left.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.

@@ -240,7 +240,6 @@ const COURSE = [
       more("Kart bas"),
       more("Sertifika bas"),
       within(/^Denemeler/, "Hedef yaz", "Hedef yaz"),
-      within(/^Denemeler/, "Mini deneme ekle", "Mini deneme ekle"),
       within(/^Malzeme/, "Malzeme ver", "Malzeme ver"),
       within(/^Malzeme/, "Teslim al", "Malzeme teslim al"),
     ],

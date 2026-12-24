@@ -15,10 +15,8 @@ import { useState } from "react";
 import { RowButton } from "../buttons";
 import {
   attempt,
-  DayField,
   NumberField,
   RecordChoice,
-  today,
   useEngine,
   useSave,
 } from "../kit";
@@ -182,105 +180,6 @@ const ResultDialog = ({
           input(code, "correct", `${label}: doğru (${String(questionCount)})`),
           input(code, "wrong", `${label}: yanlış`),
         ])}
-      </FormGrid>
-    </WriteFormDialog>
-  );
-};
-
-/** Mini deneme: a short test of one topic. */
-const QuickTestDialog = ({
-  person,
-  onClose,
-  onSaved,
-}: {
-  readonly person: string;
-  readonly onClose: () => void;
-  readonly onSaved: () => void;
-}): ReactElement => {
-  const { call } = useEngine();
-  const [takenOn, setTakenOn] = useState(today);
-  const [typed, setTyped] = useState({
-    section: "",
-    topic: "",
-    questions: "",
-    correct: "",
-    wrong: "",
-    wrongPerRight: "4",
-  });
-  const save = useSave(["section", "questions", "takenOn"]);
-  const set = (field: keyof typeof typed) => (text: string) =>
-    setTyped((before) => ({ ...before, [field]: text }));
-  const number = (
-    field: "questions" | "correct" | "wrong" | "wrongPerRight",
-    label: string
-  ): ReactElement => (
-    <FormGridItem span={6}>
-      <NumberField
-        label={label}
-        value={typed[field]}
-        onChange={set(field)}
-        error={save.fieldError(field)}
-      />
-    </FormGridItem>
-  );
-  return (
-    <WriteFormDialog
-      isOpen
-      onClose={onClose}
-      title="Mini deneme ekle"
-      submitLabel="Ekle"
-      isSubmitting={save.isSaving}
-      isDirty={typed.section !== ""}
-      error={save.error}
-      onSubmit={async () => {
-        const isDone = await save.run(
-          () =>
-            call("exams.quickTest.save", {
-              contact: person,
-              takenOn,
-              section: typed.section,
-              topic: typed.topic,
-              questions: Number(typed.questions),
-              correct: Number(typed.correct),
-              wrong: Number(typed.wrong),
-              wrongPerRight: Number(typed.wrongPerRight),
-            }),
-          {
-            section: typed.section.trim() === "" && "Dersi yazın.",
-            questions: Number(typed.questions) === 0 && "Soru sayısını yazın.",
-          }
-        );
-        if (isDone) onSaved();
-      }}
-      size="standard"
-      testId="quick-test-dialog"
-    >
-      <FormGrid>
-        <FormGridItem span={6}>
-          <TextField
-            label="Ders"
-            value={typed.section}
-            onChange={set("section")}
-            error={save.fieldError("section")}
-            isRequired
-          />
-        </FormGridItem>
-        <FormGridItem span={6}>
-          <TextField label="Konu" value={typed.topic} onChange={set("topic")} />
-        </FormGridItem>
-        <FormGridItem span={6}>
-          <DayField
-            label="Tarih"
-            value={takenOn}
-            onChange={setTakenOn}
-            max={today()}
-            error={save.fieldError("takenOn")}
-          />
-        </FormGridItem>
-        {number("questions", "Soru sayısı")}
-        {number("correct", "Doğru")}
-        {number("wrong", "Yanlış")}
-        {number("wrongPerRight", "Kaç yanlış bir doğruyu götürür")}
       </FormGrid>
     </WriteFormDialog>
   );
@@ -697,4 +596,4 @@ const ExamFileWizard = ({
 };
 
 export type { ExamFile, Imported, Read, Section, Target };
-export { ExamFileWizard, QuickTestDialog, ResultDialog, TargetDialog };
+export { ExamFileWizard, ResultDialog, TargetDialog };
