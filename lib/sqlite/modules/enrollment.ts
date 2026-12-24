@@ -231,6 +231,7 @@ const enrollmentModule = (
           return {
             freezes: entitlements.freezes.endDue().freezes.length,
             rights: entitlements.expire(clock.today()).movements.length,
+            absences: refunds.settleEnded(),
           };
         },
       }),

@@ -321,6 +321,8 @@ type RefundPreview = {
   readonly kept: number;
   readonly refund: number;
   readonly owed: number;
+  /** The meals not eaten: a credit on the account beside the refund. */
+  readonly absence: { readonly units: number; readonly amount: number };
   /** The last day the money may be given back. */
   readonly payBy: string | null;
 };
@@ -453,6 +455,14 @@ const CancelDialog = ({
                         {
                           term: "Geri alınan taahhüt indirimi",
                           description: formatMoney(sum.deduction),
+                        },
+                      ]
+                    : []),
+                  ...(sum.absence.amount > 0
+                    ? [
+                        {
+                          term: `Gelinmeyen ${String(sum.absence.units)} günün yemeği (hesabına alacak)`,
+                          description: formatMoney(sum.absence.amount),
                         },
                       ]
                     : []),

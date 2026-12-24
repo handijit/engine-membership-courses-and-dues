@@ -168,15 +168,15 @@ const LevyPage = ({
         },
       ]}
       onFinish={async () => {
-        const { count, run } = await call<{ count: number; run: string }>(
-          "fund.levy.post",
-          { ...levy, token: seen?.token, dueOn, months }
-        );
+        const { count, runs } = await call<{
+          count: number;
+          runs: readonly string[];
+        }>("fund.levy.post", { ...levy, token: seen?.token, dueOn, months });
         const toFund = (): void =>
           navigation.navigate({ view: "fund", id: fund });
         toFund();
         await said(`${String(count)} daireye borç yazıldı.`, toFund, () =>
-          call("allocation.run.reverse", { run, reason: "Geri alındı" })
+          call("allocation.run.reverse", { runs, reason: "Geri alındı" })
         );
       }}
     />

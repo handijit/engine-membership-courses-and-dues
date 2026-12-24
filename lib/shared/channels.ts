@@ -204,6 +204,7 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "billing.invoice.draft": "write",
     "billing.invoice.return": "write",
     "billing.invoice.issue": "write",
+    "billing.invoice.cancel": "write",
     "billing.invoice.detail": "read",
     "billing.invoice.eInvoice.check": "read",
     "billing.invoice.eInvoice": "read",

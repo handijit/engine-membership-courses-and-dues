@@ -27,7 +27,7 @@ const how = z.object({
   round: day.optional(),
 });
 const sharing = how.extend({
-  expenses: z.array(id).min(1, "Dağıtılacak gideri seçin.").max(5000),
+  expenses: z.array(id).min(1, "Dağıtılacak gideri seçin.").max(100_000),
 });
 /** A meter's value in thousandths. */
 const value = z
@@ -76,10 +76,10 @@ const allocationModule = (
         run: ({ source }) => allocation.list(source),
       }),
       "allocation.run.reverse": operation({
-        input: z.object({ run: id, reason }),
+        input: z.object({ runs: z.array(id).min(1).max(200), reason }),
         write: true,
-        run: ({ run, reason: why }) => {
-          allocation.reverse(run, why);
+        run: ({ runs, reason: why }) => {
+          for (const run of runs) allocation.reverse(run, why);
         },
       }),
       "allocation.meter.sheet": operation({

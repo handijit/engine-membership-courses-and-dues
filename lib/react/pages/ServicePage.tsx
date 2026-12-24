@@ -2,6 +2,7 @@ import { formatPct } from "@handijitcom/app-kit";
 import {
   ProgramRecordDialog,
   useLoad,
+  useVatRateHint,
 } from "@handijitcom/app-kit/program-react";
 import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -30,6 +31,7 @@ const PARTS = {
     "revenue_item",
     "billing_period",
     "max_installments",
+    "vat_pct2",
   ],
   right: [
     "duration_days",
@@ -48,9 +50,11 @@ const PARTS = {
     "arrival_charge",
     "windows",
   ],
-  other: ["vat_pct2"],
   sale: ["code", "valid_from", "valid_to", "active"],
 } as const;
+
+/** What the form keeps in its closed "Diğer bilgiler". */
+const VAT_FIELDS = ["vat_pct2"] as const;
 
 type Part = keyof typeof PARTS;
 type Window = {
@@ -86,20 +90,24 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
       onSave: (each, hour) =>
         hour === null ? "Saati yazın." : putWindow(each, { [edge]: hour }),
     });
+  const isRateOfItem = row?.["is_vat_of_item"] === true;
+  /** The rate that holds while the service has none of its own, and whose it is. */
+  const vatElse =
+    row === null
+      ? ""
+      : `${formatPct(numberOf(row, "vat_else") as never)}, ${isRateOfItem ? "ücret kaleminden" : "Firma ayarından"}`;
+  const companyHint = useVatRateHint();
+  const vatHint = isRateOfItem ? `Boş bırakılırsa ${vatElse}.` : companyHint;
   const card = (title: string, part: Exclude<Part, "use">): ReactElement => (
     <Facts
       title={title}
       record="service"
       row={row as Row}
       fields={PARTS[part].filter((field) => field !== "name")}
+      blanks={{ vat_pct2: vatElse }}
       onEdit={() => setDialog(part)}
     />
   );
-  /** The rate that holds while the service has none of its own, and whose it is. */
-  const vatElse =
-    row === null
-      ? ""
-      : `${formatPct(numberOf(row, "vat_else") as never)}, ${row["is_vat_of_item"] === true ? "ücret kaleminden" : "Firma ayarından"}`;
   return (
     <>
       <RecordPage
@@ -187,14 +195,6 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
                     </TableCard>
                   )}
                   {card("Satış", "sale")}
-                  <Facts
-                    title="Diğer bilgiler"
-                    record="service"
-                    row={row}
-                    fields={PARTS.other}
-                    blanks={{ vat_pct2: vatElse }}
-                    onEdit={() => setDialog("other")}
-                  />
                 </>
               ),
           },
@@ -224,6 +224,8 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
           record="service"
           row={row}
           fields={PARTS[dialog]}
+          more={VAT_FIELDS}
+          {...(vatHint === undefined ? {} : { hints: { vat_pct2: vatHint } })}
           title={name}
           onClose={() => setDialog(null)}
           onSaved={() => {

@@ -261,6 +261,208 @@ describe("the month's dues", () => {
   });
 });
 
+describe("meals not eaten", () => {
+  const MEAL = 5_000;
+  type Child = Enrolled & { group: string };
+  /** A nursery month: a child in a group, absent with leave on the days given. */
+  const nursery = (club: Club, values: Record<string, unknown> = {}): Row => {
+    const service = monthly(club, { absence_credit: MEAL, ...values });
+    return club.add("program.group", {
+      name: "Papatya",
+      service: service.id,
+    });
+  };
+  const child = (
+    club: Club,
+    group: Row,
+    name: string,
+    values: Record<string, unknown> = {}
+  ): Child => ({
+    ...enrol(club, { ...group, id: group["service"] as string }, name, {
+      group: group.id,
+      isFirstCharged: true,
+      firstDueOn: "2026-12-05",
+      ...values,
+    }),
+    group: group.id,
+  });
+  const absent = (
+    club: Club,
+    { contact, group }: Child,
+    days: readonly string[]
+  ): readonly string[] =>
+    days.map((day) => {
+      const { id } = club.call<{ id: string }>("schedule.session.save", {
+        group,
+        startsAt: `${day}T09:00`,
+        duration: 60,
+        isSure: true,
+      });
+      club.call("attendance.mark", { session: id, contact, status: "excused" });
+      return id;
+    });
+  const leave = (club: Club, { enrollment }: Child): void => {
+    club.call("enrollment.cancel", {
+      enrollment,
+      on: TODAY,
+      reason: "Taşındı",
+      payout: "credit_left",
+    });
+  };
+  const missed = (club: Club, { enrollment }: Child): Row[] =>
+    club.read(
+      `SELECT period, amount, used_days AS days FROM billingschedule_accrual WHERE purpose = 'attendance_refund'
+         AND source_id = '${enrollment}' AND reversal_of IS NULL AND reversed_by IS NULL ORDER BY period`
+    ) as unknown as Row[];
+
+  it("credits a child who leaves, off what is owed, and takes it back with the cancellation", () => {
+    const club = openClub();
+    const ada = child(club, nursery(club), "Ada");
+    absent(club, ada, ["2026-12-07", "2026-12-08"]);
+    const before = balance(club, ada.account);
+    const seen = club.call<{ kept: number; absence: unknown }>(
+      "enrollment.cancel.preview",
+      { enrollment: ada.enrollment, on: TODAY }
+    );
+    expect(seen.absence).toEqual({ units: 2, amount: 2 * MEAL });
+    leave(club, ada);
+    expect(missed(club, ada)).toMatchObject([
+      { period: "2026-12", days: 2, amount: 2 * MEAL },
+    ]);
+    expect(balance(club, ada.account)).toBe(seen.kept - 2 * MEAL);
+    // The next run finds nothing of theirs.
+    expect(run(club).lines).toEqual([]);
+    club.call("enrollment.cancel.reverse", {
+      enrollment: ada.enrollment,
+      reason: "Vazgeçti",
+    });
+    expect(missed(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(before);
+    // Still here: the run settles the month as it would have.
+    expect(run(club).lines).toMatchObject([
+      { usage: [{ kind: "refund", units: 2 }] },
+    ]);
+  });
+
+  it("never gives back more than the business keeps", () => {
+    const club = openClub();
+    const ada = child(club, nursery(club), "Ada", { isFirstCharged: false });
+    absent(club, ada, ["2026-12-07"]);
+    leave(club, ada);
+    expect(missed(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(0);
+  });
+
+  it("credits who ran out by their own end once, and follows a corrected mark", () => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({ now: () => now });
+    const ada = child(club, nursery(club), "Ada", { endsOn: "2026-12-31" });
+    const [first] = absent(club, ada, ["2026-12-07", "2026-12-08"]);
+    const expire = (): number =>
+      club.call<{ absences: number }>("enrollment.expire", {}).absences;
+    expect(expire()).toBe(0);
+    now = Date.parse("2027-01-04T09:00:00Z");
+    const owed = balance(club, ada.account);
+    expect(expire()).toBe(1);
+    expect(expire()).toBe(0);
+    expect(balance(club, ada.account)).toBe(owed - 2 * MEAL);
+    club.call("attendance.mark", {
+      session: first,
+      contact: ada.contact,
+      status: "present",
+    });
+    expect(expire()).toBe(1);
+    expect(missed(club, ada)).toMatchObject([{ days: 1, amount: MEAL }]);
+    expect(run(club).lines).toEqual([]);
+  });
+
+  it("settles the month before for one frozen all month and for one charged ahead", () => {
+    const club = openClub();
+    const group = nursery(club, {
+      freeze_allowance_days: 60,
+      freeze_allowance_count: 5,
+    });
+    const ada = child(club, group, "Ada");
+    const can = child(club, group, "Can");
+    absent(club, can, ["2026-12-07"]);
+    club.call("billing.run.post", {
+      month: "2027-01",
+      token: run(club).token,
+      dueOn: "2027-01-05",
+      exclude: [ada.enrollment],
+    });
+    // Marked after January was written for Can: only the difference is asked again.
+    absent(club, can, ["2026-12-09"]);
+    absent(club, ada, ["2026-12-10"]);
+    club.call("enrollment.freeze", {
+      enrollment: ada.enrollment,
+      startsOn: "2027-01-01",
+      endsOn: "2027-01-31",
+      reason: "Tatil",
+    });
+    const next = run(club);
+    expect(next).toMatchObject({
+      charged: 1,
+      frozen: [{ name: "Ada" }],
+      lines: [
+        { name: "Ada", amount: 0, total: -MEAL },
+        { name: "Can", amount: 0, total: -MEAL, usage: [{ units: 2 }] },
+      ],
+    });
+    const owed = balance(club, ada.account);
+    club.call("billing.run.post", {
+      month: "2027-01",
+      token: next.token,
+      dueOn: "2027-01-05",
+      exclude: [can.enrollment],
+    });
+    expect(balance(club, ada.account)).toBe(owed - MEAL);
+    expect(run(club).lines).toMatchObject([{ name: "Can" }]);
+    club.call("billing.run.reverse", {
+      month: "2027-01",
+      on: TODAY,
+      reason: "Yanlış",
+    });
+    expect(missed(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(owed);
+  });
+
+  it("lists and takes back a run that settled days alone", () => {
+    const club = openClub();
+    const ada = child(
+      club,
+      nursery(club, {
+        billing_period: "once",
+        max_installments: 3,
+        arrival_charge: 20_000,
+      }),
+      "Ada",
+      { installments: 3, endsOn: "2027-06-30" }
+    );
+    absent(club, ada, ["2026-12-07"]);
+    const [came] = absent(club, ada, ["2026-12-08"]);
+    club.call("attendance.mark", {
+      session: came,
+      contact: ada.contact,
+      status: "present",
+    });
+    const owed = balance(club, ada.account);
+    expect(post(club)).toMatchObject({ count: 1, total: 20_000 - MEAL });
+    expect(club.call("billing.run.list")).toMatchObject([
+      { month: "2027-01", count: 1, total: 20_000 - MEAL },
+    ]);
+    expect(balance(club, ada.account)).toBe(owed + 20_000 - MEAL);
+    expect(
+      club.call("billing.run.reverse", {
+        month: "2027-01",
+        on: TODAY,
+        reason: "Yanlış",
+      })
+    ).toEqual({ reversed: 1, kept: 0 });
+    expect(balance(club, ada.account)).toBe(owed);
+  });
+});
+
 describe("charges by hand and late charges", () => {
   it("writes a charge, puts its day off and takes it back", () => {
     const club = openClub();
@@ -555,7 +757,7 @@ describe("invoices", () => {
       expect(html).toContain(amount);
     expect(
       club.why("billing.charge.reverse", { accrual, reason: "Yanlış" })
-    ).toContain("önce iade faturasını kesin");
+    ).toContain("önce faturayı iptal edin");
     expect(
       club.call("billing.invoice.detail", { invoice: issued.id })
     ).toMatchObject({ canReturn: false, related: [] });
@@ -583,6 +785,47 @@ describe("invoices", () => {
     expect(club.refusal("billing.invoice.detail", { invoice: "yok" })).toBe(
       "NOT_FOUND"
     );
+  });
+
+  it("cancels an invoice given by mistake and gives its charges to another", () => {
+    const club = openClub();
+    company(club);
+    const ada = club.accountOf(club.person("Ada Kaya").id);
+    const accrual = charge(club, ada, 120_000);
+    collect(club, ada, 70_000, { method: "cash" });
+    const issue = (): { id: string; number: string } => {
+      const { id, version } = club.call<{ id: string; version: number }>(
+        "billing.invoice.draft",
+        { account: ada, accruals: [accrual] }
+      );
+      expect(club.refusal("billing.invoice.cancel", { invoice: id })).toBe(
+        "WRONG_STATUS"
+      );
+      return club.call("billing.invoice.issue", { invoice: id, version });
+    };
+    const wrong = issue();
+    expect(club.call("billing.invoice.cancel", { invoice: wrong.id })).toEqual(
+      wrong
+    );
+    expect(club.why("billing.invoice.cancel", { invoice: wrong.id })).toContain(
+      "Bu fatura zaten iptal edilmiş."
+    );
+    expect(club.get("billing.invoice", wrong.id)).toMatchObject({
+      status: "cancelled",
+      lacks_e_document: false,
+    });
+    expect(
+      club.call("billing.invoice.detail", { invoice: wrong.id })
+    ).toMatchObject({ canReturn: false });
+    // Neither the debt nor the money moved, and the same charge is invoiced again.
+    expect(state(club, ada)).toMatchObject({
+      balance: 50_000,
+      debts: [{ open: 50_000 }],
+    });
+    const right = issue();
+    expect(right.number).not.toBe(wrong.number);
+    expect(club.page("billing.invoice").total).toBe(2);
+    expect(balance(club, ada)).toBe(50_000);
   });
 
   it("prints lines that add up: quantity × unit price − discount = amount, before VAT", () => {

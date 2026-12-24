@@ -5,7 +5,7 @@ import type {
 } from "@handijitcom/domain-commercial-document";
 import { SalesInvoicePage } from "@handijitcom/domain-commercial-document/react";
 import type { SalesInvoiceRow } from "@handijitcom/domain-commercial-document/react";
-import { toast } from "@handijitcom/ui";
+import { ConfirmDialog, toast } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -92,107 +92,149 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
   const navigation = useScreenNavigation();
   // An act of the program's own (issued) draws the page anew.
   const [round, setRound] = useState(0);
+  const [cancelling, setCancelling] = useState<Invoice | null>(null);
   const more = useLoad(
     () =>
       call<{ canReturn: boolean }>("billing.invoice.detail", { invoice: id }),
     [id, round]
   );
   return (
-    <SalesInvoicePage<Invoice>
-      key={round}
-      id={id}
-      onBack={() => navigation.navigate({ view: "invoices" })}
-      port={{
-        get: async (invoice) => {
-          const [row, detail] = await Promise.all([
-            call<Invoice>("billing.invoice:get", invoice),
-            call<Pick<Invoice, "related">>("billing.invoice.detail", {
+    <>
+      <SalesInvoicePage<Invoice>
+        key={round}
+        id={id}
+        onBack={() => navigation.navigate({ view: "invoices" })}
+        port={{
+          get: async (invoice) => {
+            const [row, detail] = await Promise.all([
+              call<Invoice>("billing.invoice:get", invoice),
+              call<Pick<Invoice, "related">>("billing.invoice.detail", {
+                invoice,
+              }),
+            ]);
+            return { ...row, related: detail.related ?? [] };
+          },
+          print: (record) => print({ output: "invoice", record }),
+          check: (invoice) =>
+            call<SalesInvoiceCheck>("billing.invoice.eInvoice.check", {
               invoice,
             }),
-          ]);
-          return { ...row, related: detail.related ?? [] };
-        },
-        print: (record) => print({ output: "invoice", record }),
-        check: (invoice) =>
-          call<SalesInvoiceCheck>("billing.invoice.eInvoice.check", {
-            invoice,
-          }),
-        portal: (invoice) =>
-          call<EArchivePortalSheet>("billing.invoice.eArchive.portal", {
-            invoice,
-          }),
-        // Main asks where, writes GİB's file and says its name itself.
-        saveFile: async (invoice) => {
-          await saveFile({
-            channel: "billing.invoice.eInvoice",
-            input: { invoice },
-          });
-          return { fileName: null };
-        },
-        recordEDocument: (invoice, { number, uuid }) =>
-          call("billing.invoice.eDocument", {
-            invoice,
-            number: number ?? "",
-            uuid: uuid ?? "",
-          }),
-      }}
-      onOpenInvoice={(invoice) =>
-        navigation.navigate({ view: "invoice", id: invoice })
-      }
-      nextStep={(invoice) =>
-        invoice.status === "draft"
-          ? {
-              label: "Faturayı kes",
-              isWrite: true,
-              onClick: () =>
-                void attempt(async () => {
-                  const { number } = await call<{ number: string }>(
-                    "billing.invoice.issue",
-                    { invoice: id, version: invoice.version }
-                  );
-                  toast.success(`${number} numaralı fatura kesildi.`);
-                  setRound(round + 1);
-                }),
-            }
-          : null
-      }
-      actions={(invoice) =>
-        invoice.status === "draft"
-          ? [
-              {
-                id: "remove",
-                label: "Taslağı sil",
-                isDanger: true,
-                onSelect: () =>
+          portal: (invoice) =>
+            call<EArchivePortalSheet>("billing.invoice.eArchive.portal", {
+              invoice,
+            }),
+          // Main asks where, writes GİB's file and says its name itself.
+          saveFile: async (invoice) => {
+            await saveFile({
+              channel: "billing.invoice.eInvoice",
+              input: { invoice },
+            });
+            return { fileName: null };
+          },
+          recordEDocument: (invoice, { number, uuid }) =>
+            call("billing.invoice.eDocument", {
+              invoice,
+              number: number ?? "",
+              uuid: uuid ?? "",
+            }),
+        }}
+        onOpenInvoice={(invoice) =>
+          navigation.navigate({ view: "invoice", id: invoice })
+        }
+        nextStep={(invoice) =>
+          invoice.status === "draft"
+            ? {
+                label: "Faturayı kes",
+                isWrite: true,
+                onClick: () =>
                   void attempt(async () => {
-                    await call("billing.invoice:remove", {
-                      id,
-                      version: invoice.version,
-                    });
-                    toast.success("Fatura taslağı silindi.");
-                    navigation.navigate({ view: "invoices" });
+                    const { number } = await call<{ number: string }>(
+                      "billing.invoice.issue",
+                      { invoice: id, version: invoice.version }
+                    );
+                    toast.success(`${number} numaralı fatura kesildi.`);
+                    setRound(round + 1);
                   }),
-              },
-            ]
-          : more.data?.canReturn === true
+              }
+            : null
+        }
+        actions={(invoice) =>
+          invoice.status === "draft"
             ? [
                 {
-                  id: "return",
-                  label: "İade faturası hazırla",
-                  isWrite: true,
+                  id: "remove",
+                  label: "Taslağı sil",
+                  isDanger: true,
                   onSelect: () =>
                     void attempt(async () => {
-                      const draft = await call<{ id: string }>(
-                        "billing.invoice.return",
-                        { invoice: id }
-                      );
-                      navigation.navigate({ view: "invoice", id: draft.id });
+                      await call("billing.invoice:remove", {
+                        id,
+                        version: invoice.version,
+                      });
+                      toast.success("Fatura taslağı silindi.");
+                      navigation.navigate({ view: "invoices" });
                     }),
                 },
               ]
-            : []
-      }
-    />
+            : [
+                ...(more.data?.canReturn === true
+                  ? [
+                      {
+                        id: "return",
+                        label: "İade faturası hazırla",
+                        isWrite: true,
+                        onSelect: () =>
+                          void attempt(async () => {
+                            const draft = await call<{ id: string }>(
+                              "billing.invoice.return",
+                              { invoice: id }
+                            );
+                            navigation.navigate({
+                              view: "invoice",
+                              id: draft.id,
+                            });
+                          }),
+                      },
+                    ]
+                  : []),
+                ...(invoice.status === "cancelled" ||
+                invoice.status === "rejected"
+                  ? []
+                  : [
+                      {
+                        id: "cancel",
+                        label: "Faturayı iptal et",
+                        isDanger: true,
+                        isWrite: true,
+                        onSelect: () => setCancelling(invoice),
+                      },
+                    ]),
+              ]
+        }
+      />
+      {cancelling !== null && (
+        <ConfirmDialog
+          isOpen
+          title="Fatura iptal edilsin mi?"
+          description={`${cancelling.number ?? ""} listede "İptal" yazısıyla kalır. Borçlar ve alınan ödemeler değişmez; fatura yeniden kesilebilir.${
+            (cancelling.e_document_number ?? "") === ""
+              ? ""
+              : ` ${cancelling.e_document_number ?? ""} numaralı e-belge burada iptal edilmez, kesildiği yerde ayrıca iptal edin.`
+          }`}
+          confirmLabel="Faturayı iptal et"
+          variant="destructive"
+          onClose={() => setCancelling(null)}
+          onConfirm={() =>
+            attempt(async () => {
+              await call("billing.invoice.cancel", { invoice: id });
+              setCancelling(null);
+              toast.success("Fatura iptal edildi.");
+              setRound(round + 1);
+            })
+          }
+        />
+      )}
+    </>
   );
 };
 

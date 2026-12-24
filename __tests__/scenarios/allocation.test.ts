@@ -210,15 +210,47 @@ describe("S12: an expense is shared among the flats", () => {
     ).toBe(3);
   });
 
-  it("more expenses than one sharing holds are refused in words", () => {
+  it("more expenses than one run holds are written as several, together or not at all", () => {
     const { club } = building();
+    const expenses = Array.from({ length: 501 }, (_, index) =>
+      spend(club, 1_000 + index)
+    );
+    const total = expenses.reduce((sum, _, index) => sum + 1_000 + index, 0);
+    const asked = {
+      expenses,
+      key: keyOf(club, "Arsa payına göre"),
+      payer: "occupant",
+    };
+    const seen = club.call<Preview & { runs: number }>(
+      "allocation.run.preview",
+      asked
+    );
+    expect(seen).toMatchObject({ runs: 2, total });
+    expect(seen.lines.reduce((sum, { amount }) => sum + amount, 0)).toBe(total);
+    const { runs, count } = club.call<{ runs: string[]; count: number }>(
+      "allocation.run.post",
+      { ...asked, token: seen.token, dueOn: "2027-01-10" }
+    );
+    expect([runs.length, count]).toEqual([2, 4]);
+    expect(club.call<{ total: number }>("allocation.expenses", {}).total).toBe(
+      0
+    );
+    const owed = (): number[] =>
+      seen.lines.map(({ account }) => debtOf(club, account));
+    expect(owed()).toEqual(seen.lines.map(({ amount }) => amount));
+    // One of them cannot be taken back: neither is.
     expect(
-      club.why("allocation.run.preview", {
-        expenses: Array.from({ length: 501 }, () => spend(club, 1_000)),
-        key: keyOf(club, "Arsa payına göre"),
-        payer: "owner",
+      club.refusal("allocation.run.reverse", {
+        runs: [...runs, "yok"],
+        reason: "Yanlış",
       })
-    ).toContain("en çok 500 gider");
+    ).not.toBeUndefined();
+    expect(owed()).toEqual(seen.lines.map(({ amount }) => amount));
+    club.call("allocation.run.reverse", { runs, reason: "Yanlış" });
+    expect(owed()).toEqual([0, 0, 0, 0]);
+    expect(club.call<{ total: number }>("allocation.expenses", {}).total).toBe(
+      501
+    );
   });
 
   it("by the owners' shares: the parts add up to it, the tenant pays his own", () => {
@@ -257,10 +289,14 @@ describe("S12: an expense is shared among the flats", () => {
         dueOn: TODAY,
       })
     ).toContain("yeniden hesaplayın");
-    const { run, count } = club.call<{ run: string; count: number }>(
-      "allocation.run.post",
-      { ...asked, token: seen.token, dueOn: "2027-01-10" }
-    );
+    const {
+      runs: [run],
+      count,
+    } = club.call<{ runs: [string]; count: number }>("allocation.run.post", {
+      ...asked,
+      token: seen.token,
+      dueOn: "2027-01-10",
+    });
     expect(count).toBe(4);
     expect(seen.lines.map(({ account }) => debtOf(club, account))).toEqual([
       10_000, 20_000, 30_000, 40_001,
@@ -310,7 +346,10 @@ describe("S12: an expense is shared among the flats", () => {
       club.why("billing.charge.reverse", { accrual: line.id, reason: "yanlış" })
     ).toContain("dağıtımın tamamı");
 
-    club.call("allocation.run.reverse", { run, reason: "Yanlış fatura" });
+    club.call("allocation.run.reverse", {
+      runs: [run],
+      reason: "Yanlış fatura",
+    });
     // What was paid stays on the account as money ahead.
     expect(seen.lines.map(({ account }) => debtOf(club, account))).toEqual([
       -10_000, 0, 0, 0,
@@ -431,7 +470,9 @@ describe("S12: an expense is shared among the flats", () => {
     };
     const seen = club.call<Preview>("allocation.run.preview", how);
     expect(seen.lines[0]?.basis).toBe("eşit 1/4");
-    const { run } = club.call<{ run: string }>("allocation.run.post", {
+    const {
+      runs: [run],
+    } = club.call<{ runs: [string] }>("allocation.run.post", {
       ...how,
       token: seen.token,
       dueOn: TODAY,
@@ -445,8 +486,8 @@ describe("S12: an expense is shared among the flats", () => {
       accruals: [charge?.accrual],
     });
     expect(
-      club.why("allocation.run.reverse", { run, reason: "yanlış" })
-    ).toContain("iade faturasını");
+      club.why("allocation.run.reverse", { runs: [run], reason: "yanlış" })
+    ).toContain("önce o faturayı iptal edin");
   });
 });
 
@@ -513,7 +554,9 @@ describe("meters", () => {
     ).toContain("iki okuması");
     // A meter is no place: the list of places does not show it.
     expect(club.page("units.unit").total).toBe(6);
-    const { run } = club.call<{ run: string }>("allocation.run.post", {
+    const {
+      runs: [run],
+    } = club.call<{ runs: [string] }>("allocation.run.post", {
       ...how,
       round: "2026-11-30",
       token: november.token,
@@ -620,10 +663,15 @@ describe("funds", () => {
       "Cem",
       "Derya",
     ]);
-    const { run, count } = club.call<{ run: string; count: number }>(
-      "fund.levy.post",
-      { ...levy, token: seen.token, dueOn: "2026-12-31", months: 3 }
-    );
+    const {
+      runs: [run],
+      count,
+    } = club.call<{ runs: [string]; count: number }>("fund.levy.post", {
+      ...levy,
+      token: seen.token,
+      dueOn: "2026-12-31",
+      months: 3,
+    });
     expect(count).toBe(4);
     const ada = seen.lines[0]?.account as string;
     expect(
@@ -667,12 +715,12 @@ describe("funds", () => {
       // A kuruş each: two of the three months ask for nothing.
       const small = { ...levy, amount: 4, key: keyOf(club, "Eşit") };
       const { token } = club.call<Preview>("fund.levy.preview", small);
-      return club.call<{ run: string }>("fund.levy.post", {
+      return club.call<{ runs: [string] }>("fund.levy.post", {
         ...small,
         token,
         dueOn: TODAY,
         months: 3,
-      }).run;
+      }).runs[0];
     };
     const second = again();
     const items = () =>
@@ -680,7 +728,7 @@ describe("funds", () => {
         .page("catalog.revenue-item")
         .rows.filter((row) => row["name"] === "Çatı yenileme");
     expect(items().length).toBe(1);
-    club.call("allocation.run.reverse", { run: second, reason: "Fazla" });
+    club.call("allocation.run.reverse", { runs: [second], reason: "Fazla" });
     expect(print(club, "allocation-basis", second)).toContain("Derya");
     expect(print(club, "fund-report", fund.id)).not.toContain("0,04 TL");
     club.change("fund.fund", club.get("fund.fund", fund.id), {

@@ -61,6 +61,9 @@ type ListTab<Item extends { readonly id: string } = Row> = Pick<
   /** The record whose form a row and "Yeni …" open, by its definition's id. */
   readonly record?: string;
   readonly fields?: readonly string[];
+  /** The fields its form keeps in the closed "Diğer bilgiler", and the line under some. */
+  readonly more?: readonly string[];
+  readonly hints?: Readonly<Record<string, string>>;
   /** What a new one starts with. */
   readonly initial?: Readonly<Record<string, unknown>> | undefined;
   /** The page's one primary: opens the record's form, or what `onClick` does. */
@@ -272,6 +275,8 @@ const ListScreen = ({
           row={dialog.row}
           fields={tab.fields ?? formFields(recordOf(record))}
           {...(tab.initial === undefined ? {} : { initial: tab.initial })}
+          {...(tab.more === undefined ? {} : { more: tab.more })}
+          {...(tab.hints === undefined ? {} : { hints: tab.hints })}
           title={
             dialog.row === null
               ? (add?.label ?? "")

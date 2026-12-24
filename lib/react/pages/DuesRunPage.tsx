@@ -74,10 +74,13 @@ const ROLES = { owner: "malik", tenant: "kiracı" };
 /** How a line was reckoned: the plain price, or by days not yet joined, frozen, meals not eaten. */
 const whyOf = (line: RunLine): string =>
   [
-    line.usedDays < line.periodDays
+    line.amount === 0 ? "Bu ay aidat yok" : null,
+    line.amount > 0 && line.usedDays < line.periodDays
       ? `${String(line.usedDays)}/${String(line.periodDays)} gün`
       : null,
-    line.frozenDays > 0 ? `${String(line.frozenDays)} gün dondurulmuş` : null,
+    line.amount > 0 && line.frozenDays > 0
+      ? `${String(line.frozenDays)} gün dondurulmuş`
+      : null,
     ...line.usage.map(({ kind, units }) =>
       kind === "refund"
         ? `${String(units)} gün yemek iadesi`
@@ -239,7 +242,7 @@ const DuesRunPage = (): ReactElement => {
                 </p>
                 {(preview?.charged ?? 0) > 0 && (
                   <Alert tone="info">
-                    {`${String(preview?.charged)} kişinin bu ayki aidatı daha önce yazılmış; yeniden yazılmaz.`}
+                    {`${String(preview?.charged)} kişinin bu ayki aidatı daha önce yazılmış; aidat yeniden yazılmaz.`}
                   </Alert>
                 )}
                 {(preview?.frozen.length ?? 0) > 0 && (

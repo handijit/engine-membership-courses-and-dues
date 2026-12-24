@@ -34,8 +34,6 @@ someone else (`lib/sqlite/absences.ts`).
 - `package-lock.json` is written anew once ui 4.25.0, app-kit 8.21.0, data 2.19.0 and qa 3.24.0 are on npm.
 - Not run on this code yet: `npm run verify` (with `WORLDS=200`), the coverage, `npm run test:host` and the volumes
   of `scale.test.ts`. This repository has no git hook: `npm run verify` is run by hand before a push.
-- The VAT fields of a service and of a revenue item stand in a card or at the form's end: app-kit has no section of a
-  form that opens and closes.
 
 ## Hooks the next modules plug into
 

@@ -11,6 +11,7 @@ import type {
   RunInput,
   TargetInput,
 } from "@handijitcom/domain-cost-allocation";
+import { LIMITS } from "@handijitcom/domain-cost-allocation";
 import { addMonths } from "@handijitcom/date";
 import { spreadEvenly } from "@handijitcom/domain-budget";
 import type {
@@ -95,6 +96,8 @@ type SharePreview = {
   readonly label: string;
   readonly total: number;
   readonly lines: readonly ShareLine[];
+  /** How many runs it is written as: one holds so many expenses and no more. */
+  readonly runs: number;
 };
 type PostedShare = {
   readonly id: string;
@@ -117,6 +120,9 @@ type OpenExpense = {
   readonly key: string | null;
 };
 
+/** The expenses one run holds, by the package's own limit. */
+const MOST_LINES = LIMITS.lines;
+
 type Allocation = {
   readonly keys: RecordService;
   readonly meters: Meters;
@@ -138,21 +144,27 @@ type Allocation = {
     readonly rows: readonly OpenExpense[];
     readonly total: number;
   };
-  /** The expenses as one sharing. */
+  /** The expenses as sharings of one kind, each with as many as a run holds. */
   readonly ofExpenses: (
     expenses: readonly string[],
     how: Pick<Sharing, "key" | "payer" | "round">
-  ) => Sharing;
-  readonly preview: (sharing: Sharing) => SharePreview;
+  ) => readonly Sharing[];
+  /** Every flat's part of all of them together. */
+  readonly preview: (sharings: readonly Sharing[]) => SharePreview;
+  /** Writes them all or none. */
   readonly post: (
-    sharing: Sharing,
+    sharings: readonly Sharing[],
     given: {
       readonly token: string;
       readonly dueOn: string;
       /** Into how many months it is split. */
       readonly months?: number;
     }
-  ) => { readonly run: string; readonly count: number; readonly total: number };
+  ) => {
+    readonly runs: readonly string[];
+    readonly count: number;
+    readonly total: number;
+  };
   /** The expenses shared, or with a source what that thing (a fund) asked for. */
   readonly list: (source?: string) => readonly PostedShare[];
   /** A run as it was written: each flat's share, who was asked for it and how it was worked out. */
@@ -461,6 +473,26 @@ const createAllocation = (
       }),
     };
   };
+  /** Several sharings as the flats see them: their parts of each added up. */
+  const workAll = (sharings: readonly Sharing[]) => {
+    const works = sharings.map((sharing) => ({
+      sharing,
+      ...work(sharing),
+    }));
+    const [first] = works as [(typeof works)[number]];
+    const sums = new Map<string, number>();
+    for (const { lines } of works)
+      for (const { unit, amount } of lines)
+        sums.set(unit, (sums.get(unit) ?? 0) + amount);
+    return {
+      works,
+      total: works.reduce((sum, { total }) => sum + total, 0),
+      lines: first.lines.map((line) => ({
+        ...line,
+        amount: sums.get(line.unit) as number,
+      })),
+    };
+  };
   const tokenOf = (lines: readonly ShareLine[]): string =>
     sha256Hex(
       JSON.stringify(
@@ -555,22 +587,35 @@ const createAllocation = (
         rows.length === 1
           ? [last.label]
           : [...new Set(rows.map(({ category }) => category))];
-      return {
+      const label = `${names.length > 2 ? `${String(rows.length)} gider` : names.join(", ")} · ${monthLabel(last.date.slice(0, 7))}`;
+      const parts = Math.ceil(rows.length / MOST_LINES);
+      return Array.from({ length: parts }, (_, index) => ({
         ...how,
-        label: `${names.length > 2 ? `${String(rows.length)} gider` : names.join(", ")} · ${monthLabel(last.date.slice(0, 7))}`,
-        lines: rows.map(({ id, label, amount }) => ({
-          label,
-          amount,
-          source: { type: MOVEMENT_TYPE, id },
-        })),
+        label:
+          parts === 1
+            ? label
+            : `${label} (${String(index + 1)}/${String(parts)})`,
+        lines: rows
+          .slice(index * MOST_LINES, (index + 1) * MOST_LINES)
+          .map(({ id, label: words, amount }) => ({
+            label: words,
+            amount,
+            source: { type: MOVEMENT_TYPE, id },
+          })),
+      }));
+    },
+    preview: (sharings) => {
+      const { lines, total } = workAll(sharings);
+      return {
+        token: tokenOf(lines),
+        label: (sharings[0] as Sharing).label,
+        total,
+        lines,
+        runs: sharings.length,
       };
     },
-    preview: (sharing) => {
-      const { lines, total } = work(sharing);
-      return { token: tokenOf(lines), label: sharing.label, total, lines };
-    },
-    post: (sharing, { token, dueOn, months = 1 }) => {
-      const { input, lines, total } = work(sharing);
+    post: (sharings, { token, dueOn, months = 1 }) => {
+      const { works, lines, total } = workAll(sharings);
       if (tokenOf(lines) !== token)
         throw membershipError(
           "CONFLICT",
@@ -588,34 +633,39 @@ const createAllocation = (
               ", "
             )}${empty.length > 3 ? ` ve ${String(empty.length - 3)} daire daha` : ""}. Payları yazılacak kimse yok; önce malikini ekleyin.`
         );
-      const run = costs.runs.commit(input);
-      const item = (sharing.item ?? shareItem()) as RevenueItemId;
-      for (const { unit, name, account, amount } of asked)
-        for (const [index, part] of spreadEvenly(amount, months).entries())
-          if (part > 0)
-            billingSchedule.accrue({
-              accountId: account as AccountId,
-              amount: part,
-              date: clock.today(),
-              dueDate: addMonths(dueOn, index),
-              key: `share:${run.id}:${unit}${index === 0 ? "" : `:${String(index)}`}`,
-              sourceType: RUN_TYPE,
-              sourceId: run.id,
-              revenueItemId: item,
-              description: `${sharing.label} · ${name}${months === 1 ? "" : ` · ${String(index + 1)}/${String(months)}`}`,
-            });
+      const runs = works.map(({ sharing, input, lines: shares }) => {
+        const run = costs.runs.commit(input);
+        const item = (sharing.item ?? shareItem()) as RevenueItemId;
+        for (const { unit, name, account, amount } of shares) {
+          if (amount <= 0) continue;
+          for (const [index, part] of spreadEvenly(amount, months).entries())
+            if (part > 0)
+              billingSchedule.accrue({
+                accountId: account as AccountId,
+                amount: part,
+                date: clock.today(),
+                dueDate: addMonths(dueOn, index),
+                key: `share:${run.id}:${unit}${index === 0 ? "" : `:${String(index)}`}`,
+                sourceType: RUN_TYPE,
+                sourceId: run.id,
+                revenueItemId: item,
+                description: `${sharing.label} · ${name}${months === 1 ? "" : ` · ${String(index + 1)}/${String(months)}`}`,
+              });
+        }
+        for (const { source } of sharing.lines)
+          if (source !== undefined) {
+            const { category } = data.db
+              .prepare(
+                "SELECT category_id AS category FROM treasury_movement WHERE id = ?"
+              )
+              .get(source.id) as { category: string };
+            remember(category, sharing.key);
+          }
+        return run.id;
+      });
       for (const account of new Set(asked.map((line) => line.account)))
         accounts.settle(account as string);
-      for (const { source } of sharing.lines)
-        if (source !== undefined) {
-          const { category } = data.db
-            .prepare(
-              "SELECT category_id AS category FROM treasury_movement WHERE id = ?"
-            )
-            .get(source.id) as { category: string };
-          remember(category, sharing.key);
-        }
-      return { run: run.id, count: asked.length, total };
+      return { runs, count: asked.length, total };
     },
     list: (source) =>
       (
@@ -676,7 +726,7 @@ const createAllocation = (
       )
         throw membershipError(
           "BLOCKED",
-          "Bu dağıtımın faturası kesilmiş payı var; önce iade faturasını kesin."
+          "Bu dağıtımın faturası kesilmiş payı var; önce o faturayı iptal edin."
         );
       costs.runs.reverse(run as RunId, reason);
       for (const { id } of accruals) billingSchedule.reverseAccrual(id, reason);

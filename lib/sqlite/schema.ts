@@ -370,6 +370,8 @@ const TABLES = {
       treasury_movement_id: optionalRef("treasury_movement"),
       // The stays in groups it ended, as they were: its reversal puts them back.
       stays: list,
+      // The credits of the meals not eaten it wrote: its reversal takes them back.
+      absences: list,
       reason: required,
       reversed_by: reversedBy,
     },

@@ -1,8 +1,10 @@
 import { formatDay } from "@handijitcom/app-kit";
-import { useLoad } from "@handijitcom/app-kit/program-react";
+import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
 import { Wizard } from "@handijitcom/app-kit/react";
+import { LIMITS } from "@handijitcom/domain-cost-allocation";
 import type { SharePayer } from "@handijitcom/engine-membership-courses-and-dues";
 import {
+  Alert,
   Field,
   FormGrid,
   FormGridItem,
@@ -42,9 +44,6 @@ type OpenExpense = {
   readonly key: string | null;
 };
 
-/** The expenses one sharing holds (domain-cost-allocation's own limit). */
-const MOST_EXPENSES = 500;
-
 /** Gider dağıt: the expenses, how they are shared, and every flat's part before it is written. */
 const SharePage = ({
   expense,
@@ -56,7 +55,7 @@ const SharePage = ({
   const said = useSaid();
   const load = useLoad(async () => {
     const [expenses, keys] = await Promise.all([
-      call<Page<OpenExpense>>("allocation.expenses", { limit: 5000 }),
+      readAll<OpenExpense>(call, "allocation.expenses"),
       call<Page>("allocation.key:list", { limit: LIST_LIMIT }),
     ]);
     const meters = [
@@ -73,7 +72,7 @@ const SharePage = ({
         )
       )
     );
-    return { expenses: expenses.rows, keys: keys.rows, rounds };
+    return { expenses, keys: keys.rows, rounds };
   }, []);
   const { expenses = [], keys = [], rounds } = load.data ?? {};
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
@@ -160,11 +159,7 @@ const SharePage = ({
             />
           ),
           validate: () =>
-            taken.length === 0
-              ? "Dağıtılacak gideri seçin."
-              : taken.length > MOST_EXPENSES
-                ? `Bir dağıtımda en çok ${String(MOST_EXPENSES)} gider olabilir; ${String(taken.length)} gider seçili. Kalanını ikinci dağıtımda seçin.`
-                : null,
+            taken.length === 0 ? "Dağıtılacak gideri seçin." : null,
         },
         {
           id: "how",
@@ -234,21 +229,30 @@ const SharePage = ({
               <p className="hd-membership-note">
                 {`${String(seen?.lines.length ?? 0)} daire · toplam ${formatMoney(seen?.total ?? 0)} · son ödeme ${formatDay(dueOn)}`}
               </p>
+              {(seen?.runs ?? 1) > 1 && (
+                <Alert tone="info">
+                  {`${String(taken.length)} gider ${String(seen?.runs)} dağıtım olarak yazılır; bir dağıtıma en çok ${String(LIMITS.lines)} gider sığar. Aşağıda her dairenin toplam payı görünür.`}
+                </Alert>
+              )}
               <ShareTable lines={seen?.lines ?? []} />
             </div>
           ),
         },
       ]}
       onFinish={async () => {
-        const { count, run } = await call<{ count: number; run: string }>(
-          "allocation.run.post",
-          { ...asked, token: seen?.token, dueOn }
-        );
+        const { count, runs } = await call<{
+          count: number;
+          runs: readonly string[];
+        }>("allocation.run.post", { ...asked, token: seen?.token, dueOn });
         const toShared = (): void =>
           navigation.navigate({ view: "cash", tab: "shared" });
         toShared();
-        await said(`${String(count)} daireye borç yazıldı.`, toShared, () =>
-          call("allocation.run.reverse", { run, reason: "Geri alındı" })
+        await said(
+          runs.length === 1
+            ? `${String(count)} daireye borç yazıldı.`
+            : `${String(count)} daireye ${String(runs.length)} dağıtımla borç yazıldı.`,
+          toShared,
+          () => call("allocation.run.reverse", { runs, reason: "Geri alındı" })
         );
       }}
     />

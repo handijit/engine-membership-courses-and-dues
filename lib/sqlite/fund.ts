@@ -76,7 +76,7 @@ type Funds = {
       readonly dueOn: string;
       readonly months: number;
     }
-  ) => { readonly run: string; readonly count: number; readonly total: number };
+  ) => ReturnType<Allocation["post"]>;
 };
 
 /** `fund`: money asked of the flats for one work, what was paid of it and what it went to. */
@@ -195,10 +195,10 @@ const createFunds = (
           .all(JSON.stringify(fund.expense_item_ids)) as FundView["expenses"],
       };
     },
-    preview: (levy) => allocation.preview(sharingOf(levy)),
+    preview: (levy) => allocation.preview([sharingOf(levy)]),
     levy: (levy, given) =>
       allocation.post(
-        { ...sharingOf(levy), item: itemOf(need(levy.fund)) },
+        [{ ...sharingOf(levy), item: itemOf(need(levy.fund)) }],
         given
       ),
   };

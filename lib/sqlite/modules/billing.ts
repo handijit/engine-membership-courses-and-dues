@@ -167,6 +167,12 @@ const billingModule = (
         return issued;
       },
     }),
+    // The invoice alone: the charges it was made of stay, and can be invoiced again.
+    "billing.invoice.cancel": operation({
+      input: invoice,
+      write: true,
+      run: ({ invoice: document }) => invoices.cancel(document),
+    }),
     "billing.invoice.detail": operation({
       input: invoice,
       run: ({ invoice: documentId }) => {

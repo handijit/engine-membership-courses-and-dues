@@ -172,7 +172,7 @@ const createBilling = (
       )
         throw membershipError(
           "BLOCKED",
-          "Bu satırın faturası var; önce iade faturasını kesin."
+          "Bu satırın faturası var; önce faturayı iptal edin."
         );
       const late = data.db
         .prepare(

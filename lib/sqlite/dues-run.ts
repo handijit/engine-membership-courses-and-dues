@@ -1,28 +1,15 @@
 import { sha256Hex } from "@handijitcom/data/sqlite";
 import { addMonths } from "@handijitcom/date";
-import type {
-  AccrualId,
-  RevenueItemId,
-} from "@handijitcom/domain-billing-schedule";
-import type { AccountId } from "@handijitcom/domain-party";
-import {
-  membershipError,
-  monthLabel,
-} from "@handijitcom/engine-membership-courses-and-dues";
+import type { AccrualId } from "@handijitcom/domain-billing-schedule";
+import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type { Days } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { Accounts } from "./account";
 import { duesKey, ENROLLMENT_TYPE, PAYER_SQL } from "./dues";
 import type { Dues, DuesPayer } from "./dues";
+import { usageTotal } from "./usage";
+import type { Usage, UsageLine } from "./usage";
 import type { MembershipWorld } from "./world";
-
-/** What the attendance of the month before changes in the dues: meals not eaten, half days come. */
-type UsageLine = {
-  readonly kind: "refund" | "charge";
-  readonly units: number;
-  readonly unitAmount: number;
-  readonly revenueItem: string | null;
-};
 
 /** One enrolment's dues in a run. */
 type RunLine = {
@@ -37,7 +24,7 @@ type RunLine = {
   /** What the payer is to the flat. */
   readonly role: "owner" | "tenant" | null;
   readonly service: string;
-  /** The month's dues by its days. */
+  /** The month's dues by its days; 0 where only the month before is settled. */
   readonly amount: number;
   readonly usedDays: number;
   readonly periodDays: number;
@@ -95,15 +82,29 @@ type DuesRuns = {
   }) => { readonly reversed: number; readonly kept: number };
 };
 
-/** The statuses a usage rule counts when it names none. */
-const COUNTED = Object.freeze({
-  credit: ["excused", "sick"],
-  charge: ["present", "late"],
-});
+/** The services whose dues are written period by period. */
+const PERIODIC: ReadonlySet<string> = new Set([
+  "monthly",
+  "quarterly",
+  "yearly",
+]);
 
 /** The lines a run wrote: the ones of the enrolment wizard carry the enrolment's number. */
 const RUN_LINES = `r.reversal_of IS NULL AND r.reversed_by IS NULL AND r.reference = r.period
   AND r.source_type = '${ENROLLMENT_TYPE}'`;
+/**
+ * What a run settled of the month before for one it wrote no dues for: frozen the whole month, or
+ * charged ahead. What somebody was given as they left is not a run's.
+ */
+const USAGE_ALONE = `SELECT u.id, u.account_id, u.source_id, u.party_movement_id, u.side, u.amount, u.date,
+    strftime('%Y-%m', u.period || '-01', '+1 month') AS month
+  FROM billingschedule_accrual u JOIN membership_enrollment e ON e.id = u.source_id
+  WHERE u.purpose IN ('attendance_refund', 'attendance_charge') AND u.source_type = '${ENROLLMENT_TYPE}'
+    AND u.reversal_of IS NULL AND u.reversed_by IS NULL AND e.status = 'active'
+    AND (e.ends_on IS NULL OR e.ends_on >= date(u.period || '-01', '+1 month'))
+    AND NOT EXISTS (SELECT 1 FROM billingschedule_accrual r WHERE ${RUN_LINES} AND r.accrual_key LIKE 'dues:%'
+      AND r.source_id = u.source_id AND r.date = u.date
+      AND r.period = strftime('%Y-%m', u.period || '-01', '+1 month'))`;
 
 /** What a line's payer (`o`) is to its flat (`p.unit`) on a day; one who is both lives there as its owner. */
 const roleSql = (day: string): string =>
@@ -113,7 +114,15 @@ const roleSql = (day: string): string =>
 
 const createDuesRuns = (
   { clock, data, services: { billingSchedule } }: MembershipWorld,
-  { accounts, dues }: { readonly accounts: Accounts; readonly dues: Dues }
+  {
+    accounts,
+    dues,
+    usage,
+  }: {
+    readonly accounts: Accounts;
+    readonly dues: Dues;
+    readonly usage: Usage;
+  }
 ): DuesRuns => {
   /** How much of a charge a credit closed. */
   const closedBy = (credit: AccrualId, debit: AccrualId): number =>
@@ -128,63 +137,14 @@ const createDuesRuns = (
         .get(credit, debit) as { n: number }
     ).n;
 
-  /** The month before's days at school by the services' usage rules, not settled yet. */
-  const usageOf = (
-    month: string
-  ): ReadonlyMap<string, readonly UsageLine[]> => {
-    const before = addMonths(`${month}-01`, -1).slice(0, 7);
-    const lines = new Map<string, UsageLine[]>();
-    for (const kind of ["credit", "charge"] as const) {
-      const rows = data.db
-        .prepare(
-          `SELECT e.id AS enrollment, u.unit_amount AS unitAmount, u.revenue_item_id AS revenueItem,
-             COUNT(DISTINCT substr(s.starts_at, 1, 10)) AS units
-           FROM membership_usage_rule u
-             JOIN membership_enrollment e ON e.service_id = u.service_id AND e.deleted_at IS NULL AND e.status = 'active'
-             JOIN scheduling_attendance a ON a.contact_id = e.contact_id AND a.deleted_at IS NULL
-             JOIN scheduling_session s ON s.id = a.session_id AND s.deleted_at IS NULL
-           WHERE u.kind = ?1 AND u.active = 1 AND u.deleted_at IS NULL AND u.unit_amount > 0
-             AND s.starts_at >= ?2 AND s.starts_at < ?3
-             AND substr(s.starts_at, 1, 10) >= e.starts_on AND (e.ends_on IS NULL OR substr(s.starts_at, 1, 10) <= e.ends_on)
-             AND a.status IN (SELECT value FROM json_each(CASE WHEN u.statuses = '[]' THEN ?4 ELSE u.statuses END))
-           GROUP BY e.id`
-        )
-        .all(
-          kind,
-          `${before}-01`,
-          `${month}-01`,
-          JSON.stringify(COUNTED[kind])
-        ) as (Omit<UsageLine, "kind"> & { enrollment: string })[];
-      const purpose =
-        kind === "credit" ? "attendance_refund" : "attendance_charge";
-      const settled = new Map(
-        (
-          data.db
-            .prepare(
-              `SELECT source_id AS id, SUM(amount) AS amount FROM billingschedule_accrual
-               WHERE purpose = ? AND period = ? AND source_type = '${ENROLLMENT_TYPE}'
-                 AND reversal_of IS NULL AND reversed_by IS NULL GROUP BY source_id`
-            )
-            .all(purpose, before) as { id: string; amount: number }[]
-        ).map(({ id, amount }) => [id, amount])
-      );
-      for (const { enrollment, ...line } of rows)
-        if (settled.get(enrollment) !== line.units * line.unitAmount)
-          lines.set(enrollment, [
-            ...(lines.get(enrollment) ?? []),
-            { kind: kind === "credit" ? "refund" : "charge", ...line },
-          ]);
-    }
-    return lines;
-  };
-
   const preview: DuesRuns["preview"] = ({ month, services }) => {
     const first = `${month}-01`;
     const next = addMonths(first, 1);
     const payers = data.db
       .prepare(
         `SELECT p.*, c.name AS person, o.name AS payer, u.code AS unitCode, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
-             AND s.billing_period IN ('monthly', 'quarterly', 'yearly') AND e.starts_on < ?1
+             AND (s.billing_period IN ('monthly', 'quarterly', 'yearly') OR EXISTS (SELECT 1 FROM membership_usage_rule v
+               WHERE v.service_id = s.id AND v.unit_amount > 0 AND v.active = 1 AND v.deleted_at IS NULL)) AND e.starts_on < ?1
              AND (e.ends_on IS NULL OR e.ends_on >= ?2)
              AND (?3 IS NULL OR e.service_id IN (SELECT value FROM json_each(?3)))) p
            JOIN party_contact c ON c.id = p.contact JOIN party_account a ON a.id = p.account
@@ -220,23 +180,30 @@ const createDuesRuns = (
           .all(month) as { key: string }[]
       ).map(({ key }) => key)
     );
-    const usage = usageOf(month);
+    const before = addMonths(first, -1).slice(0, 7);
+    const attended = usage.read({ month: before });
     const lines: RunLine[] = [];
     const idle: { enrollment: string; name: string }[] = [];
     let charged = 0;
     for (const payer of payers) {
-      const line = dues.lineOf(payer, month, frozen.get(payer.id) ?? []);
-      if (line === null) continue;
-      if (written.has(duesKey(payer.id, line.key))) {
-        charged += 1;
-        continue;
-      }
-      if (line.usedDays === 0) {
-        idle.push({ enrollment: payer.id, name: payer.person });
-        continue;
-      }
-      if (line.amount === 0) continue;
-      const settled = usage.get(payer.id) ?? [];
+      // One who pays by a plan has no dues of the month: only their days are settled.
+      const line = PERIODIC.has(payer.billing)
+        ? dues.lineOf(payer, month, frozen.get(payer.id) ?? [])
+        : null;
+      const isWritten =
+        line !== null && written.has(duesKey(payer.id, line.key));
+      const isIdle = line !== null && !isWritten && line.usedDays === 0;
+      if (isWritten) charged += 1;
+      if (isIdle) idle.push({ enrollment: payer.id, name: payer.person });
+      const amount = line === null || isWritten || isIdle ? 0 : line.amount;
+      // The month before is settled for everybody, whether or not this month asks for dues.
+      const settled = usage.within(
+        payer.id,
+        before,
+        attended.get(payer.id) ?? [],
+        { coming: amount }
+      );
+      if (amount === 0 && settled.length === 0) continue;
       lines.push({
         enrollment: payer.id,
         number: payer.number,
@@ -247,16 +214,12 @@ const createDuesRuns = (
         unit: payer.unitCode,
         role: payer.role,
         service: payer.serviceName,
-        amount: line.amount,
-        usedDays: line.usedDays,
-        periodDays: line.periodDays,
-        frozenDays: line.frozenDays,
+        amount,
+        usedDays: line?.usedDays ?? 0,
+        periodDays: line?.periodDays ?? 0,
+        frozenDays: line?.frozenDays ?? 0,
         usage: settled,
-        total: settled.reduce(
-          (sum, { kind, units, unitAmount }) =>
-            sum + (kind === "refund" ? -1 : 1) * units * unitAmount,
-          line.amount
-        ),
+        total: amount + usageTotal(settled),
       });
     }
     return {
@@ -296,28 +259,24 @@ const createDuesRuns = (
         throw membershipError("INVALID", "Yazılacak aidat yok.");
       const on = clock.today();
       const before = addMonths(`${month}-01`, -1).slice(0, 7);
-      for (const { enrollment, account, usage } of lines) {
-        const payer = dues.payer(enrollment);
-        const line = dues.lineOf(payer, month, dues.frozen(enrollment));
-        dues.charge(payer, line as NonNullable<typeof line>, {
-          month,
+      for (const { enrollment, account, amount, usage: settled } of lines) {
+        if (amount > 0) {
+          const payer = dues.payer(enrollment);
+          const line = dues.lineOf(payer, month, dues.frozen(enrollment));
+          dues.charge(payer, line as NonNullable<typeof line>, {
+            month,
+            on,
+            dueOn,
+          });
+        }
+        usage.write({
+          enrollment,
+          account,
+          month: before,
+          lines: settled,
           on,
           dueOn,
         });
-        for (const { kind, units, unitAmount, revenueItem } of usage)
-          billingSchedule.setAttendanceLine({
-            accountId: account as AccountId,
-            kind,
-            sourceType: ENROLLMENT_TYPE,
-            sourceId: enrollment,
-            period: before,
-            units,
-            unitAmount: unitAmount as never,
-            date: on,
-            dueDate: dueOn,
-            revenueItemId: revenueItem as RevenueItemId | null,
-            description: `${kind === "refund" ? "Gelinmeyen" : "Gelinen"} ${units} gün · ${monthLabel(before)}`,
-          });
       }
       for (const account of new Set(lines.map((line) => line.account)))
         accounts.settle(account);
@@ -329,11 +288,15 @@ const createDuesRuns = (
     list: () =>
       data.db
         .prepare(
-          `SELECT r.period AS month, r.date AS "on", COUNT(*) AS count, SUM(r.amount) AS total,
-             SUM(COALESCE(i.open_amount, 0)) AS open
-           FROM billingschedule_accrual r LEFT JOIN party_open_item i ON i.movement_id = r.party_movement_id
-           WHERE ${RUN_LINES} AND r.accrual_key LIKE 'dues:%' GROUP BY r.period, r.date
-           ORDER BY r.period DESC, r.date DESC`
+          `SELECT l.month, l.date AS "on", COUNT(DISTINCT l.source_id) AS count,
+             SUM(CASE l.side WHEN 'debit' THEN l.amount ELSE -l.amount END) AS total,
+             SUM(CASE l.side WHEN 'debit' THEN COALESCE(i.open_amount, 0) ELSE 0 END) AS open
+           FROM (SELECT r.period AS month, r.date, r.source_id, r.side, r.amount, r.party_movement_id
+                 FROM billingschedule_accrual r WHERE ${RUN_LINES} AND r.accrual_key LIKE 'dues:%'
+                 UNION ALL SELECT a.month, a.date, a.source_id, a.side, a.amount, a.party_movement_id
+                 FROM (${USAGE_ALONE}) a) l
+             LEFT JOIN party_open_item i ON i.movement_id = l.party_movement_id
+           GROUP BY l.month, l.date ORDER BY l.month DESC, l.date DESC`
         )
         .all() as PostedRun[],
     reverse: ({ month, on, reason }) => {
@@ -347,7 +310,19 @@ const createDuesRuns = (
         account: string;
         enrollment: string;
       }[];
-      if (rows.length === 0)
+      const alone = data.db
+        .prepare(
+          `SELECT a.id, a.account_id AS account, a.source_id AS enrollment, a.side, a.amount FROM (${USAGE_ALONE}) a
+           WHERE a.month = ? AND a.date = ? ORDER BY a.id`
+        )
+        .all(month, on) as {
+        id: AccrualId;
+        account: string;
+        enrollment: string;
+        side: "credit" | "debit";
+        amount: number;
+      }[];
+      if (rows.length + alone.length === 0)
         throw membershipError("NOT_FOUND", "Bu ayın aidatı yazılmamış.");
       const settled = data.db.prepare(
         `SELECT id FROM billingschedule_accrual WHERE purpose IN ('attendance_refund', 'attendance_charge')
@@ -374,12 +349,23 @@ const createDuesRuns = (
           billingSchedule.reverseAccrual(extra.id, reason);
         billingSchedule.reverseAccrual(id, reason);
       }
-      for (const account of new Set(rows.map((row) => row.account)))
+      const paid = new Set<string>();
+      for (const { id, enrollment, side, amount } of alone) {
+        const isPaid =
+          side === "debit" &&
+          (billingSchedule.getAccrual(id).openAmount as number) !== amount;
+        if (isPaid) paid.add(enrollment);
+        else billingSchedule.reverseAccrual(id, reason);
+      }
+      const every = [...rows, ...alone];
+      for (const account of new Set(every.map((row) => row.account)))
         accounts.settle(account);
-      return { reversed: rows.length - kept, kept };
+      const people = new Set(every.map(({ enrollment }) => enrollment)).size;
+      kept += paid.size;
+      return { reversed: people - kept, kept };
     },
   };
 };
 
-export type { DuesRuns, PostedRun, RunLine, RunPreview, UsageLine };
+export type { DuesRuns, PostedRun, RunLine, RunPreview };
 export { createDuesRuns };

@@ -32,7 +32,7 @@ type Invoices = {
   readonly record: RecordService;
   readonly need: (id: string) => CommercialDocument;
   readonly isReturn: (document: CommercialDocument) => boolean;
-  /** A sale's invoice that was given: what a return may be made of. */
+  /** A sale's invoice that was given and stands: what a return may be made of. */
   readonly isIssued: (document: CommercialDocument) => boolean;
   /** The rows of the account's ledger these charges are, as its statement names them. */
   readonly movementsOf: (accruals: readonly string[]) => readonly string[];
@@ -56,6 +56,14 @@ type Invoices = {
     id: string,
     version: number
   ) => { readonly id: string; readonly number: string };
+  /**
+   * Takes back an invoice given by mistake: it stays listed with its number, the debts and the
+   * payments stay as they are, and its charges can be invoiced again.
+   */
+  readonly cancel: (id: string) => {
+    readonly id: string;
+    readonly number: string;
+  };
 };
 
 /** What a charge asks for: its amount less what a credit of the programme's own closed of it. */
@@ -141,8 +149,13 @@ const createInvoices = (world: MembershipWorld): Invoices => {
       throw membershipError("NOT_FOUND", "Fatura bulunamadı.");
     return document;
   };
-  const isIssued: Invoices["isIssued"] = ({ finalizedAt, type }) =>
-    type === SALES_INVOICE && finalizedAt !== null;
+  const isStanding = ({
+    finalizedAt,
+    status,
+  }: Pick<CommercialDocument, "finalizedAt" | "status">): boolean =>
+    finalizedAt !== null && status !== "cancelled" && status !== "rejected";
+  const isIssued: Invoices["isIssued"] = (document) =>
+    document.type === SALES_INVOICE && isStanding(document);
   const returnable: Invoices["returnable"] = (id) => {
     const invoice = need(id);
     if (!isIssued(invoice))
@@ -187,8 +200,9 @@ const createInvoices = (world: MembershipWorld): Invoices => {
     record: omit(
       documentRecordService(documents, {
         types: [...SALES_INVOICE_TYPES],
-        row: ({ finalizedAt, eDocumentNumber }) => ({
-          lacks_e_document: finalizedAt !== null && eDocumentNumber === null,
+        row: (document) => ({
+          lacks_e_document:
+            isStanding(document) && document.eDocumentNumber === null,
         }),
         filters: {
           "no-e-document": (row, value) =>
@@ -251,6 +265,23 @@ const createInvoices = (world: MembershipWorld): Invoices => {
       need(id);
       const issued = invoices.issue(id, version);
       return { id: issued.id, number: issued.number as string };
+    },
+    cancel: (id) => {
+      const invoice = need(id);
+      if (invoice.status === "cancelled")
+        throw membershipError("CONFLICT", "Bu fatura zaten iptal edilmiş.");
+      if (!isStanding(invoice))
+        throw membershipError(
+          "WRONG_STATUS",
+          "Yalnız kesilmiş fatura iptal edilir."
+        );
+      const today = clock.today();
+      const { number } = documents.cancel(invoice.id, {
+        reason: "Fatura iptal edildi",
+        // An invoice dated ahead is taken back on its own day.
+        date: invoice.date > today ? invoice.date : today,
+      });
+      return { id, number: number as string };
     },
   };
 };

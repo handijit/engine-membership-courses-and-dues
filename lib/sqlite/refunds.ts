@@ -1,8 +1,9 @@
 import { newId } from "@handijitcom/data";
 import { createStore } from "@handijitcom/data/sqlite";
-import { daysBetween } from "@handijitcom/date";
+import { addMonths, daysBetween } from "@handijitcom/date";
 import type {
   Accrual,
+  AccrualId,
   RevenueItemId,
 } from "@handijitcom/domain-billing-schedule";
 import type { AccountId } from "@handijitcom/domain-party";
@@ -26,6 +27,8 @@ import type { Dues } from "./dues";
 import type { Enrollments } from "./enrollment";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { takeBackRow } from "./take-back";
+import { usageTotal } from "./usage";
+import type { Usage, UsageLine } from "./usage";
 import type { MembershipWorld } from "./world";
 
 const REFUND_TYPE = "membership.refund";
@@ -40,6 +43,8 @@ type RefundPreview = RefundAnswer & {
   readonly total: number;
   readonly contract: number;
   readonly paid: number;
+  /** The meals not eaten that were not settled yet: a credit on the account, never paid out. */
+  readonly absence: { readonly units: number; readonly amount: number };
 };
 
 type Refunds = {
@@ -52,6 +57,8 @@ type Refunds = {
   }) => RefundPreview;
   /** Takes the cancellation back whole: the refund, the money paid out and the rights closed. */
   readonly reverse: (enrollment: string, reason: string) => void;
+  /** Credits the last days of who ran out by their own end; a second run writes nothing new. */
+  readonly settleEnded: () => number;
   /** The refund that stands for a cancelled enrolment. */
   readonly standing: (
     enrollment: string
@@ -76,10 +83,12 @@ const createRefunds = (
     accounts,
     dues,
     enrollments,
+    usage,
   }: {
     readonly accounts: Accounts;
     readonly dues: Dues;
     readonly enrollments: Enrollments;
+    readonly usage: Usage;
   }
 ): Refunds => {
   const { clock, data, services } = world;
@@ -149,6 +158,51 @@ const createRefunds = (
     return total === 0 ? null : { used, total };
   };
 
+  /**
+   * The meals not eaten in the month somebody leaves and in the one before it, where no run has
+   * settled them. What is given back never passes what the business keeps of the same days.
+   */
+  const absencesOf = (
+    enrollment: string,
+    until: string,
+    kept: number
+  ): readonly {
+    readonly month: string;
+    readonly lines: readonly UsageLine[];
+  }[] => {
+    const isMonthly = dues.payer(enrollment).billing === "monthly";
+    const last = until.slice(0, 7);
+    let left = kept;
+    return [last, addMonths(`${last}-01`, -1).slice(0, 7)].flatMap((month) => {
+      const isKept = !isMonthly || month === last;
+      const lines = usage.within(
+        enrollment,
+        month,
+        (usage.read({ month, enrollment, until }).get(enrollment) ?? []).filter(
+          ({ kind }) => kind === "refund"
+        ),
+        isKept ? { most: left } : {}
+      );
+      if (isKept) left += usageTotal(lines);
+      return lines.length === 0 ? [] : [{ month, lines }];
+    });
+  };
+  const writeAbsences = (
+    enrollment: string,
+    account: string,
+    months: ReturnType<typeof absencesOf>
+  ): readonly string[] =>
+    months.flatMap(({ month, lines }) =>
+      usage.write({
+        enrollment,
+        account,
+        month,
+        lines,
+        on: clock.today(),
+        dueOn: clock.today(),
+      })
+    );
+
   const preview: Refunds["preview"] = (enrollment, on) => {
     const row = enrollments.needActive(enrollment);
     const startsOn = row["starts_on"] as string;
@@ -210,6 +264,25 @@ const createRefunds = (
     })();
     const discount =
       (row["list_price"] as number) - (row["net_amount"] as number);
+    const answer = refundOf({
+      regime,
+      contract,
+      paid,
+      used,
+      total,
+      leftOn: on,
+      ...(discount > 0 && endsOn !== null
+        ? {
+            commitment: {
+              usedDiscount: Math.round((discount * used) / total),
+              remainingFee: contract - Math.round((contract * used) / total),
+            },
+          }
+        : {}),
+    });
+    const missed = absencesOf(enrollment, on, answer.kept).flatMap(
+      ({ lines: each }) => each
+    );
     return {
       regime,
       basis,
@@ -217,22 +290,11 @@ const createRefunds = (
       total,
       contract,
       paid,
-      ...refundOf({
-        regime,
-        contract,
-        paid,
-        used,
-        total,
-        leftOn: on,
-        ...(discount > 0 && endsOn !== null
-          ? {
-              commitment: {
-                usedDiscount: Math.round((discount * used) / total),
-                remainingFee: contract - Math.round((contract * used) / total),
-              },
-            }
-          : {}),
-      }),
+      absence: {
+        units: missed.reduce((sum, { units }) => sum + units, 0),
+        amount: Math.max(0, -usageTotal(missed)),
+      },
+      ...answer,
     };
   };
 
@@ -273,6 +335,17 @@ const createRefunds = (
   return {
     preview,
     standing,
+    settleEnded: () => {
+      let count = 0;
+      for (const { enrollment, account, endsOn } of usage.ended()) {
+        const months = absencesOf(enrollment, endsOn, Number.POSITIVE_INFINITY);
+        if (months.length === 0) continue;
+        writeAbsences(enrollment, account, months);
+        accounts.settle(account);
+        count += 1;
+      }
+      return count;
+    },
     cancel: ({ enrollment, on, reason, payout }) => {
       if (on > clock.today())
         throw membershipError(
@@ -292,6 +365,7 @@ const createRefunds = (
       const { contract, kept, refund, paid } = answer;
       const today = clock.today();
       let cash: string | null = null;
+      const absences = absencesOf(enrollment, on, kept);
       const isPaidOut = refund > 0 && payout !== "credit_left";
       const debts = lines.filter(({ side }) => side === "debit");
       const refundId = newId();
@@ -346,6 +420,7 @@ const createRefunds = (
       }
       refunds.insert({
         id: refundId,
+        absences: writeAbsences(enrollment, account, absences),
         enrollment_id: enrollment,
         refund_on: on,
         basis: `${answer.regime}:${answer.basis}`,
@@ -412,6 +487,10 @@ const createRefunds = (
         sourceId: refundId,
       }).rows)
         billingSchedule.reverseAccrual(credit.id, reason);
+      for (const credit of JSON.parse(
+        refund["absences"] as string
+      ) as readonly AccrualId[])
+        billingSchedule.reverseAccrual(credit, reason);
       for (const each of enrollments.packages(enrollment)) {
         const [closing] = entitlements.ledger.list({
           packageId: each.id,

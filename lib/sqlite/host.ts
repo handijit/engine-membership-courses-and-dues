@@ -97,6 +97,7 @@ import { createSchedule } from "./schedule";
 import { ENGINE } from "./schema";
 import { createStatements } from "./statement";
 import { createTill } from "./till";
+import { createUsage } from "./usage";
 import { createUnits } from "./units";
 import { createWorld } from "./world";
 import type { MembershipWorld } from "./world";
@@ -166,7 +167,13 @@ const createMembershipDataHost = ({
         pricing,
         units,
       });
-      const refunds = createRefunds(world, { accounts, dues, enrollments });
+      const usage = createUsage(world);
+      const refunds = createRefunds(world, {
+        accounts,
+        dues,
+        enrollments,
+        usage,
+      });
       const rosters = createRosters(world);
       const attendance = createAttendance(world, rosters);
       const letters = createLetters(world, { accounts, people });
@@ -174,7 +181,7 @@ const createMembershipDataHost = ({
       const book = createAttendanceBook(world, rosters);
       const billing = createBilling(world, accounts);
       const invoices = createInvoices(world);
-      const runs = createDuesRuns(world, { accounts, dues });
+      const runs = createDuesRuns(world, { accounts, dues, usage });
       const till = createTill(world);
       const deposits = createDeposits(world);
       const statements = createStatements(world, { accounts, billing, till });
@@ -204,7 +211,11 @@ const createMembershipDataHost = ({
         ...messagingModule(world, people),
         ...attachmentsModule(world, { letters, people }),
         ...programModule(world, { groups, people }),
-        ...enrollmentModule(world, { dues, enrollments, refunds }),
+        ...enrollmentModule(world, {
+          dues,
+          enrollments,
+          refunds,
+        }),
         ...scheduleModule(world, {
           absences: createAbsences(world, schedule),
           attendance,

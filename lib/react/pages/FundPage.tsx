@@ -218,7 +218,7 @@ const TakeBackShareDialog = ({
       submitLabel="Geri al"
       onClose={onClose}
       onSubmit={async (reason) => {
-        await call("allocation.run.reverse", { run: share.id, reason });
+        await call("allocation.run.reverse", { runs: [share.id], reason });
         toast.success("Dağıtım geri alındı.");
         onDone();
       }}

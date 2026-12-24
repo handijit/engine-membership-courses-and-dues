@@ -1,3 +1,4 @@
+import { useVatRateHint } from "@handijitcom/app-kit/program-react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
@@ -15,7 +16,10 @@ const NEW_FIELDS = [
   "billing_period",
   "entitlement_unit",
   "entitlement_amount",
+  "vat_pct2",
 ] as const;
+
+const VAT_FIELDS = ["vat_pct2"] as const;
 
 /** Hizmetler: what is sold and for how much, the discounts and the items income is counted by. */
 const ServicesPage = ({
@@ -26,10 +30,12 @@ const ServicesPage = ({
   const { lower, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
+  const vatHint = useVatRateHint();
   const services = {
     source: "catalog.service",
     record: "service",
     fields: NEW_FIELDS,
+    more: VAT_FIELDS,
     onOpen: (row: Row) => navigation.navigate({ view: "service", id: row.id }),
     add: {
       label: `Yeni ${lower("service")}`,
@@ -105,6 +111,8 @@ const ServicesPage = ({
           label: term("revenueItem.plural"),
           source: "catalog.revenue-item",
           record: "revenue_item",
+          more: VAT_FIELDS,
+          ...(vatHint === undefined ? {} : { hints: { vat_pct2: vatHint } }),
           empty: `Henüz ${lower("revenueItem")} yok.`,
           hint: "Gelir raporda bu kalemlere göre toplanır",
           add: { label: `Yeni ${lower("revenueItem")}` },

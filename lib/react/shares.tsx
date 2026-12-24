@@ -32,6 +32,7 @@ type SharePreview = {
   readonly token: string;
   readonly total: number;
   readonly lines: readonly ShareLine[];
+  readonly runs: number;
 };
 /** A sharing written before (`allocation.run.list`). */
 type PostedShare = {
