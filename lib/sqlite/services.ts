@@ -1,5 +1,6 @@
 import { mergePermissions } from "@handijitcom/access";
 import { readCompany } from "@handijitcom/data/sqlite";
+import type { TableDefinition } from "@handijitcom/data";
 import type { DataContext } from "@handijitcom/data/sqlite";
 import { createAssessmentService } from "@handijitcom/domain-assessment/sqlite";
 import { createAssetService } from "@handijitcom/domain-asset/sqlite";
@@ -169,11 +170,14 @@ const createServices = (
   {
     clock,
     hooks,
+    sectorTables,
     settings,
     words,
   }: {
     readonly clock: CompanyClock;
     readonly hooks: MembershipHooks;
+    /** The sector's own tables: their rows of a person move with the merged card. */
+    readonly sectorTables: readonly TableDefinition[];
     readonly settings: SettingStore;
     /** The program's words, of the kind chosen at the first start. */
     readonly words: (key: string) => string;
@@ -226,7 +230,14 @@ const createServices = (
         .find((why) => why !== null) ?? null,
     onContactMerge: (from, to) => {
       moveCard(CONTACT_TYPE, from, to);
-      mergePeople(pastLocks(data), from, to);
+      const open = pastLocks(data);
+      mergePeople(open, from, to);
+      moveReferences(
+        open,
+        referencesTo(sectorTables, "party_contact"),
+        from,
+        to
+      );
     },
     onAccountMerge: (from, to) => {
       moveCard(ACCOUNT_TYPE, from, to);

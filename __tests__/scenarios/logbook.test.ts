@@ -148,3 +148,71 @@ describe("the day log", () => {
     expect(why()).toBe("");
   });
 });
+
+describe("a column the sector's own record fills", () => {
+  it("is read in the grid, the summary, the paper and the history, and never typed", () => {
+    const club = openClub({
+      spec: {
+        logKinds: [
+          { value: "meal", label: "Öğün" },
+          { value: "dose", label: "İlaç", isReadOnly: true },
+        ],
+      },
+    });
+    const { group, children } = classWith(club, ["Ada Şahin", "Can Ak"]);
+    const [ada, can] = children as [Row, Row];
+    const lines = [
+      { day: TODAY, at: "2026-12-22T09:00:00.000Z", text: "09:00 Şurup" },
+      { day: "2026-12-21", at: "2026-12-21T09:00:00.000Z", text: "Damla" },
+    ].map((line) => ({ ...line, contact: ada.id, kind: "dose" }));
+    let isLate = false;
+    club
+      .engine()
+      .hooks.logSources.push((asked) =>
+        lines
+          .filter((line) =>
+            "day" in asked
+              ? line.day === asked.day
+              : line.contact === asked.contact
+          )
+          .map((line) => (isLate ? { ...line, at: "2027-01-01" } : line))
+      );
+    const about = { group: group.id, day: TODAY };
+    const first = () => club.call<Sheet>("logbook.sheet", about).people[0];
+    expect(first()).toMatchObject({
+      entries: { dose: "09:00 Şurup" },
+      summaryAt: null,
+    });
+    expect(
+      club.why("logbook.enterForGroup", {
+        ...about,
+        entries: [{ contact: can.id, kind: "dose", text: "Şurup" }],
+      })
+    ).toContain("sayfayı yenileyin");
+    club.call("logbook.enterForGroup", {
+      ...about,
+      entries: [{ contact: ada.id, kind: "meal", text: "yedi" }],
+    });
+    expect(
+      club
+        .call<readonly Summary[]>("logbook.summary", about)
+        .map(({ text }) => text)
+    ).toEqual(["Öğün: yedi · İlaç: 09:00 Şurup"]);
+    const { html } = club.call<{ html: string }>("outputs.render", {
+      output: "day-summary",
+      record: ada.id,
+      params: { day: TODAY },
+    });
+    expect(html).toContain("09:00 Şurup");
+    expect(html).not.toContain("Damla");
+    club.call("logbook.told", { day: TODAY, contacts: [ada.id] });
+    expect(first()?.summaryAt).not.toBeNull();
+    // A dose given after the guardian was told: they are not told of everything any more.
+    isLate = true;
+    expect(first()?.summaryAt).toBeNull();
+    expect(club.call("logbook.history", { contact: ada.id })).toMatchObject({
+      total: 2,
+      rows: [{ day: TODAY }, { day: "2026-12-21", text: "İlaç: Damla" }],
+    });
+  });
+});

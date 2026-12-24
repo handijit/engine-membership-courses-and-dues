@@ -116,6 +116,8 @@ type Route =
   | { readonly view: "reports" }
   | { readonly view: "report"; readonly id: string }
   | { readonly view: "import" }
+  /** A page the sector adds (`SectorPage`). */
+  | { readonly view: `sector:${string}`; readonly id?: string }
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
 export type {

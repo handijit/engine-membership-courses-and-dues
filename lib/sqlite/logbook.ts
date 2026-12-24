@@ -6,6 +6,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { LogKind } from "@handijitcom/engine-membership-courses-and-dues";
 
+import type { LogLine } from "./hooks";
 import type { People, Recipient } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { takeBackRow } from "./take-back";
@@ -98,11 +99,11 @@ const SUMMARY: TemplateDefinition = {
 {{> footer}}`,
 };
 
-const grouped = (
-  rows: readonly Stored[],
+const grouped = <T extends Pick<LogLine, "contact" | "day">>(
+  rows: readonly T[],
   key: "contact" | "day"
-): ReadonlyMap<string, readonly Stored[]> => {
-  const groups = new Map<string, Stored[]>();
+): ReadonlyMap<string, readonly T[]> => {
+  const groups = new Map<string, T[]>();
   for (const row of rows)
     groups.set(row[key], [...(groups.get(row[key]) ?? []), row]);
   return groups;
@@ -130,7 +131,12 @@ const createLogbook = (
         entries[value] === undefined ? [] : [`${label}: ${entries[value]}`]
       )
       .join(" · ");
-  const entriesOf = (rows: readonly Stored[]): Record<string, string> =>
+  const sourced = (
+    asked: { readonly contact: string } | { readonly day: string }
+  ): readonly LogLine[] => hooks.logSources.flatMap((source) => source(asked));
+  const entriesOf = (
+    rows: readonly Pick<LogLine, "kind" | "text">[]
+  ): Record<string, string> =>
     Object.fromEntries(rows.map(({ kind, text }) => [kind, text]));
 
   const sheet: Logbook["sheet"] = (group, day) => {
@@ -142,6 +148,7 @@ const createLogbook = (
     if (found === undefined)
       throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
     const written = grouped(stored("on_date = ?", day), "contact");
+    const read = grouped(sourced({ day }), "contact");
     const members = data.db
       .prepare(
         `SELECT DISTINCT c.id AS contact, c.name, c.name_sort, COALESCE(p.status = 'absent', 0) AS isAbsent
@@ -163,13 +170,17 @@ const createLogbook = (
       kinds: kinds(),
       people: members.map(({ contact, isAbsent, name }) => {
         const rows = written.get(contact) ?? [];
-        const isTold = rows.every(({ summaryAt }) => summaryAt !== null);
+        const lines = read.get(contact) ?? [];
+        const toldAt = rows.at(-1)?.summaryAt ?? null;
+        const isTold =
+          rows.every(({ summaryAt }) => summaryAt !== null) &&
+          lines.every(({ at }) => toldAt !== null && at <= toldAt);
         return {
           contact,
           name,
           isAbsent: isAbsent === 1,
-          entries: entriesOf(rows),
-          summaryAt: isTold ? (rows.at(-1)?.summaryAt ?? null) : null,
+          entries: entriesOf([...rows, ...lines]),
+          summaryAt: isTold ? toldAt : null,
         };
       }),
     };
@@ -181,9 +192,10 @@ const createLogbook = (
     layouts: { A5: SUMMARY },
     data: (contact, company, params) => {
       const day = params["day"] as string;
-      const entries = entriesOf(
-        stored("contact_id = ? AND on_date = ?", contact, day)
-      );
+      const entries = entriesOf([
+        ...stored("contact_id = ? AND on_date = ?", contact, day),
+        ...sourced({ contact }).filter((line) => line.day === day),
+      ]);
       return {
         company,
         document: {
@@ -226,7 +238,9 @@ const createLogbook = (
           "day"
         );
       const { people: members } = sheet(group, day);
-      const known = new Set(kinds().map(({ value }) => value));
+      const known = new Set(
+        kinds().flatMap(({ isReadOnly, value }) => (isReadOnly ? [] : [value]))
+      );
       for (const { contact, kind, text } of entries) {
         const member = members.find((each) => each.contact === contact);
         if (member === undefined || !known.has(kind))
@@ -274,9 +288,12 @@ const createLogbook = (
           if (summaryAt === null) store.link(id, "summary_at", clock.now());
     },
     history: ({ contact, limit, offset }) => {
-      const days = [...grouped(stored("contact_id = ?", contact), "day")].sort(
-        ([a], [b]) => b.localeCompare(a)
-      );
+      const days = [
+        ...grouped<LogLine | Stored>(
+          [...stored("contact_id = ?", contact), ...sourced({ contact })],
+          "day"
+        ),
+      ].sort(([a], [b]) => b.localeCompare(a));
       return {
         total: days.length,
         rows: days.slice(offset, offset + limit).map(([day, rows]) => ({

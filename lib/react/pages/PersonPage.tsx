@@ -219,9 +219,15 @@ const PersonPage = ({
   );
   const current = (data?.stays ?? []).filter(({ isNow }) => isNow);
   const isMain = row?.[`role_${profile.roles[0] ?? ""}`] === true;
-  const sector = Object.keys(recordOf("contact")?.fields ?? {}).filter(
+  const cardFields = recordOf("contact")?.fields ?? {};
+  const sector = Object.keys(cardFields).filter(
     (field) => !Object.hasOwn(CONTACT.fields, field)
   );
+  const otherFields = [
+    ...sector,
+    ...("photo_consent" in cardFields ? ["photo_consent"] : []),
+    "notes",
+  ];
   const roles =
     profile.roles.length > 1 ? profile.roles.map((role) => `role_${role}`) : [];
   const ending = (data?.documents ?? []).filter((document) => {
@@ -411,7 +417,7 @@ const PersonPage = ({
                     title="Diğer bilgiler"
                     record="contact"
                     row={row}
-                    fields={[...sector, "photo_consent", "notes"]}
+                    fields={otherFields}
                     onEdit={() => setDialog({ kind: "other" })}
                   />
                   <Facts
@@ -569,7 +575,7 @@ const PersonPage = ({
           fields={
             {
               card: CARD_FIELDS,
-              other: [...sector, "photo_consent", "notes"],
+              other: otherFields,
               numbers: [...roles, ...NUMBER_FIELDS],
               invoice: INVOICE_FIELDS,
             }[dialog.kind]

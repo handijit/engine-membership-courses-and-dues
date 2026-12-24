@@ -43,6 +43,8 @@ type ContactOptions = {
   /** The sector's own fields (allergies, the school), kept with the person. */
   readonly fields?: FieldMap;
   readonly hasGroups?: boolean;
+  /** Whether the card says it plainly; a sector may keep consents as records of its own. */
+  readonly hasPhotoConsent?: boolean;
 };
 
 /** What the engine adds to every card, the last ones worked out when it is read. */
@@ -74,6 +76,7 @@ const contactRecord = ({
   roles,
   fields = {},
   hasGroups = true,
+  hasPhotoConsent = true,
 }: ContactOptions): RecordDefinition => {
   const card = omit(
     contactFields({
@@ -105,7 +108,7 @@ const contactRecord = ({
       default: true,
     } as FieldMap[string],
     ...fields,
-    ...ENGINE_FIELDS,
+    ...(hasPhotoConsent ? ENGINE_FIELDS : omit(ENGINE_FIELDS, "photo_consent")),
     role: {
       kind: "choice",
       label: "Rolü",
@@ -193,7 +196,7 @@ const contactRecord = ({
         "status",
         "owed",
         ...Object.keys(fields),
-        "photo_consent",
+        ...(hasPhotoConsent ? ["photo_consent"] : []),
         "notes",
       ],
     },

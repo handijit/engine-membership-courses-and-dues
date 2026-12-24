@@ -212,6 +212,39 @@ describe("the people", () => {
     );
   });
 
+  it("shows an account with those it pays for, and finds it by their names", () => {
+    const club = openClub();
+    const [ela, yusuf, can, nil] = [
+      club.person("Ela Çetin", { role_guardian: true, role_student: false }),
+      club.person("Yusuf Çetin", { role_student: true }),
+      club.person("Can Çetin", { role_guardian: true, role_student: false }),
+      club.person("Nil Çetin"),
+    ];
+    const family = club.add("party.account", {
+      name: "Ela Çetin ailesi",
+      kind: "family",
+      contact: ela.id,
+      members: [yusuf.id, can.id, nil.id],
+    });
+    const found = (search: string, kind: string) =>
+      club
+        .page("party.account", { search, filters: { kind: [kind] } })
+        .rows.map(({ id, learners }) => [id, learners]);
+    // The other parent is in the account, and is nobody it pays for.
+    expect(found("yusuf çetin", "family")).toEqual([
+      [family.id, "Nil Çetin, Yusuf Çetin"],
+    ]);
+    expect(found("ela", "family")).toEqual([
+      [family.id, "Nil Çetin, Yusuf Çetin"],
+    ]);
+    expect(found("ayşe", "family")).toEqual([]);
+    // Who pays for themselves is named too; a parent's own account pays for nobody.
+    expect(found("yusuf", "person")).toEqual([
+      [club.accountOf(yusuf.id), "Yusuf Çetin"],
+    ]);
+    expect(found("ela", "person")).toEqual([[club.accountOf(ela.id), null]]);
+  });
+
   it("writes the earlier debt once, as one row, and changes it", () => {
     const club = openClub();
     const account = club.accountOf(club.person("Veli Can").id);

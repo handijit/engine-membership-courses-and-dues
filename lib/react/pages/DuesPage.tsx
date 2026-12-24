@@ -75,6 +75,7 @@ const DuesPage = ({
   const open = useOpen();
   const optionOf = useOption();
   const hasFlats = useHasFlats();
+  const hasLearners = profile.menu.includes("groups");
   const notices = useNotices();
   const [revision, setRevision] = useState(0);
   const [collecting, setCollecting] = useState<Named | "ask" | null>(null);
@@ -85,10 +86,13 @@ const DuesPage = ({
   };
   const accounts = {
     source: "party.account",
-    placeholder: "Ad ya da telefon",
+    placeholder: hasLearners
+      ? `Ödeyen, ${lower("person")} ya da telefon`
+      : "Ad ya da telefon",
     onOpen: (row: Row) => navigation.navigate(routeOf(row)),
     columns: [
       name(),
+      ...(hasLearners ? [text("learners", term("person"))] : []),
       {
         key: "kind",
         label: "Tür",
@@ -221,7 +225,7 @@ const DuesPage = ({
             empty: `Henüz ${lower("account")} yok.`,
             record: "account",
             // A flat's account opens with its holder; one opened by hand is a family's.
-            ...(!profile.menu.includes("groups")
+            ...(!hasLearners
               ? {}
               : {
                   emptyHint:

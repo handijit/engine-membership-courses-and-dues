@@ -28,6 +28,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { attempt, today, useEngine, useScreenNavigation } from "../kit";
+import { useSlots } from "../slots";
 
 type LogRow = {
   readonly contact: string;
@@ -166,6 +167,7 @@ const LogbookPage = ({
 }): ReactElement => {
   const { call, lower, term } = useEngine();
   const navigation = useScreenNavigation();
+  const slots = useSlots();
   const [typed, setTyped] = useState<ReadonlyMap<string, string>>(new Map());
   const [isSaving, setSaving] = useState(false);
   const [isTelling, setTelling] = useState(false);
@@ -300,17 +302,21 @@ const LogbookPage = ({
                   isRowHeader: true,
                   render: (row) => row.name,
                 },
-                ...sheet.kinds.map(({ label, value }) => ({
+                ...sheet.kinds.map(({ isReadOnly, label, value }) => ({
                   key: value,
                   label,
                   width: "minmax(110px, 1fr)",
                   render: (row: LogRow) => shown(row, value) || "·",
-                  edit: {
-                    text: (row: LogRow) => shown(row, value),
-                    parse: (text: string) => ({
-                      value: text.trim().slice(0, 200),
-                    }),
-                  },
+                  ...(isReadOnly
+                    ? {}
+                    : {
+                        edit: {
+                          text: (row: LogRow) => shown(row, value),
+                          parse: (text: string) => ({
+                            value: text.trim().slice(0, 200),
+                          }),
+                        },
+                      }),
                 })),
                 {
                   key: "told",
@@ -341,6 +347,11 @@ const LogbookPage = ({
               testId="logbook-grid"
             />
             <p className="hd-membership-note hd-membership-strip">{`Yazmaya başlayın; Enter alta, Tab yana geçer. ${examples}`}</p>
+            {slots.logbook?.({
+              day,
+              people: sheet.people.map(({ contact }) => contact),
+              onChanged: load.reload,
+            })}
           </>
         )}
       </PatternState>

@@ -46,6 +46,16 @@ type MembershipEvent =
       readonly contactId: string;
     };
 
+/** A line of a person's day that a sector's own record says. */
+type LogLine = {
+  readonly contact: string;
+  readonly day: string;
+  readonly kind: string;
+  readonly text: string;
+  /** When it was written: a summary told before it is no longer whole. */
+  readonly at: string;
+};
+
 /** What waits on Bugün, from a module or a sector. */
 type Waiting = {
   readonly id: string;
@@ -53,6 +63,8 @@ type Waiting = {
   readonly detail: string;
   /** Whose page it opens. */
   readonly contact: string | null;
+  /** The tab of that page: a sector's own ("medication"). */
+  readonly tab?: string;
   /** The lesson whose attendance it opens instead. */
   readonly lesson?: string;
   /** The lead, or the group whose line, it opens instead. */
@@ -89,6 +101,13 @@ type MembershipHooks = {
     readonly text: string;
   }) => string | null)[];
   /**
+   * What the sector's own records say of a day under a read-only kind (`LogKind.isReadOnly`): of
+   * one person, or of everyone on one day.
+   */
+  readonly logSources: ((
+    asked: { readonly contact: string } | { readonly day: string }
+  ) => readonly LogLine[])[];
+  /**
    * Run after "Geri al" with the tables it wrote back: what a package works out from its rows is
    * worked out anew when they were among them.
    */
@@ -105,9 +124,10 @@ const createHooks = (events: EventBus): MembershipHooks => ({
   inUse: [],
   waiting: [],
   logRules: [],
+  logSources: [],
   undone: [],
   seating: { contact: null },
 });
 
-export type { MembershipEvent, MembershipHooks, Waiting };
+export type { LogLine, MembershipEvent, MembershipHooks, Waiting };
 export { createHooks };

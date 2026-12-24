@@ -8,6 +8,7 @@ import { createEngineDataHost } from "@handijitcom/engine-kit/sqlite";
 import type {
   EngineModule,
   OperationTable,
+  SamplePart,
   SampleScript,
 } from "@handijitcom/engine-kit/sqlite";
 
@@ -108,12 +109,12 @@ type MembershipDataHostOptions = {
     readonly modules?: readonly EngineModule[];
     readonly operations?: (world: MembershipWorld) => OperationTable;
     readonly sample?: SampleScript;
+    /** Its tables whose rows a sample record is whole with, by the column naming it. */
+    readonly sampleParts?: readonly SamplePart[];
   };
   /** The clock in milliseconds; default `Date.now()`. */
   readonly now?: () => number;
 };
-
-const NO_SAMPLE: SampleScript = () => undefined;
 
 /** The data process's host of a program on the engine, over `data.sqlite`. */
 const createMembershipDataHost = ({
@@ -247,7 +248,7 @@ const createMembershipDataHost = ({
         ...shellModule(world, people),
         ...dashboardModule(world),
         ...transferModule(world),
-        ...sampleModule(world, sector.sample ?? NO_SAMPLE),
+        ...sampleModule(world, sector),
         ...sector.operations?.(world),
       };
       world.outputs.install();

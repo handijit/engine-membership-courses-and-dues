@@ -40,6 +40,7 @@ type Tiles = {
     readonly text: string;
     readonly detail: string;
     readonly contact: string | null;
+    readonly tab?: string;
     readonly lesson?: string;
     readonly lead?: string;
     readonly queue?: string;
@@ -99,7 +100,11 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
                   : row.period !== undefined
                     ? { view: "term", period: row.period }
                     : row.contact !== null
-                      ? { view: "person", id: row.contact }
+                      ? {
+                          view: "person",
+                          id: row.contact,
+                          ...(row.tab === undefined ? {} : { tab: row.tab }),
+                        }
                       : { view: "bank" };
 
 /** How many of each kind stand in the waiting list. */

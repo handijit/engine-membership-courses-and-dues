@@ -1,5 +1,6 @@
 import { checkProfile } from "@handijitcom/engine-kit";
 import type {
+  ChannelAccess,
   FieldMap,
   RecordDefinition,
   TermWords,
@@ -7,6 +8,7 @@ import type {
 } from "@handijitcom/engine-kit";
 
 import { CERTIFICATE_KINDS } from "./assessment";
+import { MEMBERSHIP_CHANNELS } from "./channels";
 import type { CertificateKind } from "./assessment";
 import type { QuorumBasis } from "./rules/assembly";
 import { VALUE_LISTS } from "./lists";
@@ -125,6 +127,18 @@ type MembershipProgramSpec = {
   readonly assembly?: QuorumBasis;
   /** The certificates it gives, by their values; default every one the engine has. */
   readonly certificateKinds?: readonly string[];
+  /**
+   * The sector's own operations with their access: the page may call these, and the writes are
+   * refused while the license is not valid.
+   */
+  readonly channels?: Readonly<Record<string, ChannelAccess>>;
+  /** The names of the sector's own outputs, by code. */
+  readonly outputNames?: Readonly<Record<string, string>>;
+  /**
+   * The sector keeps who allowed what and when as records of its own, so the card has no plain
+   * "Fotoğraf izni var".
+   */
+  readonly hasConsentRecords?: true;
   /** The choice of the first start, made once (ORTAK section 8); none: the program is one kind. */
   readonly setup?: {
     readonly label: string;
@@ -161,6 +175,8 @@ type MembershipProgramDefinition = ProgramFace & {
   readonly personMark: string;
   readonly certificateKinds: readonly CertificateKind[];
   readonly setup: MembershipProgramSpec["setup"] | null;
+  readonly channels: Readonly<Record<string, ChannelAccess>>;
+  readonly outputNames: Readonly<Record<string, string>>;
   /** The program of a kind chosen at the first start; before that, and without a choice, itself. */
   readonly forKind: (kind: string | null) => ProgramFace;
 };
@@ -185,6 +201,9 @@ const defineMembershipProgram = (
     logKinds = LOG_KINDS,
     assembly = "person",
     certificateKinds = CERTIFICATE_KINDS.map(({ value }) => value),
+    channels = {},
+    outputNames = {},
+    hasConsentRecords = false,
     setup,
   } = spec;
   if (roles.length === 0 || unitKinds.length === 0)
@@ -192,6 +211,10 @@ const defineMembershipProgram = (
   for (const field of Object.keys(personFields))
     if (Object.hasOwn(CONTACT.fields, field))
       throw new TypeError(`${OWNER}: a person already has a field "${field}"`);
+
+  for (const channel of Object.keys(channels))
+    if (MEMBERSHIP_CHANNELS.all.includes(channel))
+      throw new TypeError(`${OWNER}: the engine already has "${channel}"`);
 
   const face = (kind: Partial<SetupKind>): ProgramFace => {
     const ownModules = kind.modules ?? modules;
@@ -246,6 +269,7 @@ const defineMembershipProgram = (
       roles,
       fields: personFields,
       hasGroups: isModuleOn("program"),
+      hasPhotoConsent: !hasConsentRecords,
     });
     const unit = unitRecord(unitKinds);
     return Object.freeze({
@@ -284,6 +308,8 @@ const defineMembershipProgram = (
       certificateKinds.includes(value)
     ),
     setup: setup ?? null,
+    channels,
+    outputNames,
     forKind: (kind: string | null) =>
       kind === null ? base : (kinds.get(kind) ?? base),
   });

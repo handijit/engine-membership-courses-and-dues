@@ -135,6 +135,17 @@ describe("the wizard", () => {
     club.call("enrollment.takeBack", { enrollments: [second.enrollment] });
     expect(balance(club, first.account)).toBe(1_001_000);
     expect(club.page("enrollment.enrollment").total).toBe(1);
+    // The guardian the wizard wrote is who pays, and none of those paid for.
+    const [family] = club.page("party.account", {
+      search: "Can Kaya",
+      filters: { kind: ["family"] },
+    }).rows;
+    expect(family).toMatchObject({
+      id: first.account,
+      name: "Ayşe Kaya ailesi",
+    });
+    expect(family?.["learners"]).toContain("Can Kaya");
+    expect(family?.["learners"]).not.toContain("Ayşe");
   });
   it("writes a child on the family's account, and one without a guardian on their own", () => {
     const club = openClub();

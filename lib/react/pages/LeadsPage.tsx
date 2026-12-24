@@ -159,6 +159,8 @@ const LeadsPage = ({
   readonly tab?: LeadsTab;
 }): ReactElement => {
   const { call, lower, profile, term } = useEngine();
+  // A trial is a seat in a lesson: a program without lessons gives none.
+  const hasTrials = profile.menu.includes("attendance");
   const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
@@ -211,7 +213,7 @@ const LeadsPage = ({
             }
           />
         )}
-        {stage !== "trial" && (
+        {hasTrials && stage !== "trial" && (
           <RowButton
             label="Deneme dersi ver"
             onClick={() => setAct({ kind: "trial", lead: named(row) })}
@@ -328,15 +330,17 @@ const LeadsPage = ({
         revision={revision}
         testId="leads"
         tabs={[
-          ...LEAD_STAGES.filter(({ value }) => value !== "enrolled").map(
-            ({ value, label }) =>
-              listTab({
-                ...leads(value),
-                id: value,
-                label,
-                filters: { stage: [value] },
-                empty: EMPTY[value] ?? "",
-              })
+          ...LEAD_STAGES.filter(
+            ({ value }) =>
+              value !== "enrolled" && (value !== "trial" || hasTrials)
+          ).map(({ value, label }) =>
+            listTab({
+              ...leads(value),
+              id: value,
+              label,
+              filters: { stage: [value] },
+              empty: EMPTY[value] ?? "",
+            })
           ),
           listTab({
             ...leads(null),

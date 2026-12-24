@@ -8,6 +8,7 @@ import type {
 import { hasFlats } from "./flats";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
+import type { SectorPage } from "./slots";
 
 const { action, button, listRow, menu, tab } = tourTargets;
 
@@ -80,7 +81,10 @@ const WORDS: Readonly<Record<MenuItemId, Says>> = {
 };
 
 /** The general tour first (the first start offers it), then one for each main task it has. */
-const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
+const toursOf = (
+  face: ProgramFace,
+  pages: readonly SectorPage[] = []
+): readonly GuidedTour<Route>[] => {
   const { isModuleOn, menu: items, term } = face;
   const lower = (key: string): string => term(key).toLocaleLowerCase("tr-TR");
   const label = (id: MenuItemId): string => {
@@ -110,9 +114,16 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
     summary: "Sol menünün her bölümü, baştan sona.",
     // Every item of the menu in its own order, then the two that stand under it.
     steps: [
-      ...items.map((id) =>
-        step(id, menu(label(id)), [label(id), WORDS[id](face)], MENU[id].route)
-      ),
+      ...items.flatMap((id) => [
+        step(id, menu(label(id)), [label(id), WORDS[id](face)], MENU[id].route),
+        ...pages
+          .filter(({ after }) => after === id)
+          .map((page) =>
+            step(page.id, menu(page.label), [page.label, page.tour], {
+              view: `sector:${page.id}`,
+            })
+          ),
+      ]),
       step(
         "settings",
         menu("Ayarlar"),
@@ -390,7 +401,9 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
       id: "lead",
       needs: ["leads"],
       title: `${term("lead")} takip edin`,
-      summary: "İlk aramadan deneme dersine ve kayda.",
+      summary: items.includes("attendance")
+        ? "İlk aramadan deneme dersine ve kayda."
+        : "İlk aramadan kayda.",
       steps: [
         step(
           "new",
@@ -404,10 +417,15 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
         step(
           "trial",
           tab("Tümü"),
-          [
-            "Denemeye ve kayda",
-            "Satırdaki Deneme dersi ver bir derste yer ayırır; Kayda çevir bilgileriyle kayıt sihirbazını açar.",
-          ],
+          items.includes("attendance")
+            ? [
+                "Denemeye ve kayda",
+                "Satırdaki Deneme dersi ver bir derste yer ayırır; Kayda çevir bilgileriyle kayıt sihirbazını açar.",
+              ]
+            : [
+                "Kayda çevirin",
+                "Satırdaki Kayda çevir, bilgileriyle kayıt sihirbazını açar.",
+              ],
           { view: "leads" }
         ),
       ],

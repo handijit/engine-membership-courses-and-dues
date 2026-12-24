@@ -1,5 +1,6 @@
 import { moduleTables, sampleOps } from "@handijitcom/engine-kit/sqlite";
 import type {
+  EngineModule,
   OperationTable,
   SamplePart,
   SampleScript,
@@ -39,10 +40,18 @@ const PARTS: readonly SamplePart[] = [
   ["membership_usage_rule", "service_id"],
 ];
 
+const NO_SAMPLE: SampleScript = () => undefined;
+/** What the sector gives the sample: its script, its tables and what they are whole with. */
+type SectorSample = {
+  readonly modules?: readonly EngineModule[];
+  readonly sample?: SampleScript;
+  readonly sampleParts?: readonly SamplePart[];
+};
+
 /** `sample`: the sector's sample through the engine's own operations, removed row by row. */
 const sampleModule = (
   { clock, data, operations, ops, services, undo }: MembershipWorld,
-  script: SampleScript
+  { modules = [], sample: script = NO_SAMPLE, sampleParts = [] }: SectorSample
 ): OperationTable =>
   sampleOps(operations, {
     data,
@@ -52,11 +61,11 @@ const sampleModule = (
       if (tools.has("enrollment")) call("enrollment.expire", {});
     },
     ops,
-    registry: moduleTables(MEMBERSHIP_MIGRATION_CHAIN),
+    registry: moduleTables([...MEMBERSHIP_MIGRATION_CHAIN, ...modules]),
     clock,
     undo,
     alsoCleared: () => ({ entitlement_movement: burntOf(data) }),
-    keep: { parts: PARTS },
+    keep: { parts: [...PARTS, ...sampleParts] },
     // What is left on the accounts and in the tills is what the business moved itself.
     afterClear: () => {
       services.treasury.rebuildBalances();

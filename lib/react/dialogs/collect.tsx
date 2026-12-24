@@ -18,12 +18,13 @@ import { useState } from "react";
 import {
   DayField,
   RecordChoice,
+  textOf,
   today,
   useEngine,
   useSaid,
   useSave,
 } from "../kit";
-import type { Named } from "../kit";
+import type { Named, Row } from "../kit";
 
 type State = { readonly offered: number; readonly isBankOnly: boolean };
 
@@ -78,6 +79,14 @@ const CollectFor = ({
   );
 };
 
+/** An account in a list to pick from: a family's with those it pays for. */
+const payerOf = (row: Row): string => {
+  const [name, learners] = [String(row["name"]), textOf(row, "learners")];
+  return learners === null || learners === name
+    ? name
+    : `${name} (${learners})`;
+};
+
 /** Tahsil et without an account open: first whose. */
 const CollectFrom = ({
   onClose,
@@ -112,6 +121,7 @@ const CollectFrom = ({
           <RecordChoice
             channel="party.account"
             label="Kimden"
+            nameOf={payerOf}
             value={picked}
             onChange={setPicked}
             error={save.fieldError("account")}

@@ -166,22 +166,38 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
   );
   const items = useMemo(
     () =>
-      face.menu.map((id) => {
+      face.menu.flatMap((id) => {
         const { term, label, ...item } = MENU[id];
-        return {
-          id,
-          ...item,
-          label: term === undefined ? label : face.term(term),
-        };
+        return [
+          {
+            id: id as string,
+            ...item,
+            label: term === undefined ? label : face.term(term),
+          },
+          ...(slots.pages ?? [])
+            .filter(({ after }) => after === id)
+            .map((page) => ({
+              id: page.id,
+              label: page.label,
+              icon: page.icon,
+              route: { view: `sector:${page.id}` } as const,
+            })),
+        ];
       }),
-    [face]
+    [face, slots]
   );
   const helpScreenOf = useMemo(
     () => createHelpScreenOf([...items, SETTINGS_ITEM]),
     [items]
   );
-  const help = useMemo(() => helpOf(face), [face]);
-  const tours = useMemo(() => toursOf(face), [face]);
+  const help = useMemo(
+    () => [...helpOf(face), ...(slots.help ?? [])],
+    [face, slots]
+  );
+  const tours = useMemo(
+    () => [...toursOf(face, slots.pages), ...(slots.tours ?? [])],
+    [face, slots]
+  );
   const lower = (key: string): string =>
     face.term(key).toLocaleLowerCase("tr-TR");
   const screenOf = (route: Route): ReactNode => {
@@ -516,6 +532,10 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
             {...(route.section === undefined ? {} : { section: route.section })}
           />
         );
+      default:
+        return slots.pages
+          ?.find(({ id }) => route.view === `sector:${id}`)
+          ?.render(route.id);
     }
   };
   const { setup } = program;

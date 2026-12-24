@@ -40,6 +40,16 @@ All notable changes to this package are documented here. The format follows
 - The paper of the receipt and the day end's report is chosen in Ayarlar › Cihazlar: a page or an 80 mm roll.
 - A debt's own day stands beside it in the account's statement, which tells what is to be paid by today from the
   instalments of later days; Tahsil et offers what is due or near, not the whole plan.
+- A sector's own pages in the sidebar (`slots.pages`), its tours and its help articles.
+- A column of the day log read from the sector's own records (`LogKind.isReadOnly`, `hooks.logSources`).
+- A sector's own operations (`channels`, their writes guarded by the license) and outputs (`outputNames`); its tables'
+  rows follow a merged card and go with the sample.
+- `hasConsentRecords`: the card has no plain "Fotoğraf izni var" where the sector keeps consents as records.
+- What a sector's sample rows are whole with (`sampleParts`): a sample record the business uses stays with them.
+- A sector's part under the day's log (`slots.logbook`), and the tab of the card a waiting line opens (`Waiting.tab`).
+- Borçlar ve tahsilat names those an account pays for beside the payer, and finds the account by them; so does
+  "Kimden" of a payment.
+- `useDocuments`, `useSaid`, `useSave`, `DayField` and `RecordChoice` for a sector's own screens.
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.

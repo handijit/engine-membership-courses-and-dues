@@ -79,7 +79,7 @@ type MembershipWorld = EngineWorld & {
  */
 const createWorld = (
   engine: EngineWorld,
-  { definition, program, stylesheet, sectorModules }: WorldOptions
+  { definition, program, stylesheet, sectorModules = [] }: WorldOptions
 ): MembershipWorld => {
   const { context, undo } = engine;
   const { data } = context;
@@ -126,6 +126,7 @@ const createWorld = (
     services: createServices(context, {
       clock,
       hooks,
+      sectorTables: sectorModules.flatMap(({ tables }) => tables),
       settings,
       words: (key) => program.term(key),
     }),

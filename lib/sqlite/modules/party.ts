@@ -28,7 +28,7 @@ import { z } from "zod";
 
 import { DUE_BY, DUE_DAYS, LAST_PAYMENT } from "../account";
 import type { Accounts } from "../account";
-import { missingClause } from "../documents";
+import { missingClause, PARTICIPANT_ROLES } from "../documents";
 import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
@@ -184,6 +184,20 @@ const contactRecord = ({
   };
 };
 
+/** Whether a person (`p`) carries one of the marks. */
+const wears = (roles: readonly string[]): string =>
+  `EXISTS (SELECT 1 FROM json_each(p.roles) r
+    WHERE r.value IN (${roles.map((role) => `'${role}'`).join(", ")}))`;
+
+/**
+ * Those an account pays for (`p`: a contact): its own contact who takes part, and its members but
+ * for the other parent. A child whose card has no mark yet is one of them.
+ */
+const learnersSql = (today: string): string =>
+  `FROM party_contact p WHERE (p.id = c.id AND ${wears(PARTICIPANT_ROLES)})
+    OR (p.id IN (SELECT m.contact_id FROM party_account_member m WHERE m.account_id = a.id AND ${memberSql(today)})
+      AND (${wears(PARTICIPANT_ROLES)} OR NOT ${wears(["guardian"])}))`;
+
 /** An account's card: a person's own, a family's, a flat's. */
 const accountRecord = ({
   clock,
@@ -213,8 +227,13 @@ const accountRecord = ({
               }
             : null,
       },
+      // A family is asked for by the child's name as often as by the payer's.
+      get search() {
+        return `COALESCE((SELECT group_concat(p.search, ' ') ${learnersSql(clock.today())}), '')`;
+      },
       get select() {
         return `c.id AS contact, c.name AS contact_name, ${LAST_PAYMENT} AS last_payment,
+          (SELECT group_concat(name, ', ') FROM (SELECT p.name AS name ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS learners,
           EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id AND i.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
           (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m
             JOIN party_contact p ON p.id = m.contact_id

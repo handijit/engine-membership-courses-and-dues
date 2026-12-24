@@ -5,6 +5,11 @@ type LogKind = {
   readonly label: string;
   /** How it is written, in the empty cell's place under the grid: "hepsini yedi". */
   readonly example?: string;
+  /**
+   * Read from the sector's own records (a dose from its instruction: `hooks.logSources`), so it is
+   * seen in the grid and told to the guardian, and never typed there.
+   */
+  readonly isReadOnly?: true;
 };
 
 /** What the engine's log has; a sector names its own (`logKinds`). */
