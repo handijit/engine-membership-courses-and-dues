@@ -141,7 +141,10 @@ const documentExpiry = ({ term, today }: ReportWords): ReportDefinition => ({
           COALESCE(json_extract(v.attributes_json, '$.warnDays'), ${DEFAULT_WARN_DAYS}) || ' days')
         AND NOT EXISTS (SELECT 1 FROM attachment_document n WHERE n.entity_type = d.entity_type
           AND n.entity_id = d.entity_id AND n.category = d.category AND n.category <> ''
-          AND n.deleted_at IS NULL AND (n.expires_on IS NULL OR n.expires_on > d.expires_on))`,
+          AND n.deleted_at IS NULL
+          AND ((trim(n.number) <> '' AND n.expires_on IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM attachment_version f WHERE f.document_id = n.id AND f.deleted_at IS NULL))
+          AND (n.expires_on IS NULL OR n.expires_on > d.expires_on))`,
     params: [today()],
   }),
   rowKey: "id",

@@ -14,7 +14,12 @@ import type {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { formatPhone } from "@handijitcom/tr";
 
-import { holdsFor, PARTICIPANT_ROLES, requiredOf } from "./documents";
+import {
+  holdsFor,
+  lackingOf,
+  PARTICIPANT_ROLES,
+  requiredOf,
+} from "./documents";
 import type { People, Recipient } from "./people";
 import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
@@ -210,23 +215,23 @@ const createMatches = (
         .roles.some((role) => PARTICIPANT_ROLES.includes(role))
     )
       return [];
-    return requiredOf(lists.items("document_kind")).flatMap(
-      ({ code, label, withoutFile }) => {
-        const latest = data.db
-          .prepare(
-            `SELECT d.expires_on AS until FROM attachment_document d WHERE d.entity_type = ? AND d.entity_id = ? AND d.category = ?
-               AND d.deleted_at IS NULL AND ${holdsFor({ withoutFile })} ORDER BY d.expires_on IS NULL DESC, d.expires_on DESC LIMIT 1`
-          )
-          .get(CONTACT_TYPE, contact, code) as
-          { until: string | null } | undefined;
-        if (latest === undefined) return [`${label} yok`];
-        return latest.until === null || latest.until >= day
-          ? []
-          : [
-              `${label} ${dayText(latest.until)} günü ${latest.until < clock.today() ? "bitti" : "bitiyor"}`,
-            ];
-      }
-    );
+    return requiredOf(lists.items("document_kind")).flatMap((kind) => {
+      const { code, label } = kind;
+      const latest = data.db
+        .prepare(
+          `SELECT d.expires_on AS until FROM attachment_document d WHERE d.entity_type = ? AND d.entity_id = ? AND d.category = ?
+               AND d.deleted_at IS NULL AND ${holdsFor(kind)} ORDER BY d.expires_on IS NULL DESC, d.expires_on DESC LIMIT 1`
+        )
+        .get(CONTACT_TYPE, contact, code) as
+        { until: string | null } | undefined;
+      if (latest === undefined)
+        return [`${lackingOf(data, contact, kind, day)} yok`];
+      return latest.until === null || latest.until >= day
+        ? []
+        : [
+            `${label} ${dayText(latest.until)} günü ${latest.until < clock.today() ? "bitti" : "bitiyor"}`,
+          ];
+    });
   };
   const dayOf = (match: string): string =>
     need(match).starts_at_local.slice(0, 10);

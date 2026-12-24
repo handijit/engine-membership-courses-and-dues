@@ -93,6 +93,8 @@ type Attended = {
 };
 type Loaded = {
   readonly enrollments: readonly Row[];
+  /** What of the documents everybody must have this person lacks. */
+  readonly lacking: readonly string[];
   /** The last card made one with this one, which can still come back. */
   readonly merged: Named | null;
   readonly row: Row;
@@ -175,6 +177,7 @@ const PersonPage = ({
       recipient,
       enrollments,
       merged,
+      lacking,
     ] = await Promise.all([
       call<Row>("party.contact:get", id),
       call<readonly AccountRow[]>("party.accounts", { contact: id }),
@@ -192,6 +195,10 @@ const PersonPage = ({
         limit: LIST_LIMIT,
       }),
       call<Named | null>("party.duplicates.merged", { contact: id }),
+      call<{ rows: readonly { missing: readonly string[] }[] }>(
+        "attachments.missing",
+        { contact: id }
+      ),
     ]);
     return {
       row,
@@ -202,6 +209,7 @@ const PersonPage = ({
       recipient,
       enrollments: enrollments.rows,
       merged,
+      lacking: lacking.rows[0]?.missing ?? [],
     };
   }, [id, round]);
   const data = load.data;
@@ -413,8 +421,8 @@ const PersonPage = ({
                 <>
                   {row["is_missing_document"] === true && (
                     <Alert tone="warning" title="Belgesi eksik">
-                      Herkeste olması gereken bir belge yok ya da süresi bitti;
-                      Belgeler sekmesinden ekleyin.
+                      Yok ya da süresi bitti: {data.lacking.join(", ")}.
+                      Belgeler sekmesinden tamamlayın.
                     </Alert>
                   )}
                   <ContentCard title="Güncel borç" testId="person-balance">

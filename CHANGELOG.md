@@ -106,7 +106,9 @@ All notable changes to this package are documented here. The format follows
 - A charge by hand without a description goes by its item's name.
 - Two people excused from one lesson each get a makeup of their own; the second mark was refused.
 - A paper whose file is not there yet is written down with its number and days. A kind of document says whether that is
-  enough ("Numara ve tarih yeter", `ValueSeed.withoutFile`: a health report); a signed one is missing until its file is added.
+  enough ("Numara ve tarih yeter", `ValueSeed.withoutFile`: a health report): both must
+  be written, and the one left empty is named on Bugün, the person's page and the squad. A signed one is missing until
+  its file is added.
 - The "Belgesi eksik" tile of Bugün counts who its list shows; a paper that is only ending waits under Bekleyenler.
 - A merge of two cards can be taken back ("Birleştirmeyi geri al" under Diğer işlemler of the card that stayed;
   `party.duplicates.merged`, `party.duplicates.unmerge`): the family accounts, enrolments, marks, rights, refunds and the

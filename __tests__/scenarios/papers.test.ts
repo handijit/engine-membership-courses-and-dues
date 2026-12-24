@@ -95,10 +95,56 @@ describe("the documents", () => {
       ).rows[0]?.missing;
     expect(missing()).toEqual(["Kimlik fotokopisi", "Sağlık raporu"]);
     club.document(ada.id, "identity", undefined, false);
-    club.document(ada.id, "health", "2027-06-01", false);
+    // What is still empty is said by its name.
+    const health = club.document(ada.id, "health", undefined, false);
+    const write = (values: Record<string, unknown>): void => {
+      club.change(
+        "attachments.document",
+        club.get("attachments.document", health),
+        values
+      );
+    };
+    const gap = (what: string): string[] => [
+      "Kimlik fotokopisi",
+      `Sağlık raporu: ${what}`,
+    ];
+    expect(missing()).toEqual(gap("belge no ve son geçerlilik tarihi"));
+    write({ number: "SR-7" });
+    expect(missing()).toEqual(gap("son geçerlilik tarihi"));
+    write({ number: null, expires_on: "2027-06-01" });
+    expect(missing()).toEqual(gap("belge no"));
+    // One person's alone, for their page.
+    const can = club.person("Can");
+    expect(club.call("attachments.missing", { contact: can.id })).toMatchObject(
+      { total: 1, rows: [{ name: "Can" }] }
+    );
+    write({ number: "SR-7" });
     expect(missing()).toEqual(["Kimlik fotokopisi"]);
     club.document(ada.id, "identity");
-    expect(missing()).toBeUndefined();
+    expect(club.call("attachments.missing", { contact: ada.id })).toMatchObject(
+      { total: 0 }
+    );
+  });
+
+  it("a paper with its file needs neither, and one half written takes no other's place", () => {
+    const club = openClub();
+    const health = club
+      .page("attachments.kind")
+      .rows.find((row) => row["label"] === "Sağlık raporu") as Row;
+    club.change("attachments.kind", health, { required: true });
+    const [ada, ece] = [club.person("Ada"), club.person("Ece")];
+    club.document(ada.id, "health");
+    club.document(ece.id, "health", "2026-12-28");
+    club.document(ece.id, "health", undefined, false, "SR-8");
+    expect(club.call("attachments.missing", {})).toMatchObject({
+      total: 1,
+      rows: [{ name: "Ece", missing: [], ending: [{ isOver: false }] }],
+    });
+    expect(
+      club.call<{ rows: unknown[] }>("dashboard.report.page", {
+        id: "document-expiry",
+      }).rows
+    ).toHaveLength(1);
   });
 
   it("lists them with the days left, and changes, removes and restores one", () => {

@@ -10,7 +10,13 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
-import { hasDocument, isEnding, missingClause, requiredOf } from "../documents";
+import {
+  hasDocument,
+  isEnding,
+  lackingOf,
+  missingClause,
+  requiredOf,
+} from "../documents";
 import { day, id } from "../input";
 import type { Letters } from "../letters";
 import type { People } from "../people";
@@ -98,7 +104,7 @@ const attachmentsModule = (
 ): OperationTable => {
   const { bridge, clock, data, lists, operations, services } = world;
   /** The people of a page with what each lacks and has ending: the list is worked out when read. */
-  const missing = (offset: number, limit: number) => {
+  const missing = (offset: number, limit: number, contact?: string) => {
     const today = clock.today();
     const kinds = lists.items("document_kind");
     const required = requiredOf(kinds);
@@ -106,12 +112,13 @@ const attachmentsModule = (
       LEFT JOIN membership_value v ON v.list_code = 'document_kind' AND v.code = d.category AND v.deleted_at IS NULL
       WHERE d.entity_type = '${CONTACT_TYPE}' AND d.deleted_at IS NULL AND d.expires_on IS NOT NULL
         AND ${isEnding(today)}`;
-    const where = `c.deleted_at IS NULL AND c.status = 'active' AND c.entity = 'person'
+    const params = contact === undefined ? [] : [contact];
+    const where = `${contact === undefined ? "" : "c.id = ? AND "}c.deleted_at IS NULL AND c.status = 'active' AND c.entity = 'person'
       AND (${missingClause(kinds, today)} OR c.id IN (${ending}))`;
     const total = (
       data.db
         .prepare(`SELECT COUNT(*) AS count FROM party_contact c WHERE ${where}`)
-        .get() as { count: number }
+        .get(...params) as { count: number }
     ).count;
     const rows = data.db
       .prepare(
@@ -119,7 +126,7 @@ const attachmentsModule = (
            ${required.map((kind, index) => `, ${hasDocument(kind, today)} AS has${String(index)}`).join("")}
          FROM party_contact c WHERE ${where} ORDER BY c.name_sort, c.id LIMIT ? OFFSET ?`
       )
-      .all(limit, offset) as ({
+      .all(...params, limit, offset) as ({
       id: string;
       name: string;
       isMissing: number;
@@ -141,7 +148,7 @@ const attachmentsModule = (
           row.isMissing === 1
             ? required
                 .filter((_kind, index) => row[`has${String(index)}`] === 0)
-                .map(({ label }) => label)
+                .map((kind) => lackingOf(data, row.id, kind, today))
             : [],
         ending: (
           documents.all(row.id) as {
@@ -164,8 +171,10 @@ const attachmentsModule = (
         input: z.object({
           offset: z.number().int().min(0).default(0),
           limit: z.number().int().min(1).max(200).default(50),
+          /** One person's alone. */
+          contact: id.optional(),
         }),
-        run: ({ offset, limit }) => missing(offset, limit),
+        run: ({ contact, offset, limit }) => missing(offset, limit, contact),
       }),
       "attachments.letter": operation({
         input: z.object({

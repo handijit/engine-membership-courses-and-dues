@@ -25,6 +25,7 @@ const NOWHERE = "0198f0a0-0000-7000-8000-000000000000";
 const team = (club: Club, names: readonly string[]) => {
   club.add("attachments.kind", {
     label: "Lisans",
+    without_file: true,
     required: true,
     warn_days: 30,
   });
@@ -115,6 +116,11 @@ describe("matches", () => {
     people.forEach(({ id }, index) => {
       // One is over now, one ends before the match, one never brought it.
       if (index === 17) return;
+      // Written down without its file or its number.
+      if (index === 16) {
+        club.document(id, licence, "2027-08-31", false);
+        return;
+      }
       club.document(
         id,
         licence,
@@ -137,6 +143,7 @@ describe("matches", () => {
     ).toEqual([
       ["Sporcu 01", "Lisans 01.12.2026 günü bitti"],
       ["Sporcu 02", "Lisans 05.01.2027 günü bitiyor"],
+      ["Sporcu 17", "Lisans: belge no yok"],
       ["Sporcu 18", "Lisans yok"],
     ]);
     club.call("match.squad.save", {

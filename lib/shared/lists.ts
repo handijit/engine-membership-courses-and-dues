@@ -71,7 +71,7 @@ const DOCUMENT_KIND = defineRecord({
       kind: "boolean",
       label: "Numara ve tarih yeter",
       default: false,
-      help: "İşaretliyse dosyası eklenmeden de belge tamam sayılır. İmzalı kâğıtlarda işaretlemeyin.",
+      help: "İşaretliyse belge no ve son geçerlilik tarihi yazılınca dosyasız da tamam sayılır. İmzalı kâğıtlarda işaretlemeyin.",
     },
     warn_days: {
       kind: "integer",
