@@ -51,4 +51,4 @@ All notable changes to this package are documented here. The format follows
 - A large file says that the day is being prepared as soon as the window has its frame.
 - Ayarlar › Belge seçenekleri: the logo, the phone, the signature boxes and a note, for what is issued from then on. A paper
   a customer signs, a letter, a meeting's papers and a receipt keep their signature boxes.
-- Requires @handijitcom/ui ^4.23.1, @handijitcom/app-kit ^8.18.0, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.0, @handijitcom/print ^1.5.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.
+- Requires @handijitcom/ui ^4.23.1, @handijitcom/app-kit ^8.18.1, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.
