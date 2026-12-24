@@ -1,3 +1,4 @@
+import { companyVatRate } from "@handijitcom/app-kit";
 import { calculateDocument } from "@handijitcom/domain-tax";
 import type { AccrualId } from "@handijitcom/domain-billing-schedule";
 import { ACCRUAL_SOURCE_TYPE } from "@handijitcom/domain-billing-schedule";
@@ -10,7 +11,6 @@ import {
   omit,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { companyVat } from "./vat";
 import type { MembershipWorld } from "./world";
 
 const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
@@ -93,7 +93,10 @@ const createInvoices = (world: MembershipWorld): Invoices => {
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
          WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
       )
-      .all(companyVat(world), ...params) as Omit<InvoiceableLine, "vat">[];
+      .all(companyVatRate(world.settings), ...params) as Omit<
+      InvoiceableLine,
+      "vat"
+    >[];
   const isInvoiced = (accrual: string): boolean =>
     invoices.liveInvoices({
       origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual },

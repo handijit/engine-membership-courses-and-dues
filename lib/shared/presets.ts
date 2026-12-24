@@ -45,8 +45,6 @@ type ShareKeySeed = {
  * business's own.
  */
 type Presets = {
-  /** The company's VAT rate until it says its own, `Pct2`. Default the general one. */
-  readonly vatPct2?: number;
   readonly lists?: Partial<Record<ValueListCode, readonly ValueSeed[]>>;
   readonly revenueItems?: readonly RevenueItemSeed[];
   readonly lateRules?: readonly LateRuleSeed[];
@@ -67,7 +65,6 @@ type FullPresets = Required<Omit<Presets, "lists">> & {
 
 const ENGINE_PRESETS = Object.freeze<FullPresets>({
   lists: VALUE_SEEDS,
-  vatPct2: 2_000,
   lateRules: [],
   discounts: [],
   skills: [],

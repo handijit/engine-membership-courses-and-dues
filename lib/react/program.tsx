@@ -13,7 +13,10 @@ import {
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
 import { PatternState, useNavigation } from "@handijitcom/app-kit/react";
 import type { SearchHit } from "@handijitcom/app-kit/react";
-import { SETUP_KIND } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  ALL_RECORDS,
+  SETUP_KIND,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 import { useEffect, useMemo, useState } from "react";
 import type { FC, ReactElement, ReactNode } from "react";
@@ -78,6 +81,20 @@ import { UnitPage } from "./pages/UnitPage";
 import { UnitsPage } from "./pages/UnitsPage";
 import { VisitorsPage } from "./pages/VisitorsPage";
 import type { Route } from "./routes";
+
+/** A field that names one of the staff offers those who work here; one who left keeps their name. */
+const WORKING_STAFF = Object.fromEntries(
+  ALL_RECORDS.map(({ channel, fields }) => [
+    channel,
+    Object.fromEntries(
+      Object.entries(fields)
+        .filter(
+          ([, field]) => field.kind === "ref" && field.record === "employee"
+        )
+        .map(([name]) => [name, { active: true }])
+    ),
+  ])
+);
 import { SlotsContext } from "./slots";
 import type { MembershipSlots } from "./slots";
 
@@ -589,6 +606,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           profile={face}
           terms={face.lookup}
           records={face.records}
+          refFilters={WORKING_STAFF}
         >
           <KindGate program={program} kind={kind} onKind={setKind}>
             <DocumentsContext value={documents}>

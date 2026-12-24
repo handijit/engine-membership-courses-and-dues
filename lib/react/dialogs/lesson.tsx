@@ -329,6 +329,7 @@ const SessionDialog = ({
         <FormGridItem span={6}>
           <RecordChoice
             channel="staff.employee"
+            filters={{ active: true }}
             label={term("staff")}
             value={instructor}
             onChange={setInstructor}

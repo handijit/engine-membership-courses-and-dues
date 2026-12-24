@@ -4,6 +4,7 @@ import {
   createDocTemplateStore,
   createOutputs,
 } from "@handijitcom/doc-template/sqlite";
+import { VAT_RATE_SETTING } from "@handijitcom/app-kit";
 import { serviceRecordOps } from "@handijitcom/engine-kit";
 import type { RecordDefinition, RecordService } from "@handijitcom/engine-kit";
 import {
@@ -97,6 +98,7 @@ const createWorld = (
     defaults: {
       ...SETTING_DEFAULTS,
       ...messageDefaults(definition.personMark),
+      [VAT_RATE_SETTING]: definition.vatPct2,
     },
   });
   const outputs = createOutputs({

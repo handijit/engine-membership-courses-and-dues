@@ -475,6 +475,35 @@ describe("invoices", () => {
     };
     expect(vat(null)).toBe(2_000);
     expect(vat(0)).toBe(0);
+    // The company changes its rate: what is billed from now on takes it, an invoice drafted before keeps its own.
+    club.change("catalog.revenue-item", itemOf(club), { vat_pct2: null });
+    const [line] = club.call<[{ accrual: string }]>("billing.invoice.lines", {
+      account: ada,
+    });
+    const { id } = club.call<{ id: string }>("billing.invoice.draft", {
+      account: ada,
+      accruals: [line.accrual],
+    });
+    const firma = (value: number): void => {
+      const key = "company.vat_rate";
+      const { version } = club.call<Record<string, { version: number }>>(
+        "core.settings.get",
+        { keys: [key] }
+      )[key] ?? { version: null };
+      club.call("core.settings.save", { key, value, version });
+    };
+    firma(1_000);
+    expect(club.get("billing.invoice", id)["vat_total"]).toBe(2_000);
+    charge(club, ada, 11_000);
+    expect(
+      club.call<[{ vat: number }]>("billing.invoice.lines", { account: ada })[0]
+        .vat
+    ).toBe(1_000);
+    firma(0);
+    expect(
+      club.call<[{ vat: number }]>("billing.invoice.lines", { account: ada })[0]
+        .vat
+    ).toBe(0);
   });
 
   it("S21: the paper of a charge on the account, its series, its return", () => {

@@ -121,6 +121,8 @@ type MembershipProgramSpec = {
   /** The sector's words over the engine's. */
   readonly terms?: TermWords;
   readonly presets?: Presets;
+  /** The VAT rate Firma comes with, `Pct2` (YASAL.md). Default 20%. */
+  readonly vatPct2?: number;
   /** The columns of its day log (meals, sleep, homework); default the engine's. */
   readonly logKinds?: readonly LogKind[];
   /** Whose general assembly meets: a building's owners (`share`) or a club's members (`person`, the default). */
@@ -174,6 +176,7 @@ type MembershipProgramDefinition = ProgramFace & {
   readonly roles: readonly PersonRole[];
   readonly personMark: string;
   readonly certificateKinds: readonly CertificateKind[];
+  readonly vatPct2: number;
   readonly setup: MembershipProgramSpec["setup"] | null;
   readonly channels: Readonly<Record<string, ChannelAccess>>;
   readonly outputNames: Readonly<Record<string, string>>;
@@ -182,6 +185,8 @@ type MembershipProgramDefinition = ProgramFace & {
 };
 
 const OWNER = "defineMembershipProgram";
+/** 20%, `Pct2`: what is in neither list of the decree. */
+const GENERAL_VAT = 2_000;
 
 /** Builds a program from its sector's definition; a mistake in it is a `TypeError` at start. */
 const defineMembershipProgram = (
@@ -198,6 +203,7 @@ const defineMembershipProgram = (
     modules = MODULE_LIST,
     terms = {},
     presets = {},
+    vatPct2 = GENERAL_VAT,
     logKinds = LOG_KINDS,
     assembly = "person",
     certificateKinds = CERTIFICATE_KINDS.map(({ value }) => value),
@@ -304,6 +310,7 @@ const defineMembershipProgram = (
     glyph,
     roles,
     personMark,
+    vatPct2,
     certificateKinds: CERTIFICATE_KINDS.filter(({ value }) =>
       certificateKinds.includes(value)
     ),

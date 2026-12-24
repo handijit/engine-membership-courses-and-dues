@@ -1,3 +1,4 @@
+import { companyVatRate } from "@handijitcom/app-kit";
 import { uniqueKey } from "@handijitcom/data";
 import { addDays } from "@handijitcom/date";
 import { createSequences } from "@handijitcom/data/sqlite";
@@ -34,7 +35,6 @@ import { nameOf, pageOf } from "../rows";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { SERVICE_TYPE } from "../services";
 import { codeOf, holderOf } from "../taken";
-import { companyVat } from "../vat";
 import type { MembershipWorld } from "../world";
 
 type Meta = {
@@ -86,7 +86,7 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
   const vatElse = (item: RevenueItemId) => {
     const { vatPct } = billingSchedule.getRevenueItem(item);
     return {
-      vat_else: vatPct ?? companyVat(world),
+      vat_else: vatPct ?? companyVatRate(world.settings),
       is_vat_of_item: vatPct !== null,
     };
   };

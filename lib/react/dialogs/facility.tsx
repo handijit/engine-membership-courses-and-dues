@@ -74,6 +74,7 @@ const AssignDialog = ({
         <FormGridItem span={12}>
           <RecordChoice
             channel="staff.employee"
+            filters={{ active: true }}
             label={term("staff")}
             value={staff}
             onChange={(row) => {
