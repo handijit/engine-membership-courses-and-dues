@@ -58,6 +58,15 @@ type Refunds = {
   ) => Readonly<Record<string, unknown>> | null;
 };
 
+/** A stay in a group as it was before a cancellation ended it. */
+type EndedStay = {
+  readonly id: string;
+  /** It was still to begin, and went whole. */
+  readonly isGone: boolean;
+  readonly to: string | null;
+  readonly why: string | null;
+};
+
 const signed = ({ side, amount }: Accrual): number =>
   side === "debit" ? amount : -amount;
 
@@ -227,6 +236,34 @@ const createRefunds = (
     };
   };
 
+  /** A stay the cancellation ended, as it was; one the user changed since stays as they left it. */
+  const putBack = ({ id, isGone, to, why }: EndedStay, on: string): void => {
+    const stay = members.get(id, { deleted: true });
+    if (stay === undefined) return;
+    const isAsLeft = isGone
+      ? stay["deleted_at"] !== null
+      : stay["deleted_at"] === null && stay["ends_on"] === on;
+    const isTaken = members
+      .list({
+        where:
+          "contact_id = ? AND group_id = ? AND makeup = 0 AND id <> ? AND starts_on > ?",
+        params: [
+          stay["contact_id"] as string,
+          stay["group_id"] as string,
+          id,
+          on,
+        ],
+      })
+      .some(({ starts_on: from }) => to === null || (from as string) <= to);
+    if (!isAsLeft || isTaken) return;
+    if (isGone) members.restore(id, stay["version"] as number);
+    else
+      members.update(id, stay["version"] as number, {
+        ends_on: to,
+        reason: why,
+      });
+  };
+
   const standing: Refunds["standing"] = (enrollment) =>
     refunds.list({
       where: "enrollment_id = ? AND reversed_by IS NULL",
@@ -258,6 +295,10 @@ const createRefunds = (
       const isPaidOut = refund > 0 && payout !== "credit_left";
       const debts = lines.filter(({ side }) => side === "debit");
       const refundId = newId();
+      const ended = members.list({
+        where: "enrollment_id = ? AND (ends_on IS NULL OR ends_on > ?)",
+        params: [enrollment, on],
+      });
       if (contract > kept) {
         const { partyMovementId } = billingSchedule.accrue({
           accountId: account,
@@ -319,6 +360,14 @@ const createRefunds = (
         total: answer.total,
         payout: refund === 0 ? "none" : payout,
         treasury_movement_id: cash,
+        stays: ended.map(
+          ({ id, starts_on: from, ends_on: to, reason: why }) => ({
+            id,
+            isGone: (from as string) > on,
+            to,
+            why,
+          })
+        ),
         reason,
       });
       for (const each of enrollments.packages(enrollment))
@@ -331,10 +380,7 @@ const createRefunds = (
         status: "cancelled",
         end_reason: reason,
       });
-      for (const stay of members.list({
-        where: "enrollment_id = ? AND (ends_on IS NULL OR ends_on > ?)",
-        params: [enrollment, on],
-      })) {
+      for (const stay of ended) {
         if ((stay["starts_on"] as string) > on)
           members.remove(stay["id"] as string, stay["version"] as number);
         else
@@ -388,14 +434,10 @@ const createRefunds = (
         status: "active",
         end_reason: null,
       });
-      for (const stay of members.list({
-        where: "enrollment_id = ? AND ends_on = ?",
-        params: [enrollment, refund["refund_on"] as string],
-      }))
-        members.update(stay["id"] as string, stay["version"] as number, {
-          ends_on: null,
-          reason: null,
-        });
+      for (const stay of JSON.parse(
+        refund["stays"] as string
+      ) as readonly EndedStay[])
+        putBack(stay, refund["refund_on"] as string);
       accounts.settle(row["account"] as string);
     },
   };

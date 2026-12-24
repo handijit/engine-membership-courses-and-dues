@@ -81,7 +81,7 @@ const createRosters = ({
         .get(session) as Lesson | undefined) ?? null,
     of: ({ id, group, startsAt }, contact) => {
       const day = startsAt.slice(0, 10);
-      // The enrolment of a lesson: the one that is for its group, else for its service, else one with rights.
+      // The enrolment of a lesson: the one that is for its group or came to it, else for its service, else one with rights.
       return (
         data.db
           .prepare(
@@ -90,13 +90,18 @@ const createRosters = ({
                WHERE m.group_id = ?2 AND m.deleted_at IS NULL AND m.makeup = 0 AND m.starts_on <= ?3
                  AND (m.ends_on IS NULL OR m.ends_on >= ?3)
              UNION SELECT a.contact_id FROM scheduling_attendance a WHERE a.session_id = ?1 AND a.deleted_at IS NULL
+           ), linked AS (
+             SELECT DISTINCT m.enrollment_id AS id FROM membership_group_member m
+               WHERE m.group_id = ?2 AND m.deleted_at IS NULL AND m.makeup = 0 AND m.starts_on <= ?3
+                 AND (m.ends_on IS NULL OR m.ends_on >= ?3) AND m.enrollment_id IS NOT NULL
            ), chosen AS (
              SELECT p.contact, (SELECT e.id FROM membership_enrollment e
+                 LEFT JOIN linked l ON l.id = e.id
                  LEFT JOIN membership_group g ON g.id = ?2
                WHERE e.contact_id = p.contact AND e.status = 'active' AND e.deleted_at IS NULL
                  AND e.starts_on <= ?3 AND (e.ends_on IS NULL OR e.ends_on >= ?3)
-                 AND (e.group_id = ?2 OR e.service_id = g.service_id OR (e.group_id IS NULL AND e.entitlement_package_id IS NOT NULL))
-               ORDER BY e.group_id IS NOT ?2, e.service_id IS NOT g.service_id, e.starts_on, e.id LIMIT 1) AS id
+                 AND (e.group_id = ?2 OR l.id IS NOT NULL OR e.service_id = g.service_id OR (e.group_id IS NULL AND e.entitlement_package_id IS NOT NULL))
+               ORDER BY e.group_id IS NOT ?2, l.id IS NULL, e.service_id IS NOT g.service_id, e.starts_on, e.id LIMIT 1) AS id
              FROM people p WHERE ?4 IS NULL OR p.contact = ?4)
            SELECT c.id AS contact, c.name, NULLIF(c.phone_e164, '') AS phone, a.status,
              COALESCE(a.makeup, 0) AS isMakeup, a.note, t.id AS enrollment, ${remainingSql(day)} AS remaining,

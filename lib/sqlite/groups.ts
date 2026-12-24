@@ -239,6 +239,22 @@ const createGroups = (
       })
       .filter((row) => ((row["ends_on"] as string | null) ?? LAST_DAY) >= on);
 
+  /** The one enrolment in force that has put the person in no group yet; null when that is not one. */
+  const unplaced = (contact: string, on: string): string | null => {
+    const found = data.db
+      .prepare(
+        `SELECT e.id FROM membership_enrollment e WHERE e.contact_id = ?1 AND e.status = 'active' AND e.deleted_at IS NULL
+           AND (e.ends_on IS NULL OR e.ends_on >= ?2) LIMIT 2`
+      )
+      .all(contact, on) as { id: string }[];
+    const [only] = found;
+    if (only === undefined || found.length > 1) return null;
+    const isPlaced = members
+      .list({ where: "enrollment_id = ?", params: [only.id] })
+      .some((row) => ((row["ends_on"] as string | null) ?? LAST_DAY) >= on);
+    return isPlaced ? null : only.id;
+  };
+
   return {
     record,
     suggest: (contact, birthDate) =>
@@ -279,6 +295,7 @@ const createGroups = (
     },
     move: ({ contact, from, to, on, reason, isSure, enrollment = null }) => {
       people.need(contact);
+      let link = enrollment ?? (from === null ? unplaced(contact, on) : null);
       if (from !== null) {
         need(from, on);
         const [stay] = staysFrom(contact, from, on);
@@ -288,6 +305,8 @@ const createGroups = (
             "Bu kişi o gün bu grupta değil.",
             "on"
           );
+        // The enrolment that brought the person here goes on with them.
+        link ??= stay["enrollment_id"] as string | null;
         const ends = addDays(on, -1);
         if (ends < (stay["starts_on"] as string))
           members.remove(stay["id"] as string, stay["version"] as number);
@@ -321,7 +340,7 @@ const createGroups = (
         members.insert({
           contact_id: contact,
           group_id: to,
-          enrollment_id: enrollment,
+          enrollment_id: link,
           starts_on: on,
           reason: from === null ? reason : null,
         });

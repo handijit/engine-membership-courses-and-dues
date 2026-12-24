@@ -653,6 +653,122 @@ describe("leaving", () => {
     ).toContain("Bu kayıt iptal edilmemiş.");
   });
 
+  describe("ends the stays in groups the enrolment brought", () => {
+    type Stay = { groupName: string; from: string; to: string | null };
+    const NEXT = "2027-01-01";
+    const open = () => {
+      const club = openClub();
+      const [a, b] = ["A", "B"].map((name) =>
+        club.add("program.group", { name })
+      ) as [Row, Row];
+      const stays = (contact: string) =>
+        club
+          .call<Stay[]>("program.member.groups", { contact })
+          .map(({ groupName, from, to }) => [groupName, from, to])
+          .sort();
+      const count = (group: Row) =>
+        club.get("program.group", group.id)["members"];
+      const move = (contact: string, input: object) =>
+        club.call("program.member.move", { contact, on: TODAY, ...input });
+      return { club, a, b, stays, count, move };
+    };
+
+    it("in the group the child was moved to as well", () => {
+      const { club, a, b, stays, count, move } = open();
+      const { enrollment, contact } = enrolled(
+        club,
+        {},
+        { group: a.id, startsOn: "2026-12-01" }
+      );
+      move(contact, { from: a.id, to: b.id });
+      expect(count(b)).toBe(1);
+      cancel(club, enrollment);
+      expect(stays(contact)).toEqual([
+        ["A", "2026-12-01", "2026-12-21"],
+        ["B", TODAY, TODAY],
+      ]);
+      club.call("enrollment.cancel.reverse", { enrollment, reason: "Kaldı" });
+      expect(stays(contact)).toEqual([
+        ["A", "2026-12-01", "2026-12-21"],
+        ["B", TODAY, null],
+      ]);
+      expect(count(b)).toBe(1);
+    });
+
+    it("gives back the move that was still to come and the days as they were", () => {
+      const { club, a, b, stays, move } = open();
+      const { enrollment, contact } = enrolled(
+        club,
+        {},
+        { group: a.id, startsOn: "2026-12-01" }
+      );
+      move(contact, { from: a.id, to: b.id, on: NEXT });
+      const before = stays(contact);
+      expect(before).toEqual([
+        ["A", "2026-12-01", "2026-12-31"],
+        ["B", NEXT, null],
+      ]);
+      cancel(club, enrollment);
+      expect(stays(contact)).toEqual([["A", "2026-12-01", TODAY]]);
+      club.call("enrollment.cancel.reverse", { enrollment, reason: "Kaldı" });
+      expect(stays(contact)).toEqual(before);
+    });
+
+    it("leaves what the user put in its place meanwhile", () => {
+      const { club, a, b, stays, move } = open();
+      const { enrollment, contact } = enrolled(
+        club,
+        {},
+        { group: a.id, startsOn: "2026-12-01" }
+      );
+      move(contact, { from: a.id, to: b.id, on: NEXT });
+      cancel(club, enrollment);
+      move(contact, { to: b.id, on: "2026-12-23" });
+      club.call("enrollment.cancel.reverse", { enrollment, reason: "Kaldı" });
+      expect(stays(contact)).toEqual([
+        ["A", "2026-12-01", "2026-12-31"],
+        ["B", "2026-12-23", null],
+      ]);
+    });
+
+    it("of one who was in the group before enrolling, or was put in one after", () => {
+      const { club, a, b, count, move } = open();
+      const [ada, can] = [club.person("Ada Ak"), club.person("Can Er")];
+      move(ada.id, { to: a.id });
+      const first = enrolled(club, {}, { person: { id: ada.id }, group: a.id });
+      const second = enrolled(club, {}, { person: { id: can.id } });
+      move(can.id, { to: b.id });
+      expect([count(a), count(b)]).toEqual([1, 1]);
+      cancel(club, first.enrollment, { on: "2026-12-22" });
+      cancel(club, second.enrollment, { on: "2026-12-22" });
+      for (const group of [a, b])
+        expect(
+          club
+            .call<Stay[]>("program.group.members", { group: group.id })
+            .map(({ to }) => to)
+        ).toEqual([TODAY]);
+    });
+
+    it("and a lesson of the new group is taken from the enrolment that came with the child", () => {
+      const { club, a, b, move } = open();
+      const { contact, enrollment } = enrolled(club, COURSE, {
+        group: a.id,
+        startsOn: "2026-12-01",
+      });
+      move(contact, { from: a.id, to: b.id });
+      const lesson = club.call<{ id: string }>("schedule.session.save", {
+        group: b.id,
+        startsAt: `${TODAY}T18:00`,
+        duration: 60,
+      });
+      expect(
+        club.call<{ people: unknown[] }>("attendance.list", {
+          session: lesson.id,
+        }).people
+      ).toMatchObject([{ enrollment }]);
+    });
+  });
+
   it("MEB md. 56/4: a course's lessons are counted by their minutes", () => {
     const club = openClub();
     const group = club.add("program.group", { name: "A1" });

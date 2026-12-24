@@ -73,4 +73,7 @@ All notable changes to this package are documented here. The format follows
 - Nobody types a VAT rate to work: a service's is optional and stands under "Diğer bilgiler", then its revenue item's,
   then the company's (`presets.vatPct2`, 20% by default). 0 is a rate of its own, for what is sold without VAT
   (`RevenueItemSeed.vatPct2`); the lists show no rate.
+- The enrolment that brought a person to a group goes on with them to the next one: a cancellation ends that stay too,
+  and a lesson there takes its right from it. Taking the cancellation back brings the stays as they were, the move
+  still to come with them.
 - Requires @handijitcom/ui ^4.24.1, @handijitcom/app-kit ^8.20.1, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.

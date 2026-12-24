@@ -368,6 +368,8 @@ const TABLES = {
       total: whole("$ > 0"),
       payout: required,
       treasury_movement_id: optionalRef("treasury_movement"),
+      // The stays in groups it ended, as they were: its reversal puts them back.
+      stays: list,
       reason: required,
       reversed_by: reversedBy,
     },

@@ -427,7 +427,7 @@ const createEnrollments = (
   const put: Enrollments["put"] = (id, columns) => {
     rows.update(id, need(id).version as number, columns);
   };
-  /** Puts the person in the group from a day on; one who is there already stays. */
+  /** Puts the person in the group from a day on; one who is there already stays, by this enrolment now. */
   const join = (
     enrollment: string,
     contact: string,
@@ -435,11 +435,20 @@ const createEnrollments = (
     on: string,
     isSure: boolean
   ): void => {
-    if (
-      group === null ||
-      groups.stays({ contact, group }).some(({ to }) => to === null || to >= on)
-    )
+    if (group === null) return;
+    const there = stays.list({
+      where:
+        "contact_id = ? AND group_id = ? AND makeup = 0 AND (ends_on IS NULL OR ends_on >= ?)",
+      params: [contact, group, on],
+    });
+    if (there.length > 0) {
+      for (const stay of there)
+        if (stay["enrollment_id"] === null)
+          stays.update(stay["id"] as string, stay["version"] as number, {
+            enrollment_id: enrollment,
+          });
       return;
+    }
     groups.move({
       contact,
       from: null,
