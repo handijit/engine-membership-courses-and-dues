@@ -145,6 +145,12 @@ const TodayPage = (): ReactElement => {
           }),
         lacking: () =>
           call<Page<Lacking>>("attachments.missing", { limit: WAITING }),
+        // The tile counts what its list shows; a paper that is only ending waits below.
+        missing: () =>
+          call<Page>("party.contact:list", {
+            filters: { missing: true, status: ["active"] },
+            limit: 1,
+          }),
         late: () =>
           call<Page<Debtor>>("party.account.debtors", {
             overdue: true,
@@ -389,7 +395,7 @@ const TodayPage = (): ReactElement => {
           {
             id: "missing",
             label: "Belgesi eksik",
-            count: data?.lacking?.total ?? 0,
+            count: data?.missing?.total ?? 0,
             tone: "warning",
             onOpen: () =>
               navigation.navigate({ view: "people", tab: "missing" }),
