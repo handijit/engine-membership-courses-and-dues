@@ -8,13 +8,20 @@ import {
   useCompanySettings,
   useDocumentChoiceSettings,
   useMessageTextSettings,
+  useSettingsForm,
 } from "@handijitcom/app-kit/program-react";
-import { SettingsPage } from "@handijitcom/app-kit/react";
+import {
+  SettingsGroup,
+  SettingsPage,
+  SettingsRow,
+} from "@handijitcom/app-kit/react";
 import type { SettingsSectionId } from "@handijitcom/app-kit/react";
 import {
   isImported,
   MESSAGE_TEXTS,
+  RECEIPT_ROLL,
 } from "@handijitcom/engine-membership-courses-and-dues";
+import { SegmentedControl } from "@handijitcom/ui";
 import type { FC } from "react";
 
 import { useEngine, useScreenNavigation } from "../kit";
@@ -27,6 +34,38 @@ type SettingsScreenProps = {
 /** The sample carries real-looking names: nothing marks them in the lists. */
 const SAMPLE_TEXTS = {
   some: (rows: number): string => `${String(rows)} örnek kayıt var.`,
+};
+
+/** Cihazlar: the paper of the receipts and the day end's report, a page or a receipt printer's roll. */
+const useDeviceSettings = () => {
+  const { form, isDirty, isSaving, save, setForm } = useSettingsForm<boolean>({
+    keys: [RECEIPT_ROLL],
+    read: (values) => values[RECEIPT_ROLL] === true,
+    write: (isRoll) => ({ [RECEIPT_ROLL]: isRoll }),
+  });
+  return {
+    isDirty,
+    isSaving,
+    onSave: save,
+    content: (
+      <SettingsGroup title="Makbuz ve gün sonu">
+        <SettingsRow
+          label="Kâğıt"
+          hint="Fiş yazıcınız varsa 80 mm’yi seçin; makbuz ve gün sonu tutanağı fişe basılır."
+        >
+          <SegmentedControl<"page" | "roll">
+            label="Makbuz ve gün sonu kâğıdı"
+            options={[
+              { value: "page", label: "A5 ve A4 sayfa" },
+              { value: "roll", label: "80 mm fiş" },
+            ]}
+            value={form === true ? "roll" : "page"}
+            onChange={(paper) => setForm(paper === "roll")}
+          />
+        </SettingsRow>
+      </SettingsGroup>
+    ),
+  };
 };
 
 /** Ayarlar (TASARIM section 3): app-kit's closed list; records, lists and rules are in the menu. */
@@ -42,12 +81,14 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
     texts: MESSAGE_TEXTS,
     commonMarks: { recipient: profile.personMark },
   });
+  const devices = useDeviceSettings();
   const hasImport = records.some(isImported);
   return (
     <SettingsPage
       sections={[
         { id: "company", ...company },
         { id: "documents", ...documents },
+        { id: "devices", ...devices },
         { id: "messages", ...messages },
         {
           id: "transfer",

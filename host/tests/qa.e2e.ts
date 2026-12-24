@@ -90,6 +90,8 @@ const report = (name: string) => ({
 /** Ayarlar is app-kit's closed list. */
 const SETTINGS = [
   "Firma",
+  "Belge seçenekleri",
+  "Cihazlar",
   "Mesaj metinleri",
   "İçe ve dışa aktarma",
   "Yedekleme",

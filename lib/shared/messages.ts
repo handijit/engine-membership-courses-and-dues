@@ -80,6 +80,9 @@ const messageDefaults = (person: string): Readonly<Record<string, string>> =>
 /** The setting that keeps the kind of business chosen at the first start. */
 const SETUP_KIND = "setup.kind";
 
+/** Whether the receipt and the day end's report go to an 80 mm roll instead of a page. */
+const RECEIPT_ROLL = "treasury.receiptRoll";
+
 /** Every setting's value until the user changes it; the texts' are `messageDefaults`. */
 const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   "entitlement.low_threshold": 2,
@@ -94,7 +97,14 @@ const SETTING_DEFAULTS: Readonly<Record<string, JsonValue>> = Object.freeze({
   "exams.study_miss_pct": 50,
   // Five on the board, three auditors: the fewest an association may have.
   "board.organ_members": 8,
+  [RECEIPT_ROLL]: false,
 });
 
 export type { MessageText };
-export { MESSAGE_TEXTS, messageDefaults, SETTING_DEFAULTS, SETUP_KIND };
+export {
+  MESSAGE_TEXTS,
+  messageDefaults,
+  RECEIPT_ROLL,
+  SETTING_DEFAULTS,
+  SETUP_KIND,
+};

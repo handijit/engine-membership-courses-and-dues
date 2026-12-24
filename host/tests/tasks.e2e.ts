@@ -632,8 +632,9 @@ test("a month's dues are taken back by the message and by the month's row, but f
   await button(page, /aidatı yaz$/).click();
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).not.toHaveText(before ?? "");
-  // One flat pays all it owes, the new month with it: that line stays.
+  // One flat pays ahead, the new month with it: that line stays.
   await button(row(page, /A Blok \/ 2 · Tolga Er/), "Tahsil et").click();
+  await dialog(page).getByRole("textbox", { name: /Tutar/ }).fill("20000");
   await button(dialog(page), /Tahsil et/).click();
   await expect(dialog(page)).toHaveCount(0);
   await more(page, "Toplu aidat");

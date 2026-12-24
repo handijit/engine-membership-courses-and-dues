@@ -37,6 +37,9 @@ All notable changes to this package are documented here. The format follows
   are worked out again.
 - With the sample goes what a night wrote for its people, and what is derived from it.
 - A service's or a group's code, a period's name and a level's order that another record has are refused in a sentence.
+- The paper of the receipt and the day end's report is chosen in Ayarlar › Cihazlar: a page or an 80 mm roll.
+- A debt's own day stands beside it in the account's statement, which tells what is to be paid by today from the
+  instalments of later days; Tahsil et offers what is due or near, not the whole plan.
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.

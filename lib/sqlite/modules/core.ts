@@ -11,6 +11,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   DOCUMENT_KIND,
   membershipError,
+  RECEIPT_ROLL,
   SETUP_KIND,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { SetupKind } from "@handijitcom/engine-membership-courses-and-dues";
@@ -40,6 +41,7 @@ const SCHEMAS: Readonly<Record<string, z.ZodType>> = {
   "exams.study_miss_pct": z.number().int().min(1).max(100),
   "board.organ_members": z.number().int().min(1).max(200),
   // Chosen once, at the first start (`core.setup.apply`).
+  [RECEIPT_ROLL]: z.boolean(),
   [SETUP_KIND]: z.never("Kurulum türü sonradan değişmez."),
 };
 
@@ -56,6 +58,10 @@ const outputItem = z.object({
 
 const outputItems = z.object({ items: z.array(outputItem).min(1) });
 
+/** The papers a receipt printer's 80 mm roll takes, and their layout on it. */
+const ROLLED: readonly string[] = ["payment", "cash-close"];
+const ROLL_LAYOUT = "receipt-80";
+
 /** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
 const coreModule = (world: MembershipWorld): OperationTable => {
   const {
@@ -71,6 +77,13 @@ const coreModule = (world: MembershipWorld): OperationTable => {
     undo,
   } = world;
   const choices = documentChoiceOps(outputs);
+  /** The receipt and the day end's report go to the paper chosen in Ayarlar › Cihazlar. */
+  const onItsPaper = (item: z.infer<typeof outputItem>) =>
+    item.layout === undefined &&
+    ROLLED.includes(item.output) &&
+    settings.read(RECEIPT_ROLL) === true
+      ? { ...item, layout: ROLL_LAYOUT }
+      : item;
   return {
     ...bridge(DOCUMENT_KIND.id, lists.record("document_kind")),
     ...settingsOps(operations, { settings, schemaOf }),
@@ -140,18 +153,19 @@ const coreModule = (world: MembershipWorld): OperationTable => {
       // A document only looked at follows its record; `outputs.keep` keeps the one handed out.
       "outputs.render": operation({
         input: outputItem,
-        run: (item) => outputs.render(item, { keep: false }),
+        run: (item) => outputs.render(onItsPaper(item), { keep: false }),
       }),
       "outputs.merge": operation({
         input: outputItems,
-        run: ({ items }) => outputs.merge(items, { keep: false }),
+        run: ({ items }) =>
+          outputs.merge(items.map(onItsPaper), { keep: false }),
       }),
       // Printed or saved as a PDF: that is when a contract or a certificate is issued (ORTAK §15).
       "outputs.keep": operation({
         input: outputItems,
         write: true,
         run: ({ items }) => {
-          outputs.merge(items);
+          outputs.merge(items.map(onItsPaper));
         },
       }),
       "outputs.excel": operation({ input: outputItem, run: outputs.excel }),

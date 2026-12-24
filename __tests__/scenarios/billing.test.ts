@@ -662,6 +662,61 @@ describe("invoices", () => {
     expect(rows.map(({ payment }) => payment)).toEqual([null, movement]);
   });
 
+  it("tells the instalment to be paid now from those of later months", () => {
+    const club = openClub();
+    const account = club.accountOf(club.person("Ada").id);
+    for (const [due, amount] of [
+      ["2026-12-10", 250_000],
+      ["2026-12-22", 250_001],
+      ["2027-01-22", 250_002],
+      ["2027-02-22", 250_003],
+    ] as const)
+      club.owe(account, amount, "2026-12-01", due);
+    // Late is only what its day has passed, and only what is near is offered to be collected.
+    expect(state(club, account)).toMatchObject({
+      balance: 1_000_006,
+      overdue: 250_000,
+      overdueDays: 12,
+      offered: 500_001,
+    });
+    const paper = (params: object): string =>
+      club.call<{ html: string }>("outputs.render", {
+        output: "account-statement",
+        record: account,
+        params,
+      }).html;
+    const whole = paper({ to: TODAY });
+    expect(whole).toContain("son ödeme 22.01.2027");
+    expect(whole).toMatch(
+      /Bugün ödenmesi gereken<\/td><td class="num">5\.000,01/u
+    );
+    expect(whole).toMatch(/Vadesi gelmemiş<\/td><td class="num">5\.000,05/u);
+    // What is owed today says nothing about a statement of days gone by.
+    expect(paper({ to: "2026-12-05" })).not.toContain("Vadesi gelmemiş");
+    const sheet = (): string =>
+      JSON.stringify(
+        club.call("outputs.excel", {
+          output: "account-statement",
+          record: account,
+        })
+      );
+    expect(sheet()).toContain("Vadesi gelmemiş");
+
+    collect(club, account, 500_001);
+    expect(state(club, account)).toMatchObject({
+      overdue: 0,
+      overdueDays: 0,
+      offered: 250_002,
+    });
+    expect(paper({})).toMatch(
+      /Bugün ödenmesi gereken<\/td><td class="num">0,00/u
+    );
+    collect(club, account, 500_005);
+    expect(state(club, account)).toMatchObject({ balance: 0, offered: 0 });
+    expect(paper({})).not.toContain("Vadesi gelmemiş");
+    expect(sheet()).not.toContain("Vadesi gelmemiş");
+  });
+
   it("names a debt in the statement by what it is for", () => {
     const club = openClub();
     const account = club.accountOf(club.person("Ada").id);
@@ -679,7 +734,7 @@ describe("invoices", () => {
           account,
         })
         .rows.map(({ label }) => label);
-    expect(labels()).toEqual(["Kitap"]);
+    expect(labels()).toEqual(["Kitap · son ödeme 28.12.2026"]);
     club.call("billing.charge.reverse", { accrual, reason: "Yanlış" });
     expect(labels().join()).not.toMatch(/accrual|installment/u);
   });

@@ -1,5 +1,5 @@
 // The parts every program shares, driven in the built host as a user does.
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
@@ -7,6 +7,7 @@ import { expect, test } from "@playwright/test";
 import {
   answerDialogs,
   button,
+  dialog,
   fillDialog,
   heading,
   menu,
@@ -82,6 +83,58 @@ test("the choices of the documents are in Ayarlar and are kept", async () => {
   await menu(page, "Bugün");
   await settings(page, "Belge seçenekleri");
   await expect(phone).not.toBeChecked();
+  await app.close();
+});
+
+// The size of the first page of a PDF, in millimetres.
+const pageOf = (file: string): readonly [number, number] => {
+  const [, width, height] =
+    /\/MediaBox\s*\[\s*0\s+0\s+([\d.]+)\s+([\d.]+)/u.exec(
+      readFileSync(file, "latin1")
+    ) as RegExpExecArray;
+  const mm = (points: string | undefined): number =>
+    Math.round((Number(points) / 72) * 25.4);
+  return [mm(width), mm(height)];
+};
+
+test("the receipt goes to the paper chosen in Ayarlar › Cihazlar", async () => {
+  const { app, page, folder } = await launchHost();
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+  const receipt = async (name: string): Promise<readonly [number, number]> => {
+    const file = join(folder, name);
+    await answerDialogs(app, { open: file, save: file });
+    await menu(page, "Borçlar ve tahsilat");
+    await tab(page, /^Tümü/);
+    await button(page, "Tahsil et").click();
+    await dialog(page)
+      .getByRole("combobox", { name: /Kimden/ })
+      .click();
+    await page.keyboard.type("Şahin");
+    await page.getByRole("option", { name: /Şahin/ }).first().click();
+    await button(dialog(page), "Devam").click();
+    const amount = dialog(page).getByRole("textbox", { name: /Tutar/ });
+    await amount.fill("10");
+    await button(dialog(page), /Tahsil et/).click();
+    await button(page, /Makbuzu yazdır/).click();
+    const preview = page.getByTestId("document-preview");
+    await preview.getByRole("button", { name: "PDF kaydet" }).click();
+    await expect.poll(() => existsSync(file)).toBe(true);
+    await preview.getByText("Kapat", { exact: true }).click();
+    return pageOf(file);
+  };
+  expect(await receipt("sayfa.pdf")).toEqual([210, 148]);
+  await settings(page, "Cihazlar");
+  await page.getByText("80 mm fiş", { exact: true }).click();
+  await page
+    .locator("#hd-settings-devices")
+    .getByRole("button", { name: "Kaydet" })
+    .click();
+  await expect(page.getByText("Kaydedildi.")).toBeVisible();
+  const [width, height] = await receipt("fis.pdf");
+  // As wide as the roll and as long as what is written on it.
+  expect(width).toBe(80);
+  expect(height).toBeGreaterThan(50);
+  expect(height).toBeLessThan(140);
   await app.close();
 });
 

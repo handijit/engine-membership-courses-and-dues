@@ -1,4 +1,7 @@
-import { OUTPUT_NAMES } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  OUTPUT_NAMES,
+  RECEIPT_ROLL,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 import { DOCUMENT_RULES } from "../../lib/sqlite/document-rules";
@@ -50,6 +53,30 @@ describe("the company's document choices", () => {
     expect(html(club, "payment", before)).not.toContain(NOTE);
     // A paper that is only read out of the records follows the choice at once.
     expect(html(club, "account-statement", account)).toContain(NOTE);
+  });
+
+  it("print the receipt and the day end on the paper of the printer", () => {
+    const club = withPhone();
+    const account = club.accountOf(club.person("Ada").id);
+    club.owe(account, 20_000, TODAY);
+    const record = receipt(club, account);
+    const item = { output: "payment", record };
+    const paper = (asked: object): number =>
+      club.call<{ widthMm: number }>("outputs.render", asked).widthMm;
+    expect(paper(item)).toBe(210);
+    club.call("core.settings.save", { key: RECEIPT_ROLL, value: true });
+    expect(paper(item)).toBe(80);
+    expect(
+      club.call<{ widthMm: number }>("outputs.merge", { items: [item, item] })
+        .widthMm
+    ).toBe(80);
+    club.call("outputs.keep", { items: [item] });
+    // A paper asked for by its name, and one that has no roll, are not changed.
+    expect(paper({ ...item, layout: "A5-landscape" })).toBe(210);
+    expect(paper({ output: "account-statement", record: account })).toBe(210);
+    expect(
+      club.refusal("core.settings.save", { key: RECEIPT_ROLL, value: "80" })
+    ).toBe("INVALID");
   });
 
   it("are taken back with the change before them", () => {

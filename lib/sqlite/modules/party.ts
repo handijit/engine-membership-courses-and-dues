@@ -26,7 +26,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
-import { DUE_BY, LAST_PAYMENT } from "../account";
+import { DUE_BY, DUE_DAYS, LAST_PAYMENT } from "../account";
 import type { Accounts } from "../account";
 import { missingClause } from "../documents";
 import { day, id } from "../input";
@@ -183,9 +183,6 @@ const contactRecord = ({
       }),
   };
 };
-
-/** The debts of the next days a list of what falls due shows beside the late ones. */
-const DUE_DAYS = 6;
 
 /** An account's card: a person's own, a family's, a flat's. */
 const accountRecord = ({

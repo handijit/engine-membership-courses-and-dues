@@ -25,7 +25,7 @@ import {
 } from "../kit";
 import type { Named } from "../kit";
 
-type State = { readonly balance: number; readonly isBankOnly: boolean };
+type State = { readonly offered: number; readonly isBankOnly: boolean };
 
 const METHODS = PAY_METHODS;
 
@@ -45,12 +45,12 @@ const CollectFor = ({
     [account.id]
   );
   if (state.data === null) return null;
-  const { balance, isBankOnly } = state.data;
+  const { isBankOnly, offered } = state.data;
   return (
     <CollectDialog<PayMethod>
       isOpen
       onClose={onClose}
-      suggested={Math.max(balance, 0)}
+      suggested={offered}
       title={`Tahsil et · ${account.name}`}
       // A course under the MEB rules is paid through a bank: money in hand is offered last.
       methods={isBankOnly ? [...METHODS].reverse() : METHODS}

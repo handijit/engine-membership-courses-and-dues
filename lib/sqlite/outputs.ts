@@ -47,6 +47,10 @@ const LETTER_TEMPLATE: TemplateDefinition = {
 {{> footer}}`,
 };
 
+/** The statement tells apart what is to be paid by today and the instalments of later days. */
+const DUES_NOW = "Bugün ödenmesi gereken";
+const DUES_LATER = "Vadesi gelmemiş";
+
 const CARD = `<div class="hd-card">
 <div class="hd-card__body">
 <div>{{company.name}}</div>
@@ -110,13 +114,32 @@ const registerOutputs = (
     ...(typeof to === "string" ? { to } : {}),
   });
 
+  /** What is to be paid by today beside the instalments of later days; nothing when none is later. */
+  const duesOf = (account: string, { to }: Params) => {
+    const { now, later } = accounts.dues(account);
+    return later === 0 || (typeof to === "string" && to < clock.today())
+      ? null
+      : { now: moneyText(now), later: moneyText(later) };
+  };
+  const statementPaper = accountStatementTemplate({
+    key: "membership.account-statement",
+    partyLabel: "Ödeyen",
+  });
+
   outputs.register({
     code: "account-statement",
     layouts: {
-      A4: accountStatementTemplate({
-        key: "membership.account-statement",
-        partyLabel: "Ödeyen",
-      }),
+      A4: {
+        ...statementPaper,
+        source: statementPaper.source.replace(
+          "{{> footer}}",
+          `{{#if dues}}<table class="hd-totals">
+<tr><td>${DUES_NOW}</td><td class="num">{{dues.now}}</td></tr>
+<tr><td>${DUES_LATER}</td><td class="num">{{dues.later}}</td></tr>
+</table>{{/if}}
+{{> footer}}`
+        ),
+      },
     },
     title: (record) => titled("account-statement", customerOf(record).name),
     data: (record, company, params) => ({
@@ -127,13 +150,28 @@ const registerOutputs = (
         statement: accounts.statement(record, rangeOf(params)),
         today: clock.today(),
       }),
+      dues: duesOf(record, params),
     }),
     excel: (record, params) => {
       customerOf(record);
-      return accountStatementFile({
+      const file = accountStatementFile({
         statement: accounts.statement(record, rangeOf(params)),
         today: clock.today(),
       });
+      const dues = duesOf(record, params);
+      return dues === null
+        ? file
+        : {
+            ...file,
+            tables: file.tables.map((table) => ({
+              ...table,
+              rows: [
+                ...table.rows,
+                [null, DUES_NOW, null, null, dues.now],
+                [null, DUES_LATER, null, null, dues.later],
+              ],
+            })),
+          };
     },
   });
 

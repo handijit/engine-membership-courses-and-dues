@@ -24,6 +24,7 @@ export {
   MESSAGE_TEXTS,
   messageDefaults,
   SETTING_DEFAULTS,
+  RECEIPT_ROLL,
   SETUP_KIND,
 } from "./shared/messages";
 export { LOG_KINDS } from "./shared/logbook";
