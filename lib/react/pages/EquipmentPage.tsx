@@ -32,6 +32,7 @@ const EquipmentPage = ({
     emptyHint?: string
   ) =>
     listTab<Issue>({
+      closed: "final",
       id,
       label,
       empty,

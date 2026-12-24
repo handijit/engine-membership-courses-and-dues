@@ -69,19 +69,33 @@ const issueColumns = (
 ): readonly DataTableColumn<Issue>[] => [
   {
     key: "item",
+    readOnly: "final",
     label: "Malzeme",
     isAlwaysVisible: true,
     render: ({ item }) => item,
   },
-  { key: "size", label: "Beden", render: ({ size }) => size },
-  { key: "qty", label: "Adet", isNumeric: true, render: ({ qty }) => qty },
+  {
+    key: "size",
+    readOnly: "final",
+    label: "Beden",
+    render: ({ size }) => size,
+  },
+  {
+    key: "qty",
+    readOnly: "final",
+    label: "Adet",
+    isNumeric: true,
+    render: ({ qty }) => qty,
+  },
   {
     key: "issuedOn",
+    readOnly: "final",
     label: "Verildi",
     render: ({ issuedOn }) => formatDay(issuedOn),
   },
   {
     key: "returnedOn",
+    readOnly: "final",
     label: "Geri alındı",
     render: ({ returnedOn }) =>
       returnedOn === null ? "–" : formatDay(returnedOn),

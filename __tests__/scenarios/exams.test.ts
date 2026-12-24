@@ -612,9 +612,40 @@ describe("a person's exams", () => {
     ]);
 
     const [test] = seen.quickTests;
-    club.call("exams.quickTest.remove", {
+    // Put right in its cell: the same test, its net worked out again.
+    club.call("exams.quickTest.save", {
+      contact: ali.id,
+      takenOn: TODAY,
+      section: "Matematik",
+      topic: "Olasılık",
+      questions: 10,
+      correct: 8,
+      wrong: 2,
+      wrongPerRight: 4,
       id: test?.id,
       version: test?.version,
+    });
+    const [corrected, ...more] = club.call<typeof seen>("exams.person", {
+      contact: ali.id,
+    }).quickTests;
+    expect(more).toEqual([]);
+    expect(corrected).toMatchObject({ id: test?.id, net: 750 });
+    expect(
+      club.refusal("exams.quickTest.save", {
+        contact: ali.id,
+        takenOn: TODAY,
+        section: "Matematik",
+        questions: 10,
+        correct: 1,
+        wrong: 1,
+        wrongPerRight: 4,
+        id: ali.id,
+        version: 1,
+      })
+    ).toBe("NOT_FOUND");
+    club.call("exams.quickTest.remove", {
+      id: corrected?.id,
+      version: corrected?.version,
     });
     expect(
       club.call<typeof seen>("exams.person", { contact: ali.id }).quickTests

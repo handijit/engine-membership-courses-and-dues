@@ -61,15 +61,27 @@ const ResultBadge = ({
 const useCardColumns = (): readonly DataTableColumn<Card>[] => {
   const { print, term } = useEngine();
   return [
-    { key: "group", label: term("group"), render: ({ group }) => group ?? "–" },
-    { key: "period", label: term("period"), render: ({ period }) => period },
+    {
+      key: "group",
+      readOnly: "computed",
+      label: term("group"),
+      render: ({ group }) => group ?? "–",
+    },
+    {
+      key: "period",
+      readOnly: "computed",
+      label: term("period"),
+      render: ({ period }) => period,
+    },
     {
       key: "template",
+      readOnly: "computed",
       label: term("reportTemplate"),
       render: ({ template }) => template,
     },
     {
       key: "percent",
+      readOnly: "computed",
       label: "Ortalama",
       isNumeric: true,
       render: ({ level, percent }) =>
@@ -81,6 +93,7 @@ const useCardColumns = (): readonly DataTableColumn<Card>[] => {
     },
     {
       key: "result",
+      readOnly: "computed",
       label: "Sonuç",
       render: ({ result }) => <ResultBadge result={result} />,
     },
@@ -114,20 +127,33 @@ const useCertificateColumns = (
     columns: [
       {
         key: "kind",
+        readOnly: "final",
         label: "Belge",
         render: ({ kind }) =>
           profile.certificateKinds.find(({ value }) => value === kind)?.label ??
           kind,
       },
-      { key: "no", label: "Belge no", render: ({ no }) => no },
-      { key: "code", label: "Doğrulama kodu", render: ({ code }) => code },
+      {
+        key: "no",
+        readOnly: "final",
+        label: "Belge no",
+        render: ({ no }) => no,
+      },
+      {
+        key: "code",
+        readOnly: "final",
+        label: "Doğrulama kodu",
+        render: ({ code }) => code,
+      },
       {
         key: "issuedAt",
+        readOnly: "final",
         label: "Verildi",
         render: ({ issuedAt }) => formatDateTime(issuedAt),
       },
       {
         key: "state",
+        readOnly: "final",
         label: "Durum",
         render: ({ cancelReason, cancelledAt }) =>
           cancelledAt === null ? (

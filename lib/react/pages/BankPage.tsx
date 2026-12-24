@@ -238,20 +238,28 @@ const SureDialog = ({
         onChange={setLeft}
         emptyMessage="Kesin eşleşen satır yok."
         columns={[
-          { key: "date", label: "Tarih", render: (row) => formatDay(row.date) },
+          {
+            key: "date",
+            readOnly: "final",
+            label: "Tarih",
+            render: (row) => formatDay(row.date),
+          },
           {
             key: "name",
+            readOnly: "final",
             label: "Ödeyen",
             isAlwaysVisible: true,
             render: (row) => row.suggested?.name,
           },
           {
             key: "description",
+            readOnly: "final",
             label: "Açıklama",
             render: (row) => row.description,
           },
           {
             key: "amount",
+            readOnly: "final",
             label: "Tutar",
             isMoney: true,
             render: (row) => formatMoney(row.remaining),
@@ -386,6 +394,7 @@ const BankPage = ({
         ]}
         tabs={TABS.map(({ id, label, statuses, empty }) =>
           listTab<Line>({
+            closed: "final",
             id,
             label,
             source: (query) =>
@@ -402,28 +411,33 @@ const BankPage = ({
             columns: [
               {
                 key: "date",
+                readOnly: "final",
                 label: "Tarih",
                 render: (row) => formatDay(row.date),
               },
               {
                 key: "description",
+                readOnly: "final",
                 label: "Açıklama",
                 isAlwaysVisible: true,
                 render: (row) => row.description,
               },
               {
                 key: "sender",
+                readOnly: "final",
                 label: "Gönderen",
                 render: (row) => row.sender ?? "–",
               },
               {
                 key: "amount",
+                readOnly: "final",
                 label: "Tutar",
                 isMoney: true,
                 render: (row) => formatMoney(row.amount),
               },
               {
                 key: "suggested",
+                readOnly: "final",
                 label: "Öneri",
                 render: (row) =>
                   row.suggested === null
@@ -432,6 +446,7 @@ const BankPage = ({
               },
               {
                 key: "status",
+                readOnly: "final",
                 label: "Durum",
                 render: (row) => (
                   <StatusBadge tone={STATUS[row.status].tone}>

@@ -19,6 +19,7 @@ import {
 
 import { foldTurkish, formatPhone } from "@handijitcom/tr";
 
+import { reachedAt } from "./people";
 import type { People } from "./people";
 import { dayText, nameOf } from "./rows";
 import { CONTACT_TYPE } from "./services";
@@ -41,8 +42,9 @@ const rowOfStop = ({ name, outboundTime, returnTime }: Stop): StopRow => ({
 type Rider = {
   readonly contact: string;
   readonly name: string;
-  /** The guardian's phone, or their own. */
+  /** The guardian's phone, or their own, and whose card it is on. */
   readonly phone: string | null;
+  readonly phoneOf: string;
   readonly boarded: boolean | null;
 };
 type RunDay = {
@@ -154,7 +156,7 @@ const createRoutes = (
   const riderOf = (contact: string): Omit<Rider, "boarded"> => ({
     contact,
     name: people.need(contact).name,
-    phone: people.recipient(contact).phone,
+    ...reachedAt(people.recipient(contact)),
   });
   const driverOf = (
     driver: ChangeOutcome["driver"]

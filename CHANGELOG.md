@@ -64,4 +64,10 @@ All notable changes to this package are documented here. The format follows
 - A large file says that the day is being prepared as soon as the window has its frame.
 - Ayarlar › Belge seçenekleri: the logo, the phone, the signature boxes and a note, for what is issued from then on. A paper
   a customer signs, a letter, a meeting's papers and a receipt keep their signature boxes.
-- Requires @handijitcom/ui ^4.23.1, @handijitcom/app-kit ^8.18.1, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.
+- What is typed by hand is changed in its table's cell, checked and saved as the record's form does; a computed value, an
+  issued paper and written money say why they are not. What a row is called opens its page.
+- A mock test already entered is changed in its cells (`exams.quickTest.save` with `id` and `version`), and the row of a
+  school run and of the guidance list has the telephone its card keeps.
+- The lines of an invoice are chosen without a VAT column; the total says what is without VAT and the VAT, as the issued
+  invoice computes them (`InvoiceableLine.vat`).
+- Requires @handijitcom/ui ^4.24.1, @handijitcom/app-kit ^8.20.1, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.

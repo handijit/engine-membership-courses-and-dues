@@ -6,6 +6,7 @@ import type { DataTableColumn, StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useRecordColumns } from "./cells";
 import { day } from "./columns";
 import {
   formFields,
@@ -34,6 +35,10 @@ const faultStatus = (
   };
 };
 
+/** Whether a fault may still be put right: one that is closed stays as it was closed. */
+const isOpenFault = (row: Row): boolean =>
+  row["status"] !== "closed" && row["status"] !== "cancelled";
+
 /** The columns of a list of faults. */
 const faultColumns = ({
   hasStatus,
@@ -59,7 +64,7 @@ const faultColumns = ({
       ]
     : []),
   {
-    key: "kind",
+    key: "fault_kind",
     label: "Tür",
     render: (row) => textOf(row, "fault_kind_name"),
   },
@@ -92,6 +97,15 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
   });
   const open = (id: string): void => navigation.navigate({ view: "fault", id });
   const label = `Yeni ${lower("fault")}`;
+  const columns = useRecordColumns(
+    "fault",
+    faultColumns({ hasStatus: true, hasUnit: false }),
+    {
+      onOpen: ({ id }) => open(id),
+      isOpen: isOpenFault,
+      onChanged: load.reload,
+    }
+  );
   return (
     <>
       <TableCard
@@ -117,7 +131,7 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
             (load.isLoading ? "Yükleniyor…" : "Burada arıza yazılmamış.")
           }
           onRowActivate={({ id }) => open(id)}
-          columns={[...faultColumns({ hasStatus: true, hasUnit: false })]}
+          columns={columns}
         />
       </TableCard>
       {isAdding && (
@@ -135,4 +149,4 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
   );
 };
 
-export { faultColumns, faultStatus, UnitFaults };
+export { faultColumns, faultStatus, isOpenFault, UnitFaults };

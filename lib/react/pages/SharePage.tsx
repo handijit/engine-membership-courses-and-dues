@@ -132,22 +132,26 @@ const SharePage = ({
               columns={[
                 {
                   key: "date",
+                  readOnly: "final",
                   label: "Tarih",
                   render: ({ date }) => formatDay(date),
                 },
                 {
                   key: "category",
+                  readOnly: "final",
                   label: term("cashCategory"),
                   isAlwaysVisible: true,
                   render: ({ category }) => category,
                 },
                 {
                   key: "description",
+                  readOnly: "final",
                   label: "Açıklama",
                   render: ({ description }) => description || "–",
                 },
                 {
                   key: "amount",
+                  readOnly: "final",
                   label: "Tutar",
                   isMoney: true,
                   render: ({ amount }) => formatMoney(amount),

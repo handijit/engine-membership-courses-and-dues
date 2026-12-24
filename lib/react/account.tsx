@@ -19,13 +19,20 @@ import {
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import { dateCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { NoticeDialog, OpeningDebtDialog } from "./dialogs/account";
 import { ChargeDialog, CollectFor, DepositDialog } from "./dialogs/collect";
 import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
-import { attempt, today, useEngine, useScreenNavigation } from "./kit";
+import {
+  attempt,
+  saveCell,
+  today,
+  useEngine,
+  useScreenNavigation,
+} from "./kit";
 import type { Named } from "./kit";
 import { LegalDialog } from "./legal";
 
@@ -118,18 +125,30 @@ const AccountPanel = ({
             columns={[
               {
                 key: "label",
+                readOnly: "computed",
                 label: "Borç",
                 isAlwaysVisible: true,
                 render: (row) => row.label,
               },
               {
                 key: "date",
+                readOnly: "computed",
                 label: "Tarih",
                 render: (row) => formatDay(row.date),
               },
               {
                 key: "due",
                 label: "Son ödeme",
+                edit: dateCell<Debt>({
+                  value: ({ dueOn }) => dueOn,
+                  onSave: ({ movement }, dueOn) =>
+                    dueOn === null
+                      ? "Son ödeme gününü seçin."
+                      : saveCell(async () => {
+                          await call("billing.setDue", { movement, dueOn });
+                          changed();
+                        }),
+                }),
                 render: (row) => (
                   <StatusBadge
                     tone={
@@ -142,6 +161,7 @@ const AccountPanel = ({
               },
               {
                 key: "open",
+                readOnly: "computed",
                 label: "Kalan",
                 isMoney: true,
                 render: (row) => formatMoney(row.open),

@@ -6,7 +6,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "../buttons";
-import { count, name, text } from "../columns";
+import { choice, count, name, text } from "../columns";
 import { ArrivalDialog, nowTime, PickupDialog } from "../dialogs/handover";
 import {
   attempt,
@@ -163,6 +163,7 @@ const FlowPage = ({
     empty: string
   ) =>
     listTab<Flow>({
+      closed: "log",
       id,
       label,
       empty,
@@ -270,7 +271,7 @@ const FlowPage = ({
                   columns: [
                     name(),
                     text("vehicle", "Plaka"),
-                    text("driver_name", "Şoför"),
+                    choice("driver", "Şoför"),
                     count("stop_count", "Durak"),
                     count("passengers", "Yolcu"),
                   ],

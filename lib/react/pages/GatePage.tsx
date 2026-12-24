@@ -260,6 +260,7 @@ const Desk = ({
           columns={[
             {
               key: "name",
+              readOnly: "log",
               label: term("person"),
               isAlwaysVisible: true,
               render: (row) => (
@@ -271,6 +272,7 @@ const Desk = ({
             },
             {
               key: "since",
+              readOnly: "log",
               label: "Girişi",
               render: (row) => formatDateTime(row.since),
             },
@@ -315,6 +317,7 @@ const GatePage = ({
     asked: Readonly<Record<string, unknown>>
   ) =>
     listTab<Pass>({
+      closed: "log",
       id,
       label,
       empty,
@@ -324,6 +327,7 @@ const GatePage = ({
       columns: [
         {
           key: "name",
+          readOnly: "log",
           label: term("person"),
           isAlwaysVisible: true,
           render: ({ contact, name }) =>

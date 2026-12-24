@@ -28,7 +28,7 @@ import {
 } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import type { Route } from "./routes";
 
@@ -276,6 +276,47 @@ const attempt = async (work: () => Promise<unknown>): Promise<void> => {
   }
 };
 
+/** What a table's cell answers of its save: null once it is kept, else why it was not. */
+const saveCell = async (
+  save: () => Promise<unknown>
+): Promise<string | null> => {
+  try {
+    await save();
+    return null;
+  } catch (cause) {
+    return sayError(cause);
+  }
+};
+
+/**
+ * Saves some of a record's fields from the cells of its page (the rows of a list it keeps). The
+ * version the last save answered goes with the next one, which may leave before the page is read.
+ */
+const useFieldSave = (
+  channel: string,
+  reload: () => void
+): ((
+  row: Row,
+  fields: Readonly<Record<string, unknown>>
+) => Promise<string | null>) => {
+  const { call } = useEngine();
+  const versions = useRef(new Map<string, number>());
+  return (row, fields) =>
+    saveCell(async () => {
+      const known = versions.current;
+      const saved = await call<{ readonly version: number }>(
+        `${channel}:save`,
+        {
+          id: row.id,
+          version: Math.max(row.version, known.get(row.id) ?? 0),
+          ...fields,
+        }
+      );
+      known.set(row.id, saved.version);
+      reload();
+    });
+};
+
 /** A record picked by searching its list. */
 const RecordChoice = ({
   channel,
@@ -512,12 +553,13 @@ const useHistory = <Item,>(
   readonly rows: Item[];
   readonly error: string | null;
   readonly isLoading: boolean;
+  readonly reload: () => void;
   readonly footer: { readonly footer?: ReactElement };
 } => {
   const { call } = useEngine();
   const question = JSON.stringify([channel, query]);
   const { drawn, more } = useDrawn(question);
-  const { data, error, isLoading } = useLoad(
+  const { data, error, isLoading, reload } = useLoad(
     () =>
       readRows<Item>(
         (part) => call(channel, { ...query, ...part }),
@@ -530,6 +572,7 @@ const useHistory = <Item,>(
     rows: [...(data?.rows ?? [])],
     error,
     isLoading,
+    reload,
     footer:
       data === null || data.total === 0
         ? {}
@@ -560,10 +603,12 @@ export {
   readRows,
   RecordChoice,
   RowCount,
+  saveCell,
   textOf,
   today,
   useDrawn,
   useEngine,
+  useFieldSave,
   useHistory,
   useOpen,
   useOption,

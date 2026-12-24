@@ -2,13 +2,14 @@ import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { Reference, TableCard, WriteButton } from "@handijitcom/app-kit/react";
 import { DataTable, UISize, UIVariant } from "@handijitcom/ui";
+import { dateCell, numberCell, textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "./buttons";
 import { QuickTestDialog, TargetDialog } from "./dialogs/exam";
 import type { Target } from "./dialogs/exam";
-import { attempt, useEngine, useOpen, useSaid } from "./kit";
+import { attempt, saveCell, today, useEngine, useOpen, useSaid } from "./kit";
 
 type Taken = {
   readonly id: string;
@@ -30,6 +31,7 @@ type QuickTest = {
   readonly questions: number;
   readonly correct: number;
   readonly wrong: number;
+  readonly wrongPerRight: number;
   readonly net: number;
 };
 type Topic = {
@@ -70,6 +72,31 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
     [person]
   );
   const seen = load.data;
+  const putTarget = (row: Target, values: Partial<Target>) =>
+    saveCell(async () => {
+      const { examType, label, net, scoreType } = { ...row, ...values };
+      await call("exams.target.save", {
+        contact: person,
+        ...{ examType, label, net, scoreType },
+      });
+      load.reload();
+    });
+  const putTest = (row: QuickTest, values: Partial<QuickTest>) =>
+    saveCell(async () => {
+      // The net is worked out again from the counts.
+      const { net, ...test } = { ...row, ...values };
+      void net;
+      await call("exams.quickTest.save", { contact: person, ...test });
+      load.reload();
+    });
+  const countCell = (field: "questions" | "correct" | "wrong") =>
+    numberCell<QuickTest>({
+      min: 0,
+      max: 500,
+      value: (row) => row[field],
+      onSave: (row, count) =>
+        count === null ? "Sayıyı yazın." : putTest(row, { [field]: count }),
+    });
   const button = (label: string, onClick: () => void): ReactElement => (
     <WriteButton
       type="button"
@@ -98,26 +125,35 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
           columns={[
             {
               key: "heldOn",
+              readOnly: "computed",
               label: "Tarih",
               render: ({ heldOn }) => formatDay(heldOn),
             },
             {
               key: "name",
+              readOnly: "computed",
               label: term("exam"),
               isAlwaysVisible: true,
               render: (row) => (
                 <Reference text={row.name} onOpen={open("exam", row.exam)} />
               ),
             },
-            { key: "type", label: "Sınav türü", render: ({ type }) => type },
+            {
+              key: "type",
+              readOnly: "computed",
+              label: "Sınav türü",
+              render: ({ type }) => type,
+            },
             {
               key: "net",
+              readOnly: "computed",
               label: "Net",
               isNumeric: true,
               render: ({ net }) => netText(net),
             },
             {
               key: "change",
+              readOnly: "computed",
               label: "Öncekine göre",
               isNumeric: true,
               render: ({ before, net }) =>
@@ -125,6 +161,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
             },
             {
               key: "rank",
+              readOnly: "computed",
               label: "Sıra",
               isNumeric: true,
               render: ({ of, rank }) => rankText(rank, of),
@@ -160,18 +197,21 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
             columns={[
               {
                 key: "topic",
+                readOnly: "computed",
                 label: "Konu",
                 isAlwaysVisible: true,
                 render: ({ topic }) => topic,
               },
               {
                 key: "questions",
+                readOnly: "computed",
                 label: "Soru",
                 isNumeric: true,
                 render: ({ questions }) => questions,
               },
               {
                 key: "missRate",
+                readOnly: "computed",
                 label: "Yanlış ve boş",
                 isNumeric: true,
                 render: ({ missRate }) => formatPct(missRate as never),
@@ -200,6 +240,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
           columns={[
             {
               key: "examType",
+              readOnly: "computed",
               label: "Sınav türü",
               isAlwaysVisible: true,
               render: ({ examType }) => examType,
@@ -207,21 +248,41 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
             {
               key: "label",
               label: "Hedef",
+              edit: textCell({
+                maxLength: 200,
+                value: ({ label }) => label,
+                onSave: (row, label) => putTarget(row, { label }),
+              }),
               render: ({ label }) => label || "–",
             },
             {
               key: "scoreType",
               label: "Puan türü",
+              edit: textCell({
+                maxLength: 40,
+                value: ({ scoreType }) => scoreType,
+                onSave: (row, scoreType) => putTarget(row, { scoreType }),
+              }),
               render: ({ scoreType }) => scoreType || "–",
             },
             {
               key: "net",
               label: "Hedef net",
+              // Typed whole, kept in hundredths, as the form does.
+              edit: numberCell({
+                min: 0,
+                max: 400,
+                value: ({ net }) =>
+                  net === null ? null : Math.round(net / 100),
+                onSave: (row, net) =>
+                  putTarget(row, { net: net === null ? null : net * 100 }),
+              }),
               isNumeric: true,
               render: ({ net }) => (net === null ? "–" : netText(net)),
             },
             {
               key: "gap",
+              readOnly: "computed",
               label: "Son denemeye göre",
               isNumeric: true,
               render: ({ examType }) => {
@@ -258,23 +319,60 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
             {
               key: "takenOn",
               label: "Tarih",
+              edit: dateCell({
+                max: today(),
+                value: ({ takenOn }) => takenOn,
+                onSave: (row, takenOn) =>
+                  takenOn === null ? "Günü seçin." : putTest(row, { takenOn }),
+              }),
               render: ({ takenOn }) => formatDay(takenOn),
             },
             {
               key: "section",
-              label: "Ders ve konu",
+              label: "Ders",
               isAlwaysVisible: true,
-              render: ({ section, topic }) =>
-                [section, topic].filter(Boolean).join(": "),
+              edit: textCell({
+                maxLength: 100,
+                value: ({ section }) => section,
+                onSave: (row, section) =>
+                  section === "" ? "Dersi yazın." : putTest(row, { section }),
+              }),
+              render: ({ section }) => section,
             },
             {
-              key: "counts",
-              label: "Soru · doğru · yanlış",
-              render: ({ correct, questions, wrong }) =>
-                [questions, correct, wrong].join(" · "),
+              key: "topic",
+              label: "Konu",
+              edit: textCell({
+                maxLength: 200,
+                value: ({ topic }) => topic,
+                onSave: (row, topic) => putTest(row, { topic }),
+              }),
+              render: ({ topic }) => topic || "–",
+            },
+            {
+              key: "questions",
+              label: "Soru",
+              isNumeric: true,
+              edit: countCell("questions"),
+              render: ({ questions }) => questions,
+            },
+            {
+              key: "correct",
+              label: "Doğru",
+              isNumeric: true,
+              edit: countCell("correct"),
+              render: ({ correct }) => correct,
+            },
+            {
+              key: "wrong",
+              label: "Yanlış",
+              isNumeric: true,
+              edit: countCell("wrong"),
+              render: ({ wrong }) => wrong,
             },
             {
               key: "net",
+              readOnly: "computed",
               label: "Net",
               isNumeric: true,
               render: ({ net }) => netText(net),

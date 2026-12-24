@@ -22,7 +22,8 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 import { createExamRecords } from "./exam-record";
 import type { ExamRecords } from "./exam-record";
 import type { Groups } from "./groups";
-import type { People } from "./people";
+import { reachedAt } from "./people";
+import type { People, Reached } from "./people";
 import { GROUP_TYPE } from "./roster";
 import { CONTACT_TYPE } from "./services";
 import { createSheetFiles } from "./sheet-file";
@@ -134,7 +135,7 @@ type Suggested = {
 type Guidance = {
   /** The fall that is looked for. */
   readonly least: number;
-  readonly rows: readonly (Student & { readonly phone: string | null })[];
+  readonly rows: readonly (Student & Reached)[];
 };
 type PersonExams = {
   readonly exams: readonly {
@@ -160,6 +161,7 @@ type PersonExams = {
     readonly questions: number;
     readonly correct: number;
     readonly wrong: number;
+    readonly wrongPerRight: number;
     readonly net: number;
     readonly rate: number;
   }[];
@@ -202,7 +204,11 @@ type Exams = ExamRecords & {
   readonly removeResult: (id: string) => void;
   readonly person: (contact: string) => PersonExams;
   readonly saveQuickTest: (
-    given: Omit<QuickTestInput, "id" | "subject"> & { readonly contact: string }
+    given: Omit<QuickTestInput, "id" | "subject"> & {
+      /** The test that is put right; a new one is written without it. */
+      readonly id?: string | undefined;
+      readonly contact: string;
+    }
   ) => void;
   readonly removeQuickTest: (id: string, version: number) => void;
   readonly saveTarget: (given: {
@@ -539,7 +545,7 @@ const createExams = (
           .sort((a, b) => (a.change as number) - (b.change as number))
           .map((row) => ({
             ...row,
-            phone: people.recipient(row.contact).phone,
+            ...reachedAt(people.recipient(row.contact)),
           })),
       };
     },
@@ -598,18 +604,30 @@ const createExams = (
         })),
         quickTests: exams.quickTests
           .list({ subject, limit: 5000 })
-          .map(({ id, rate, section, takenOn, tally, topic, version }) => ({
-            id: id as string,
-            version,
-            takenOn,
-            section,
-            topic,
-            questions: tally.questions,
-            correct: tally.correct,
-            wrong: tally.wrong,
-            net: tally.net,
-            rate,
-          }))
+          .map(
+            ({
+              id,
+              rate,
+              section,
+              takenOn,
+              tally,
+              topic,
+              version,
+              ...test
+            }) => ({
+              wrongPerRight: test.wrongPerRight,
+              id: id as string,
+              version,
+              takenOn,
+              section,
+              topic,
+              questions: tally.questions,
+              correct: tally.correct,
+              wrong: tally.wrong,
+              net: tally.net,
+              rate,
+            })
+          )
           .reverse(),
         targets: exams.targets
           .list(subject)
@@ -631,12 +649,21 @@ const createExams = (
           })),
       };
     },
-    saveQuickTest: ({ contact, ...given }) => {
+    saveQuickTest: ({ contact, id, ...given }) => {
       people.need(contact);
+      const known =
+        id === undefined ? null : exams.quickTests.get(id as QuickTestId);
       exams.quickTests.save({
-        id: null,
-        subject: contactRef(contact),
+        // What the table does not show stays as it was written.
+        ...(known === null
+          ? {}
+          : {
+              topicId: known.topic === given.topic ? known.topicId : null,
+              note: known.note,
+            }),
         ...given,
+        id: (id ?? null) as QuickTestId | null,
+        subject: contactRef(contact),
       });
     },
     removeQuickTest: (id, version) => {

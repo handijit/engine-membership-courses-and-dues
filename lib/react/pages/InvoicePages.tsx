@@ -38,6 +38,7 @@ const InvoicesPage = ({
   const optionOf = useOption();
   const rows = {
     source: "billing.invoice",
+    closed: "final" as const,
     placeholder: "Numara ya da ad",
     onOpen: (row: Row) => navigation.navigate({ view: "invoice", id: row.id }),
     columns: [

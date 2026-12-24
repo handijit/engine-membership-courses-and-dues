@@ -25,6 +25,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import { ExamFileWizard, ResultDialog } from "../dialogs/exam";
 import type { ExamFile, Imported, Read, Section } from "../dialogs/exam";
@@ -92,7 +93,10 @@ type Loaded = {
   };
   readonly guidance: {
     readonly least: number;
-    readonly rows: readonly (Student & { readonly phone: string | null })[];
+    readonly rows: readonly (Student & {
+      readonly phone: string | null;
+      readonly phoneOf: string;
+    })[];
   };
 };
 type Dialog =
@@ -128,6 +132,7 @@ const ExamPage = ({
     return { row, analysis, study, guidance };
   }, [id]);
   const loaded = load.data ?? null;
+  const cardCell = useCardCells("contact", load.reload);
   const close = (): void => setDialog(null);
   const changed = (text: string): void => {
     close();
@@ -176,6 +181,7 @@ const ExamPage = ({
   };
   const personColumn = <Item extends Student>(): DataTableColumn<Item> => ({
     key: "name",
+    readOnly: "computed" as const,
     label: term("person"),
     isAlwaysVisible: true,
     render: (row) => (
@@ -319,6 +325,7 @@ const ExamPage = ({
                   columns={[
                     {
                       key: "rank",
+                      readOnly: "computed" as const,
                       label: "Sıra",
                       isNumeric: true,
                       render: ({ rank }) => rank ?? "–",
@@ -326,12 +333,14 @@ const ExamPage = ({
                     personColumn(),
                     {
                       key: "group",
+                      readOnly: "computed" as const,
                       label: term("group"),
                       render: ({ group }) => group ?? "–",
                     },
                     ...(loaded?.analysis.sections ?? []).map(
                       ({ code, label }, at) => ({
                         key: code,
+                        readOnly: "computed" as const,
                         label,
                         isNumeric: true,
                         render: ({ nets }: Student) =>
@@ -340,18 +349,21 @@ const ExamPage = ({
                     ),
                     {
                       key: "net",
+                      readOnly: "computed" as const,
                       label: "Net",
                       isNumeric: true,
                       render: ({ net }) => <strong>{netText(net)}</strong>,
                     },
                     {
                       key: "change",
+                      readOnly: "computed" as const,
                       label: "Öncekine göre",
                       isNumeric: true,
                       render: ({ change }) => changeText(change),
                     },
                     {
                       key: "groupRank",
+                      readOnly: "computed" as const,
                       label: `${term("group")} sırası`,
                       isNumeric: true,
                       render: ({ groupRank, groupSize }) =>
@@ -417,30 +429,35 @@ const ExamPage = ({
                     columns={[
                       {
                         key: "topic",
+                        readOnly: "computed" as const,
                         label: "Konu",
                         isAlwaysVisible: true,
                         render: ({ topic }) => topic,
                       },
                       {
                         key: "questions",
+                        readOnly: "computed" as const,
                         label: "Soru",
                         isNumeric: true,
                         render: ({ questions }) => questions,
                       },
                       {
                         key: "wrong",
+                        readOnly: "computed" as const,
                         label: "Yanlış",
                         isNumeric: true,
                         render: ({ wrong }) => wrong,
                       },
                       {
                         key: "blank",
+                        readOnly: "computed" as const,
                         label: "Boş",
                         isNumeric: true,
                         render: ({ blank }) => blank,
                       },
                       {
                         key: "missRate",
+                        readOnly: "computed" as const,
                         label: "Kaçırılan",
                         isNumeric: true,
                         render: ({ missRate }) => formatPct(missRate as never),
@@ -500,18 +517,21 @@ const ExamPage = ({
                     columns={[
                       {
                         key: "topic",
+                        readOnly: "computed" as const,
                         label: "Konu",
                         isAlwaysVisible: true,
                         render: ({ topic }) => topic,
                       },
                       {
                         key: "count",
+                        readOnly: "computed" as const,
                         label: "Kişi",
                         isNumeric: true,
                         render: ({ people }) => people.length,
                       },
                       {
                         key: "people",
+                        readOnly: "computed" as const,
                         label: term("person.plural"),
                         render: ({ people }) =>
                           people.length > 4
@@ -544,29 +564,37 @@ const ExamPage = ({
                     personColumn(),
                     {
                       key: "group",
+                      readOnly: "computed" as const,
                       label: term("group"),
                       render: ({ group }) => group ?? "–",
                     },
                     {
                       key: "phone",
                       label: "Telefon",
+                      ...cardCell<Loaded["guidance"]["rows"][number]>("phone", {
+                        of: ({ phoneOf }) => phoneOf,
+                        value: ({ phone }) => phone,
+                      }),
                       render: ({ phone }) =>
                         phone === null ? "–" : formatPhone(phone),
                     },
                     {
                       key: "before",
+                      readOnly: "computed" as const,
                       label: "Önceki net",
                       isNumeric: true,
                       render: ({ before }) => netText(before as number),
                     },
                     {
                       key: "net",
+                      readOnly: "computed" as const,
                       label: "Net",
                       isNumeric: true,
                       render: ({ net }) => netText(net),
                     },
                     {
                       key: "change",
+                      readOnly: "computed" as const,
                       label: "Değişim",
                       isNumeric: true,
                       render: ({ change }) => changeText(change),

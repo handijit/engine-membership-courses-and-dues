@@ -21,7 +21,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "../buttons";
-import { badge, count, day, name, phone, reference, text } from "../columns";
+import { badge, choice, count, day, name, phone, reference } from "../columns";
 import { LessonDialog } from "../dialogs/lesson";
 import {
   attempt,
@@ -307,7 +307,7 @@ const LeadsPage = ({
             ),
           ]
         : []),
-      text("service_name", "İlgilendiği"),
+      choice("service", "İlgilendiği"),
       stage === "trial"
         ? day("trial_on", "Deneme dersi")
         : stage === "new"
@@ -363,7 +363,7 @@ const LeadsPage = ({
             columns: [
               reference("contact", term("person"), (id) => open("person", id)),
               reference("group", term("group"), (id) => open("group", id)),
-              text("service_name", term("service")),
+              choice("service", term("service")),
               count("place", "Sıra"),
               badge("status", "Durum", QUEUE_TONES, (status) =>
                 optionOf("queue_entry", "status", status)

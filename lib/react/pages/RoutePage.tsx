@@ -21,13 +21,19 @@ import {
   DateField,
   Field,
   formatPhone,
-  TableCheckbox,
   toast,
   UIVariant,
 } from "@handijitcom/ui";
+import {
+  checkCell,
+  dateCell,
+  selectCell,
+  textCell,
+} from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import { ChangeDialog, PassengerDialog } from "../dialogs/route";
 import type { Notice, Passenger, RouteStop } from "../dialogs/route";
@@ -35,9 +41,11 @@ import { Facts } from "../facts";
 import {
   attempt,
   formFields,
+  saveCell,
   textOf,
   today,
   useEngine,
+  useFieldSave,
   useOpen,
   useSaid,
   useScreenNavigation,
@@ -48,6 +56,8 @@ type Rider = {
   readonly contact: string;
   readonly name: string;
   readonly phone: string | null;
+  /** Whose card the phone is on. */
+  readonly phoneOf: string;
   readonly boarded: boolean | null;
 };
 type RunDay = {
@@ -86,6 +96,7 @@ type Dialog =
     }
   | { readonly kind: "tell"; readonly notice: Notice };
 
+const NO_RIDE = "none";
 const FACTS = ["vehicle", "driver", "capacity", "note"] as const;
 const daysText = (days: readonly number[]): string =>
   days.join() === "1,2,3,4,5"
@@ -114,15 +125,15 @@ const RunCard = ({
 }): ReactElement => {
   const { call, term } = useEngine();
   const open = useOpen();
+  const cardCell = useCardCells("contact", onChanged);
   const { isEntered, label, off, run, stops } = sheet;
   const riders = stops.flatMap(({ riders: all }) => all);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(
-    new Set(
-      // Before the sheet is entered everyone who waits is taken to have boarded.
-      riders
-        .filter(({ boarded }) => boarded !== false)
-        .map(({ contact }) => contact)
-    )
+  // Before the sheet is entered everyone who waits is taken to have boarded.
+  const [marks, setMarks] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const ticked = new Set(
+    riders
+      .filter(({ boarded, contact }) => marks.get(contact) ?? boarded !== false)
+      .map(({ contact }) => contact)
   );
   const rows: readonly SheetRow[] = [
     ...stops.flatMap((stop) =>
@@ -175,23 +186,18 @@ const RunCard = ({
           {
             key: "boarded",
             label: "Bindi",
-            render: (row) =>
-              row.change === null ? (
-                <TableCheckbox
-                  label={`${row.name} bindi`}
-                  checked={ticked.has(row.contact)}
-                  onChange={() => {
-                    const next = new Set(ticked);
-                    if (!next.delete(row.contact)) next.add(row.contact);
-                    setTicked(next);
-                  }}
-                />
-              ) : (
-                "–"
-              ),
+            edit: checkCell<SheetRow>({
+              canEdit: ({ change }) => change === null,
+              value: ({ contact }) => ticked.has(contact),
+              onSave: ({ contact }, isIn) => {
+                setMarks((before) => new Map(before).set(contact, isIn));
+              },
+            }),
+            render: () => "–",
           },
           {
             key: "name",
+            readOnly: "page",
             label: term("person"),
             isAlwaysVisible: true,
             render: (row) => (
@@ -200,12 +206,17 @@ const RunCard = ({
           },
           {
             key: "stop",
+            readOnly: "computed",
             label: "Durak",
             render: (row) => row.why ?? `${row.time} ${row.stop}`,
           },
           {
             key: "phone",
             label: "Telefon",
+            ...cardCell<SheetRow>("phone", {
+              of: ({ phoneOf }) => phoneOf,
+              value: ({ phone }) => phone,
+            }),
             render: ({ phone }) => (phone === null ? "–" : formatPhone(phone)),
           },
           {
@@ -251,7 +262,7 @@ const RoutePage = ({
       call<Day>("routes.day", { route: id, day }),
       call<readonly RouteStop[]>("routes.stops", { route: id }),
     ]);
-    return { row, passengers, sheet, stops, round: Date.now() };
+    return { row, passengers, sheet, stops };
   }, [id, day]);
   const {
     passengers = [],
@@ -266,6 +277,53 @@ const RoutePage = ({
     load.reload();
   };
   const back = (): void => navigation.navigate({ view: "flow", tab: "routes" });
+  const saveRoute = useFieldSave("routes.route", load.reload);
+  const stopCell = (run: "outbound" | "return") =>
+    selectCell<Passenger, string>({
+      options: [
+        { value: NO_RIDE, label: "Binmiyor" },
+        ...stops.flatMap((stop) =>
+          stop[run] === null ? [] : [{ value: stop.id, label: stop.name }]
+        ),
+      ],
+      value: (each) => each[run] ?? NO_RIDE,
+      onSave: (each, chosen) => {
+        const rides = {
+          outbound: each.outbound,
+          return: each.return,
+          [run]: chosen === NO_RIDE ? null : chosen,
+        };
+        if (rides.outbound === null && rides.return === null)
+          return "Gidiş ya da dönüş için durak seçin; servisten çıkarmak için Çıkar'a basın.";
+        return saveCell(async () => {
+          await call("routes.passenger.set", {
+            route: id,
+            contact: each.contact,
+            days: each.days,
+            ...rides,
+          });
+          load.reload();
+        });
+      },
+    });
+  const putStop = (
+    stop: RouteStop,
+    values: Partial<RouteStop>
+  ): Promise<string | null> =>
+    saveRoute(row as Row, {
+      stops: stops.map((each) => ({
+        name: each.name,
+        outbound: each.outbound,
+        return: each.return,
+        ...(each.id === stop.id ? values : {}),
+      })),
+    });
+  const hourCell = (run: "outbound" | "return") =>
+    dateCell<RouteStop>({
+      type: "time",
+      value: (stop) => stop[run],
+      onSave: (stop, hour) => putStop(stop, { [run]: hour }),
+    });
   return (
     <>
       <RecordPage
@@ -356,7 +414,7 @@ const RoutePage = ({
                 )}
                 {(sheet?.runs ?? []).map((run) => (
                   <RunCard
-                    key={`${run.run} ${day} ${String(load.data?.round)}`}
+                    key={`${run.run} ${day}`}
                     route={id}
                     day={day}
                     sheet={run}
@@ -394,6 +452,7 @@ const RoutePage = ({
                 columns={[
                   {
                     key: "name",
+                    readOnly: "page",
                     label: term("person"),
                     isAlwaysVisible: true,
                     render: (each) => (
@@ -406,15 +465,18 @@ const RoutePage = ({
                   {
                     key: "outbound",
                     label: "Gidiş",
+                    edit: stopCell("outbound"),
                     render: (each) => each.outboundName ?? "–",
                   },
                   {
                     key: "return",
                     label: "Dönüş",
+                    edit: stopCell("return"),
                     render: (each) => each.returnName ?? "–",
                   },
                   {
                     key: "days",
+                    readOnly: "page",
                     label: "Günler",
                     render: ({ days }) => daysText(days),
                   },
@@ -475,18 +537,29 @@ const RoutePage = ({
                       columns={[
                         {
                           key: "name",
+                          readOnly: "page",
                           label: "Durak",
                           isAlwaysVisible: true,
+                          edit: textCell({
+                            maxLength: 120,
+                            value: ({ name: stop }) => stop,
+                            onSave: (stop, text) =>
+                              text === ""
+                                ? "Durağın adını yazın."
+                                : putStop(stop, { name: text }),
+                          }),
                           render: (stop) => stop.name,
                         },
                         {
                           key: "outbound",
                           label: "Gidiş",
+                          edit: hourCell("outbound"),
                           render: (stop) => stop.outbound ?? "–",
                         },
                         {
                           key: "return",
                           label: "Dönüş",
+                          edit: hourCell("return"),
                           render: (stop) => stop.return ?? "–",
                         },
                       ]}

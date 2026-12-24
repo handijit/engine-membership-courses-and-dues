@@ -163,29 +163,34 @@ const DuesRunPage = (): ReactElement => {
                     columns={[
                       {
                         key: "month",
+                        readOnly: "final" as const,
                         label: "Yazılmış aylar",
                         isAlwaysVisible: true,
                         render: (row) => monthName(row.month),
                       },
                       {
                         key: "on",
+                        readOnly: "final" as const,
                         label: "Yazıldığı gün",
                         render: (row) => formatDay(row.on),
                       },
                       {
                         key: "count",
+                        readOnly: "final" as const,
                         label: "Kişi",
                         isNumeric: true,
                         render: (row) => row.count,
                       },
                       {
                         key: "total",
+                        readOnly: "computed" as const,
                         label: "Tutar",
                         isMoney: true,
                         render: (row) => formatMoney(row.total),
                       },
                       {
                         key: "open",
+                        readOnly: "computed" as const,
                         label: "Ödenmeyen",
                         isMoney: true,
                         render: (row) => formatMoney(row.open),
@@ -260,6 +265,7 @@ const DuesRunPage = (): ReactElement => {
                       ? [
                           {
                             key: "unit",
+                            readOnly: "computed" as const,
                             label: term("apartment"),
                             isAlwaysVisible: true,
                             render: (row: RunLine) => row.unit ?? "–",
@@ -268,12 +274,14 @@ const DuesRunPage = (): ReactElement => {
                       : []),
                     {
                       key: "name",
+                      readOnly: "computed" as const,
                       label: term("person"),
                       isAlwaysVisible: true,
                       render: (row) => row.name,
                     },
                     {
                       key: "payer",
+                      readOnly: "computed" as const,
                       label: "Ödeyen",
                       render: (row) =>
                         row.role === null
@@ -282,12 +290,19 @@ const DuesRunPage = (): ReactElement => {
                     },
                     {
                       key: "service",
+                      readOnly: "computed" as const,
                       label: term("service"),
                       render: (row) => row.service,
                     },
-                    { key: "why", label: "Nasıl hesaplandı", render: whyOf },
+                    {
+                      key: "why",
+                      readOnly: "computed" as const,
+                      label: "Nasıl hesaplandı",
+                      render: whyOf,
+                    },
                     {
                       key: "total",
+                      readOnly: "computed" as const,
                       label: "Tutar",
                       isMoney: true,
                       render: (row) => formatMoney(row.total),

@@ -7,6 +7,7 @@ import {
   FormGridItem,
   Select,
 } from "@handijitcom/ui";
+import { selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -284,6 +285,7 @@ const BulkIssueDialog = ({
               columns={[
                 {
                   key: "name",
+                  readOnly: "page",
                   label: term("person"),
                   isAlwaysVisible: true,
                   render: ({ name }) => name,
@@ -291,22 +293,26 @@ const BulkIssueDialog = ({
                 {
                   key: "size",
                   label: "Beden",
-                  render: ({ contact, name }) => (
-                    <Select<string>
-                      label={`${name}: beden`}
-                      options={[
-                        { value: NOBODY, label: "Verilmeyecek" },
-                        ...sizes.map((size) => ({
-                          value: size.id,
-                          label: sizeText(size),
-                        })),
-                      ]}
-                      value={sizeOf(contact)}
-                      onChange={(size) =>
-                        setPicked({ ...picked, [contact]: size })
-                      }
-                    />
-                  ),
+                  edit: selectCell<Stay, string>({
+                    options: [
+                      { value: NOBODY, label: "Verilmeyecek" },
+                      ...sizes.map((size) => ({
+                        value: size.id,
+                        label: sizeText(size),
+                      })),
+                    ],
+                    value: ({ contact }) => sizeOf(contact),
+                    onSave: ({ contact }, size) => {
+                      setPicked((before) => ({
+                        ...before,
+                        [contact]: size ?? NOBODY,
+                      }));
+                    },
+                  }),
+                  render: ({ contact }) => {
+                    const size = sizes.find(({ id }) => id === sizeOf(contact));
+                    return size === undefined ? "Verilmeyecek" : sizeText(size);
+                  },
                 },
               ]}
             />

@@ -274,11 +274,17 @@ const PlanHistoryDialog = ({
         columns={[
           {
             key: "on",
+            readOnly: "log",
             label: "Gün",
             isAlwaysVisible: true,
             render: ({ on }) => formatDay(on),
           },
-          { key: "note", label: "Not", render: ({ note }) => note || "–" },
+          {
+            key: "note",
+            readOnly: "log",
+            label: "Not",
+            render: ({ note }) => note || "–",
+          },
           {
             key: "act",
             srLabel: "İşlemler",

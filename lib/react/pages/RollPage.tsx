@@ -1,6 +1,7 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { Wizard } from "@handijitcom/app-kit/react";
-import { Alert, Input, TableCheckbox } from "@handijitcom/ui";
+import { Alert } from "@handijitcom/ui";
+import { checkCell, textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -50,10 +51,15 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
     );
   const note = (key: string, given: Said): void => {
     setIsDirty(true);
-    setNotes({ ...notes, [key]: { ...notes[key], ...given } });
+    setNotes((before) => ({
+      ...before,
+      [key]: { ...before[key], ...given },
+    }));
   };
   const mayCome = ({ key, eligible }: Attendee): boolean =>
     notes[key]?.eligible ?? eligible;
+  const proxyOf = ({ key, proxy }: Attendee): string =>
+    notes[key]?.proxy ?? proxy ?? "";
   const marks = rows.map((attendee) => {
     const { key, proxy } = attendee;
     const eligible = mayCome(attendee);
@@ -119,6 +125,7 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
                     ? [
                         {
                           key: "unit",
+                          readOnly: "computed" as const,
                           label: term("apartment"),
                           render: ({ unitCode }: Attendee) => unitCode,
                         },
@@ -126,6 +133,7 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
                     : []),
                   {
                     key: "name",
+                    readOnly: "computed" as const,
                     label: basis === "share" ? "Malik" : "Üye",
                     isAlwaysVisible: true,
                     render: ({ name }: Attendee) => name,
@@ -135,18 +143,18 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
                         {
                           key: "proxy",
                           label: "Vekili",
-                          render: ({ key, name, proxy }: Attendee) => (
-                            <Input
-                              aria-label={`${name}: vekili`}
-                              placeholder="Kendisi geldi"
-                              maxLength={120}
-                              disabled={left.has(key)}
-                              value={notes[key]?.proxy ?? proxy ?? ""}
-                              onChange={(event) =>
-                                note(key, { proxy: event.target.value })
-                              }
-                            />
-                          ),
+                          edit: textCell<Attendee>({
+                            maxLength: 120,
+                            canEdit: ({ key }) => !left.has(key),
+                            value: proxyOf,
+                            onSave: ({ key }, proxy) => {
+                              note(key, { proxy });
+                            },
+                          }),
+                          render: (attendee: Attendee) =>
+                            left.has(attendee.key)
+                              ? "–"
+                              : proxyOf(attendee) || "Kendisi geldi",
                         },
                       ]
                     : []),
@@ -154,6 +162,7 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
                     ? [
                         {
                           key: "owes",
+                          readOnly: "computed" as const,
                           label: "Aidat",
                           render: ({ owes }: Attendee) =>
                             owes ? "Borcu var" : "Tamam",
@@ -161,17 +170,14 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
                         {
                           key: "eligible",
                           label: "Katılma hakkı",
-                          render: (attendee: Attendee) => (
-                            <TableCheckbox
-                              label={`${attendee.name}: katılma hakkı var`}
-                              checked={mayCome(attendee)}
-                              onChange={() =>
-                                note(attendee.key, {
-                                  eligible: !mayCome(attendee),
-                                })
-                              }
-                            />
-                          ),
+                          edit: checkCell<Attendee>({
+                            value: mayCome,
+                            onSave: ({ key }, eligible) => {
+                              note(key, { eligible });
+                            },
+                          }),
+                          render: (attendee: Attendee) =>
+                            mayCome(attendee) ? "Var" : "Yok",
                         },
                       ]
                     : []),

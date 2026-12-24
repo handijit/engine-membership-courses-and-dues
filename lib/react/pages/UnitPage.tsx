@@ -20,6 +20,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { HolderDialog, UnitMoveDialog } from "../dialogs/holder";
 import type { HolderRole } from "../dialogs/holder";
 import { UnitFaults } from "../facility";
@@ -76,6 +77,7 @@ const UnitPage = ({
     }),
     [id]
   );
+  const cardCell = useCardCells("contact", load.reload);
   const { row = null, history = [] } = load.data ?? {};
   const isFlat = HELD_KINDS.includes(String(row?.["kind"]));
   const named: Named = {
@@ -205,6 +207,7 @@ const UnitPage = ({
                         columns={[
                           {
                             key: "name",
+                            readOnly: "page",
                             label: "Ad",
                             isAlwaysVisible: true,
                             render: (each) => (
@@ -216,12 +219,17 @@ const UnitPage = ({
                           },
                           {
                             key: "role",
+                            readOnly: "page",
                             label: "Rolü",
                             render: (each) => term(`role.${each.role}`),
                           },
                           {
                             key: "phone",
                             label: "Telefon",
+                            ...cardCell<Holding>("phone", {
+                              of: ({ contact }) => contact,
+                              value: ({ phone }) => phone,
+                            }),
                             render: (each) =>
                               each.phone === null
                                 ? "–"
@@ -229,11 +237,13 @@ const UnitPage = ({
                           },
                           {
                             key: "from",
+                            readOnly: "log",
                             label: "Başlangıç",
                             render: (each) => formatDay(each.from),
                           },
                           {
                             key: "to",
+                            readOnly: "log",
                             label: "Bitiş",
                             render: (each) =>
                               each.to === null ? (
@@ -244,6 +254,7 @@ const UnitPage = ({
                           },
                           {
                             key: "balance",
+                            readOnly: "computed",
                             label: "Hesap",
                             isNumeric: true,
                             render: (each) => (

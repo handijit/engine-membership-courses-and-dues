@@ -139,17 +139,20 @@ const FundPage = ({ id }: { readonly id: string }): ReactElement => {
                       columns={[
                         {
                           key: "date",
+                          readOnly: "final",
                           label: "Tarih",
                           render: ({ date }) => formatDay(date),
                         },
                         {
                           key: "description",
+                          readOnly: "final",
                           label: "Açıklama",
                           isAlwaysVisible: true,
                           render: ({ description }) => description,
                         },
                         {
                           key: "amount",
+                          readOnly: "final",
                           label: "Tutar",
                           isMoney: true,
                           render: ({ amount }) => formatMoney(amount),

@@ -616,18 +616,30 @@ const ExamFileWizard = ({
                 columns={[
                   {
                     key: "line",
+                    readOnly: "log",
                     label: "Satır",
                     isNumeric: true,
                     render: ({ line }) => line,
                   },
-                  { key: "no", label: "No", render: ({ no }) => no || "–" },
+                  {
+                    key: "no",
+                    readOnly: "log",
+                    label: "No",
+                    render: ({ no }) => no || "–",
+                  },
                   {
                     key: "name",
+                    readOnly: "log",
                     label: "Dosyadaki ad",
                     isAlwaysVisible: true,
                     render: ({ name }) => name || "–",
                   },
-                  { key: "why", label: "Neden", render: ({ why }) => why },
+                  {
+                    key: "why",
+                    readOnly: "log",
+                    label: "Neden",
+                    render: ({ why }) => why,
+                  },
                   {
                     key: "act",
                     srLabel: "İşlemler",

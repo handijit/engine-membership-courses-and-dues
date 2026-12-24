@@ -76,7 +76,13 @@ const balance = (key = "balance"): Column => ({
   isNumeric: true,
   render: (row) => formatBalance(numberOf(row, key) ?? 0),
 });
-/** Another record's name, opening its page. */
+/** A choice of a record that has no page of its own, said by its name and edited in the cell. */
+const choice = (key: string, label: string, shown = `${key}_name`): Column => ({
+  key,
+  label,
+  render: (row) => textOf(row, shown) ?? "–",
+});
+/** Another record's name, opening its page; which one it is is changed in the row's own form. */
 const reference = (
   key: string,
   label: string,
@@ -85,6 +91,7 @@ const reference = (
 ): Column => ({
   key,
   label,
+  readOnly: "page",
   render: (row) => {
     const said = textOf(row, shown);
     const onOpen = open(textOf(row, key));
@@ -119,6 +126,7 @@ const badge = (
 export {
   badge,
   balance,
+  choice,
   count,
   day,
   inUse,

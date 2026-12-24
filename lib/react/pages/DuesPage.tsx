@@ -1,5 +1,6 @@
 import { Reference, WriteButton } from "@handijitcom/app-kit/react";
 import { toast, UISize, UIVariant } from "@handijitcom/ui";
+import { textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -22,6 +23,7 @@ import {
   numberOf,
   textOf,
   useEngine,
+  useFieldSave,
   useOpen,
   useOption,
   useScreenNavigation,
@@ -84,6 +86,9 @@ const DuesPage = ({
     close();
     setRevision((round) => round + 1);
   };
+  const putLegal = useFieldSave("billing.legal", () =>
+    setRevision((round) => round + 1)
+  );
   const accounts = {
     source: "party.account",
     placeholder: hasLearners
@@ -96,11 +101,13 @@ const DuesPage = ({
       {
         key: "kind",
         label: "Tür",
+        readOnly: "page" as const,
         render: (row: Row) => optionOf("account", "kind", row["kind"]),
       },
       {
         key: "contact",
         label: "Ödeyen",
+        readOnly: "page" as const,
         render: (row: Row) => {
           // A firm is no person's card: its own row opens its account.
           const onOpen =
@@ -257,7 +264,18 @@ const DuesPage = ({
                     }),
                   columns: [
                     name(term("account"), "account_name"),
-                    text("reference", "Dosya no"),
+                    {
+                      ...text("reference", "Dosya no"),
+                      edit: textCell<Row>({
+                        maxLength: 60,
+                        placeholder: "Dosya no yazın",
+                        value: (row) => textOf(row, "reference") ?? "",
+                        onSave: (row, reference) =>
+                          putLegal(row, {
+                            reference: reference === "" ? null : reference,
+                          }),
+                      }),
+                    },
                     day("opened_on", "Açılış"),
                     badge("stage", "Durum", LEGAL_TONES, (stage) =>
                       optionOf("legal", "stage", stage)

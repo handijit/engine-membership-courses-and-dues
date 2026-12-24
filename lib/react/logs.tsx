@@ -24,11 +24,17 @@ const LogTable = ({ person }: { readonly person: string }): ReactElement => {
         columns={[
           {
             key: "day",
+            readOnly: "page",
             label: "Gün",
             isAlwaysVisible: true,
             render: ({ day }) => formatDay(day),
           },
-          { key: "text", label: "Yazılanlar", render: ({ text }) => text },
+          {
+            key: "text",
+            readOnly: "page",
+            label: "Yazılanlar",
+            render: ({ text }) => text,
+          },
         ]}
       />
     </TableCard>

@@ -139,7 +139,7 @@ const PeoplePage = ({
               name("Ad", "label"),
               yesNo("required", "Herkeste olmalı"),
               {
-                key: "warn",
+                key: "warn_days",
                 label: "Uyarı",
                 isNumeric: true,
                 render: (row) =>

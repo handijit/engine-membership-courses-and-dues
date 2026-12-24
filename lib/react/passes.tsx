@@ -22,12 +22,14 @@ type Pass = {
 const PASS_COLUMNS: readonly DataTableColumn<Pass>[] = [
   {
     key: "at",
+    readOnly: "log",
     label: "Gün ve saat",
     isAlwaysVisible: true,
     render: ({ at }) => formatDateTime(at),
   },
   {
     key: "result",
+    readOnly: "log",
     label: "Sonuç",
     render: ({ direction, isAllowed, isTakenBack }) => (
       <StatusBadge
@@ -45,6 +47,7 @@ const PASS_COLUMNS: readonly DataTableColumn<Pass>[] = [
   },
   {
     key: "why",
+    readOnly: "log",
     label: "Açıklama",
     render: ({ isAllowed, message, override, warning }) =>
       override ?? (isAllowed ? (warning ?? "–") : message),

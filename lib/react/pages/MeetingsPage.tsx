@@ -5,7 +5,7 @@ import { count, day, name, text } from "../columns";
 import { followText } from "../dialogs/board";
 import type { Decision } from "../dialogs/board";
 import { today, useEngine, useOption, useScreenNavigation } from "../kit";
-import type { Page } from "../kit";
+import type { Page, Row } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { MeetingsTab } from "../routes";
 import { NumberRules } from "../rules";
@@ -55,6 +55,13 @@ const MeetingsPage = ({
       label,
       empty,
       record: "meeting",
+      // Its minutes are written: a meeting that was held stays as it was. A board's has no kind.
+      ...(id === "done"
+        ? { closed: "final" as const }
+        : {
+            isOpen: (row: Row, field: string) =>
+              field !== "kind" || row["body"] !== "board",
+          }),
       fields: [
         "body",
         "kind",
@@ -84,6 +91,7 @@ const MeetingsPage = ({
         {
           key: "body",
           label: "Kurul",
+          readOnly: "page" as const,
           isAlwaysVisible: true,
           render: (row) => optionOf("meeting", "body", row["body"]),
         },
@@ -138,6 +146,7 @@ const MeetingsPage = ({
         ),
         listTab<Decision>({
           id: "resolutions",
+          closed: "final",
           label: "Karar defteri",
           empty: "Deftere yazılmış karar yok.",
           emptyHint: "Karar, yapılan toplantının sayfasından yazılır.",

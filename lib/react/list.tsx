@@ -8,6 +8,8 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
 
+import { useRecordColumns } from "./cells";
+import type { RecordColumnOptions } from "./cells";
 import {
   DRAWN_ROWS,
   formFields,
@@ -26,7 +28,10 @@ type ListPageProps = ComponentProps<typeof ListPage>;
 const RULES = "rules";
 
 /** One tab of a list screen: the rows it lists and what a new one is. */
-type ListTab<Item extends { readonly id: string } = Row> = {
+type ListTab<Item extends { readonly id: string } = Row> = Pick<
+  RecordColumnOptions<Item>,
+  "closed" | "isAct" | "isOpen"
+> & {
   readonly id: string;
   readonly label: string;
   /** The record's channels ("program.group"), or how its rows are read. */
@@ -139,6 +144,13 @@ const ListScreen = ({
   const onOpen =
     tab.onOpen ??
     (record === undefined ? undefined : (row: Row) => setDialog({ row }));
+  const kept =
+    record ?? (typeof tab.source === "string" ? tab.source : undefined);
+  const columns = useRecordColumns(kept, tab.columns, {
+    ...tab,
+    onOpen,
+    onChanged: () => setChanges((round) => round + 1),
+  });
   return (
     <>
       <ListPage
@@ -204,7 +216,7 @@ const ListScreen = ({
           rows={page?.rows ?? []}
           getRowKey={(row) => row.id}
           {...(onOpen === undefined ? {} : { onRowActivate: onOpen })}
-          columns={[...tab.columns]}
+          columns={columns}
         />
       </ListPage>
       {dialog !== null && record !== undefined && (

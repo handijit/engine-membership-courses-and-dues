@@ -14,7 +14,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { day, inUse, money, name, text, yesNo } from "../columns";
+import { day, money, name, text, yesNo } from "../columns";
 import { DepositDialog } from "../dialogs/collect";
 import { ReasonDialog } from "../dialogs/reason";
 import {
@@ -154,6 +154,8 @@ const CashPage = ({
             placeholder: "Kime, kalem ya da açıklama",
             add: { label: "Gider ekle" },
             // What is written in the till does not change; it is taken back.
+            closed: "final",
+            isAct: true,
             onOpen: (row: Row) => {
               if (row["is_taken_back"] !== true)
                 setAct({
@@ -186,6 +188,7 @@ const CashPage = ({
             ? [
                 listTab<OpenExpense>({
                   id: "unshared",
+                  closed: "final",
                   label: "Dağıtılmadı",
                   source: (query) =>
                     call<Page<OpenExpense>>("allocation.expenses", query),
@@ -235,6 +238,7 @@ const CashPage = ({
                 }),
                 listTab<PostedShare>({
                   id: "shared",
+                  closed: "final",
                   label: "Dağıtılan",
                   source: async ({ search, limit, offset = 0 }) => {
                     const rows = (
@@ -263,6 +267,7 @@ const CashPage = ({
             : []),
           listTab<Held>({
             id: "deposits",
+            closed: "final",
             label: "Teminatlar",
             source: async ({ search, limit, offset = 0 }) => {
               const rows = (
@@ -359,6 +364,7 @@ const CashPage = ({
             : []),
           listTab<CashSession>({
             id: "days",
+            closed: "final",
             label: "Gün sonları",
             source: (query) =>
               call<Page<CashSession>>("treasury.session.list", query),
@@ -447,7 +453,6 @@ const CashPage = ({
                 label: "Tür",
                 render: (row) => optionOf("cash_category", "kind", row["kind"]),
               },
-              inUse,
             ],
           }),
           ...(isShared

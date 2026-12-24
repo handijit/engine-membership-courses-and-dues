@@ -5,6 +5,7 @@ import type { ReactElement } from "react";
 
 import {
   badge,
+  choice,
   inUse,
   money,
   name,
@@ -120,7 +121,7 @@ const StaffPage = ({
                   ),
                   money("amount", "Tutar"),
                   percent("rate", "Oran"),
-                  text("employee_name", term("staff")),
+                  choice("employee", term("staff")),
                   inUse,
                 ],
               }),

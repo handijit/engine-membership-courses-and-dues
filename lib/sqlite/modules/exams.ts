@@ -116,6 +116,8 @@ const examsModule = (
     }),
     "exams.quickTest.save": operation({
       input: z.object({
+        id: id.optional(),
+        version: version.optional(),
         contact: id,
         takenOn: day,
         section: z.string().trim().min(1, "Dersi yazın.").max(100),

@@ -83,6 +83,8 @@ const EnrollmentsPage = ({
       filters,
       empty,
       source: "enrollment.enrollment",
+      // Days and rights change on its page, where the debts and the rights follow.
+      closed: "page",
       placeholder: "Ad, telefon ya da kayıt no",
       onOpen: (row: Row) =>
         navigation.navigate({ view: "enrollment", id: row.id }),

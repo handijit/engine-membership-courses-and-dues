@@ -265,17 +265,20 @@ const ContractPage = ({
                         columns={[
                           {
                             key: "startsOn",
+                            readOnly: "final",
                             label: "Başlangıç",
                             isAlwaysVisible: true,
                             render: ({ startsOn }) => formatDay(startsOn),
                           },
                           {
                             key: "endsOn",
+                            readOnly: "final",
                             label: "Bitiş",
                             render: ({ endsOn }) => formatDay(endsOn),
                           },
                           {
                             key: "amount",
+                            readOnly: "final",
                             label: "Bedeli",
                             isMoney: true,
                             render: ({ amount }) =>
@@ -324,23 +327,27 @@ const ContractPage = ({
                         columns={[
                           {
                             key: "dueOn",
+                            readOnly: "final",
                             label: "Son ödeme",
                             isAlwaysVisible: true,
                             render: ({ dueOn }) => formatDay(dueOn),
                           },
                           {
                             key: "description",
+                            readOnly: "final",
                             label: "Açıklama",
                             render: ({ description }) => description,
                           },
                           {
                             key: "amount",
+                            readOnly: "final",
                             label: "Tutar",
                             isMoney: true,
                             render: ({ amount }) => formatMoney(amount),
                           },
                           {
                             key: "open",
+                            readOnly: "final",
                             label: "Ödenmeyen",
                             isMoney: true,
                             render: ({ open }) => formatMoney(open),

@@ -149,5 +149,12 @@ const createPeople = ({
   };
 };
 
-export type { Bond, People, Recipient };
-export { createPeople };
+/** Whose phone a table shows: the guardian's card, or their own. */
+type Reached = { readonly phone: string | null; readonly phoneOf: string };
+const reachedAt = ({ contact, phone }: Recipient): Reached => ({
+  phone,
+  phoneOf: contact,
+});
+
+export type { Bond, People, Reached, Recipient };
+export { createPeople, reachedAt };

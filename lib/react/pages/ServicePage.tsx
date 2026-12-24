@@ -5,6 +5,7 @@ import {
 import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
 import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
+import { dateCell, selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -14,6 +15,7 @@ import {
   capital,
   numberOf,
   useEngine,
+  useFieldSave,
   useOption,
   useScreenNavigation,
 } from "../kit";
@@ -66,6 +68,23 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
   const row = load.data;
   const name = row === null ? term("service") : String(row["name"]);
   const toList = (): void => navigation.navigate({ view: "services" });
+  const saveService = useFieldSave("catalog.service", load.reload);
+  const putWindow = (
+    window: Window,
+    values: Partial<Window>
+  ): Promise<string | null> =>
+    saveService(row as Row, {
+      windows: ((row as Row)["windows"] as readonly Window[]).map((each) =>
+        each === window ? { ...each, ...values } : each
+      ),
+    });
+  const hourCell = (edge: "starts_at" | "ends_at") =>
+    dateCell<Window>({
+      type: "time",
+      value: (each) => each[edge],
+      onSave: (each, hour) =>
+        hour === null ? "Saati yazın." : putWindow(each, { [edge]: hour }),
+    });
   const card = (title: string, part: Exclude<Part, "use">): ReactElement => (
     <Facts
       title={title}
@@ -131,6 +150,14 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
                           {
                             key: "day",
                             label: "Gün",
+                            edit: selectCell<Window, string>({
+                              options: WEEKDAYS.map((day) => ({ ...day })),
+                              value: ({ weekday }) => weekday,
+                              onSave: (each, weekday) =>
+                                weekday === null
+                                  ? null
+                                  : putWindow(each, { weekday }),
+                            }),
                             isAlwaysVisible: true,
                             render: (each) =>
                               WEEKDAYS.find(
@@ -140,11 +167,13 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
                           {
                             key: "from",
                             label: "Başlangıç",
+                            edit: hourCell("starts_at"),
                             render: (each) => each.starts_at,
                           },
                           {
                             key: "to",
                             label: "Bitiş",
+                            edit: hourCell("ends_at"),
                             render: (each) => each.ends_at,
                           },
                         ]}

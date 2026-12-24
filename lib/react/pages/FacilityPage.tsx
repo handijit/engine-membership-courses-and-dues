@@ -3,9 +3,9 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton, RowButtons } from "../buttons";
-import { day, inUse, name } from "../columns";
+import { choice, day, inUse, name } from "../columns";
 import { PlanDoneDialog, PlanHistoryDialog } from "../dialogs/facility";
-import { faultColumns } from "../facility";
+import { faultColumns, isOpenFault } from "../facility";
 import {
   numberOf,
   textOf,
@@ -57,6 +57,7 @@ const FacilityPage = ({
       empty,
       onOpen: (row) => open(row.id),
       add: { label: `Yeni ${lower("fault")}`, onSaved: open },
+      isOpen: isOpenFault,
       columns: faultColumns({ hasStatus: id === "all" }),
     });
   return (
@@ -83,7 +84,7 @@ const FacilityPage = ({
             add: { label: `Yeni ${lower("maintenance")}` },
             columns: [
               name(),
-              name("Yer", "unit_name"),
+              choice("unit", "Yer"),
               {
                 key: "months",
                 label: "Aralık",

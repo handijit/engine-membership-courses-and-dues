@@ -288,6 +288,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                   columns={[
                     {
                       key: "name",
+                      readOnly: "page",
                       label: "Ad",
                       isAlwaysVisible: true,
                       render: (row) => (
@@ -314,12 +315,14 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                     },
                     {
                       key: "remaining",
+                      readOnly: "computed",
                       label: "Kalan hak",
                       isNumeric: true,
                       render: (row) => row.remaining ?? "–",
                     },
                     {
                       key: "owed",
+                      readOnly: "computed",
                       label: "Borcu",
                       isMoney: true,
                       render: (row) =>
@@ -327,6 +330,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                     },
                     {
                       key: "flags",
+                      readOnly: "computed",
                       label: "Not",
                       render: (row) => <Flags person={row} />,
                     },

@@ -54,28 +54,42 @@ const postedColumns = ({
   readonly onPrint: (row: PostedShare) => void;
   readonly onTakeBack: (row: PostedShare) => void;
 }): readonly DataTableColumn<PostedShare>[] => [
-  { key: "on", label: "Tarih", render: ({ on }) => formatDay(on) },
+  {
+    key: "on",
+    readOnly: "final",
+    label: "Tarih",
+    render: ({ on }) => formatDay(on),
+  },
   {
     key: "label",
+    readOnly: "final",
     label: "Ne için",
     isAlwaysVisible: true,
     render: ({ label }) => label,
   },
-  { key: "key", label: "Dağıtım", render: ({ keyName }) => keyName },
+  {
+    key: "key",
+    readOnly: "final",
+    label: "Dağıtım",
+    render: ({ keyName }) => keyName,
+  },
   {
     key: "count",
+    readOnly: "final",
     label: "Ödeyen",
     isNumeric: true,
     render: ({ count }) => count,
   },
   {
     key: "total",
+    readOnly: "final",
     label: "Tutar",
     isMoney: true,
     render: ({ total }) => formatMoney(total),
   },
   {
     key: "open",
+    readOnly: "computed",
     label: "Ödenmeyen",
     render: ({ isTakenBack, open }) =>
       isTakenBack ? (
@@ -182,12 +196,14 @@ const ShareTable = ({
       columns={[
         {
           key: "name",
+          readOnly: "computed",
           label: term("apartment"),
           isAlwaysVisible: true,
           render: ({ name }) => name,
         },
         {
           key: "payer",
+          readOnly: "computed",
           label: "Ödeyen",
           render: ({ amount, payer }) =>
             payer ??
@@ -199,11 +215,13 @@ const ShareTable = ({
         },
         {
           key: "basis",
+          readOnly: "computed",
           label: "Nasıl hesaplandı",
           render: ({ basis }) => basis,
         },
         {
           key: "amount",
+          readOnly: "computed",
           label: "Pay",
           isMoney: true,
           render: ({ amount }) => formatMoney(amount),

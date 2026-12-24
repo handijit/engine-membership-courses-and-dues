@@ -14,6 +14,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { MemberDialog } from "../dialogs/member";
 import { Facts } from "../facts";
 import {
@@ -78,6 +79,7 @@ const GroupPage = ({
     }),
     [id]
   );
+  const cardCell = useCardCells("contact", load.reload);
   const { row = null, stays = [] } = load.data ?? {};
   const named: Named = {
     id,
@@ -167,6 +169,7 @@ const GroupPage = ({
                   columns={[
                     {
                       key: "name",
+                      readOnly: "page",
                       label: "Ad",
                       isAlwaysVisible: true,
                       render: (stay) => (
@@ -179,12 +182,20 @@ const GroupPage = ({
                     {
                       key: "phone",
                       label: "Telefon",
+                      ...cardCell<Stay>("phone", {
+                        of: ({ contact }) => contact,
+                        value: ({ phone }) => phone,
+                      }),
                       render: (stay) =>
                         stay.phone === null ? "–" : formatPhone(stay.phone),
                     },
                     {
                       key: "birth",
                       label: "Doğum tarihi",
+                      ...cardCell<Stay>("birth_date", {
+                        of: ({ contact }) => contact,
+                        value: ({ birthDate }) => birthDate,
+                      }),
                       render: (stay) =>
                         stay.birthDate === null
                           ? "–"
@@ -192,11 +203,13 @@ const GroupPage = ({
                     },
                     {
                       key: "from",
+                      readOnly: "log",
                       label: "Başlangıç",
                       render: (stay) => formatDay(stay.from),
                     },
                     {
                       key: "to",
+                      readOnly: "log",
                       label: "Bitiş",
                       render: (stay) =>
                         stay.to === null ? (

@@ -44,6 +44,7 @@ const openNursery = (): Club =>
           after: ["party"],
         }),
       ],
+      sampleParts: [["paket_deneme_consent", "contact_id"]],
       operations: ({ data, operations }) => {
         const store = createStore(data, SCHEMA.table.consent);
         return operationTable(operations, "party", {
@@ -97,6 +98,16 @@ describe("a sector's own table", () => {
     club.call("sample.clear", {});
     expect(consents(club)).toHaveLength(0);
   });
+});
+
+it("a sample record the business leans on keeps what it is whole with", () => {
+  const club = openNursery();
+  club.call("sample.load", {});
+  const [can] = club.page("party.contact").rows as [Row];
+  club.owe(club.accountOf(can.id as string), 40_000, "2026-12-22");
+  club.call("sample.clear", {});
+  expect(club.page("party.contact").rows.map(({ id }) => id)).toEqual([can.id]);
+  expect(consents(club).map((row) => row["contact_id"])).toEqual([can.id]);
 });
 
 describe("a sector's program", () => {

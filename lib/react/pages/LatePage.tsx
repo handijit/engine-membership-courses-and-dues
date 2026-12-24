@@ -100,30 +100,40 @@ const LatePage = (): ReactElement => {
                 columns={[
                   {
                     key: "name",
+                    readOnly: "computed",
                     label: "Borçlu",
                     isAlwaysVisible: true,
                     render: (row) => row.name,
                   },
-                  { key: "debt", label: "Borç", render: (row) => row.debt },
+                  {
+                    key: "debt",
+                    readOnly: "computed",
+                    label: "Borç",
+                    render: (row) => row.debt,
+                  },
                   {
                     key: "due",
+                    readOnly: "computed",
                     label: "Son ödeme",
                     render: (row) => formatDay(row.dueOn),
                   },
                   {
                     key: "days",
+                    readOnly: "computed",
                     label: "Gecikme",
                     isNumeric: true,
                     render: (row) => `${String(row.daysLate)} gün`,
                   },
                   {
                     key: "open",
+                    readOnly: "computed",
                     label: "Kalan borç",
                     isMoney: true,
                     render: (row) => formatMoney(row.open),
                   },
                   {
                     key: "amount",
+                    readOnly: "computed",
                     label: "Gecikme bedeli",
                     isMoney: true,
                     render: (row) => formatMoney(row.amount),

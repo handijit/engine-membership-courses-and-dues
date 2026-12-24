@@ -773,7 +773,13 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
     await answerDialogs(host, { open: file, save: join(folder, "x.xlsx") });
     const report = await runQa(
       page,
-      defineQa({ app: app(host), allow, routes: ROUTES[kind] }),
+      defineQa({
+        app: app(host),
+        allow,
+        routes: ROUTES[kind],
+        // Every cell is edited in place or says why it is not (TASARIM section 6).
+        rules: { cells: true },
+      }),
       {
         out: join(import.meta.dirname, `../qa-report/${kind}`),
         checks: ["tour"],

@@ -1,7 +1,7 @@
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
-import { inUse, money, name, percent, text, yesNo } from "../columns";
+import { choice, inUse, money, name, percent, yesNo } from "../columns";
 import { useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
@@ -43,7 +43,7 @@ const ServicesPage = ({
         render: (row: Row) => optionOf("service", "kind", row["kind"]),
       },
       {
-        key: "period",
+        key: "billing_period",
         label: "Ödeme",
         render: (row: Row) =>
           optionOf("service", "billing_period", row["billing_period"]),
@@ -51,7 +51,7 @@ const ServicesPage = ({
       money("price", "Fiyat (KDV dahil)"),
       {
         key: "active",
-        label: "Durum",
+        label: "Satışta",
         render: (row: Row) => (
           <StatusBadge tone={row["active"] === true ? "info" : "neutral"}>
             {row["active"] === true ? "Satışta" : "Satışta değil"}
@@ -111,7 +111,7 @@ const ServicesPage = ({
           columns: [
             name(),
             percent("vat_pct2", "KDV"),
-            text("late_rule_name", term("lateRule")),
+            choice("late_rule", term("lateRule")),
             inUse,
           ],
         }),

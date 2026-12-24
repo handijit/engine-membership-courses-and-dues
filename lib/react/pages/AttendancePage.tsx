@@ -101,6 +101,7 @@ const AttendancePage = ({
         tabs={[
           ...VIEWS.map(({ id, label, empty }) =>
             listTab<LessonRow>({
+              closed: "log",
               id,
               label,
               empty: empty.replace("{lesson}", lower("lesson")),
@@ -121,6 +122,7 @@ const AttendancePage = ({
             })
           ),
           listTab<Makeup>({
+            closed: "log",
             id: "makeups",
             label: "Telafi bekleyenler",
             source: async ({ search = "", limit, offset = 0 }) => {

@@ -174,6 +174,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                         columns={[
                           {
                             key: "name",
+                            readOnly: "page",
                             label: "Ad",
                             isAlwaysVisible: true,
                             render: (each) => (
@@ -185,6 +186,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "detail",
+                            readOnly: "page",
                             label: "Hesaptaki yeri",
                             render: (each) => each.detail,
                           },

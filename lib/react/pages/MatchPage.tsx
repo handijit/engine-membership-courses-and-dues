@@ -25,15 +25,15 @@ import {
   DataTable,
   formatMoney,
   formatPhone,
-  Select,
-  TableCheckbox,
   toast,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
+import { checkCell, selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import {
   CostDialog,
@@ -48,6 +48,7 @@ import {
   attempt,
   formFields,
   numberOf,
+  saveCell,
   textOf,
   useEngine,
   useOpen,
@@ -62,7 +63,11 @@ type Player = Candidate & {
   readonly travels: boolean;
   readonly invitedAt: string | null;
   readonly answer: Answer | null;
-  readonly recipient: { readonly name: string; readonly phone: string | null };
+  readonly recipient: {
+    readonly contact: string;
+    readonly name: string;
+    readonly phone: string | null;
+  };
 };
 type Cost = {
   readonly id: string;
@@ -78,6 +83,15 @@ type Act =
   | { readonly kind: "back"; readonly cost: Cost };
 
 const NO_ANSWER = "none";
+const roleText = ({ role }: Player): string | undefined =>
+  SQUAD_ROLES.find(({ value }) => value === role)?.label;
+const answersOf = ({ invitedAt }: Player) => [
+  {
+    value: NO_ANSWER,
+    label: invitedAt === null ? "Davet edilmedi" : "Yanıt bekleniyor",
+  },
+  ...ANSWERS.map((answer) => ({ ...answer })),
+];
 const FACTS = [
   "opponent",
   "group",
@@ -123,8 +137,12 @@ const MatchPage = ({
     load.reload();
     void said(text, load.reload);
   };
-  const put = (player: Player, values: Partial<Player>): Promise<void> =>
-    attempt(async () => {
+  const cardCell = useCardCells("contact", load.reload);
+  const put = (
+    player: Player,
+    values: Partial<Pick<Player, "role" | "travels">>
+  ): Promise<string | null> =>
+    saveCell(async () => {
       await call("match.squad.save", {
         match: id,
         players: [{ contact: player.contact, ...values }],
@@ -148,6 +166,7 @@ const MatchPage = ({
   );
   const nameColumn = {
     key: "name",
+    readOnly: "page" as const,
     label: term("person"),
     isAlwaysVisible: true,
     render: (player: Player) => (
@@ -252,49 +271,40 @@ const MatchPage = ({
                     {
                       key: "role",
                       label: "Görevi",
-                      render: (player) => (
-                        <Select<SquadRole>
-                          label={`${player.name}: görevi`}
-                          options={SQUAD_ROLES.map((role) => ({ ...role }))}
-                          value={player.role}
-                          onChange={(role) => void put(player, { role })}
-                        />
-                      ),
+                      edit: selectCell<Player, SquadRole>({
+                        options: SQUAD_ROLES.map((role) => ({ ...role })),
+                        value: ({ role }) => role,
+                        onSave: (player, role) =>
+                          role === null ? null : put(player, { role }),
+                      }),
+                      render: roleText,
                     },
                     {
                       key: "missing",
+                      readOnly: "computed" as const,
                       label: "Belgeleri",
                       render: ({ missing }) => <Missing missing={missing} />,
                     },
                     {
                       key: "answer",
                       label: "Yanıtı",
-                      render: (player) => (
-                        <Select<string>
-                          label={`${player.name}: yanıtı`}
-                          options={[
-                            {
-                              value: NO_ANSWER,
-                              label:
-                                player.invitedAt === null
-                                  ? "Davet edilmedi"
-                                  : "Yanıt bekleniyor",
-                            },
-                            ...ANSWERS.map((answer) => ({ ...answer })),
-                          ]}
-                          value={player.answer ?? NO_ANSWER}
-                          onChange={(answer) =>
-                            void attempt(async () => {
-                              await call("match.answer", {
-                                match: id,
-                                contact: player.contact,
-                                answer: answer === NO_ANSWER ? null : answer,
-                              });
-                              load.reload();
-                            })
-                          }
-                        />
-                      ),
+                      edit: selectCell<Player, string>({
+                        options: answersOf,
+                        value: ({ answer }) => answer ?? NO_ANSWER,
+                        onSave: ({ contact }, answer) =>
+                          saveCell(async () => {
+                            await call("match.answer", {
+                              match: id,
+                              contact,
+                              answer: answer === NO_ANSWER ? null : answer,
+                            });
+                            load.reload();
+                          }),
+                      }),
+                      render: (player) =>
+                        answersOf(player).find(
+                          ({ value }) => value === (player.answer ?? NO_ANSWER)
+                        )?.label,
                     },
                     {
                       key: "act",
@@ -340,26 +350,31 @@ const MatchPage = ({
                   {
                     key: "travels",
                     label: "Gidiyor",
-                    render: (player) => (
-                      <TableCheckbox
-                        label={`${player.name} gidiyor`}
-                        checked={player.travels}
-                        onChange={() =>
-                          void put(player, { travels: !player.travels })
-                        }
-                      />
-                    ),
+                    edit: checkCell<Player>({
+                      value: ({ travels }) => travels,
+                      onSave: (player, travels) => put(player, { travels }),
+                    }),
+                    render: ({ travels }) => (travels ? "Evet" : "Hayır"),
                   },
                   nameColumn,
                   {
                     key: "role",
                     label: "Görevi",
-                    render: ({ role }) =>
-                      SQUAD_ROLES.find(({ value }) => value === role)?.label,
+                    edit: selectCell<Player, SquadRole>({
+                      options: SQUAD_ROLES.map((role) => ({ ...role })),
+                      value: ({ role }) => role,
+                      onSave: (player, role) =>
+                        role === null ? null : put(player, { role }),
+                    }),
+                    render: roleText,
                   },
                   {
                     key: "phone",
                     label: "Telefon",
+                    ...cardCell<Player>("phone", {
+                      of: ({ recipient }) => recipient.contact,
+                      value: ({ recipient }) => recipient.phone,
+                    }),
                     render: ({ recipient: { phone } }) =>
                       phone === null ? "–" : formatPhone(phone),
                   },
@@ -393,22 +408,26 @@ const MatchPage = ({
                     columns={[
                       {
                         key: "date",
+                        readOnly: "final" as const,
                         label: "Tarih",
                         render: ({ date }) => formatDay(date),
                       },
                       {
                         key: "item",
+                        readOnly: "final" as const,
                         label: term("cashCategory"),
                         isAlwaysVisible: true,
                         render: ({ item }) => item,
                       },
                       {
                         key: "account",
+                        readOnly: "final" as const,
                         label: term("moneyAccount"),
                         render: ({ account }) => account,
                       },
                       {
                         key: "amount",
+                        readOnly: "final" as const,
                         label: "Tutar",
                         isMoney: true,
                         render: ({ amount }) => formatMoney(amount),

@@ -32,6 +32,7 @@ import {
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+import { useCardCells } from "../cells";
 import { ReportCards } from "../cards";
 import { PersonEquipment } from "../equipment";
 import { PersonExams } from "../exams";
@@ -685,6 +686,7 @@ const Bonds = ({
   const { call } = useEngine();
   const said = useSaid();
   const open = useOpen();
+  const cardCell = useCardCells("contact", onChanged);
   return (
     <TableCard
       title="Yakınları"
@@ -706,6 +708,7 @@ const Bonds = ({
         columns={[
           {
             key: "name",
+            readOnly: "page",
             label: "Ad",
             isAlwaysVisible: true,
             render: (bond) => (
@@ -715,10 +718,19 @@ const Bonds = ({
               />
             ),
           },
-          { key: "kind", label: "Yakınlığı", render: bondText },
+          {
+            key: "kind",
+            readOnly: "page",
+            label: "Yakınlığı",
+            render: bondText,
+          },
           {
             key: "phone",
             label: "Telefon",
+            ...cardCell<Bond>("phone", {
+              of: ({ contact }) => contact,
+              value: ({ phone }) => phone,
+            }),
             render: (bond) =>
               bond.phone === null ? "–" : formatPhone(bond.phone),
           },
@@ -802,12 +814,14 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
         columns={[
           {
             key: "time",
+            readOnly: "log",
             label: "Gün ve saat",
             isAlwaysVisible: true,
             render: (row) => lessonTime(row.startsAt),
           },
           {
             key: "lesson",
+            readOnly: "log",
             label: term("lesson"),
             render: (row) => (
               <Reference
@@ -818,6 +832,7 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
           },
           {
             key: "status",
+            readOnly: "log",
             label: "Durum",
             render: (row) => (
               <StatusBadge tone={STATE_TONES[row.status] ?? "neutral"}>
@@ -825,7 +840,12 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
               </StatusBadge>
             ),
           },
-          { key: "note", label: "Not", render: (row) => row.note ?? "–" },
+          {
+            key: "note",
+            readOnly: "log",
+            label: "Not",
+            render: (row) => row.note ?? "–",
+          },
         ]}
       />
     </TableCard>
@@ -867,6 +887,7 @@ const Stays = ({
         columns={[
           {
             key: "group",
+            readOnly: "log",
             label: term("group"),
             isAlwaysVisible: true,
             render: (stay) => (
@@ -878,11 +899,13 @@ const Stays = ({
           },
           {
             key: "from",
+            readOnly: "log",
             label: "Başlangıç",
             render: (stay) => formatDay(stay.from),
           },
           {
             key: "to",
+            readOnly: "log",
             label: "Bitiş",
             render: (stay) =>
               stay.to === null ? (
@@ -893,6 +916,7 @@ const Stays = ({
           },
           {
             key: "reason",
+            readOnly: "log",
             label: "Neden",
             render: (stay) => stay.reason ?? "–",
           },
@@ -964,13 +988,20 @@ const OtherAccounts = ({
         columns={[
           {
             key: "name",
+            readOnly: "page",
             label: "Ad",
             isAlwaysVisible: true,
             render: (row) => row.name,
           },
-          { key: "payer", label: "Ödeyen", render: (row) => row.payer },
+          {
+            key: "payer",
+            readOnly: "computed",
+            label: "Ödeyen",
+            render: (row) => row.payer,
+          },
           {
             key: "balance",
+            readOnly: "computed",
             label: "Hesap",
             isNumeric: true,
             render: (row) => formatBalance(row.balance),

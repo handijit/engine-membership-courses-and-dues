@@ -57,6 +57,7 @@ const AssessmentPage = ({
             ? []
             : [
                 listTab<Certificate>({
+                  closed: "final",
                   id: "certificates",
                   label: term("certificate.plural"),
                   source: (query) =>

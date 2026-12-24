@@ -4,6 +4,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { TableCard, WriteFormDialog } from "@handijitcom/app-kit/react";
+import { LEGAL_STAGES } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   DataTable,
   Field,
@@ -14,6 +15,7 @@ import {
   StatusBadge,
 } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
+import { selectCell, textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -22,6 +24,7 @@ import {
   numberOf,
   textOf,
   useEngine,
+  useFieldSave,
   useOption,
   useSaid,
   useSave,
@@ -127,17 +130,20 @@ const LegalDialog = ({
           columns={[
             {
               key: "label",
+              readOnly: "computed",
               label: "Borç",
               isAlwaysVisible: true,
               render: ({ label }) => label,
             },
             {
               key: "due",
+              readOnly: "computed",
               label: "Son ödeme",
               render: ({ dueOn }) => formatDay(dueOn),
             },
             {
               key: "open",
+              readOnly: "computed",
               label: "Kalan",
               isMoney: true,
               render: ({ open }) => formatMoney(open),
@@ -202,6 +208,7 @@ const LegalCard = ({
       }),
     [account]
   );
+  const put = useFieldSave("billing.legal", load.reload);
   const rows = load.data?.rows ?? [];
   if (rows.length === 0) return null;
   return (
@@ -214,17 +221,31 @@ const LegalCard = ({
           {
             key: "reference",
             label: "Dosya no",
+            edit: textCell<Row>({
+              maxLength: 60,
+              placeholder: "Dosya no yazın",
+              value: (each) => textOf(each, "reference") ?? "",
+              onSave: (each, reference) =>
+                put(each, { reference: reference === "" ? null : reference }),
+            }),
             isAlwaysVisible: true,
             render: (each) => textOf(each, "reference") ?? "–",
           },
           {
             key: "opened",
+            readOnly: "computed",
             label: "Açılış",
             render: (each) => formatDay(textOf(each, "opened_on") as string),
           },
           {
             key: "stage",
             label: "Durum",
+            edit: selectCell<Row, string>({
+              options: LEGAL_STAGES.map((stage) => ({ ...stage })),
+              value: (each) => String(each["stage"]),
+              onSave: (each, stage) =>
+                stage === null ? null : put(each, { stage }),
+            }),
             render: (each) => (
               <StatusBadge
                 tone={LEGAL_TONES[String(each["stage"])] ?? "neutral"}
@@ -235,12 +256,14 @@ const LegalCard = ({
           },
           {
             key: "amount",
+            readOnly: "computed",
             label: "Takibe alınan",
             isMoney: true,
             render: (each) => formatMoney(numberOf(each, "amount") ?? 0),
           },
           {
             key: "remaining",
+            readOnly: "computed",
             label: "Kalan",
             isMoney: true,
             render: (each) => formatMoney(numberOf(each, "remaining") ?? 0),

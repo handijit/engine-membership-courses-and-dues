@@ -8,6 +8,7 @@ import {
   StatusBadge,
   toast,
 } from "@handijitcom/ui";
+import { dateCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -24,6 +25,7 @@ import { ReasonDialog } from "../dialogs/reason";
 import { Facts } from "../facts";
 import {
   attempt,
+  saveCell,
   textOf,
   today,
   useEngine,
@@ -54,6 +56,7 @@ type Right = {
 };
 type PlanLine = {
   readonly id: string;
+  readonly movement: string;
   readonly label: string;
   readonly dueOn: string;
   readonly amount: number;
@@ -262,6 +265,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                         columns={[
                           {
                             key: "on",
+                            readOnly: "final",
                             label: "Ayrıldığı gün",
                             isAlwaysVisible: true,
                             render: (refund) =>
@@ -269,6 +273,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "paid",
+                            readOnly: "final",
                             label: "Ödenen",
                             isMoney: true,
                             render: (refund) =>
@@ -276,6 +281,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "kept",
+                            readOnly: "final",
                             label: "Kalan",
                             isMoney: true,
                             render: (refund) =>
@@ -283,6 +289,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "refund",
+                            readOnly: "final",
                             label: "İade",
                             isMoney: true,
                             render: (refund) =>
@@ -290,6 +297,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "reason",
+                            readOnly: "final",
                             label: "Neden",
                             render: (refund) => String(refund["reason"]),
                           },
@@ -306,6 +314,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       columns={[
                         {
                           key: "label",
+                          readOnly: "final",
                           label: "Borç",
                           isAlwaysVisible: true,
                           render: (line) => line.label,
@@ -313,16 +322,33 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                         {
                           key: "due",
                           label: "Son ödeme",
+                          // A line that is paid has nothing left to be due.
+                          edit: dateCell<PlanLine>({
+                            canEdit: ({ open }) => open > 0,
+                            value: ({ dueOn }) => dueOn,
+                            onSave: ({ movement }, dueOn) =>
+                              dueOn === null
+                                ? "Son ödeme gününü seçin."
+                                : saveCell(async () => {
+                                    await call("billing.setDue", {
+                                      movement,
+                                      dueOn,
+                                    });
+                                    load.reload();
+                                  }),
+                          }),
                           render: (line) => formatDay(line.dueOn),
                         },
                         {
                           key: "amount",
+                          readOnly: "final",
                           label: "Tutar",
                           isMoney: true,
                           render: (line) => formatMoney(line.amount),
                         },
                         {
                           key: "open",
+                          readOnly: "computed",
                           label: "Durum",
                           render: (line) =>
                             line.open === 0 ? (
@@ -347,12 +373,14 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                         columns={[
                           {
                             key: "name",
+                            readOnly: "final",
                             label: "Ad",
                             isAlwaysVisible: true,
                             render: (each) => each.name,
                           },
                           {
                             key: "amount",
+                            readOnly: "final",
                             label: "Tutar",
                             isMoney: true,
                             render: (each) => formatMoney(each.amount),
@@ -370,12 +398,14 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                         columns={[
                           {
                             key: "starts",
+                            readOnly: "computed",
                             label: "Başlangıç",
                             isAlwaysVisible: true,
                             render: (right) => formatDay(right.startsOn),
                           },
                           {
                             key: "ends",
+                            readOnly: "computed",
                             label: "Son gün",
                             render: (right) =>
                               right.effectiveExpiresOn === null
@@ -384,18 +414,21 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "granted",
+                            readOnly: "computed",
                             label: "Verilen",
                             isNumeric: true,
                             render: (right) => right.granted,
                           },
                           {
                             key: "used",
+                            readOnly: "computed",
                             label: "Kullanılan",
                             isNumeric: true,
                             render: (right) => right.used,
                           },
                           {
                             key: "left",
+                            readOnly: "computed",
                             label: "Kalan",
                             isNumeric: true,
                             render: (right) => right.remaining,
@@ -425,24 +458,28 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       columns={[
                         {
                           key: "from",
+                          readOnly: "log",
                           label: "İlk gün",
                           isAlwaysVisible: true,
                           render: (freeze) => formatDay(freeze.startsOn),
                         },
                         {
                           key: "to",
+                          readOnly: "log",
                           label: "Son gün",
                           render: (freeze) =>
                             formatDay(freeze.endedOn ?? freeze.endsOn),
                         },
                         {
                           key: "days",
+                          readOnly: "computed",
                           label: "Gün",
                           isNumeric: true,
                           render: (freeze) => freeze.usedDays,
                         },
                         {
                           key: "reason",
+                          readOnly: "final",
                           label: "Neden",
                           render: (freeze) => freeze.reason ?? "–",
                         },
@@ -479,18 +516,21 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       columns={[
                         {
                           key: "on",
+                          readOnly: "final",
                           label: "Gün",
                           isAlwaysVisible: true,
                           render: (event) => formatDay(event.on),
                         },
                         {
                           key: "kind",
+                          readOnly: "log",
                           label: "Ne oldu",
                           render: (event) =>
                             `${EVENTS[event.kind] ?? ""}${event.days === null ? "" : ` (${String(event.days)} gün)`}`,
                         },
                         {
                           key: "reason",
+                          readOnly: "final",
                           label: "Neden",
                           render: (event) => event.reason ?? "–",
                         },

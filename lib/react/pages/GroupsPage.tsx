@@ -1,7 +1,7 @@
 import type { ReactElement } from "react";
 
 import { RowButton } from "../buttons";
-import { badge, count, day, name, reference, text } from "../columns";
+import { badge, choice, count, day, name, reference, text } from "../columns";
 import {
   capital,
   GROUP_TONES,
@@ -84,8 +84,8 @@ const GroupsPage = ({
             },
             columns: [
               name(),
-              text("level_name", term("level")),
-              text("instructor_name", term("staff")),
+              choice("level", term("level")),
+              choice("instructor", term("staff")),
               reference("room", term("classroom"), (room) =>
                 open("unit", room)
               ),

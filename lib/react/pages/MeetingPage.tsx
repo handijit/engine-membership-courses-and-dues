@@ -27,6 +27,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import {
   BoardMemberDialog,
@@ -108,6 +109,7 @@ const MeetingPage = ({
     }),
     [id]
   );
+  const unitCell = useCardCells("unit", load.reload);
   const { row = null, roll = null, decisions = [] } = load.data ?? {};
   const rows = roll?.rows ?? [];
   const status = row?.["status"] as keyof typeof TONES | undefined;
@@ -159,6 +161,7 @@ const MeetingPage = ({
       ? [
           {
             key: "unit",
+            readOnly: "computed" as const,
             label: term("apartment"),
             render: ({ unitCode }: Attendee) => unitCode,
           },
@@ -166,6 +169,7 @@ const MeetingPage = ({
       : []),
     {
       key: "name",
+      readOnly: "computed" as const,
       label: isShare ? "Malik" : "Üye",
       isAlwaysVisible: true,
       render: ({ contact, name }: Attendee) =>
@@ -308,9 +312,15 @@ const MeetingPage = ({
                         : "Karar yazılmamış."
                     }
                     columns={[
-                      { key: "no", label: "No", render: ({ no }) => no },
+                      {
+                        key: "no",
+                        readOnly: "final" as const,
+                        label: "No",
+                        render: ({ no }) => no,
+                      },
                       {
                         key: "text",
+                        readOnly: "final" as const,
                         label: "Karar",
                         isAlwaysVisible: true,
                         render: (decision) =>
@@ -320,6 +330,7 @@ const MeetingPage = ({
                       },
                       {
                         key: "votes",
+                        readOnly: "final" as const,
                         label: "Kabul, ret, çekimser",
                         render: (decision) =>
                           [
@@ -330,6 +341,7 @@ const MeetingPage = ({
                       },
                       {
                         key: "follow",
+                        readOnly: "page" as const,
                         label: "Takip",
                         render: (decision) => {
                           const { label, tone } = followText(decision);
@@ -428,6 +440,10 @@ const MeetingPage = ({
                           {
                             key: "share",
                             label: "Arsa payı",
+                            ...unitCell<Attendee>("land_share", {
+                              of: ({ unit }) => unit,
+                              value: ({ landShare }) => landShare,
+                            }),
                             isNumeric: true,
                             render: ({ landShare }: Attendee) =>
                               landShare ?? "Yazılmamış",
@@ -439,6 +455,7 @@ const MeetingPage = ({
                       : [
                           {
                             key: "present",
+                            readOnly: "computed" as const,
                             label: "Katılım",
                             render: ({ eligible, present, proxy }: Attendee) =>
                               !eligible
@@ -539,6 +556,7 @@ const MeetingPage = ({
                       ...seatColumns,
                       {
                         key: "called",
+                        readOnly: "computed" as const,
                         label: "Çağrı",
                         render: ({ calledAt }) =>
                           calledAt === null

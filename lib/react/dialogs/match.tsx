@@ -114,12 +114,14 @@ const SquadDialog = ({
         columns={[
           {
             key: "name",
+            readOnly: "page",
             label: term("person"),
             isAlwaysVisible: true,
             render: ({ name }) => name,
           },
           {
             key: "missing",
+            readOnly: "page",
             label: "Belgeleri",
             render: ({ missing }) => <Missing missing={missing} />,
           },

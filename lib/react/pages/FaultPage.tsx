@@ -186,6 +186,7 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
                         columns={[
                           {
                             key: "on",
+                            readOnly: "log",
                             label: "Kapandığı gün",
                             isAlwaysVisible: true,
                             render: (each) => (
@@ -197,6 +198,7 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
                           },
                           {
                             key: "work",
+                            readOnly: "log",
                             label: "Yapılan iş",
                             render: ({ workDone }) => workDone,
                           },

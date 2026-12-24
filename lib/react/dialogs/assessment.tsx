@@ -235,18 +235,21 @@ const LevelsDialog = ({
           columns={[
             {
               key: "name",
+              readOnly: "computed",
               label: term("person"),
               isAlwaysVisible: true,
               render: ({ name }) => name,
             },
             {
               key: "score",
+              readOnly: "computed",
               label: "Not",
               isNumeric: true,
               render: ({ score }) => score ?? "–",
             },
             {
               key: "attendance",
+              readOnly: "computed",
               label: "Devam",
               isNumeric: true,
               render: ({ attendancePct2 }) =>
@@ -256,6 +259,7 @@ const LevelsDialog = ({
             },
             {
               key: "why",
+              readOnly: "computed",
               label: "Durum",
               render: ({ why }) => (
                 <StatusBadge tone={why === null ? "success" : "warning"}>

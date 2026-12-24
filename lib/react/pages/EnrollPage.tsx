@@ -258,18 +258,21 @@ const PlanTable = ({ price }: { readonly price: Preview }): ReactElement => (
         columns={[
           {
             key: "no",
+            readOnly: "computed",
             label: "Taksit",
             isNumeric: true,
             render: (_, index) => index + 1,
           },
           {
             key: "due",
+            readOnly: "computed",
             label: "Son ödeme",
             isAlwaysVisible: true,
             render: ({ dueOn }) => formatDay(dueOn),
           },
           {
             key: "amount",
+            readOnly: "computed",
             label: "Tutar",
             isMoney: true,
             render: ({ amount }) => formatMoney(amount),

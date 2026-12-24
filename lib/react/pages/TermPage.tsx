@@ -12,9 +12,9 @@ import {
   Input,
   Select,
   StatusBadge,
-  TableCheckbox,
   toast,
 } from "@handijitcom/ui";
+import { checkCell, selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -122,9 +122,19 @@ const TermPage = ({
     choices.get(person.stay) ?? person;
   const goes = (person: Person): boolean => choiceOf(person).target !== null;
   const change = (person: Person, choice: Partial<Choice>): void =>
-    setChoices(
-      new Map(choices).set(person.stay, { ...choiceOf(person), ...choice })
+    setChoices((before) =>
+      new Map(before).set(person.stay, {
+        ...(before.get(person.stay) ?? person),
+        ...choice,
+      })
     );
+  const targetsOf = ({ isPlaced }: Person) => [
+    ...(plan?.targets ?? []).map(({ key, name }) => ({
+      value: key,
+      label: name,
+    })),
+    { value: LEAVES, label: isPlaced ? "Yeri zaten var" : "Devam etmiyor" },
+  ];
   const ask = {
     period: period?.id,
     next:
@@ -332,6 +342,7 @@ const TermPage = ({
                   columns={[
                     {
                       key: "name",
+                      readOnly: "computed" as const,
                       label: term("person"),
                       isAlwaysVisible: true,
                       render: (person) => person.name,
@@ -341,12 +352,14 @@ const TermPage = ({
                       : [
                           {
                             key: "score",
+                            readOnly: "computed" as const,
                             label: "Not",
                             isNumeric: true,
                             render: ({ score }: Person) => score ?? "–",
                           },
                           {
                             key: "attendance",
+                            readOnly: "computed" as const,
                             label: "Devam",
                             isNumeric: true,
                             render: ({ attendancePct2 }: Person) =>
@@ -356,6 +369,7 @@ const TermPage = ({
                           },
                           {
                             key: "why",
+                            readOnly: "computed" as const,
                             label: "Durum",
                             render: ({ isMoved, why }: Person) => (
                               <StatusBadge
@@ -376,24 +390,20 @@ const TermPage = ({
                           {
                             key: "up",
                             label: `${group.next} için geçer`,
-                            render: (person: Person) => (
-                              <TableCheckbox
-                                label={`${person.name} ${lower("level")} geçer`}
-                                checked={choiceOf(person).isUp}
-                                disabled={person.isMoved}
-                                onChange={() => {
-                                  const isUp = !choiceOf(person).isUp;
-                                  change(person, {
-                                    isUp,
-                                    ...(goes(person)
-                                      ? {
-                                          target: isUp ? group.up : group.same,
-                                        }
-                                      : {}),
-                                  });
-                                }}
-                              />
-                            ),
+                            edit: checkCell<Person>({
+                              canEdit: ({ isMoved }) => !isMoved,
+                              value: (person) => choiceOf(person).isUp,
+                              onSave: (person, isUp) => {
+                                change(person, {
+                                  isUp,
+                                  ...(goes(person)
+                                    ? { target: isUp ? group.up : group.same }
+                                    : {}),
+                                });
+                              },
+                            }),
+                            render: (person: Person) =>
+                              choiceOf(person).isUp ? "Evet" : "Hayır",
                           },
                         ]),
                     ...(next === NOBODY
@@ -403,29 +413,21 @@ const TermPage = ({
                             key: "target",
                             label: `Yeni ${lower("group")}`,
                             isAlwaysVisible: true,
-                            render: (person: Person) => (
-                              <Select<string>
-                                label={`${person.name} için yeni ${lower("group")}`}
-                                options={[
-                                  ...(plan?.targets ?? []).map((target) => ({
-                                    value: target.key,
-                                    label: target.name,
-                                  })),
-                                  {
-                                    value: LEAVES,
-                                    label: person.isPlaced
-                                      ? "Yeri zaten var"
-                                      : "Devam etmiyor",
-                                  },
-                                ]}
-                                value={choiceOf(person).target ?? LEAVES}
-                                onChange={(target) =>
-                                  change(person, {
-                                    target: target === LEAVES ? null : target,
-                                  })
-                                }
-                              />
-                            ),
+                            edit: selectCell<Person, string>({
+                              options: targetsOf,
+                              value: (person) =>
+                                choiceOf(person).target ?? LEAVES,
+                              onSave: (person, target) => {
+                                change(person, {
+                                  target: target === LEAVES ? null : target,
+                                });
+                              },
+                            }),
+                            render: (person: Person) =>
+                              targetsOf(person).find(
+                                ({ value }) =>
+                                  value === (choiceOf(person).target ?? LEAVES)
+                              )?.label,
                           },
                         ]),
                   ]}
@@ -450,12 +452,14 @@ const TermPage = ({
                 columns={[
                   {
                     key: "what",
+                    readOnly: "computed" as const,
                     label: "Ne olacak",
                     isAlwaysVisible: true,
                     render: ([label]) => label,
                   },
                   {
                     key: "value",
+                    readOnly: "computed" as const,
                     label: "Sayı ve tutar",
                     isNumeric: true,
                     render: ([, value]) => value,
@@ -473,12 +477,14 @@ const TermPage = ({
                   columns={[
                     {
                       key: "name",
+                      readOnly: "computed" as const,
                       label: `Yeni ${lower("group")}`,
                       isAlwaysVisible: true,
                       render: (target) => target.name,
                     },
                     {
                       key: "fill",
+                      readOnly: "computed" as const,
                       label: "Doluluk",
                       render: ({ capacity, key, members }) => {
                         const count =
