@@ -19,6 +19,7 @@ import type { ReactElement, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
 import { RowButton } from "../buttons";
+import { useDocuments } from "../documents";
 import { ReasonDialog } from "../dialogs/reason";
 import { attempt, today, useEngine, useOpen } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
@@ -40,12 +41,32 @@ type Answer = {
     readonly service: string | null;
     readonly endsOn: string | null;
     readonly remaining: number | null;
+    readonly photo: string | null;
   } | null;
 };
 type Inside = {
   readonly contact: string;
   readonly name: string;
   readonly since: string;
+};
+
+/** The photo of who came, beside the name: the one at the door sees that the card is theirs. */
+const Photo = ({
+  hash,
+  name,
+}: {
+  readonly hash: string;
+  readonly name: string;
+}): ReactElement | null => {
+  const documents = useDocuments();
+  const { data } = useLoad(
+    async () => ({ of: hash, found: await documents.thumbnails([hash]) }),
+    [hash]
+  );
+  const picture = data?.of === hash ? data.found[hash] : null;
+  return typeof picture === "string" ? (
+    <img className="hd-membership-gate__photo" src={picture} alt={name} />
+  ) : null;
 };
 
 /** The answer to the last card, read from a step away. */
@@ -73,6 +94,9 @@ const Decision = ({
               : "Çıkış yapıldı"}
         </strong>
         {!isAllowed && <span>{message}</span>}
+        {typeof person?.photo === "string" && (
+          <Photo hash={person.photo} name={person.name} />
+        )}
         {person !== null && (
           <span>
             <Reference text={person.name} onOpen={open("person", person.id)} />

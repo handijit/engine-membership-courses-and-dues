@@ -486,11 +486,16 @@ describe("invoices", () => {
     });
     const firma = (value: number): void => {
       const key = "company.vat_rate";
-      const { version } = club.call<Record<string, { version: number }>>(
+      const entries = club.call<Record<string, { version?: number }>>(
         "core.settings.get",
         { keys: [key] }
-      )[key] ?? { version: null };
-      club.call("core.settings.save", { key, value, version });
+      );
+      const version = entries[key]?.version;
+      club.call("core.settings.save", {
+        key,
+        value,
+        ...(typeof version === "number" ? { version } : {}),
+      });
     };
     firma(1_000);
     expect(club.get("billing.invoice", id)["vat_total"]).toBe(2_000);

@@ -15,6 +15,8 @@ type ValueSeed = {
 const SEEDS = {
   document_kind: [
     { code: "identity", label: "Kimlik fotokopisi" },
+    // The door shows it (`PHOTO_KIND`).
+    { code: "photo", label: "Vesikalık fotoğraf" },
     { code: "health", label: "Sağlık raporu", warnDays: 30 },
     { code: "other", label: "Diğer" },
   ],

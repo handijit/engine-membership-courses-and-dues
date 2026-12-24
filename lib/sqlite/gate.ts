@@ -37,6 +37,9 @@ import type { Rosters } from "./roster";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
+/** The kind of paper a person's photo is kept as (`document_kind`). */
+const PHOTO_KIND = "photo";
+
 /** What an entry's right is drawn for: a membership's day, so that coming back takes no second. */
 const ENTRY_TYPE = "membership.entry";
 const MOVEMENT_TYPE = "entitlement.movement";
@@ -73,6 +76,8 @@ type GateAnswer = {
     readonly endsOn: string | null;
     /** The entries left; null when the membership counts none. */
     readonly remaining: number | null;
+    /** The content hash of their photo, the last one kept under "Vesikalık fotoğraf". */
+    readonly photo: string | null;
   } | null;
 };
 
@@ -132,7 +137,7 @@ const createGate = (
     data,
     hooks,
     settings,
-    services: { entitlements, party },
+    services: { attachments, entitlements, party },
   } = world;
 
   const staysOf = (contact: string, day: string): readonly Stay[] =>
@@ -298,6 +303,16 @@ const createGate = (
       : null;
   });
 
+  const photoOf = (contact: string): string | null =>
+    attachments
+      .listDocuments({ entity: { type: CONTACT_TYPE, id: contact } })
+      .filter(
+        ({ category, current }) =>
+          category === PHOTO_KIND && current.kind === "image"
+      )
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .at(-1)?.current.hash ?? null;
+
   const answer = (
     {
       decision,
@@ -331,6 +346,7 @@ const createGate = (
               service: stay?.serviceName ?? null,
               endsOn: stay?.endsOn ?? null,
               remaining: stay?.unit === "entry" ? stay.remaining : null,
+              photo: photoOf(contact.id),
             },
     };
   };

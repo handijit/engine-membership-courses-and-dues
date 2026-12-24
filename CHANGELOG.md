@@ -78,4 +78,5 @@ All notable changes to this package are documented here. The format follows
   and a lesson there takes its right from it. Taking the cancellation back brings the stays as they were, the move
   still to come with them.
 - A field that names one of the staff offers those who work here, in a form and in a cell; one who left keeps their name.
+- The door shows the photo of who came: the last one kept under "Vesikalık fotoğraf" on their card.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.

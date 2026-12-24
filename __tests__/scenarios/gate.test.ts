@@ -1,3 +1,5 @@
+import { createHash, randomUUID } from "node:crypto";
+
 import { describe, expect, it } from "vitest";
 
 import { openClub } from "../support/club";
@@ -257,6 +259,45 @@ describe("the gate", () => {
     at("2026-12-22T12:40");
     expect(enter("K1").isAllowed).toBe(true);
     expect(statusOf(now)).toBe("present");
+  });
+
+  it("answers with the last photo kept on the person's card", () => {
+    const { club } = door();
+    const selin = join(club, membership(club));
+    card(club, selin.contact);
+    const { attachments } = club.engine().services;
+    const keep = (kind: "image" | "pdf", category: string): string => {
+      const hash = createHash("sha256").update(randomUUID()).digest("hex");
+      const extension = kind === "image" ? "jpg" : "pdf";
+      attachments.putFile({
+        hash,
+        storedName: `${hash}.${extension}`,
+        size: 8,
+        mime: kind === "image" ? "image/jpeg" : "application/pdf",
+        extension,
+        kind,
+        width: null,
+        height: null,
+        thumbnail: null,
+      });
+      attachments.createDocument({
+        entity: { type: "party.contact", id: selin.contact },
+        title: "Belge",
+        category,
+        file: { hash, fileName: `belge.${extension}` },
+        expiresOn: null,
+      });
+      return hash;
+    };
+    const photo = () =>
+      club.call<{ person: { photo: string | null } }>("gate.enter", {
+        code: "K1",
+      }).person.photo;
+    keep("image", "identity");
+    keep("pdf", "photo");
+    expect(photo()).toBeNull();
+    const kept = keep("image", "photo");
+    expect(photo()).toBe(kept);
   });
 
   it("opens to the card its person has now, and keeps who came in", () => {

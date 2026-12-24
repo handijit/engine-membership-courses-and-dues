@@ -60,6 +60,13 @@
   background: var(--hd-success-bg);
 }
 
+.hd-membership-gate__photo {
+  width: 120px;
+  height: 150px;
+  border-radius: var(--hd-radius-md);
+  object-fit: cover;
+}
+
 .hd-membership-gate > strong {
   color: var(--hd-success-fg);
   font-size: 32px;
