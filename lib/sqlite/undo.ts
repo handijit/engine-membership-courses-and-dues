@@ -1,4 +1,5 @@
 import type { UndoStep } from "@handijitcom/data/sqlite";
+import { DOC_TEMPLATE_MODULE } from "@handijitcom/doc-template/sqlite";
 import { moduleTables } from "@handijitcom/engine-kit/sqlite";
 import type {
   EngineModule,
@@ -21,13 +22,18 @@ type TakeBack = {
   readonly tablesOf: (step: UndoStep) => ReadonlySet<string>;
 };
 
+/** The copies of the papers handed out: printing one changes no record. */
+const PAPER_TABLES: ReadonlySet<string> = new Set(
+  DOC_TEMPLATE_MODULE.tables.map(({ name }) => name)
+);
+
 const createTakeBack = (
   { context: { data, transaction }, undo }: EngineWorld,
   sector: readonly EngineModule[] = []
 ): TakeBack => {
   const { journal } = data;
   const tables = moduleTables([...MEMBERSHIP_MIGRATION_CHAIN, ...sector]);
-  const written = ({ from, to }: UndoStep) =>
+  const written = ({ from, to }: Pick<UndoStep, "from" | "to">) =>
     journal.read({ after: from, limit: to - from });
   let closedAt = 0;
   return {
@@ -37,7 +43,14 @@ const createTakeBack = (
       const result = transaction(work);
       const last = journal.lastSeq();
       // Taking a step back is a write too: the one before it is open again.
-      if (last > before && undo.steps().length === steps) closedAt = last;
+      if (
+        last > before &&
+        undo.steps().length === steps &&
+        written({ from: before, to: last }).some(
+          ({ table }) => !PAPER_TABLES.has(table)
+        )
+      )
+        closedAt = last;
       return result;
     },
     isOpen: (step) =>

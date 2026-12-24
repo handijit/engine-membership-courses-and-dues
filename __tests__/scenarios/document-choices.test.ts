@@ -11,6 +11,8 @@ type Answer = {
 };
 
 const PHONE = "0212 555 10 20";
+const LOGO =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const NOTE = "Bizi tercih ettiğiniz için teşekkür ederiz.";
 
 const withPhone = (): Club => {
@@ -57,6 +59,32 @@ describe("the company's document choices", () => {
     expect(club.call<Answer>("core.document.choices").choices["logo"]).toBe(
       true
     );
+  });
+
+  it("show at once in a contract looked at, and never in one handed out", () => {
+    const club = withPhone();
+    club.call("core.company.logo.save", { logo: LOGO });
+    const service = club.add("catalog.service", {
+      name: "İngilizce",
+      price: 100_000,
+      revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+      billing_period: "monthly",
+    });
+    const { enrollment: record } = club.call<{ enrollment: string }>(
+      "enrollment.wizard.submit",
+      { person: { name: "Elif Kaya" }, startsOn: TODAY, service: service.id }
+    );
+    const hasLogo = (): boolean =>
+      html(club, "contract", record).includes(LOGO);
+    expect(hasLogo()).toBe(true);
+    choose(club, { logo: false });
+    expect(hasLogo()).toBe(false);
+    // Handing one out is no change of the records: the one before it can still be taken back.
+    const last = club.call("core.undo.peek");
+    club.call("outputs.keep", { items: [{ output: "contract", record }] });
+    expect(club.call("core.undo.peek")).toEqual(last);
+    choose(club, { logo: true });
+    expect(hasLogo()).toBe(false);
   });
 
   it("leave a signed paper its phone and its own words", () => {

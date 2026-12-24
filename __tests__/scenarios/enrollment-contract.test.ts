@@ -99,11 +99,19 @@ describe("the contract of an enrolment", () => {
       "Ücret iadesi: kurs başlamadan",
     ])
       expect(text).toContain(part);
-    // It stays as it was given.
-    club.change("party.contact", club.get("party.contact", guardian.id), {
-      name: "Ayşe Demir",
+    // Looked at, it follows the card: a name typed wrong is put right before it is handed out.
+    const rename = (name: string): Row =>
+      club.change("party.contact", club.get("party.contact", guardian.id), {
+        name,
+      });
+    rename("Ayşe Kayaoğlu");
+    expect(paper(club, enrollment)).toContain("Ayşe Kayaoğlu");
+    // Printed, it stays as it was given.
+    club.call("outputs.keep", {
+      items: [{ output: "contract", record: enrollment }],
     });
-    expect(paper(club, enrollment)).toContain("Ayşe Kaya");
+    rename("Ayşe Demir");
+    expect(paper(club, enrollment)).toContain("Ayşe Kayaoğlu");
   });
 
   it("prints the pupil contract for a child, with blanks for what is not known", () => {

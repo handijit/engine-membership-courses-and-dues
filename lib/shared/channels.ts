@@ -22,6 +22,7 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
   Object.freeze({
     "core.document.choices": "read",
     "core.document.choices.save": "write",
+    "outputs.keep": "write",
     "core.setup.apply": "write",
     "core.undo": "write",
     "core.undo.peek": "read",

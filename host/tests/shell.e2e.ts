@@ -1,9 +1,19 @@
 // The parts every program shares, driven in the built host as a user does.
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { heading, menu, openRow, settings, tab } from "./drive";
+import {
+  answerDialogs,
+  button,
+  fillDialog,
+  heading,
+  menu,
+  openRow,
+  settings,
+  tab,
+} from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
 
 test("the shared parts work in the built host", async () => {
@@ -72,6 +82,57 @@ test("the choices of the documents are in Ayarlar and are kept", async () => {
   await menu(page, "Bugün");
   await settings(page, "Belge seçenekleri");
   await expect(phone).not.toBeChecked();
+  await app.close();
+});
+
+// ORTAK section 15: a paper is issued when it is printed or saved, not when it is looked at.
+test("a contract looked at follows its record, one saved as a PDF stays", async () => {
+  const { app, page, folder } = await launchHost();
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+  const pdf = join(folder, "sozlesme.pdf");
+  await answerDialogs(app, { open: pdf, save: pdf });
+  const preview = page.getByTestId("document-preview");
+  const rename = async (from: string, to: string): Promise<void> => {
+    await menu(page, "Öğrenciler");
+    await openRow(page, new RegExp(from));
+    await heading(page, new RegExp(from));
+    await button(page, "Düzenle").click();
+    await fillDialog(page, { Ad: to }, "Kaydet");
+  };
+  const look = async (who: string): Promise<void> => {
+    await menu(page, "Kayıtlar");
+    await openRow(page, new RegExp(who));
+    await heading(page, new RegExp(who));
+    await button(page, "Sözleşmeyi yazdır").click();
+    await expect(preview).toBeVisible();
+  };
+  const says = (who: string) =>
+    expect(preview.frameLocator("iframe").getByText(who).first()).toBeVisible();
+  const close = () => preview.getByText("Kapat", { exact: true }).click();
+
+  await menu(page, "Bugün");
+  await button(page, "Yeni kayıt").click();
+  await page.getByRole("textbox", { name: /^Ad/ }).first().fill("Ece Günes");
+  await button(page, "İleri").click();
+  await page.getByRole("combobox", { name: /Grup/ }).first().click();
+  await page.keyboard.type("Pazar");
+  await page.getByRole("option", { name: /Pazar/ }).first().click();
+  await button(page, "İleri").click();
+  await button(page, "İleri").click();
+  await button(page, "Kaydet").click();
+  await heading(page, /Ece Günes/);
+  await look("Ece Günes");
+  await says("Ece Günes");
+  await close();
+  await rename("Ece Günes", "Ece Güneş");
+  await look("Ece Güneş");
+  await says("Ece Güneş");
+  await preview.getByRole("button", { name: "PDF kaydet" }).click();
+  await expect.poll(() => existsSync(pdf)).toBe(true);
+  await close();
+  await rename("Ece Güneş", "Ece Demir");
+  await look("Ece Demir");
+  await says("Ece Güneş");
   await app.close();
 });
 

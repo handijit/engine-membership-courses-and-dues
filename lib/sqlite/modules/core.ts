@@ -54,6 +54,8 @@ const outputItem = z.object({
   params: z.record(z.string(), z.unknown()).optional(),
 });
 
+const outputItems = z.object({ items: z.array(outputItem).min(1) });
+
 /** `core`: the settings, the kind of business, the value lists and the outputs main asks for. */
 const coreModule = (world: MembershipWorld): OperationTable => {
   const {
@@ -135,10 +137,22 @@ const coreModule = (world: MembershipWorld): OperationTable => {
         undo: "Belge seçenekleri değişti",
         run: choices.save,
       }),
-      "outputs.render": operation({ input: outputItem, run: outputs.render }),
+      // A document only looked at follows its record; `outputs.keep` keeps the one handed out.
+      "outputs.render": operation({
+        input: outputItem,
+        run: (item) => outputs.render(item, { keep: false }),
+      }),
       "outputs.merge": operation({
-        input: z.object({ items: z.array(outputItem).min(1) }),
-        run: ({ items }) => outputs.merge(items),
+        input: outputItems,
+        run: ({ items }) => outputs.merge(items, { keep: false }),
+      }),
+      // Printed or saved as a PDF: that is when a contract or a certificate is issued (ORTAK §15).
+      "outputs.keep": operation({
+        input: outputItems,
+        write: true,
+        run: ({ items }) => {
+          outputs.merge(items);
+        },
       }),
       "outputs.excel": operation({ input: outputItem, run: outputs.excel }),
     }),

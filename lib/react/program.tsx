@@ -63,6 +63,7 @@ import { RollPage } from "./pages/RollPage";
 import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
+import { PrintingProvider } from "./printouts";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { RoutePage } from "./pages/RoutePage";
 import { SchedulePage } from "./pages/SchedulePage";
@@ -569,10 +570,12 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
           <KindGate program={program} kind={kind} onKind={setKind}>
             <DocumentsContext value={documents}>
               <SlotsContext value={slots}>
-                {/* What ran out by today ends before the first screen counts it. */}
-                <DayStart channel="enrollment.expire">
-                  {screenOf(route)}
-                </DayStart>
+                <PrintingProvider>
+                  {/* What ran out by today ends before the first screen counts it. */}
+                  <DayStart channel="enrollment.expire">
+                    {screenOf(route)}
+                  </DayStart>
+                </PrintingProvider>
               </SlotsContext>
             </DocumentsContext>
           </KindGate>

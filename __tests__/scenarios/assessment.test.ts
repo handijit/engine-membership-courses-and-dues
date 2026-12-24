@@ -565,11 +565,32 @@ describe("certificates", () => {
     for (const said of ["KATILIM BELGESİ", "1 saat 30 dakika ders", "KB00001"])
       expect(text).toContain(said);
     expect(paper(club, "certificate", level)).toContain("80 puanla geçmiştir");
+    // Looked at, a certificate follows the card; printed, it stays as it was given.
+    const third = issue("attendance");
+    const seen = (): string =>
+      club.call<{ html: string }>("outputs.render", {
+        output: "certificate",
+        record: third,
+      }).html;
+    const { name } = club.get("party.contact", ada.id);
+    const rename = (to: unknown): Row =>
+      club.change("party.contact", club.get("party.contact", ada.id), {
+        name: to,
+      });
+    expect(seen()).toContain(String(name));
+    rename("Ada Yılmazer");
+    expect(seen()).toContain("Ada Yılmazer");
+    club.call("outputs.keep", {
+      items: [{ output: "certificate", record: third }],
+    });
+    rename(name);
+    expect(seen()).toContain("Ada Yılmazer");
+    club.call("assessment.certificate.cancel", { id: third, reason: "Deneme" });
     const list = (search?: string): readonly Given[] =>
       club.call<{ rows: readonly Given[] }>("assessment.certificates", {
         ...(search === undefined ? {} : { search }),
       }).rows;
-    expect(list()).toHaveLength(2);
+    expect(list()).toHaveLength(3);
     const [found] = list("KB00001") as [Given];
     expect(found.code).toMatch(/^\d{8}$/);
     expect(list(found.code).map(({ id }) => id)).toEqual([came]);
