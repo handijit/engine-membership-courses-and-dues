@@ -93,4 +93,11 @@ All notable changes to this package are documented here. The format follows
 - The VAT rate stands in the closed part of a service's and a revenue item's form, with the rate an empty one takes.
 - An expense sharing has no limit of 500: more are written as several runs together (`runs` in `allocation.run.post` and
   `allocation.run.reverse`), and the page says how many.
+- A new enrolment is one screen: who, the group or service and the instalments, with the fee in sight; the T.C. no, the end,
+  the first day of payment and the card wait in the closed "Diğer bilgiler".
+- Tahsil et without an account open is one window: what is owed is filled in as soon as somebody is chosen.
+- Closing a roll writes whoever has no mark as come (`attendance.close` answers `came`); only who is away is marked. A
+  lesson whose day has not come is not closed.
+- A charge by hand without a description goes by its item's name.
+- Two people excused from one lesson each get a makeup of their own; the second mark was refused.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.27.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.19.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.25.0

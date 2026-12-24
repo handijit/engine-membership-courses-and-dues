@@ -186,32 +186,20 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                 isWrite: true,
                 onClick: () =>
                   void attempt(async () => {
-                    setShown(
-                      await call<LessonList>("attendance.close", {
-                        session: id,
-                      })
+                    const { came, ...list } = await call<
+                      LessonList & { readonly came: number }
+                    >("attendance.close", { session: id });
+                    setShown(list);
+                    toast.success(
+                      "Yoklama kapandı.",
+                      came === 0
+                        ? {}
+                        : {
+                            description: `${String(came)} kişi geldi yazıldı; yanlış olanı listeden değiştirin.`,
+                          }
                     );
-                    toast.success("Yoklama kapandı.");
                   }),
               },
-              secondaryActions:
-                waiting === 0
-                  ? []
-                  : [
-                      {
-                        id: "all-came",
-                        label: "Kalanlar geldi",
-                        isWrite: true,
-                        onSelect: () =>
-                          void attempt(async () => {
-                            setShown(
-                              await call<LessonList>("attendance.markAll", {
-                                session: id,
-                              })
-                            );
-                          }),
-                      },
-                    ],
             })}
         actions={
           lesson === null
@@ -279,7 +267,14 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
             label: term("attendance"),
             frame: "cards",
             content: (
-              <TableCard>
+              <TableCard
+                {...(isClosed || isCancelled || waiting === 0
+                  ? {}
+                  : {
+                      description:
+                        "Yalnız gelmeyenleri işaretleyin; yoklama kapanınca ötekiler geldi yazılır.",
+                    })}
+              >
                 <DataTable<Person>
                   label={term("attendance")}
                   rows={[...people]}

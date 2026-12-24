@@ -1,3 +1,5 @@
+import { companyVatRate } from "@handijitcom/app-kit";
+import type { Pct2 } from "@handijitcom/decimal";
 import { mergePermissions } from "@handijitcom/access";
 import { readCompany } from "@handijitcom/data/sqlite";
 import type { TableDefinition } from "@handijitcom/data";
@@ -269,7 +271,10 @@ const createServices = (
     contacts: party.contacts,
     onEvent,
   });
-  const products = createProductService(data, { onEvent });
+  const products = createProductService(data, {
+    companyRate: () => companyVatRate(settings) as Pct2 | null,
+    onEvent,
+  });
   const assets = createAssetService(data, { onEvent });
   const attachments = createAttachmentStore(data);
   const stock = createStockService(data, { onEvent });

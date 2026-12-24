@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { DuplicateNotice, Wizard } from "@handijitcom/app-kit/react";
+import { DuplicateNotice, NewRecordPage } from "@handijitcom/app-kit/react";
 import {
   Alert,
   Checkbox,
@@ -32,7 +32,7 @@ import {
 import type { Named, Page, Row } from "../kit";
 import { LIST_LIMIT } from "../kit";
 
-/** A person as the wizard writes them: one who has a card, or a new one. */
+/** A person as the enrolment writes them: one who has a card, or a new one. */
 type Person = {
   readonly isNew: boolean;
   readonly picked: Named | null;
@@ -90,18 +90,20 @@ const givenOf = (person: Person): object =>
       }
     : { id: person.picked?.id };
 
-/** One person of the wizard: who is known is picked, who is not is typed and looked for. */
+/** One person of the enrolment: who is known is picked, who is not is typed and looked for. */
 const PersonFields = ({
   label,
   value,
   onChange,
   isChild,
+  error,
 }: {
   readonly label: string;
   readonly value: Person;
   readonly onChange: (person: Person) => void;
-  /** Whose birth day and T.C. no are asked too: who is enrolled, not who pays. */
+  /** Whose birth day is asked too: who is enrolled, not who pays. */
   readonly isChild: boolean;
+  readonly error?: string | undefined;
 }): ReactElement => {
   const { call } = useEngine();
   const navigation = useScreenNavigation();
@@ -136,7 +138,7 @@ const PersonFields = ({
       {value.isNew ? (
         <>
           <FormGridItem span={6}>
-            <Field label="Ad soyad" isRequired={isChild}>
+            <Field label="Ad soyad" isRequired={isChild} error={error}>
               {(props) => (
                 <Input
                   {...props}
@@ -163,40 +165,18 @@ const PersonFields = ({
             </Field>
           </FormGridItem>
           {isChild && (
-            <>
-              <FormGridItem span={6}>
-                <Field label="Doğum tarihi">
-                  {(props) => (
-                    <DateField
-                      {...props}
-                      max={today()}
-                      value={value.birthDate}
-                      onChange={(event) =>
-                        put({ birthDate: event.target.value })
-                      }
-                    />
-                  )}
-                </Field>
-              </FormGridItem>
-              <FormGridItem span={6}>
-                <Field label="T.C. kimlik no">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      inputMode="numeric"
-                      maxLength={11}
-                      autoComplete="off"
-                      value={value.nationalId}
-                      onChange={(event) =>
-                        put({
-                          nationalId: event.target.value.replace(/\D/g, ""),
-                        })
-                      }
-                    />
-                  )}
-                </Field>
-              </FormGridItem>
-            </>
+            <FormGridItem span={6}>
+              <Field label="Doğum tarihi">
+                {(props) => (
+                  <DateField
+                    {...props}
+                    max={today()}
+                    value={value.birthDate}
+                    onChange={(event) => put({ birthDate: event.target.value })}
+                  />
+                )}
+              </Field>
+            </FormGridItem>
           )}
           {found.length > 0 && (
             <FormGridItem span={12}>
@@ -229,6 +209,7 @@ const PersonFields = ({
             label={label}
             value={value.picked}
             onChange={(picked) => put({ picked })}
+            error={error}
             isRequired={isChild}
           />
         </FormGridItem>
@@ -283,7 +264,10 @@ const PlanTable = ({ price }: { readonly price: Preview }): ReactElement => (
   </div>
 );
 
-/** A new enrolment: who, what and which group, the discounts and the plan, the contract. */
+/**
+ * A new enrolment on one screen: who, which group or service and how it is paid, with what it comes
+ * to beside. What comes filled or is seldom asked for waits in the closed "Diğer bilgiler".
+ */
 const EnrollPage = ({
   lead,
   contact,
@@ -315,6 +299,8 @@ const EnrollPage = ({
   const [hasContract, setContract] = useState(true);
   const [hasCard, setCard] = useState(false);
   const [isSure, setSure] = useState(false);
+  // What is missing is marked once saving was tried.
+  const [isTried, setTried] = useState(false);
   const opened = useLoad(async () => {
     const [discounts, known, services] = await Promise.all([
       call<Page>("catalog.discount:list", { limit: LIST_LIMIT }),
@@ -394,6 +380,19 @@ const EnrollPage = ({
   const seen = price.data;
   // MEB lets more than half off only for the child of who works there (md. 54).
   const isTight = seen !== null && (seen.list - seen.net) * 2 > seen.list;
+  const missingPerson = isGiven(person)
+    ? undefined
+    : person.isNew
+      ? "Adını yazın."
+      : `${term("person")} seçin.`;
+  const idProblem =
+    person.isNew && ![0, 11].includes(person.nationalId.length)
+      ? "T.C. kimlik no 11 hanedir."
+      : undefined;
+  const endProblem =
+    endsOn !== "" && endsOn < startsOn
+      ? "Bitiş başlangıçtan önce olamaz."
+      : undefined;
   const isUnfit = (chosen?.misfits.length ?? 0) > 0;
   const lookups = {
     placeholder: "Seçin",
@@ -434,9 +433,9 @@ const EnrollPage = ({
       await print({ output: "card", record: done.contact, layout: "A4" });
   };
   return (
-    <Wizard
+    <NewRecordPage
       title={`Yeni ${lower("enrollment")}`}
-      finishLabel="Kaydet"
+      saveLabel="Kaydet"
       testId="enroll"
       isDirty={
         (isGiven(person) && (person.isNew || contactId !== filled.contact)) ||
@@ -447,249 +446,227 @@ const EnrollPage = ({
       error={opened.error}
       onRetry={opened.reload}
       onCancel={() => navigation.navigate({ view: "enrollments" })}
-      onFinish={finish}
-      steps={[
-        {
-          id: "person",
-          label: hasGuardian
-            ? `${term("person")} ve ${lower("guardian")}`
-            : term("person"),
-          render: () => (
-            <div className="hd-membership-stack">
-              <PersonFields
-                label={term("person")}
-                value={person}
-                onChange={setPerson}
-                isChild
-              />
-              {hasGuardian && (
-                <PersonFields
-                  label={term("guardian")}
-                  value={guardian}
-                  onChange={setGuardian}
-                  isChild={false}
-                />
-              )}
-            </div>
-          ),
-          validate: () =>
-            isGiven(person)
-              ? null
-              : person.isNew
-                ? "Adını yazın."
-                : `${term("person")} seçin.`,
-        },
-        {
-          id: "service",
-          label: hasGroups
-            ? `${term("group")} ve ${lower("service")}`
-            : term("service"),
-          render: () => (
-            <FormGrid>
-              {hasGroups && (
-                <FormGridItem span={6}>
-                  <Field
-                    label={term("group")}
-                    hint={`Seçilen ${lower("group.gen")} hizmeti kendiliğinden gelir.`}
-                  >
-                    {({ id, ...aria }) => (
-                      <Combobox<string>
-                        {...aria}
-                        id={id}
-                        label={term("group")}
-                        options={(groups.data ?? []).map((each) => ({
-                          value: each.id,
-                          label: [
-                            each.name,
-                            each.capacity === null
-                              ? `${String(each.members)} kişi`
-                              : `${String(each.members)} / ${String(each.capacity)}`,
-                            ...each.misfits.map((one) =>
-                              misfitText(one, lower)
-                            ),
-                          ].join(" · "),
-                        }))}
-                        value={group}
-                        onChange={(next) => {
-                          setGroup(next);
-                          setSure(false);
-                          const now = groups.data?.find(
-                            (each) => each.id === next
-                          );
-                          if (now?.service != null)
-                            setService({
-                              id: now.service,
-                              name: now.serviceName ?? "",
-                            });
-                        }}
-                        isLoading={groups.isLoading}
-                        labels={lookups}
-                      />
-                    )}
-                  </Field>
-                </FormGridItem>
-              )}
-              <FormGridItem span={6}>
-                <RecordChoice
-                  channel="catalog.service"
-                  label={term("service")}
-                  value={taken}
-                  onChange={setService}
-                  filters={{ active: true }}
-                  placeholder="Ad"
-                  isRequired
-                />
-              </FormGridItem>
-              <FormGridItem span={6}>
-                <DayField
-                  label="Başlangıç"
-                  value={startsOn}
-                  onChange={setStartsOn}
-                />
-              </FormGridItem>
-              <FormGridItem span={6}>
-                <Field
-                  label="Bitiş"
-                  hint="Boşsa hizmetin süresi ya da dönemin sonudur."
-                >
-                  {(props) => (
-                    <DateField
-                      {...props}
-                      min={startsOn}
-                      value={endsOn}
-                      onChange={(event) => setEndsOn(event.target.value)}
-                    />
-                  )}
-                </Field>
-              </FormGridItem>
-              {isUnfit && (
-                <FormGridItem span={12}>
-                  <Checkbox
-                    label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}`}
-                    checked={isSure}
-                    onChange={(event) => setSure(event.target.checked)}
+      onSave={finish}
+      validate={() => {
+        setTried(true);
+        return (
+          missingPerson ??
+          (taken === null
+            ? `${term("service")} seçin.`
+            : isUnfit && !isSure
+              ? "Grup uymuyor. Başka bir grup seçin ya da Uymasa da ekle'yi işaretleyin."
+              : (idProblem ?? endProblem ?? price.error))
+        );
+      }}
+      hasMoreProblem={isTried && (idProblem ?? endProblem) !== undefined}
+      summary={
+        seen === null
+          ? undefined
+          : `Ücret ${formatMoney(seen.net)}${count === 1 ? "" : ` · ${String(count)} taksit`}`
+      }
+      more={
+        <FormGrid>
+          {person.isNew && (
+            <FormGridItem span={6}>
+              <Field
+                label="T.C. kimlik no"
+                error={isTried ? idProblem : undefined}
+              >
+                {(props) => (
+                  <Input
+                    {...props}
+                    inputMode="numeric"
+                    maxLength={11}
+                    autoComplete="off"
+                    value={person.nationalId}
+                    onChange={(event) =>
+                      setPerson({
+                        ...person,
+                        nationalId: event.target.value.replace(/\D/g, ""),
+                      })
+                    }
                   />
-                </FormGridItem>
-              )}
-            </FormGrid>
-          ),
-          validate: () =>
-            taken === null
-              ? `${term("service")} seçin.`
-              : isUnfit && !isSure
-                ? "Grup uymuyor. Başka bir grup seçin ya da Uymasa da ekle'yi işaretleyin."
-                : null,
-        },
-        {
-          id: "plan",
-          label: "İndirim ve ödeme planı",
-          render: () => (
-            <FormGrid>
-              {(opened.data ?? []).map((row) => (
-                <FormGridItem key={row.id} span={6}>
-                  <Checkbox
-                    label={textOf(row, "name") ?? ""}
-                    checked={picked.has(row.id)}
-                    onChange={(event) => {
-                      const next = new Set(picked);
-                      if (event.target.checked) next.add(row.id);
-                      else next.delete(row.id);
-                      setPicked(next);
-                    }}
-                  />
-                </FormGridItem>
-              ))}
-              <FormGridItem span={6}>
-                <Field label="Taksit sayısı">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      inputMode="numeric"
-                      value={installments}
-                      onChange={(event) =>
-                        setInstallments(
-                          event.target.value.replace(/\D/g, "").slice(0, 2)
-                        )
-                      }
-                    />
-                  )}
-                </Field>
-              </FormGridItem>
-              <FormGridItem span={6}>
-                <DayField
-                  label="İlk ödeme günü"
-                  value={firstDueOn}
-                  onChange={setFirstDueOn}
-                />
-              </FormGridItem>
-              <FormGridItem span={12}>
-                {price.error !== null ? (
-                  <Alert tone="warning">{price.error}</Alert>
-                ) : (
-                  seen !== null && <PlanTable price={seen} />
                 )}
-              </FormGridItem>
-              {isTight && (
-                <FormGridItem span={12}>
-                  <Checkbox
-                    label="Kurum personelinin çocuğu: indirim ücretin yarısını aşabilir (MEB, md. 54)"
-                    checked={isSure}
-                    onChange={(event) => setSure(event.target.checked)}
-                  />
-                </FormGridItem>
+              </Field>
+            </FormGridItem>
+          )}
+          <FormGridItem span={6}>
+            <Field
+              label="Bitiş"
+              error={isTried ? endProblem : undefined}
+              hint="Boşsa hizmetin süresi ya da dönemin sonudur."
+            >
+              {(props) => (
+                <DateField
+                  {...props}
+                  min={startsOn}
+                  value={endsOn}
+                  onChange={(event) => setEndsOn(event.target.value)}
+                />
               )}
-            </FormGrid>
-          ),
-          validate: () => price.error,
-        },
-        {
-          id: "contract",
-          label: "Sözleşme ve özet",
-          render: () => (
-            <div className="hd-membership-stack">
+            </Field>
+          </FormGridItem>
+          <FormGridItem span={6}>
+            <DayField
+              label="İlk ödeme günü"
+              value={firstDueOn}
+              onChange={setFirstDueOn}
+            />
+          </FormGridItem>
+
+          <FormGridItem span={12}>
+            <Checkbox
+              label="Kaydedince kartını bas"
+              checked={hasCard}
+              onChange={(event) => setCard(event.target.checked)}
+            />
+          </FormGridItem>
+        </FormGrid>
+      }
+    >
+      <div className="hd-membership-stack">
+        <PersonFields
+          label={term("person")}
+          value={person}
+          onChange={setPerson}
+          error={isTried ? missingPerson : undefined}
+          isChild
+        />
+        {hasGuardian && (
+          <PersonFields
+            label={term("guardian")}
+            value={guardian}
+            onChange={setGuardian}
+            isChild={false}
+          />
+        )}
+        <FormGrid>
+          {hasGroups && (
+            <FormGridItem span={6}>
+              <Field
+                label={term("group")}
+                hint={`Seçilen ${lower("group.gen")} hizmeti kendiliğinden gelir.`}
+              >
+                {({ id, ...aria }) => (
+                  <Combobox<string>
+                    {...aria}
+                    id={id}
+                    label={term("group")}
+                    options={(groups.data ?? []).map((each) => ({
+                      value: each.id,
+                      label: [
+                        each.name,
+                        each.capacity === null
+                          ? `${String(each.members)} kişi`
+                          : `${String(each.members)} / ${String(each.capacity)}`,
+                        ...each.misfits.map((one) => misfitText(one, lower)),
+                      ].join(" · "),
+                    }))}
+                    value={group}
+                    onChange={(next) => {
+                      setGroup(next);
+                      setSure(false);
+                      const now = groups.data?.find((each) => each.id === next);
+                      if (now?.service != null)
+                        setService({
+                          id: now.service,
+                          name: now.serviceName ?? "",
+                        });
+                    }}
+                    isLoading={groups.isLoading}
+                    labels={lookups}
+                  />
+                )}
+              </Field>
+            </FormGridItem>
+          )}
+          <FormGridItem span={6}>
+            <RecordChoice
+              channel="catalog.service"
+              label={term("service")}
+              value={taken}
+              onChange={setService}
+              filters={{ active: true }}
+              placeholder="Ad"
+              error={
+                isTried && taken === null
+                  ? `${term("service")} seçin.`
+                  : undefined
+              }
+              isRequired
+            />
+          </FormGridItem>
+          {isUnfit && (
+            <FormGridItem span={12}>
               <Checkbox
-                label="Kayıt sözleşmesi hazırla"
-                checked={hasContract}
-                onChange={(event) => setContract(event.target.checked)}
+                label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}`}
+                checked={isSure}
+                onChange={(event) => setSure(event.target.checked)}
               />
+            </FormGridItem>
+          )}
+          <FormGridItem span={6}>
+            <DayField
+              label="Başlangıç"
+              value={startsOn}
+              onChange={setStartsOn}
+            />
+          </FormGridItem>
+          <FormGridItem span={6}>
+            <Field label="Taksit sayısı">
+              {(props) => (
+                <Input
+                  {...props}
+                  inputMode="numeric"
+                  value={installments}
+                  onChange={(event) =>
+                    setInstallments(
+                      event.target.value.replace(/\D/g, "").slice(0, 2)
+                    )
+                  }
+                />
+              )}
+            </Field>
+          </FormGridItem>
+          {(opened.data ?? []).map((row) => (
+            <FormGridItem key={row.id} span={6}>
               <Checkbox
-                label="Kaydedince kartını bas"
-                checked={hasCard}
-                onChange={(event) => setCard(event.target.checked)}
+                label={textOf(row, "name") ?? ""}
+                checked={picked.has(row.id)}
+                onChange={(event) => {
+                  const next = new Set(picked);
+                  if (event.target.checked) next.add(row.id);
+                  else next.delete(row.id);
+                  setPicked(next);
+                }}
               />
-              <TotalsList
-                items={[
-                  { term: term("person"), description: nameOf(person) },
-                  ...(isGiven(guardian)
-                    ? [
-                        {
-                          term: term("guardian"),
-                          description: nameOf(guardian),
-                        },
-                      ]
-                    : []),
-                  { term: term("service"), description: taken?.name ?? "" },
-                  ...(chosen === undefined
-                    ? []
-                    : [{ term: term("group"), description: chosen.name }]),
-                  { term: "Başlangıç", description: formatDay(startsOn) },
-                  {
-                    term: "Ödeme",
-                    description:
-                      count === 1 ? "Tek ödeme" : `${String(count)} taksit`,
-                  },
-                  {
-                    term: "Ücret",
-                    description: formatMoney(seen?.net ?? 0),
-                    isTotal: true,
-                  },
-                ]}
+            </FormGridItem>
+          ))}
+          {isTight && (
+            <FormGridItem span={12}>
+              <Checkbox
+                label="Kurum personelinin çocuğu: indirim ücretin yarısını aşabilir (MEB, md. 54)"
+                checked={isSure}
+                onChange={(event) => setSure(event.target.checked)}
               />
-            </div>
-          ),
-        },
-      ]}
-    />
+            </FormGridItem>
+          )}
+
+          <FormGridItem span={12}>
+            <Checkbox
+              label="Kayıt sözleşmesi hazırla"
+              checked={hasContract}
+              onChange={(event) => setContract(event.target.checked)}
+            />
+          </FormGridItem>
+        </FormGrid>
+        {price.error !== null ? (
+          <Alert tone="warning">{price.error}</Alert>
+        ) : (
+          seen !== null && <PlanTable price={seen} />
+        )}
+      </div>
+    </NewRecordPage>
   );
 };
 

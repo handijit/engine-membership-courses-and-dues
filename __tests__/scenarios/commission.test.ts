@@ -57,7 +57,6 @@ const school = (club: Club, values: Record<string, unknown> = {}) => {
   const hold = (session: string, away: readonly string[] = []): void => {
     for (const contact of away)
       club.call("attendance.mark", { session, contact, status: "absent" });
-    club.call("attendance.markAll", { session });
     club.call("attendance.close", { session });
   };
   hold(lessons[0]);

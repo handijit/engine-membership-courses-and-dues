@@ -85,7 +85,6 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "attendance.list": "read",
     "attendance.history": "read",
     "attendance.mark": "write",
-    "attendance.markAll": "write",
     "attendance.sayNo": "write",
     "attendance.close": "write",
     "attendance.sheet": "read",

@@ -474,7 +474,6 @@ export const SAMPLE: SampleScript = (call, { today }) => {
         contact: one.contact,
         status: "excused",
       });
-    call("attendance.markAll", { session: id });
     call("attendance.close", { session: id });
   }
 

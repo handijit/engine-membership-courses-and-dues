@@ -52,15 +52,13 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
   await passFirstStart(page, { company: "Moda Spor", isSample: true });
   const task = await clickCounter(page);
 
-  await task("S1", 7, "a membership is sold and its card printed", async () => {
+  await task("S1", 6, "a membership is sold and its card printed", async () => {
     await menu(page, "Bugün");
     await task.restart();
     await button(page, "Yeni kayıt").click();
     await page.getByRole("textbox", { name: /^Ad/ }).first().fill("Efe Us");
-    await button(page, "İleri").click();
     await choose(page, /Hizmet/, "Konuşma");
-    await button(page, "İleri").click();
-    await button(page, "İleri").click();
+    await page.getByText("Diğer bilgiler").click();
     await page.getByLabel("Kaydedince kartını bas").click();
     await button(page, "Kaydet").click();
     await expect(dialog(page).getByText("Efe Us").first()).toBeVisible();

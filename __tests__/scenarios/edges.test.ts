@@ -86,7 +86,7 @@ const paper = (club: Club, output: string, record: string): string =>
     .replace(/\n\s*/g, "\n");
 
 describe("lessons", () => {
-  it("names three of those not marked, keeps a mark's note, and lets a guest say no", () => {
+  it("does not close a lesson whose day has not come, keeps a mark's note, and lets a guest say no", () => {
     const club = openClub();
     const of = service(club);
     const group = club.add("program.group", { name: "A1", service: of.id });
@@ -94,8 +94,6 @@ describe("lessons", () => {
       enrol(club, of, name, { group: group.id })
     );
     const held = lesson(club, group, "2026-12-21T18:00");
-    const why = club.why("attendance.close", { session: held });
-    expect(why).toContain("4 kişi işaretlenmedi: Ada, Can, Ece…");
     club.call("attendance.mark", {
       session: held,
       contact: people[0]?.contact,
@@ -106,6 +104,15 @@ describe("lessons", () => {
       club.read("SELECT note FROM scheduling_attendance WHERE note <> ''")
     ).toEqual([{ note: "Raporlu" }]);
     const next = lesson(club, group, "2026-12-29T18:00");
+    expect(club.why("attendance.close", { session: next })).toContain(
+      "yoklaması kapanmaz"
+    );
+    // Refused whole: nobody of it was written as come.
+    expect(
+      club.read(
+        `SELECT 1 FROM scheduling_attendance WHERE session_id = '${next}' AND status = 'present'`
+      )
+    ).toEqual([]);
     const guest = { session: next, contact: club.person("Efe").id };
     club.call("schedule.book", guest);
     club.call("attendance.sayNo", guest);

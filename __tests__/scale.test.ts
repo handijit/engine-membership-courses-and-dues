@@ -128,7 +128,7 @@ describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
     club.engine().context.transaction(() => {
       for (const { id, startsAt } of lessons.slice(0, -1)) {
         now = Date.parse(`${startsAt}:00Z`);
-        club.call("attendance.markAll", { session: id });
+        club.call("attendance.close", { session: id });
       }
     });
     now = end;

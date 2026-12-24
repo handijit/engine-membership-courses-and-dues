@@ -246,7 +246,7 @@ describe("the lesson plan", () => {
         reason: "Öğretmen hasta",
       })
     ).toMatchObject({ people: [{ person: "Ada" }] });
-    expect(club.refusal("attendance.markAll", { session: coming })).toBe(
+    expect(club.refusal("attendance.close", { session: coming })).toBe(
       "WRONG_STATUS"
     );
     expect(
@@ -280,7 +280,6 @@ describe("attendance", () => {
         made.group,
         `2026-12-${String(day).padStart(2, "0")}T18:00`
       );
-      club.call("attendance.markAll", { session: id });
       club.call("attendance.close", { session: id });
     }
     const excused = lesson(club, made.group, "2026-12-17T18:00");
@@ -411,11 +410,15 @@ describe("attendance", () => {
     ).toMatchObject({ total: 3 });
     for (const id of ids) {
       mark(club, id, ada.contact, "absent");
-      expect(club.why("attendance.close", { session: id })).toContain(
-        "1 kişi işaretlenmedi: Can"
-      );
-      club.call("attendance.markAll", { session: id });
-      club.call("attendance.close", { session: id });
+      // Who has no mark came; the one marked away stays so.
+      expect(club.call("attendance.close", { session: id })).toMatchObject({
+        came: 1,
+        lesson: { closedAt: expect.any(String) as string },
+        people: [
+          { name: "Ada", status: "absent" },
+          { name: "Can", status: "present" },
+        ],
+      });
     }
     const tasks = club.read<{ title: string }>(
       "SELECT title FROM reminder_task WHERE title LIKE 'Ada%'"
@@ -588,6 +591,29 @@ describe("attendance", () => {
     expect(TODAY).toBe("2026-12-22");
   });
 
+  it("writes everyone else as come at its close, and a wrong one is put right after it", () => {
+    const club = openClub();
+    const made = course(club);
+    const ada = enrol(club, made, "Ada");
+    const can = enrol(club, made, "Can");
+    const id = lesson(club, made.group, "2026-12-21T18:00");
+    mark(club, id, ada.contact, "absent");
+    const people = (): readonly { name: string; remaining: number }[] =>
+      club.call<{ people: { name: string; remaining: number }[] }>(
+        "attendance.list",
+        { session: id }
+      ).people;
+    const before = people()[1]?.remaining as number;
+    club.call("attendance.close", { session: id });
+    expect(people()[1]?.remaining).toBe(before - 1);
+    expect(mark(club, id, can.contact, "excused").remaining).toBe(before);
+    // Two away with leave in one lesson: each has a makeup of their own.
+    mark(club, id, ada.contact, "excused");
+    expect(
+      club.call<readonly { name: string }[]>("attendance.makeups")
+    ).toMatchObject([{ name: "Ada" }, { name: "Can" }]);
+  });
+
   it("stays as it was once its period is closed, by any way", () => {
     const club = openClub();
     const period = club.add("program.period", {
@@ -599,7 +625,7 @@ describe("attendance", () => {
     const made = course(club, { group: { period: period.id } });
     const { contact } = enrol(club, made, "Ada");
     const id = lesson(club, made.group, "2026-12-21T18:00");
-    club.call("attendance.markAll", { session: id });
+    club.call("attendance.mark", { session: id, contact, status: "present" });
     club
       .engine()
       .data.db.exec(

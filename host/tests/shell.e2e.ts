@@ -111,7 +111,6 @@ test("the receipt goes to the paper chosen in Ayarlar › Cihazlar", async () =>
       .click();
     await page.keyboard.type("Şahin");
     await page.getByRole("option", { name: /Şahin/ }).first().click();
-    await button(dialog(page), "Devam").click();
     const amount = dialog(page).getByRole("textbox", { name: /Tutar/ });
     await amount.fill("10");
     await button(dialog(page), /Tahsil et/).click();
@@ -166,12 +165,9 @@ test("a contract looked at follows its record, one saved as a PDF stays", async 
   await menu(page, "Bugün");
   await button(page, "Yeni kayıt").click();
   await page.getByRole("textbox", { name: /^Ad/ }).first().fill("Ece Günes");
-  await button(page, "İleri").click();
   await page.getByRole("combobox", { name: /Grup/ }).first().click();
   await page.keyboard.type("Pazar");
   await page.getByRole("option", { name: /Pazar/ }).first().click();
-  await button(page, "İleri").click();
-  await button(page, "İleri").click();
   await button(page, "Kaydet").click();
   await heading(page, /Ece Günes/);
   await look("Ece Günes");

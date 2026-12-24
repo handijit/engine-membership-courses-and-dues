@@ -367,22 +367,19 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await passFirstStart(page, { company: "Bilgi Kurs", isSample: true });
   const clicks = await countClicks(page);
 
-  await test.step("K1: a new student is enrolled in a group within ten clicks", async () => {
+  await test.step("K1: a new student is enrolled in a group within five clicks", async () => {
     await menu(page, "Bugün");
     await clicks.start();
     await button(page, "Yeni kayıt").click();
     const field = (name: RegExp) => page.getByRole("textbox", { name }).first();
     await field(/^Ad/).fill("Ece Güneş");
     await field(/^Telefon/).fill("0532 640 70 80");
-    await button(page, "İleri").click();
     await page.getByRole("combobox", { name: /Grup/ }).first().click();
     await page.keyboard.type("Pazar");
     await page.getByRole("option", { name: /Pazar/ }).first().click();
-    await button(page, "İleri").click();
-    await button(page, "İleri").click();
     await button(page, "Kaydet").click();
     await heading(page, /Ece Güneş/);
-    expect(await clicks.count()).toBeLessThanOrEqual(10);
+    expect(await clicks.count()).toBeLessThanOrEqual(5);
   });
 
   await test.step("the registered person is used, not written twice", async () => {
@@ -406,14 +403,13 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await expect(people).toHaveText(before ?? "");
   });
 
-  await test.step("K2: the last lesson is marked and closed within four clicks", async () => {
+  await test.step("K2: the last lesson is marked and closed within three clicks", async () => {
     await clicks.start();
     await menu(page, "Yoklama");
     await openRow(page, /Cumartesi sabah/);
-    await button(page, "Kalanlar geldi").click();
     await button(page, "Yoklamayı kapat").click();
     await expect(page.getByText("Yoklama kapandı").first()).toBeVisible();
-    expect(await clicks.count()).toBeLessThanOrEqual(4);
+    expect(await clicks.count()).toBeLessThanOrEqual(3);
   });
 
   await test.step("K3: a debt is collected within five clicks", async () => {

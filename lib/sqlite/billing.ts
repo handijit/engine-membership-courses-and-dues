@@ -146,7 +146,10 @@ const createBilling = (
         date: clock.today(),
         dueDate: dueOn,
         revenueItemId: item as RevenueItemId,
-        description,
+        // What it is for is said in any case: by the item's name when nothing was written.
+        description:
+          description ||
+          billingSchedule.getRevenueItem(item as RevenueItemId).name,
       });
       accounts.settle(account);
       return { id };

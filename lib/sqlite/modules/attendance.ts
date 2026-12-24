@@ -70,14 +70,6 @@ const attendanceModule = (
         return attendance.list(session);
       },
     }),
-    "attendance.markAll": operation({
-      input: z.object({ session: id, status: status.default("present") }),
-      write: true,
-      run: ({ session, status: mark }) => {
-        attendance.markRest(session, mark);
-        return attendance.list(session);
-      },
-    }),
     "attendance.sayNo": operation({
       input: z.object({ session: id, contact: id }),
       write: true,
@@ -87,8 +79,8 @@ const attendanceModule = (
       input: z.object({ session: id }),
       write: true,
       run: ({ session }) => {
-        attendance.close(session);
-        return attendance.list(session);
+        const came = attendance.close(session);
+        return { ...attendance.list(session), came };
       },
     }),
     "attendance.sheet": operation({

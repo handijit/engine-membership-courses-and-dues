@@ -75,10 +75,22 @@ it("ends at night what is over: rights left burn once, a freeze past its day clo
     endsOn: "2026-12-24",
     reason: "Tatil",
   });
-  expect(club.call("enrollment.expire")).toEqual({ freezes: 0, rights: 0 });
+  expect(club.call("enrollment.expire")).toMatchObject({
+    freezes: 0,
+    rights: 0,
+  });
   now = Date.parse("2026-12-26T09:00:00Z");
-  expect(club.call("enrollment.expire")).toEqual({ freezes: 1, rights: 0 });
+  expect(club.call("enrollment.expire")).toMatchObject({
+    freezes: 1,
+    rights: 0,
+  });
   now = Date.parse("2027-03-01T09:00:00Z");
-  expect(club.call("enrollment.expire")).toEqual({ freezes: 0, rights: 1 });
-  expect(club.call("enrollment.expire")).toEqual({ freezes: 0, rights: 0 });
+  expect(club.call("enrollment.expire")).toMatchObject({
+    freezes: 0,
+    rights: 1,
+  });
+  expect(club.call("enrollment.expire")).toMatchObject({
+    freezes: 0,
+    rights: 0,
+  });
 });

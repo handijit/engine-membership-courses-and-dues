@@ -66,7 +66,7 @@ const billingModule = (
         item: id,
         amount: kurus,
         dueOn: day,
-        description: z.string().trim().min(1, "Açıklama yazın.").max(300),
+        description: z.string().trim().max(300).default(""),
       }),
       write: true,
       run: billing.charge,

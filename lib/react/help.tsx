@@ -38,8 +38,9 @@ const helpOf = (
       summary: `Bugün > Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")}: kişi, hizmet, ödeme planı, sözleşme.`,
       body: (
         <p>
-          Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti ve başlangıcı
-          belirleyin. Taksit sayısını yazınca borç ve son ödeme günleri
+          Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti belirleyin; hepsi tek
+          ekrandadır. Bitiş, ilk ödeme günü ve kart basma Diğer
+          bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son ödeme günleri
           kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi yazdırabilirsiniz.
         </p>
       ),
@@ -70,10 +71,10 @@ const helpOf = (
             summary: `Yoklama > ${term("lesson.acc")} açın > işaretleyin > Yoklamayı kapat.`,
             body: (
               <p>
-                Gelmeyenleri işaretleyin, Kalanlar geldi&apos;ye basın ve
-                yoklamayı kapatın; hak o anda düşer. Yanlış işareti değiştirince
-                hak geri gelir. Kâğıtta aldıysanız Diğer işlemler&apos;den
-                Föyden gir&apos;i açın.
+                Yalnız gelmeyenleri işaretleyin ve Yoklamayı kapat&apos;a basın:
+                ötekiler geldi yazılır, hak o anda düşer. Yanlış işareti
+                değiştirince hak geri gelir. Kâğıtta aldıysanız Diğer
+                işlemler&apos;den Föyden gir&apos;i açın.
               </p>
             ),
             keywords: ["yoklama", "geldi", "gelmedi", "föy", "telafi"],

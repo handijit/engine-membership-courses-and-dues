@@ -1,4 +1,5 @@
 import { addDays, daysBetween } from "@handijitcom/date";
+import { SCHEDULING_RECORD_TYPES } from "@handijitcom/domain-scheduling";
 import type { StatusRule } from "@handijitcom/domain-scheduling";
 import {
   ATTENDANCE_MARKS,
@@ -44,9 +45,8 @@ type Attendance = {
     marks: readonly Mark[],
     source: MarkSource
   ) => void;
-  /** Marks everyone who has no mark yet. */
-  readonly markRest: (session: string, status: AttendanceMark) => void;
-  readonly close: (session: string) => void;
+  /** Writes whoever has no mark as come, closes the lesson and answers how many those were. */
+  readonly close: (session: string) => number;
   /** Whether nobody of a lesson waits for a mark. */
   readonly isComplete: (session: string) => boolean;
   /** Keeps a place in a lesson for one who is not of its group; a full lesson puts them in line. */
@@ -65,6 +65,9 @@ type Attendance = {
 
 /** The statuses a person who is not coming has. */
 const NOT_COMING = ["excused", "sick"];
+
+/** What a makeup right is opened for: one person's mark in one lesson. */
+const ATTENDANCE_TYPE = SCHEDULING_RECORD_TYPES.attendance;
 
 const createAttendance = (
   world: MembershipWorld,
@@ -114,11 +117,20 @@ const createAttendance = (
         )
         .get(session, contact) as { id: string } | undefined
     )?.id ?? null;
+  const markOf = (session: string, contact: string): string =>
+    (
+      data.db
+        .prepare(
+          "SELECT id FROM scheduling_attendance WHERE session_id = ? AND contact_id = ? AND deleted_at IS NULL"
+        )
+        .get(session, contact) as { id: string }
+    ).id;
   const makeupOf = (session: string, contact: string) =>
     data.db
       .prepare(
         `SELECT m.id, m.version, m.status FROM entitlement_makeup m JOIN membership_enrollment e ON e.id = m.owner_id
-         WHERE m.source_type = '${SESSION_TYPE}' AND m.source_id = ? AND m.owner_type = '${ENROLLMENT_TYPE}'
+           JOIN scheduling_attendance a ON a.id = m.source_id
+         WHERE m.source_type = '${ATTENDANCE_TYPE}' AND a.session_id = ? AND m.owner_type = '${ENROLLMENT_TYPE}'
            AND e.contact_id = ? AND m.status <> 'cancelled' AND m.deleted_at IS NULL`
       )
       .get(session, contact) as
@@ -169,8 +181,9 @@ const createAttendance = (
     if (opens && makeup === undefined)
       entitlements.makeups.open({
         owner: ownerOf(row.enrollment as string),
-        sourceType: SESSION_TYPE,
-        sourceId: lesson.id,
+        // The person's own mark: two of one lesson each have a right of their own.
+        sourceType: ATTENDANCE_TYPE,
+        sourceId: markOf(lesson.id, contact),
         on: clock.today(),
       });
     if (!opens && makeup !== undefined) {
@@ -211,6 +224,8 @@ const createAttendance = (
       );
     return lesson;
   };
+  const isAhead = ({ startsAt }: Lesson): boolean =>
+    daysBetween(clock.today(), startsAt.slice(0, 10)) > 0;
   const waiting = (lesson: Lesson): readonly RosterRow[] =>
     rosters
       .of(lesson)
@@ -298,7 +313,7 @@ const createAttendance = (
     mark: (session, marks, source) => {
       const lesson = markable(session);
       if (
-        daysBetween(clock.today(), lesson.startsAt.slice(0, 10)) > 0 &&
+        isAhead(lesson) &&
         marks.some(({ status }) => !NOT_COMING.includes(status))
       )
         throw membershipError(
@@ -307,25 +322,20 @@ const createAttendance = (
         );
       for (const mark of marks) markOne(lesson, mark, source);
     },
-    markRest: (session, status) => {
-      const lesson = markable(session);
-      for (const { contact } of waiting(lesson))
-        markOne(lesson, { contact, status }, "manual");
-    },
     isComplete,
     close: (session) => {
       const lesson = markable(session);
-      const left = waiting(lesson);
-      if (left.length > 0)
+      const rest = waiting(lesson);
+      if (rest.length > 0 && isAhead(lesson))
         throw membershipError(
-          "INVALID",
-          `${left.length} kişi işaretlenmedi: ${left
-            .slice(0, 3)
-            .map(({ name }) => name)
-            .join(", ")}${left.length > 3 ? "…" : ""}`
+          "WRONG_STATUS",
+          `Günü gelmeyen ${program.lower("lesson.gen")} yoklaması kapanmaz.`
         );
+      for (const { contact } of rest)
+        markOne(lesson, { contact, status: "present" }, "manual");
       attendance.close(session);
       callAbsent(lesson);
+      return rest.length;
     },
     book: (session, contact) => seat(session, contact, false),
     sayNo: (session, contact) => {
@@ -342,7 +352,8 @@ const createAttendance = (
           `SELECT m.id, c.id AS contact, c.name, NULLIF(c.phone_e164, '') AS phone, e.id AS enrollment,
              COALESCE(s.title, s.group_name, 'Ders') AS lesson, s.starts_at AS startsAt
            FROM entitlement_makeup m JOIN membership_enrollment e ON e.id = m.owner_id AND e.status = 'active'
-             JOIN party_contact c ON c.id = e.contact_id JOIN scheduling_session s ON s.id = m.source_id
+             JOIN party_contact c ON c.id = e.contact_id JOIN scheduling_attendance a ON a.id = m.source_id
+             JOIN scheduling_session s ON s.id = a.session_id
            WHERE m.owner_type = '${ENROLLMENT_TYPE}' AND m.status = 'open' AND m.deleted_at IS NULL
              AND (m.expires_on IS NULL OR m.expires_on >= ?) ORDER BY s.starts_at, c.name_sort`
         )

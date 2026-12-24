@@ -28,9 +28,42 @@ import type { Named, Row } from "../kit";
 
 type State = { readonly offered: number; readonly isBankOnly: boolean };
 
-const METHODS = PAY_METHODS;
+/** Takes the money of an account: the oldest debt closes first; the receipt is offered at once. */
+const useCollecting = (): ((payment: {
+  readonly account: string;
+  readonly amount: number;
+  readonly method: PayMethod;
+  readonly isBankOnly: boolean;
+}) => Promise<void>) => {
+  const { call, print } = useEngine();
+  return async ({ account, amount, method, isBankOnly }) => {
+    const { movement } = await call<{ movement: string }>("billing.collect", {
+      account,
+      amount,
+      method,
+    });
+    toast.success(`${formatMoney(amount)} tahsil edildi.`, {
+      ...(isBankOnly && method === "cash"
+        ? {
+            description:
+              "Bu kursun ücreti banka yoluyla alınır (MEB, md. 55); nakit tahsilat denetimde sorulabilir.",
+          }
+        : {}),
+      action: {
+        label: "Makbuzu yazdır",
+        onClick: () => void print({ output: "payment", record: movement }),
+      },
+    });
+  };
+};
 
-/** Tahsil et: the oldest debt closes first, a part may be paid; the receipt is offered at once. */
+/** The ways to pay; a course under the MEB rules is paid through a bank: money in hand comes last. */
+const methodsOf = (
+  isBankOnly: boolean
+): readonly (typeof PAY_METHODS)[number][] =>
+  isBankOnly ? [...PAY_METHODS].reverse() : PAY_METHODS;
+
+/** Tahsil et of an account that is open: what is owed is offered, a part of it may be paid. */
 const CollectFor = ({
   account,
   onClose,
@@ -40,7 +73,8 @@ const CollectFor = ({
   readonly onClose: () => void;
   readonly onCollected: () => void;
 }): ReactElement | null => {
-  const { call, print } = useEngine();
+  const { call } = useEngine();
+  const collect = useCollecting();
   const state = useLoad(
     () => call<State>("party.account.state", { account: account.id }),
     [account.id]
@@ -53,25 +87,9 @@ const CollectFor = ({
       onClose={onClose}
       suggested={offered}
       title={`Tahsil et · ${account.name}`}
-      // A course under the MEB rules is paid through a bank: money in hand is offered last.
-      methods={isBankOnly ? [...METHODS].reverse() : METHODS}
-      onCollect={async ({ amount, method }) => {
-        const { movement } = await call<{ movement: string }>(
-          "billing.collect",
-          { account: account.id, amount, method }
-        );
-        toast.success(`${formatMoney(amount)} tahsil edildi.`, {
-          ...(isBankOnly && method === "cash"
-            ? {
-                description:
-                  "Bu kursun ücreti banka yoluyla alınır (MEB, md. 55); nakit tahsilat denetimde sorulabilir.",
-              }
-            : {}),
-          action: {
-            label: "Makbuzu yazdır",
-            onClick: () => void print({ output: "payment", record: movement }),
-          },
-        });
+      methods={methodsOf(isBankOnly)}
+      onCollect={async (payment) => {
+        await collect({ ...payment, account: account.id, isBankOnly });
         onCollected();
       }}
       testId="collect-dialog"
@@ -87,7 +105,7 @@ const payerOf = (row: Row): string => {
     : `${name} (${learners})`;
 };
 
-/** Tahsil et without an account open: first whose. */
+/** Tahsil et without an account open: whose it is, and what they owe is filled in under it. */
 const CollectFrom = ({
   onClose,
   onCollected,
@@ -95,23 +113,56 @@ const CollectFrom = ({
   readonly onClose: () => void;
   readonly onCollected: () => void;
 }): ReactElement => {
-  const [picked, setPicked] = useState<Named | null>(null);
+  const { call } = useEngine();
+  const collect = useCollecting();
   const [account, setAccount] = useState<Named | null>(null);
-  const save = useSave(["account"]);
-  return account !== null ? (
-    <CollectFor account={account} onClose={onClose} onCollected={onCollected} />
-  ) : (
+  // What the user said over what is offered; another account starts anew.
+  const [typed, setTyped] = useState<number | null | undefined>(undefined);
+  const [picked, setPicked] = useState<PayMethod | null>(null);
+  const save = useSave(["account", "amount"]);
+  const load = useLoad(
+    async () =>
+      account === null
+        ? null
+        : {
+            of: account.id,
+            ...(await call<State>("party.account.state", {
+              account: account.id,
+            })),
+          },
+    [account?.id]
+  );
+  const state = load.data?.of === account?.id ? load.data : null;
+  const offered = state !== null && state.offered > 0 ? state.offered : null;
+  const amount = typed === undefined ? offered : typed;
+  const methods = methodsOf(state?.isBankOnly === true);
+  const method = picked ?? (methods[0] as (typeof methods)[number]).value;
+  return (
     <WriteFormDialog
       isOpen
       onClose={onClose}
       title="Tahsil et"
-      submitLabel="Devam"
-      error={save.error}
+      submitLabel="Tahsil et"
+      isSubmitting={save.isSaving}
+      isSubmitDisabled={account !== null && state === null}
+      submitDisabledReason={load.error ?? "Borcu okunuyor."}
+      isDirty={typed !== undefined}
+      error={save.error ?? load.error}
       onSubmit={async () => {
-        const isDone = await save.run(() => Promise.resolve(), {
-          account: picked === null && "Kimden alındığını seçin.",
-        });
-        if (isDone) setAccount(picked);
+        const isDone = await save.run(
+          () =>
+            collect({
+              account: (account as Named).id,
+              amount: amount as number,
+              method,
+              isBankOnly: state?.isBankOnly === true,
+            }),
+          {
+            account: account === null && "Kimden alındığını seçin.",
+            amount: (amount ?? 0) <= 0 && "Tutarı yazın.",
+          }
+        );
+        if (isDone) onCollected();
       }}
       size="compact"
       testId="collect-from-dialog"
@@ -122,11 +173,25 @@ const CollectFrom = ({
             channel="party.account"
             label="Kimden"
             nameOf={payerOf}
-            value={picked}
-            onChange={setPicked}
+            value={account}
+            onChange={(next) => {
+              setAccount(next);
+              setTyped(undefined);
+            }}
             error={save.fieldError("account")}
             isRequired
           />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <MoneyField
+            label="Tutar"
+            value={amount}
+            onChange={setTyped}
+            error={save.fieldError("amount")}
+          />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <MethodField value={method} onChange={setPicked} methods={methods} />
         </FormGridItem>
       </FormGrid>
     </WriteFormDialog>
@@ -174,7 +239,6 @@ const ChargeDialog = ({
           {
             item: item === null && "Kalemi seçin.",
             amount: (amount ?? 0) <= 0 && "Tutarı yazın.",
-            description: description.trim() === "" && "Açıklama yazın.",
           }
         );
         if (!isDone) return;
@@ -219,7 +283,7 @@ const ChargeDialog = ({
         <FormGridItem span={12}>
           <Field
             label="Açıklama"
-            isRequired
+            hint="Boşsa kalemin adı yazılır."
             error={save.fieldError("description")}
           >
             {(props) => (
@@ -276,17 +340,20 @@ const MethodField = ({
   label = "Ödeme türü",
   value,
   onChange,
+  methods = PAY_METHODS,
 }: {
   readonly label?: string;
   readonly value: PayMethod;
   readonly onChange: (method: PayMethod) => void;
+  /** The ways offered, in their order. */
+  readonly methods?: readonly (typeof PAY_METHODS)[number][];
 }): ReactElement => (
   <Field label={label}>
     {({ id }) => (
       <ChipGroup<PayMethod>
         id={id}
         label={label}
-        options={PAY_METHODS.map(({ value: method, label: name }) => ({
+        options={methods.map(({ value: method, label: name }) => ({
           value: method,
           label: name,
         }))}

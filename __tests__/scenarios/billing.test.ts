@@ -470,6 +470,15 @@ describe("charges by hand and late charges", () => {
     const accrual = charge(club, ada, 25_000);
     const [debt] = state(club, ada).debts;
     expect(debt).toMatchObject({ label: "Kitap", dueOn: TODAY, open: 25_000 });
+    // Without words it is what the item is called.
+    const { id: unnamed } = club.call<{ id: string }>("billing.charge", {
+      account: ada,
+      item: itemOf(club).id,
+      amount: 1_000,
+      dueOn: TODAY,
+    });
+    expect(state(club, ada).debts.map(({ label }) => label)).toContain("Aidat");
+    club.call("billing.charge.reverse", { accrual: unnamed, reason: "Fazla" });
     club.call("billing.setDue", {
       movement: debt?.movement,
       dueOn: "2027-02-01",

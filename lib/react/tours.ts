@@ -150,14 +150,14 @@ const toursOf = (
       id: "enroll",
       needs: ["enrollments", "people"],
       title: `Yeni ${enrollment} yapın`,
-      summary: "Kişi, hizmet, indirim ve taksitler tek akışta.",
+      summary: "Kişi, hizmet, indirim ve taksitler tek ekranda.",
       steps: [
         step(
           "new",
           action(`Yeni ${enrollment}`),
           [
             `Yeni ${enrollment}`,
-            `Yeni ${person} için de kayıtlı olan için de buradan başlayın. Adımlar kişiyi, hizmeti, indirim ve taksitleri sorar.`,
+            `Yeni ${person} için de kayıtlı olan için de buradan başlayın. Kişi, hizmet, indirim ve taksitler tek ekrandadır; ücret yanında görünür.`,
           ],
           { view: "enrollments" }
         ),
@@ -202,14 +202,14 @@ const toursOf = (
       id: "roll",
       needs: ["attendance"],
       title: "Yoklama alın",
-      summary: "Gelenleri işaretleyip yoklamayı kapatın.",
+      summary: "Gelmeyenleri işaretleyip yoklamayı kapatın.",
       steps: [
         step(
           "today",
           tab("Bugün"),
           [
             "Bugünün yoklamaları",
-            "Satıra tıklayın: herkes listelenir. Kalanlar geldi hepsini birden işaretler, Yoklamayı kapat listeyi bitirir.",
+            "Satıra tıklayın: herkes listelenir. Yalnız gelmeyenleri işaretleyin; Yoklamayı kapat ötekileri geldi yazar.",
           ],
           { view: "attendance", tab: "today" }
         ),
