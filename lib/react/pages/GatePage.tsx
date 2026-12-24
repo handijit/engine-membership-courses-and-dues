@@ -133,8 +133,12 @@ const useReaderFocus = (field: RefObject<HTMLInputElement | null>): void => {
   useEffect(() => {
     let isOpen = document.querySelector(OPEN) !== null;
     let timer = 0;
+    // Tab past the page's last button leaves the window and comes back to it: not a return to the
+    // program, and the focus stays where the keyboard took it until a press or a window's closing.
+    let isWalking = false;
     // What closes gives the focus back to its own button first.
     const take = (): void => {
+      isWalking = false;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         if (!isBusy()) field.current?.focus();
@@ -144,6 +148,14 @@ const useReaderFocus = (field: RefObject<HTMLInputElement | null>): void => {
       // A press of the keyboard on a button has no count.
       if (event.detail > 0) take();
     };
+    const onTab = (event: KeyboardEvent): void => {
+      if (event.key !== "Tab") return;
+      isWalking = true;
+      window.clearTimeout(timer);
+    };
+    const onReturn = (): void => {
+      if (!isWalking) take();
+    };
     const watcher = new MutationObserver(() => {
       const wasOpen = isOpen;
       isOpen = document.querySelector(OPEN) !== null;
@@ -151,12 +163,14 @@ const useReaderFocus = (field: RefObject<HTMLInputElement | null>): void => {
     });
     watcher.observe(document.body, { childList: true, subtree: true });
     document.addEventListener("click", onClick);
-    window.addEventListener("focus", take);
+    document.addEventListener("keydown", onTab, true);
+    window.addEventListener("focus", onReturn);
     return () => {
       window.clearTimeout(timer);
       watcher.disconnect();
       document.removeEventListener("click", onClick);
-      window.removeEventListener("focus", take);
+      document.removeEventListener("keydown", onTab, true);
+      window.removeEventListener("focus", onReturn);
     };
   }, [field]);
 };

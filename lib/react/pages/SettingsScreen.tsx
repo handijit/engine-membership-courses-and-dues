@@ -6,6 +6,7 @@ import {
   LicenseSettingsSection,
   SampleSettings,
   useCompanySettings,
+  useDocumentChoiceSettings,
   useMessageTextSettings,
 } from "@handijitcom/app-kit/program-react";
 import { SettingsPage } from "@handijitcom/app-kit/react";
@@ -36,6 +37,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   const navigation = useScreenNavigation();
   const { profile, records } = useEngine();
   const company = useCompanySettings();
+  const documents = useDocumentChoiceSettings();
   const messages = useMessageTextSettings({
     texts: MESSAGE_TEXTS,
     commonMarks: { recipient: profile.personMark },
@@ -45,6 +47,7 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
     <SettingsPage
       sections={[
         { id: "company", ...company },
+        { id: "documents", ...documents },
         { id: "messages", ...messages },
         {
           id: "transfer",

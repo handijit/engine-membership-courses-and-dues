@@ -1,4 +1,8 @@
 import {
+  DOCUMENT_CHOICE_CHANNELS,
+  documentChoiceOps,
+} from "@handijitcom/doc-template/sqlite";
+import {
   operation,
   operationTable,
   settingsOps,
@@ -64,6 +68,7 @@ const coreModule = (world: MembershipWorld): OperationTable => {
     takeBack,
     undo,
   } = world;
+  const choices = documentChoiceOps(outputs);
   return {
     ...bridge(DOCUMENT_KIND.id, lists.record("document_kind")),
     ...settingsOps(operations, { settings, schemaOf }),
@@ -119,6 +124,16 @@ const coreModule = (world: MembershipWorld): OperationTable => {
           for (const refresh of hooks.undone) refresh(tables);
           return { label: last.label };
         },
+      }),
+      // Ayarlar › Belge seçenekleri (ORTAK §15), over every document of the engine and the sector.
+      [DOCUMENT_CHOICE_CHANNELS.get]: operation({
+        input: z.unknown(),
+        run: choices.get,
+      }),
+      [DOCUMENT_CHOICE_CHANNELS.save]: operation({
+        input: z.unknown(),
+        undo: "Belge seçenekleri değişti",
+        run: choices.save,
       }),
       "outputs.render": operation({ input: outputItem, run: outputs.render }),
       "outputs.merge": operation({

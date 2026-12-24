@@ -55,6 +55,26 @@ test("all data is erased with a word typed, and the program starts anew", async 
   await app.close();
 });
 
+test("the choices of the documents are in Ayarlar and are kept", async () => {
+  const { app, page } = await launchHost();
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: false });
+  await settings(page, "Belge seçenekleri");
+  const phone = page.getByRole("switch", { name: /telefon/i });
+  await expect(phone).toBeChecked();
+  // The section of the same page above it has a "Telefon" of its own.
+  await page.getByText("Telefon", { exact: true }).last().click();
+  await expect(phone).not.toBeChecked();
+  await page
+    .locator("#hd-settings-documents")
+    .getByRole("button", { name: "Kaydet" })
+    .click();
+  await expect(page.getByText("Kaydedildi.")).toBeVisible();
+  await menu(page, "Bugün");
+  await settings(page, "Belge seçenekleri");
+  await expect(phone).not.toBeChecked();
+  await app.close();
+});
+
 // A card reader types wherever the focus is: at the door that is always the card's field.
 test("the door's field waits for the card whatever is pressed", async () => {
   const { app, page } = await launchHost();

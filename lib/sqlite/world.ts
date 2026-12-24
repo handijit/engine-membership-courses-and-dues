@@ -25,6 +25,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { DOCUMENT_RULES } from "./document-rules";
 import { createHooks } from "./hooks";
 import type { MembershipHooks } from "./hooks";
 import { createLists } from "./lists";
@@ -98,6 +99,12 @@ const createWorld = (
       ...messageDefaults(definition.personMark),
     },
   });
+  const outputs = createOutputs({
+    data,
+    store: createDocTemplateStore(data),
+    company: () => companyLetterhead(data),
+    stylesheet,
+  });
   return {
     ...engine,
     definition,
@@ -107,12 +114,14 @@ const createWorld = (
     takeBack,
     clock,
     settings,
-    outputs: createOutputs({
-      data,
-      store: createDocTemplateStore(data),
-      company: () => companyLetterhead(data),
-      stylesheet,
-    }),
+    outputs: {
+      ...outputs,
+      register: (provider) =>
+        outputs.register({
+          choices: DOCUMENT_RULES[provider.code] ?? {},
+          ...provider,
+        }),
+    },
     hooks,
     services: createServices(context, {
       clock,

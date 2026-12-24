@@ -45,6 +45,9 @@ All notable changes to this package are documented here. The format follows
 - The people, the accounts, those who owe, the enrolments, the leads and the staff are found by a telephone however it is typed and
   by its last four digits; a flat by who owns it or lives in it today, their telephone too.
 - Small lists and rules stand on the pages they belong to; Ayarlar is app-kit's closed list.
+- At the door the keyboard walks past the page's last button without being brought back to the card's field.
+- Ayarlar › Belge seçenekleri: the logo, the phone, the signature boxes and a note, for what is issued from then on. A paper
+  a customer signs, a letter, a meeting's papers and a receipt keep their signature boxes.
 - Requires @handijitcom/engine-kit ^2.22.0, @handijitcom/app-kit ^8.12.2, @handijitcom/data ^2.17.0,
   @handijitcom/domain-party ^1.14.3, @handijitcom/domain-asset ^1.4.0 and
   @handijitcom/domain-commercial-document ^2.21.0.

@@ -1,0 +1,85 @@
+import { OUTPUT_NAMES } from "@handijitcom/engine-membership-courses-and-dues";
+import { describe, expect, it } from "vitest";
+
+import { DOCUMENT_RULES } from "../../lib/sqlite/document-rules";
+import { openClub, TODAY } from "../support/club";
+import type { Club, Row } from "../support/club";
+
+type Answer = {
+  readonly choices: Readonly<Record<string, boolean | string>>;
+  readonly offered: readonly string[];
+};
+
+const PHONE = "0212 555 10 20";
+const NOTE = "Bizi tercih ettiğiniz için teşekkür ederiz.";
+
+const withPhone = (): Club => {
+  const club = openClub();
+  const { version } = club.call<Row>("core.company.get");
+  club.call("core.company.save", { version, name: "Kaya Kurs", phone: PHONE });
+  return club;
+};
+const receipt = (club: Club, account: string): string =>
+  club.call<{ movement: string }>("billing.collect", {
+    account,
+    amount: 10_000,
+    method: "cash",
+  }).movement;
+const html = (club: Club, output: string, record: string): string =>
+  club.call<{ html: string }>("outputs.render", { output, record }).html;
+const choose = (club: Club, choices: Record<string, unknown>): Answer =>
+  club.call("core.document.choices.save", choices);
+
+describe("the company's document choices", () => {
+  it("change what is issued from then on, and a paper given stays as it was", () => {
+    const club = withPhone();
+    const account = club.accountOf(club.person("Ada").id);
+    club.owe(account, 20_000, TODAY);
+    const before = receipt(club, account);
+    expect(html(club, "payment", before)).toContain(PHONE);
+    expect(choose(club, { phone: false, note: NOTE }).choices).toMatchObject({
+      phone: false,
+      note: NOTE,
+    });
+    const after = html(club, "payment", receipt(club, account));
+    expect(after).not.toContain(PHONE);
+    expect(after).toContain(NOTE);
+    expect(html(club, "payment", before)).toContain(PHONE);
+    expect(html(club, "payment", before)).not.toContain(NOTE);
+    // A paper that is only read out of the records follows the choice at once.
+    expect(html(club, "account-statement", account)).toContain(NOTE);
+  });
+
+  it("are taken back with the change before them", () => {
+    const club = withPhone();
+    choose(club, { logo: false });
+    club.undo();
+    expect(club.call<Answer>("core.document.choices").choices["logo"]).toBe(
+      true
+    );
+  });
+
+  it("leave a signed paper its phone and its own words", () => {
+    const club = withPhone();
+    const ada = club.person("Ada");
+    choose(club, { phone: false, note: NOTE, signs: false });
+    const letter = club.call<{ html: string }>("outputs.render", {
+      output: "letter",
+      record: club.accountOf(ada.id),
+      params: { kind: "no-debt" },
+    }).html;
+    expect(letter).toContain(PHONE);
+    expect(letter).toContain("hd-signs");
+    expect(letter).not.toContain(NOTE);
+  });
+
+  it("offer the signature only where a paper is good without it, and never the VAT", () => {
+    const { offered } = withPhone().call<Answer>("core.document.choices");
+    expect(offered).toEqual(["logo", "phone", "signs", "note"]);
+  });
+
+  it("have rules only for papers there are", () => {
+    for (const code of Object.keys(DOCUMENT_RULES))
+      expect([...Object.keys(OUTPUT_NAMES), "report"]).toContain(code);
+  });
+});
