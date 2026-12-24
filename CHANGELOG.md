@@ -114,4 +114,7 @@ All notable changes to this package are documented here. The format follows
   `party.duplicates.merged`, `party.duplicates.unmerge`): the family accounts, enrolments, marks, rights, refunds and the
   sector's own rows go back to the card they came from. It is refused, with the reason, once the user, or the night's
   settling of missed days (money), wrote something new for the card that stayed. `mergeAndTakeBack` of the testing entry proves it over a program's own file.
+- While the program is read-only no way opens a page that is a form (a day's end, a new enrolment, the month's dues, a
+  late charge, a share, a fund's request, a sheet, a roll, a period's closing, an import): a help article's "Bu ekrana
+  git" did. Why is said and the open screen stays.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.20.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.4.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.

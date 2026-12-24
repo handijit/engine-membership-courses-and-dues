@@ -80,6 +80,7 @@ import { TodayPage } from "./pages/TodayPage";
 import { UnitPage } from "./pages/UnitPage";
 import { UnitsPage } from "./pages/UnitsPage";
 import { VisitorsPage } from "./pages/VisitorsPage";
+import { isFormRoute } from "./routes";
 import type { Route } from "./routes";
 
 /** A field that names one of the staff offers those who work here; one who left keeps their name. */
@@ -564,6 +565,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
       initial={{ view: "today" }}
       items={items}
       settings={SETTINGS_ITEM}
+      isWriteRoute={isFormRoute}
       search={
         <ProgramSearch<Route>
           routeOf={routeOf}

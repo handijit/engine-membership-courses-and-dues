@@ -121,6 +121,24 @@ type Route =
   | { readonly view: `sector:${string}`; readonly id?: string }
   | { readonly view: "settings"; readonly section?: SettingsSectionId };
 
+/** The screens that are a form from the start: every button that opens one writes. */
+const FORMS: ReadonlySet<string> = new Set<Route["view"]>([
+  "attendance-roll",
+  "day-end",
+  "dues-run",
+  "enroll",
+  "import",
+  "late",
+  "levy",
+  "share",
+  "sheet",
+  "term",
+]);
+
+/** Whether a page is a form, which a read-only program opens by no way. */
+const isFormRoute = ({ view }: Route): boolean => FORMS.has(view);
+
+export { isFormRoute };
 export type {
   AssessmentTab,
   EquipmentTab,

@@ -1,0 +1,82 @@
+import {
+  defineMembershipProgram,
+  MENU_ITEMS,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import { MembershipProgram } from "@handijitcom/engine-membership-courses-and-dues/react";
+import { createTestWorld } from "@handijitcom/engine-membership-courses-and-dues/testing";
+import { toast } from "@handijitcom/ui";
+import { fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+
+const license = vi.hoisted(() => ({ status: "active" }));
+const WHY = "Yalnız okunur.";
+/** What the day end's form says of the till. */
+const FORM = "Kasada olması gereken";
+vi.mock("@handijitcom/electron/renderer", () => ({
+  syncTheme: () => () => undefined,
+  updateClient: {},
+}));
+vi.mock("@handijitcom/electron/update-ui", () => ({
+  UpdateGate: ({ children }: { children: ReactNode }) => children,
+  UpdateBanner: () => null,
+}));
+vi.mock("@handijitcom/license", () => ({
+  readOnlyNoticeOf: ({ status }: { status: string }) =>
+    status === "expired" ? { message: WHY, tooltip: WHY } : null,
+}));
+vi.mock("@handijitcom/license/react", () => ({
+  LicenseGate: ({ children }: { children: ReactNode }) => children,
+  LicenseBanner: () => null,
+  LicenseSettings: () => null,
+  useLicense: () => license,
+}));
+
+/** The whole program over a real file, its help panel open. */
+const openHelp = async (status: "active" | "expired"): Promise<void> => {
+  license.status = status;
+  const program = defineMembershipProgram({
+    id: "test",
+    name: "Test",
+    glyph: "program-frame",
+    menu: MENU_ITEMS,
+  });
+  const world = createTestWorld({ program });
+  onTestFinished(() => {
+    toast.clear();
+    world.close();
+  });
+  // Main's own channels are quiet; an operation is answered by the file.
+  const invoke = async (name: string, given?: unknown): Promise<unknown> => {
+    if (name === "program:seen") return ["first-run"];
+    if (name !== "program:invoke") return undefined;
+    const { channel, input } = given as { channel: string; input: unknown };
+    return world.answer(channel, input);
+  };
+  render(<MembershipProgram program={program} bridge={{ invoke }} />);
+  await screen.findByTestId("today", {}, { timeout: 10_000 });
+  fireEvent.click((await screen.findAllByText("Yardım"))[0] as HTMLElement);
+};
+
+/** "Bu ekrana git" of an article of the help panel. */
+const goFrom = async (article: string): Promise<void> => {
+  fireEvent.click(await screen.findByText(article));
+  fireEvent.click(await screen.findByText("Bu ekrana git"));
+};
+
+describe("the help panel's way to a form", () => {
+  it("is closed while the program is read-only, and says why", async () => {
+    await openHelp("expired");
+    await goFrom("Gün sonu yapmak");
+    expect(await screen.findByText(WHY)).toBeTruthy();
+    expect(screen.queryByText(FORM)).toBeNull();
+    expect(screen.getByTestId("today")).toBeTruthy();
+  });
+
+  it("opens it while the program is written in", async () => {
+    await openHelp("active");
+    await goFrom("Gün sonu yapmak");
+    expect(await screen.findByText(FORM)).toBeTruthy();
+    expect(screen.queryByText(WHY)).toBeNull();
+  });
+});
