@@ -2,9 +2,11 @@
 
 All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
-[Semantic Versioning](https://semver.org/). Nothing is published before 1.0.0.
+[Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-24
 
 ### Added
 
@@ -105,4 +107,5 @@ All notable changes to this package are documented here. The format follows
 - Two people excused from one lesson each get a makeup of their own; the second mark was refused.
 - A paper whose file is not there yet is written down with its number and days. A kind of document says whether that is
   enough ("Numara ve tarih yeter", `ValueSeed.withoutFile`: a health report); a signed one is missing until its file is added.
-- Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.27.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.19.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.25.0
+- The "Belgesi eksik" tile of Bugün counts who its list shows; a paper that is only ending waits under Bekleyenler.
+- Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.20.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.4.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.
