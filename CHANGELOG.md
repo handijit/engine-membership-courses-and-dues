@@ -48,8 +48,7 @@ All notable changes to this package are documented here. The format follows
 - At the door the keyboard walks past the page's last button without being brought back to the card's field.
 - A paper looked at follows its record; a contract, a certificate, a meeting's minutes and a sharing's sheet are kept as
   they are once printed or saved as a PDF, a receipt, an invoice and a day's end when they are written.
+- A large file says that the day is being prepared as soon as the window has its frame.
 - Ayarlar › Belge seçenekleri: the logo, the phone, the signature boxes and a note, for what is issued from then on. A paper
   a customer signs, a letter, a meeting's papers and a receipt keep their signature boxes.
-- Requires @handijitcom/engine-kit ^2.22.0, @handijitcom/app-kit ^8.12.2, @handijitcom/data ^2.17.0,
-  @handijitcom/domain-party ^1.14.3, @handijitcom/domain-asset ^1.4.0 and
-  @handijitcom/domain-commercial-document ^2.21.0.
+- Requires @handijitcom/ui ^4.23.1, @handijitcom/app-kit ^8.18.0, @handijitcom/engine-kit ^2.24.0, @handijitcom/data ^2.18.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.0, @handijitcom/print ^1.5.0, @handijitcom/domain-party ^1.15.0, @handijitcom/domain-treasury ^3.14.1, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.24.0.

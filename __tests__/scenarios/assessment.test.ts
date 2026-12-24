@@ -201,8 +201,11 @@ describe("the marks", () => {
     club.undo();
     expect(person(sheet(club, place), ada).scores["k1"]).toBe(90);
     expect(
-      club.why("party.contact:remove", { id: ada.id, version: ada.version })
-    ).not.toBe("");
+      club.why("party.contact:remove", {
+        id: ada.id,
+        version: club.get("party.contact", ada.id).version,
+      })
+    ).toContain("Notu girilmiş");
     expect(club.call("assessment.person", { contact: ada.id })).toMatchObject({
       level: null,
       cards: [{ result: "passed" }],
@@ -601,8 +604,11 @@ describe("certificates", () => {
     expect(cancel("Yine")).toContain("zaten iptal");
     expect(list("KB00001")[0]?.cancelReason).toBe("Ad yanlış yazılmış");
     expect(
-      club.why("party.contact:remove", { id: ada.id, version: ada.version })
-    ).not.toBe("");
+      club.why("party.contact:remove", {
+        id: ada.id,
+        version: club.get("party.contact", ada.id).version,
+      })
+    ).toContain("Notu girilmiş");
     club.call("schedule.session.save", {
       group: group.id,
       startsAt: `${TODAY}T12:00`,

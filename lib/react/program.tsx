@@ -63,7 +63,6 @@ import { RollPage } from "./pages/RollPage";
 import { MarksPage } from "./pages/MarksPage";
 import { PeoplePage } from "./pages/PeoplePage";
 import { PersonPage } from "./pages/PersonPage";
-import { PrintingProvider } from "./printouts";
 import { ReportDetailScreen, ReportsScreen } from "./pages/ReportsScreen";
 import { RoutePage } from "./pages/RoutePage";
 import { SchedulePage } from "./pages/SchedulePage";
@@ -135,13 +134,17 @@ const KindGate = ({
     if (start !== "today") navigation.replace(MENU[start].route);
   }, [data, kind, navigation, onKind, program]);
   return (
-    <PatternState
-      isLoading={kind === undefined}
-      error={stored.error}
-      onRetry={stored.reload}
-    >
-      {children}
-    </PatternState>
+    // What ran out by today ends before the first screen counts it. The day starts with the reading
+    // above, not after it: a large file says that it is being prepared, never an empty window.
+    <DayStart channel="enrollment.expire">
+      <PatternState
+        isLoading={kind === undefined}
+        error={stored.error}
+        onRetry={stored.reload}
+      >
+        {children}
+      </PatternState>
+    </DayStart>
   );
 };
 
@@ -569,14 +572,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
         >
           <KindGate program={program} kind={kind} onKind={setKind}>
             <DocumentsContext value={documents}>
-              <SlotsContext value={slots}>
-                <PrintingProvider>
-                  {/* What ran out by today ends before the first screen counts it. */}
-                  <DayStart channel="enrollment.expire">
-                    {screenOf(route)}
-                  </DayStart>
-                </PrintingProvider>
-              </SlotsContext>
+              <SlotsContext value={slots}>{screenOf(route)}</SlotsContext>
             </DocumentsContext>
           </KindGate>
         </EngineProvider>

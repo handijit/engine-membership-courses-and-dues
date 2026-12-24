@@ -30,8 +30,6 @@ import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useMemo, useState } from "react";
 
-import { usePrinting } from "./printouts";
-import type { Printing } from "./printouts";
 import type { Route } from "./routes";
 
 /** A row of a record's list or its page, by its fields. */
@@ -53,16 +51,9 @@ const LIST_LIMIT = 200;
 /** The rows a list draws at first, and brings with each "Daha fazla göster". */
 const DRAWN_ROWS = 100;
 
-/** The screens' context, with the program's own definition and the engine's own printouts. */
-const useEngine = (): Omit<
-  Engine<MembershipProgramDefinition>,
-  "printAll" | "show"
-> &
-  Printing => {
-  const engine = useProgramEngine<MembershipProgramDefinition>();
-  const printing = usePrinting();
-  return useMemo(() => ({ ...engine, ...printing }), [engine, printing]);
-};
+/** The screens' context, with the program's own definition. */
+const useEngine = (): Engine<MembershipProgramDefinition> =>
+  useProgramEngine<MembershipProgramDefinition>();
 
 /** What opens a record's page, for a `Reference`; nothing without an id. */
 const useOpen = (): ReturnType<typeof useOpenRoute<Route>> =>
