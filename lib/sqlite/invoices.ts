@@ -1,3 +1,4 @@
+import { calculateDocument } from "@handijitcom/domain-tax";
 import type { AccrualId } from "@handijitcom/domain-billing-schedule";
 import { ACCRUAL_SOURCE_TYPE } from "@handijitcom/domain-billing-schedule";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
@@ -22,6 +23,8 @@ type InvoiceableLine = {
   /** What is asked for it now: less what a freeze, an absence or a cancellation took off. */
   readonly amount: number;
   readonly vatPct2: number;
+  /** The VAT inside the amount, as its invoice will have it. */
+  readonly vat: number;
 };
 
 type Invoices = {
@@ -65,12 +68,22 @@ const VAT_SQL = `COALESCE((SELECT s.vat_pct2 FROM membership_enrollment e JOIN m
     WHERE e.id = r.source_id OR (r.plan_id IS NOT NULL AND e.billing_plan_id = r.plan_id) LIMIT 1),
   (SELECT i.vat_pct FROM billingschedule_revenue_item i WHERE i.id = r.revenue_item_id), 0)`;
 
+/** One piece (UBL "C62") at the amount: an e-invoice asks for each line's unit. */
+const priceOf = (amount: number) => ({
+  quantity: 10_000 as never,
+  unitCode: "C62",
+  unitPrice: (amount * 100) as never,
+});
+
 const createInvoices = ({
   clock,
   data,
   services: { documents, invoices },
 }: MembershipWorld): Invoices => {
-  const rowsOf = (where: string, ...params: string[]): InvoiceableLine[] =>
+  const rowsOf = (
+    where: string,
+    ...params: string[]
+  ): Omit<InvoiceableLine, "vat">[] =>
     data.db
       .prepare(
         `SELECT * FROM (SELECT r.id AS accrual, COALESCE(NULLIF(r.description, ''), i.name, 'Borç') AS label, r.date,
@@ -78,15 +91,42 @@ const createInvoices = ({
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
          WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
       )
-      .all(...params) as InvoiceableLine[];
+      .all(...params) as Omit<InvoiceableLine, "vat">[];
   const isInvoiced = (accrual: string): boolean =>
     invoices.liveInvoices({
       origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual },
     }).length > 0;
+  /** The invoice rounds the VAT line by line, so the lines' sum is the invoice's. */
+  const vatOf = ({
+    amount,
+    vatPct2,
+  }: Pick<InvoiceableLine, "amount" | "vatPct2">): number =>
+    calculateDocument({
+      date: clock.today(),
+      currency: "TRY",
+      rate: null,
+      pricesIncludeVat: true,
+      vatRounding: "line",
+      documentDiscount: null,
+      lines: [
+        {
+          ...priceOf(amount),
+          discountRates: [],
+          discountAmount: 0 as never,
+          vatRate: vatPct2 as never,
+          exemptionCode: null,
+          specialVatBase: null,
+          otv: null,
+          withholding: null,
+          stopajRate: null,
+          otherTaxes: [],
+        },
+      ],
+    }).vatTotal;
   const invoiceable: Invoices["invoiceable"] = (account) =>
-    rowsOf("r.account_id = ? AND r.reversed_by IS NULL", account).filter(
-      ({ accrual, amount }) => amount > 0 && !isInvoiced(accrual)
-    );
+    rowsOf("r.account_id = ? AND r.reversed_by IS NULL", account)
+      .filter(({ accrual, amount }) => amount > 0 && !isInvoiced(accrual))
+      .map((line) => ({ ...line, vat: vatOf(line) }));
   const need: Invoices["need"] = (id) => {
     const document = documents.get(id);
     if (
@@ -98,12 +138,6 @@ const createInvoices = ({
   };
   const isIssued: Invoices["isIssued"] = ({ finalizedAt, type }) =>
     type === SALES_INVOICE && finalizedAt !== null;
-  /** One piece (UBL "C62") at the amount: an e-invoice asks for each line's unit. */
-  const priceOf = (amount: number) => ({
-    quantity: 10_000 as never,
-    unitCode: "C62",
-    unitPrice: (amount * 100) as never,
-  });
   const returnable: Invoices["returnable"] = (id) => {
     const invoice = need(id);
     if (!isIssued(invoice))

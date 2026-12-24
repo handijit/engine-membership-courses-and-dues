@@ -422,6 +422,27 @@ describe("invoices", () => {
     });
   };
 
+  it("says the VAT inside each line as the invoice of them will have it", () => {
+    const club = openClub();
+    company(club);
+    const ada = club.accountOf(club.person("Ada Kaya").id);
+    for (const amount of [33_333, 10_001, 7]) charge(club, ada, amount);
+    const lines = club.call<{ accrual: string; amount: number; vat: number }[]>(
+      "billing.invoice.lines",
+      { account: ada }
+    );
+    const vat = lines.reduce((sum, line) => sum + line.vat, 0);
+    expect(vat).toBeGreaterThan(0);
+    const { id } = club.call<{ id: string }>("billing.invoice.draft", {
+      account: ada,
+      accruals: lines.map(({ accrual }) => accrual),
+    });
+    expect(club.get("billing.invoice", id)).toMatchObject({
+      vat_total: vat,
+      payable: 43_341,
+    });
+  });
+
   it("S21: the paper of a charge on the account, its series, its return", () => {
     const club = openClub();
     company(club);

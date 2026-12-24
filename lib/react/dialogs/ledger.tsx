@@ -201,7 +201,20 @@ type Invoiceable = {
   readonly label: string;
   readonly date: string;
   readonly amount: number;
-  readonly vatPct2: number;
+  /** The VAT inside the amount, as the invoice works it out. */
+  readonly vat: number;
+};
+
+/** What the chosen lines come to: the VAT is said here, once, and on no line. */
+const totalText = (lines: readonly Invoiceable[]): string => {
+  const sumOf = (field: "amount" | "vat"): number =>
+    lines.reduce((sum, line) => sum + line[field], 0);
+  const [total, vat] = [sumOf("amount"), sumOf("vat")];
+  return [
+    `Toplam ${formatMoney(total)}`,
+    ...(vat === 0 ? [] : [`KDV hariç ${formatMoney(total - vat)}`]),
+    ...(vat === 0 ? [] : [`KDV ${formatMoney(vat)}`]),
+  ].join(" · ");
 };
 
 /** Fatura kes: which charges the invoice is of; the draft opens to be checked and issued. */
@@ -240,7 +253,7 @@ const InvoiceDialog = ({
           ? "Faturası kesilmemiş satır yok."
           : "En az bir satır seçin."
       }
-      footerNote={`Toplam ${formatMoney(taken.reduce((sum, { amount }) => sum + amount, 0))}`}
+      footerNote={totalText(taken)}
       error={save.error}
       onSubmit={async () => {
         let invoice = "";
@@ -262,7 +275,7 @@ const InvoiceDialog = ({
         });
         onMade(invoice);
       }}
-      // A table of four columns needs the wider dialog.
+      // A table of three columns needs the wider dialog.
       size="standard"
       testId="invoice-dialog"
     >
@@ -279,23 +292,20 @@ const InvoiceDialog = ({
             columns={[
               {
                 key: "label",
+                readOnly: "computed",
                 label: "Borç",
                 isAlwaysVisible: true,
                 render: (row) => row.label,
               },
               {
                 key: "date",
+                readOnly: "computed",
                 label: "Tarih",
                 render: (row) => formatDay(row.date),
               },
               {
-                key: "vat",
-                label: "KDV",
-                isNumeric: true,
-                render: (row) => `%${String(row.vatPct2 / 100)}`,
-              },
-              {
                 key: "amount",
+                readOnly: "computed",
                 label: "Tutar",
                 isMoney: true,
                 render: (row) => formatMoney(row.amount),
