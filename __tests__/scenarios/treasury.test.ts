@@ -1,5 +1,6 @@
 import { createStore } from "@handijitcom/data/sqlite";
 import { TREASURY_TABLES } from "@handijitcom/domain-treasury/sqlite";
+import { RECEIPT_ROLL } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
@@ -336,6 +337,19 @@ describe("the day end of two tills", () => {
     expect(paper(club, "cash-close", closed[1]?.id as string)).toContain(
       "Fazla 7,00"
     );
+    // Counted on a page, printed again on the roll of a receipt printer: the same figures.
+    club.call("core.settings.save", { key: RECEIPT_ROLL, value: true });
+    const rolls = club.call<{ html: string; widthMm: number }>(
+      "outputs.merge",
+      {
+        items: closed.map(({ id: record }) => ({
+          output: "cash-close",
+          record,
+        })),
+      }
+    );
+    expect(rolls.widthMm).toBe(80);
+    expect(rolls.html).toMatch(/5,00[^]*7,00/u);
   });
 });
 
