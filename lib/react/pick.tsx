@@ -1,3 +1,4 @@
+import { LIST_ROWS, ListCount } from "@handijitcom/app-kit/program-react";
 import {
   DataTable,
   formatNumber,
@@ -8,7 +9,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DRAWN_ROWS, RowCount, useDrawn } from "./kit";
+import { useDrawn } from "./kit";
 
 /** A list longer than this is searched. */
 const SEARCHED = 20;
@@ -102,8 +103,13 @@ const PickTable = <Item,>({
           ...columns,
         ]}
       />
-      {found.length > DRAWN_ROWS && (
-        <RowCount drawn={seen.length} total={found.length} onMore={more} />
+      {found.length > LIST_ROWS && (
+        <ListCount
+          list={{
+            data: { rows: seen, total: found.length },
+            ...(seen.length < found.length ? { more } : {}),
+          }}
+        />
       )}
       {rows.length > SEARCHED && (
         <p className="hd-membership-note">

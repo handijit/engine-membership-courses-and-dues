@@ -1,6 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import type { ProgramSheets } from "@handijitcom/app-kit";
-import { useLoad } from "@handijitcom/app-kit/program-react";
+import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
 import {
   Wizard,
   WriteButton,
@@ -24,14 +24,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
-import {
-  attempt,
-  everyRow,
-  LIST_LIMIT,
-  RecordChoice,
-  useEngine,
-  useSave,
-} from "../kit";
+import { attempt, LIST_LIMIT, RecordChoice, useEngine, useSave } from "../kit";
 import type { Named, Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import { PickTable } from "../pick";
@@ -290,8 +283,6 @@ const BankPage = ({
     setAct(null);
     setRevision((round) => round + 1);
   };
-  const lines = (query: object): Promise<Page<Line>> =>
-    call<Page<Line>>("treasury.statement.lines", query);
   const small = (label: string, onClick: () => void): ReactElement => (
     <WriteButton
       type="button"
@@ -304,7 +295,7 @@ const BankPage = ({
   );
   /** Shows the lines the program is sure of; answers whether there is any. */
   const showSure = async (statement?: string): Promise<boolean> => {
-    const rows = await everyRow<Line>(call, "treasury.statement.lines", {
+    const rows = await readAll<Line>(call, "treasury.statement.lines", {
       statuses: ["waiting", "partial"],
       ...(statement === undefined ? {} : { statement }),
     });
@@ -397,11 +388,10 @@ const BankPage = ({
             closed: "final",
             id,
             label,
-            source: (query) =>
-              lines({
-                ...(statuses === undefined ? {} : { statuses }),
-                ...query,
-              }),
+            source: {
+              channel: "treasury.statement.lines",
+              ...(statuses === undefined ? {} : { input: { statuses } }),
+            },
             empty,
             placeholder: "Gönderen ya da açıklama",
             add: {

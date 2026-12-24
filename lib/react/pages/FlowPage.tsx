@@ -15,7 +15,7 @@ import {
   useSaid,
   useScreenNavigation,
 } from "../kit";
-import type { Named, Page } from "../kit";
+import type { Named } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { FlowTab } from "../routes";
 import { NumberRules } from "../rules";
@@ -168,8 +168,7 @@ const FlowPage = ({
       label,
       empty,
       placeholder: `Ad ya da ${lower("group")}`,
-      source: (query) =>
-        call<Page<Flow>>("handover.day", { view: id, ...query }),
+      source: { channel: "handover.day", input: { view: id } },
       add: { label: "Varış al", onClick: () => setDialog({ kind: "arrive" }) },
       columns: [
         {

@@ -1,6 +1,8 @@
 import {
+  ListCount,
   ProgramRecordDialog,
   useLoad,
+  useMoreList,
 } from "@handijitcom/app-kit/program-react";
 import { ListPage } from "@handijitcom/app-kit/react";
 import { DataTable } from "@handijitcom/ui";
@@ -11,21 +13,23 @@ import { useState } from "react";
 import { useRecordColumns } from "./cells";
 import type { RecordColumnOptions } from "./cells";
 import {
-  DRAWN_ROWS,
   formFields,
-  readRows,
-  RowCount,
   textOf,
   useDrawn,
   useEngine,
   useScreenNavigation,
 } from "./kit";
-import type { Page, Part, Row } from "./kit";
+import type { Call, Page, Row } from "./kit";
 import type { Route } from "./routes";
 
 type ListPageProps = ComponentProps<typeof ListPage>;
 
 const RULES = "rules";
+
+type Input = Readonly<Record<string, unknown>>;
+
+const includes = (text: string, search: string): boolean =>
+  text.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"));
 
 /** One tab of a list screen: the rows it lists and what a new one is. */
 type ListTab<Item extends { readonly id: string } = Row> = Pick<
@@ -34,10 +38,17 @@ type ListTab<Item extends { readonly id: string } = Row> = Pick<
 > & {
   readonly id: string;
   readonly label: string;
-  /** The record's channels ("program.group"), or how its rows are read. */
+  /**
+   * The record's channels ("program.group"), a list of the engine's own (`channel`), or a short one
+   * answered whole and searched here in what `textOf` says of a row (`whole`).
+   */
   readonly source:
     | string
-    | ((query: Part & { readonly search?: string }) => Promise<Page<Item>>);
+    | { readonly channel: string; readonly input?: Input }
+    | {
+        readonly whole: string;
+        readonly textOf: (row: Item) => string;
+      };
   readonly filters?: Readonly<Record<string, unknown>>;
   readonly columns: readonly DataTableColumn<Item>[];
   readonly empty: string;
@@ -62,6 +73,62 @@ type ListTab<Item extends { readonly id: string } = Row> = Pick<
   readonly moreActions?: ListPageProps["moreActions"];
   /** Drawn in place of the list: the page's rules. */
   readonly panel?: ReactNode;
+};
+
+/** What a tab's rows are asked by; no channel for one answered whole. */
+const askOf = ({
+  source,
+  filters,
+  panel,
+}: ListTab): { readonly channel: string | null; readonly input: Input } =>
+  panel !== undefined
+    ? { channel: null, input: {} }
+    : typeof source === "string"
+      ? {
+          channel: `${source}:list`,
+          input: filters === undefined ? {} : { filters },
+        }
+      : "whole" in source
+        ? { channel: null, input: {} }
+        : { channel: source.channel, input: source.input ?? {} };
+
+/** How many rows a tab has, for its label. */
+const countOf = async (call: Call, tab: ListTab): Promise<number> =>
+  typeof tab.source === "object" && "whole" in tab.source
+    ? (await call<readonly Row[]>(tab.source.whole, {})).length
+    : (
+        await call<Page>(askOf(tab).channel as string, {
+          ...askOf(tab).input,
+          limit: 1,
+        })
+      ).total;
+
+/** The rows of a tab answered whole: those the search finds, drawn as many at a time as any list. */
+const useWhole = ({ id, source }: ListTab, search: string, round: number) => {
+  const { call } = useEngine();
+  const whole = typeof source === "object" && "whole" in source ? source : null;
+  const { drawn, more } = useDrawn(JSON.stringify([id, search]));
+  const load = useLoad(
+    async () =>
+      whole === null
+        ? null
+        : { of: id, rows: await call<readonly Row[]>(whole.whole, {}) },
+    [id, round]
+  );
+  const found =
+    whole === null || load.data?.of !== id
+      ? null
+      : load.data.rows.filter((row) =>
+          includes(whole.textOf(row as never), search)
+        );
+  return {
+    ...load,
+    data:
+      found === null
+        ? null
+        : { rows: found.slice(0, drawn), total: found.length },
+    ...(found !== null && found.length > drawn ? { more } : {}),
+  };
 };
 
 type ListScreenProps = {
@@ -102,36 +169,22 @@ const ListScreen = ({
   const [changes, setChanges] = useState(0);
   const all = tabs as unknown as readonly ListTab[];
   const tab = all.find(({ id }) => id === activeId) ?? (all[0] as ListTab);
-  const read = (
-    { source, filters }: ListTab,
-    query: Part & { readonly search?: string }
-  ): Promise<Page> =>
-    typeof source === "string"
-      ? call<Page>(`${source}:list`, {
-          ...query,
-          ...(filters === undefined ? {} : { filters }),
-        })
-      : source(query);
   const counts = useLoad(
     () =>
       Promise.all(
-        all.map(async (each) =>
-          hasCount(each) ? (await read(each, { limit: 1 })).total : null
-        )
+        all.map(async (each) => (hasCount(each) ? countOf(call, each) : null))
       ),
     [revision, changes, all.length]
   );
-  const { drawn, more } = useDrawn(JSON.stringify([tab.id, search]));
-  const list = useLoad(async () => {
-    const page = await readRows<Row>(
-      (part) => read(tab, { ...part, ...(search === "" ? {} : { search }) }),
-      DRAWN_ROWS,
-      drawn
-    );
-    return { of: tab.id, page };
-  }, [tab.id, search, drawn, revision, changes]);
-  // The rows of the tab left are of another kind: they are never drawn in the new one's columns.
-  const page = list.data?.of === tab.id ? list.data.page : null;
+  const { channel, input } = askOf(tab);
+  const asked = useMoreList<Row>(
+    channel,
+    { ...input, ...(search === "" ? {} : { search }) },
+    [revision, changes]
+  );
+  const whole = useWhole(tab, search, revision + changes);
+  const list = channel === null ? whole : asked;
+  const page = list.data;
   const { add, record } = tab;
   const primary =
     add === undefined
@@ -145,7 +198,10 @@ const ListScreen = ({
     tab.onOpen ??
     (record === undefined ? undefined : (row: Row) => setDialog({ row }));
   const kept =
-    record ?? (typeof tab.source === "string" ? tab.source : undefined);
+    record ??
+    (typeof tab.source === "string" && tab.panel === undefined
+      ? tab.source
+      : undefined);
   const columns = useRecordColumns(kept, tab.columns, {
     ...tab,
     onOpen,
@@ -183,19 +239,10 @@ const ListScreen = ({
         }}
         moreActions={[...(tab.moreActions ?? []), ...moreActions]}
         footer={{
-          count:
-            page === null ? (
-              ""
-            ) : (
-              <RowCount
-                drawn={page.rows.length}
-                total={page.total}
-                onMore={more}
-              />
-            ),
+          count: <ListCount list={list} />,
           ...(tab.hint === undefined ? {} : { hint: tab.hint }),
         }}
-        isLoading={list.isLoading && page === null}
+        isLoading={tab.panel === undefined && list.isLoading && page === null}
         error={list.error}
         onRetry={list.reload}
         isEmpty={page?.rows.length === 0}
@@ -258,7 +305,7 @@ const rulesTab = (panel: ReactNode): ListTab<never> =>
     id: RULES,
     label: "Kurallar",
     panel,
-    source: () => Promise.resolve({ rows: [], total: 0 }),
+    source: "",
     columns: [],
     empty: "",
   });

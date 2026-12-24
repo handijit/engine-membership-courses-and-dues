@@ -7,7 +7,6 @@ import type { Card, Certificate } from "../cards";
 import { count, name, percent, text } from "../columns";
 import { CertificateDialog } from "../dialogs/assessment";
 import { useEngine, useOpen, useScreenNavigation } from "../kit";
-import type { Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { AssessmentTab } from "../routes";
 
@@ -17,7 +16,7 @@ const AssessmentPage = ({
 }: {
   readonly tab?: AssessmentTab;
 }): ReactElement => {
-  const { call, profile, term } = useEngine();
+  const { profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const [revision, setRevision] = useState(0);
@@ -45,7 +44,7 @@ const AssessmentPage = ({
           listTab<Card>({
             id: "cards",
             label: term("reportCard.plural"),
-            source: (query) => call<Page<Card>>("assessment.cards", query),
+            source: { channel: "assessment.cards" },
             empty: "Henüz not girilmemiş.",
             add: {
               label: "Not gir",
@@ -60,8 +59,7 @@ const AssessmentPage = ({
                   closed: "final",
                   id: "certificates",
                   label: term("certificate.plural"),
-                  source: (query) =>
-                    call<Page<Certificate>>("assessment.certificates", query),
+                  source: { channel: "assessment.certificates" },
                   placeholder: "Ad, belge no ya da doğrulama kodu",
                   empty: "Henüz belge verilmemiş.",
                   add: {

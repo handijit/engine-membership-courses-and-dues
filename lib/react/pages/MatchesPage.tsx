@@ -2,7 +2,6 @@ import type { ReactElement } from "react";
 
 import { count, day, money, name, reference, text } from "../columns";
 import { useEngine, useOpen, useOption } from "../kit";
-import type { Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { MatchesTab } from "../routes";
 
@@ -22,7 +21,7 @@ const MatchesPage = ({
 }: {
   readonly tab?: MatchesTab;
 }): ReactElement => {
-  const { call, lower, term } = useEngine();
+  const { lower, term } = useEngine();
   const open = useOpen();
   const optionOf = useOption();
   const matches = (id: MatchesTab, label: string, empty: string) =>
@@ -33,15 +32,16 @@ const MatchesPage = ({
       record: "match",
       // A new one is to come: how it ended is written on its page.
       fields: NEW,
-      source: (query) =>
-        call<Page>("match.match:list", {
-          ...query,
+      source: {
+        channel: "match.match:list",
+        input: {
           sort: {
             field: "date",
             direction: id === "planned" ? "asc" : "desc",
           },
           ...(id === "all" ? {} : { filters: { status: [id] } }),
-        }),
+        },
+      },
       placeholder: "Rakip ya da yer",
       onOpen: (row) => open("match", row.id)?.(),
       add: {

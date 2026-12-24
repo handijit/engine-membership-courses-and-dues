@@ -5,7 +5,6 @@ import { useState } from "react";
 import { RowButton } from "../buttons";
 import { LessonDialog, SheetDialog } from "../dialogs/lesson";
 import { useEngine, useOpen, useSaid, useScreenNavigation } from "../kit";
-import type { Page } from "../kit";
 import { lessonTime, rollOf } from "../lesson";
 import type { LessonPhase } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
@@ -110,11 +109,7 @@ const AttendancePage = ({
                     emptyHint: `${term("schedule")} sayfasında Seri oluştur ile yazın.`,
                   }
                 : {}),
-              source: (query) =>
-                call<Page<LessonRow>>("attendance.sessions", {
-                  view: id,
-                  ...query,
-                }),
+              source: { channel: "attendance.sessions", input: { view: id } },
               placeholder: term("lesson"),
               onOpen: ({ id: lesson }) =>
                 navigation.navigate({ view: "lesson", id: lesson }),
@@ -125,18 +120,7 @@ const AttendancePage = ({
             closed: "log",
             id: "makeups",
             label: "Telafi bekleyenler",
-            source: async ({ search = "", limit, offset = 0 }) => {
-              const words = search.toLocaleLowerCase("tr");
-              const rows = (
-                await call<readonly Makeup[]>("attendance.makeups")
-              ).filter(({ name }) =>
-                name.toLocaleLowerCase("tr").includes(words)
-              );
-              return {
-                rows: rows.slice(offset, offset + limit),
-                total: rows.length,
-              };
-            },
+            source: { whole: "attendance.makeups", textOf: ({ name }) => name },
             empty: "Telafi bekleyen yok.",
             columns: [
               {

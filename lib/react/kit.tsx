@@ -4,28 +4,23 @@ import {
   todayIso,
 } from "@handijitcom/app-kit";
 import {
+  LIST_ROWS,
+  ListCount,
   sayError,
   useEngine as useProgramEngine,
   useLoad,
+  useMoreList,
   useTakenBack,
 } from "@handijitcom/app-kit/program-react";
 import type { Engine } from "@handijitcom/app-kit/program-react";
 import {
-  MoreRows,
   useNavigation,
   useOnScreen,
   useOpen as useOpenRoute,
 } from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import {
-  Combobox,
-  DateField,
-  Field,
-  Input,
-  formatNumber,
-  toast,
-} from "@handijitcom/ui";
+import { Combobox, DateField, Field, Input, toast } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useMemo, useRef, useState } from "react";
@@ -48,8 +43,6 @@ type Named = { readonly id: string; readonly name: string };
 
 /** The rows of a choice's or a rule's list, and of a page read behind the screen. */
 const LIST_LIMIT = 200;
-/** The rows a list draws at first, and brings with each "Daha fazla göster". */
-const DRAWN_ROWS = 100;
 
 /** The screens' context, with the program's own definition. */
 const useEngine = (): Engine<MembershipProgramDefinition> =>
@@ -479,71 +472,17 @@ type Part = {
   readonly offset?: number;
 };
 
-/**
- * The first `most` rows of a list, read a page of `limit` at a time. A record's own list goes on
- * from the cursor its last page answered; the engine's other lists from how many rows were read.
- */
-const readRows = async <Item,>(
-  read: (part: Part) => Promise<Page<Item>>,
-  limit: number,
-  most: number
-): Promise<Page<Item>> => {
-  const rows: Item[] = [];
-  let part: Part = { limit };
-  for (;;) {
-    const { nextCursor, rows: found, total } = await read(part);
-    rows.push(...found);
-    if (found.length === 0 || rows.length >= total || rows.length >= most)
-      return { rows, total };
-    part =
-      typeof nextCursor === "string"
-        ? { limit, cursor: nextCursor }
-        : { limit, offset: rows.length };
-  }
-};
-
-/** Every row of a list, for what is done with all of them at once. */
-const everyRow = async <Item = Row,>(
-  call: Call,
-  channel: string,
-  query: Readonly<Record<string, unknown>>
-): Promise<readonly Item[]> =>
-  (
-    await readRows<Item>(
-      (part) => call(channel, { ...query, ...part }),
-      LIST_LIMIT,
-      Infinity
-    )
-  ).rows;
-
 /** How many rows a list draws; they start over with another `question` (a tab, a search). */
 const useDrawn = (
   question: string
 ): { readonly drawn: number; readonly more: () => void } => {
-  const [asked, setAsked] = useState({ question, drawn: DRAWN_ROWS });
-  const drawn = asked.question === question ? asked.drawn : DRAWN_ROWS;
+  const [asked, setAsked] = useState({ question, drawn: LIST_ROWS });
+  const drawn = asked.question === question ? asked.drawn : LIST_ROWS;
   return {
     drawn,
-    more: () => setAsked({ question, drawn: drawn + DRAWN_ROWS }),
+    more: () => setAsked({ question, drawn: drawn + LIST_ROWS }),
   };
 };
-
-/** The line under a list, the same in every program: how much of it is drawn, and the rest. */
-const RowCount = ({
-  drawn,
-  total,
-  onMore,
-}: {
-  readonly drawn: number;
-  readonly total: number;
-  readonly onMore: () => void;
-}): ReactElement => (
-  <MoreRows onMore={drawn < total ? onMore : undefined}>
-    {drawn < total
-      ? `${formatNumber(total)} kayıttan ilk ${formatNumber(drawn)} tanesi`
-      : `${formatNumber(total)} kayıt`}
-  </MoreRows>
-);
 
 /** What was written of one thing over the years, the newest first, and the line under it. */
 const useHistory = <Item,>(
@@ -556,18 +495,8 @@ const useHistory = <Item,>(
   readonly reload: () => void;
   readonly footer: { readonly footer?: ReactElement };
 } => {
-  const { call } = useEngine();
-  const question = JSON.stringify([channel, query]);
-  const { drawn, more } = useDrawn(question);
-  const { data, error, isLoading, reload } = useLoad(
-    () =>
-      readRows<Item>(
-        (part) => call(channel, { ...query, ...part }),
-        DRAWN_ROWS,
-        drawn
-      ),
-    [question, drawn]
-  );
+  const list = useMoreList<Item>(channel, query);
+  const { data, error, isLoading, reload } = list;
   return {
     rows: [...(data?.rows ?? [])],
     error,
@@ -576,33 +505,21 @@ const useHistory = <Item,>(
     footer:
       data === null || data.total === 0
         ? {}
-        : {
-            footer: (
-              <RowCount
-                drawn={data.rows.length}
-                total={data.total}
-                onMore={more}
-              />
-            ),
-          },
+        : { footer: <ListCount list={list} /> },
   };
 };
 
-export type { AccountRow, Named, Page, Part, Row, Stay };
+export type { AccountRow, Call, Named, Page, Part, Row, Stay };
 export {
   formFields,
   attempt,
   capital,
   DayField,
-  everyRow,
-  DRAWN_ROWS,
   GROUP_TONES,
   LIST_LIMIT,
   NumberField,
   numberOf,
-  readRows,
   RecordChoice,
-  RowCount,
   saveCell,
   textOf,
   today,

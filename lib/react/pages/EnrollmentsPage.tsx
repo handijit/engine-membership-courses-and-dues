@@ -1,3 +1,4 @@
+import { readAll } from "@handijitcom/app-kit/program-react";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -6,7 +7,6 @@ import { badge, count, day, name, text } from "../columns";
 import { RenewDialog, UnitsDialog } from "../dialogs/enrollment";
 import {
   attempt,
-  everyRow,
   textOf,
   today,
   useEngine,
@@ -58,7 +58,7 @@ const EnrollmentsPage = ({
   const hasFlats = useHasFlats();
   const renewAll = (): void =>
     void attempt(async () => {
-      const rows = await everyRow(call, "enrollment.enrollment:list", {
+      const rows = await readAll<Row>(call, "enrollment.enrollment:list", {
         filters: { ending: true },
       });
       // One day for all: after the last of them is over.

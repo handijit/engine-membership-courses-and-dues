@@ -5,7 +5,7 @@ import { count, day, name, text } from "../columns";
 import { followText } from "../dialogs/board";
 import type { Decision } from "../dialogs/board";
 import { today, useEngine, useOption, useScreenNavigation } from "../kit";
-import type { Page, Row } from "../kit";
+import type { Row } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { MeetingsTab } from "../routes";
 import { NumberRules } from "../rules";
@@ -22,7 +22,7 @@ const MeetingsPage = ({
 }: {
   readonly tab?: MeetingsTab;
 }): ReactElement => {
-  const { call, print, profile, term } = useEngine();
+  const { print, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const isClub = profile.assembly === "person";
@@ -73,15 +73,16 @@ const MeetingsPage = ({
         "agenda",
       ],
       initial: { agenda: AGENDA },
-      source: (query) =>
-        call<Page>("board.meeting:list", {
-          ...query,
+      source: {
+        channel: "board.meeting:list",
+        input: {
           sort: {
             field: "date",
             direction: id === "planned" ? "asc" : "desc",
           },
           filters: { status },
-        }),
+        },
+      },
       placeholder: "Yer",
       onOpen: (row) => open(row.id),
       add: { label: "Yeni toplantı", onSaved: open },
@@ -150,8 +151,7 @@ const MeetingsPage = ({
           label: "Karar defteri",
           empty: "Deftere yazılmış karar yok.",
           emptyHint: "Karar, yapılan toplantının sayfasından yazılır.",
-          source: (query) =>
-            call<Page<Decision>>("board.resolutions", { ...query }),
+          source: { channel: "board.resolutions" },
           placeholder: "No ya da karar",
           onOpen: ({ meeting }) => open(meeting, "resolutions"),
           columns: [

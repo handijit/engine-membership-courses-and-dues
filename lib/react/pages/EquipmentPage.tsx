@@ -8,7 +8,6 @@ import { BulkIssueDialog, IssueDialog } from "../dialogs/equipment";
 import type { Issue } from "../dialogs/equipment";
 import { issueColumns, useIssued, useReturn } from "../equipment";
 import { useEngine, useOpen } from "../kit";
-import type { Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { EquipmentTab } from "../routes";
 
@@ -18,7 +17,7 @@ const EquipmentPage = ({
 }: {
   readonly tab?: EquipmentTab;
 }): ReactElement => {
-  const { call, lower, profile, term } = useEngine();
+  const { lower, profile, term } = useEngine();
   const open = useOpen();
   const [dialog, setDialog] = useState<"one" | "group" | null>(null);
   const [revision, setRevision] = useState(0);
@@ -37,8 +36,7 @@ const EquipmentPage = ({
       label,
       empty,
       ...(emptyHint === undefined ? {} : { emptyHint }),
-      source: (query) =>
-        call<Page<Issue>>("equipment.issues", { ...query, view: id }),
+      source: { channel: "equipment.issues", input: { view: id } },
       placeholder: `${term("person")} ya da malzeme`,
       add: { label: "Malzeme ver", onClick: () => setDialog("one") },
       columns: [

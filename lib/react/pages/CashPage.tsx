@@ -56,9 +56,6 @@ type Act =
   | { readonly kind: "receive" }
   | { readonly kind: "transfer" };
 
-const includes = (text: string, search = ""): boolean =>
-  text.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"));
-
 /** Kasa ve giderler: what was spent, what is held, the closed days, the tills and banks. */
 const CashPage = ({
   tab = "expenses",
@@ -190,8 +187,7 @@ const CashPage = ({
                   id: "unshared",
                   closed: "final",
                   label: "Dağıtılmadı",
-                  source: (query) =>
-                    call<Page<OpenExpense>>("allocation.expenses", query),
+                  source: { channel: "allocation.expenses" },
                   empty: `Dağıtılmamış ${lower("expense")} yok.`,
                   placeholder: "Kime, kalem ya da açıklama",
                   hint: "Aidatla karşılanan gider dağıtılmaz",
@@ -240,17 +236,9 @@ const CashPage = ({
                   id: "shared",
                   closed: "final",
                   label: "Dağıtılan",
-                  source: async ({ search, limit, offset = 0 }) => {
-                    const rows = (
-                      await call<readonly PostedShare[]>(
-                        "allocation.run.list",
-                        {}
-                      )
-                    ).filter((row) => includes(row.label, search));
-                    return {
-                      rows: rows.slice(offset, offset + limit),
-                      total: rows.length,
-                    };
+                  source: {
+                    whole: "allocation.run.list",
+                    textOf: (row) => row.label,
                   },
                   empty: "Henüz dağıtılan gider yok.",
                   placeholder: "Gider kalemi ya da ay",
@@ -269,14 +257,9 @@ const CashPage = ({
             id: "deposits",
             closed: "final",
             label: "Teminatlar",
-            source: async ({ search, limit, offset = 0 }) => {
-              const rows = (
-                await call<readonly Held[]>("treasury.deposit.list", {})
-              ).filter((row) => includes(row.name, search));
-              return {
-                rows: rows.slice(offset, offset + limit),
-                total: rows.length,
-              };
+            source: {
+              whole: "treasury.deposit.list",
+              textOf: (row) => row.name,
             },
             empty: "Emanette teminat yok.",
             hint: "Teminat borçtan düşülmez",
@@ -366,8 +349,7 @@ const CashPage = ({
             id: "days",
             closed: "final",
             label: "Gün sonları",
-            source: (query) =>
-              call<Page<CashSession>>("treasury.session.list", query),
+            source: { channel: "treasury.session.list" },
             empty: "Henüz kapanmış gün yok.",
             placeholder: "Tarih (21.12.2026)",
             hint: "Satıra tıklayınca gün sonu tutanağı açılır",

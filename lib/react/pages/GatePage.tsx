@@ -21,7 +21,6 @@ import { useEffect, useRef, useState } from "react";
 import { RowButton } from "../buttons";
 import { ReasonDialog } from "../dialogs/reason";
 import { attempt, today, useEngine, useOpen } from "../kit";
-import type { Page } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { PASS_COLUMNS } from "../passes";
 import type { Pass } from "../passes";
@@ -322,8 +321,7 @@ const GatePage = ({
       label,
       empty,
       placeholder: "Ad",
-      source: (query) =>
-        call<Page<Pass>>("gate.passes", { ...asked, ...query }),
+      source: { channel: "gate.passes", input: { ...asked } },
       columns: [
         {
           key: "name",

@@ -1,3 +1,4 @@
+import { readAll } from "@handijitcom/app-kit/program-react";
 import { Reference, WriteButton } from "@handijitcom/app-kit/react";
 import { toast, UISize, UIVariant } from "@handijitcom/ui";
 import { textCell } from "@handijitcom/ui/table-cells";
@@ -19,7 +20,6 @@ import { useNotices } from "../dialogs/account";
 import { CollectFor, CollectFrom } from "../dialogs/collect";
 import {
   attempt,
-  everyRow,
   numberOf,
   textOf,
   useEngine,
@@ -190,7 +190,7 @@ const DuesPage = ({
             label: `${term("notice")} yazdır`,
             onSelect: () =>
               void attempt(async () => {
-                const rows = await everyRow(call, "party.account:list", {
+                const rows = await readAll<Row>(call, "party.account:list", {
                   filters: { overdue: true },
                 });
                 if (rows.length === 0) {
