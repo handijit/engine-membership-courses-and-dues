@@ -93,6 +93,8 @@ type Attended = {
 };
 type Loaded = {
   readonly enrollments: readonly Row[];
+  /** The last card made one with this one, which can still come back. */
+  readonly merged: Named | null;
   readonly row: Row;
   readonly accounts: readonly AccountRow[];
   readonly bonds: readonly Bond[];
@@ -128,6 +130,7 @@ type Dialog =
         | "bond"
         | "join"
         | "merge"
+        | "unmerge"
         | "task"
         | "collect"
         | "message"
@@ -163,24 +166,33 @@ const PersonPage = ({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [round, setRound] = useState(0);
   const load = useLoad(async (): Promise<Loaded> => {
-    const [row, accounts, bonds, stays, documents, recipient, enrollments] =
-      await Promise.all([
-        call<Row>("party.contact:get", id),
-        call<readonly AccountRow[]>("party.accounts", { contact: id }),
-        call<readonly Bond[]>("party.bonds", { contact: id }),
-        has("program")
-          ? call<readonly Stay[]>("program.member.groups", { contact: id })
-          : [],
-        call<Page>("attachments.document:list", {
-          filters: { contact: [id] },
-          limit: LIST_LIMIT,
-        }),
-        call<Recipient>("messaging.recipient", { contact: id }),
-        call<Page>("enrollment.enrollment:list", {
-          filters: { contact: [id] },
-          limit: LIST_LIMIT,
-        }),
-      ]);
+    const [
+      row,
+      accounts,
+      bonds,
+      stays,
+      documents,
+      recipient,
+      enrollments,
+      merged,
+    ] = await Promise.all([
+      call<Row>("party.contact:get", id),
+      call<readonly AccountRow[]>("party.accounts", { contact: id }),
+      call<readonly Bond[]>("party.bonds", { contact: id }),
+      has("program")
+        ? call<readonly Stay[]>("program.member.groups", { contact: id })
+        : [],
+      call<Page>("attachments.document:list", {
+        filters: { contact: [id] },
+        limit: LIST_LIMIT,
+      }),
+      call<Recipient>("messaging.recipient", { contact: id }),
+      call<Page>("enrollment.enrollment:list", {
+        filters: { contact: [id] },
+        limit: LIST_LIMIT,
+      }),
+      call<Named | null>("party.duplicates.merged", { contact: id }),
+    ]);
     return {
       row,
       accounts,
@@ -189,10 +201,12 @@ const PersonPage = ({
       documents: documents.rows,
       recipient,
       enrollments: enrollments.rows,
+      merged,
     };
   }, [id, round]);
   const data = load.data;
   const row = data?.row ?? null;
+  const merged = data?.merged ?? null;
   const accounts = data?.accounts ?? [];
   const balance = {
     balance: accounts.reduce((sum, each) => sum + each.balance, 0),
@@ -363,6 +377,16 @@ const PersonPage = ({
             isWrite: true,
             onSelect: () => setDialog({ kind: "merge" }),
           },
+          ...(merged === null
+            ? []
+            : [
+                {
+                  id: "unmerge",
+                  label: "Birleştirmeyi geri al",
+                  isWrite: true,
+                  onSelect: () => setDialog({ kind: "unmerge" }),
+                },
+              ]),
           {
             id: "remove",
             label: `${capital(lower("person.acc"))} sil`,
@@ -611,6 +635,25 @@ const PersonPage = ({
           onClose={close}
           onMerged={changed}
         />
+      ) : dialog.kind === "unmerge" ? (
+        merged !== null && (
+          <ConfirmDialog
+            isOpen
+            title="Birleştirme geri alınsın mı?"
+            description={`${merged.name} yeniden açılır; kendi borcu, belgeleri, grupları ve yakınları ona döner.`}
+            confirmLabel="Birleştirmeyi geri al"
+            onClose={close}
+            onConfirm={() =>
+              attempt(async () => {
+                await call("party.duplicates.unmerge", { merge: merged.id });
+                changed();
+                toast.success(
+                  `Birleştirme geri alındı, ${merged.name} yeniden açıldı.`
+                );
+              })
+            }
+          />
+        )
       ) : dialog.kind === "task" ? (
         <TaskDialog person={named} onClose={close} onSaved={close} />
       ) : dialog.kind === "collect" ? (

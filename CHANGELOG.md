@@ -108,4 +108,8 @@ All notable changes to this package are documented here. The format follows
 - A paper whose file is not there yet is written down with its number and days. A kind of document says whether that is
   enough ("Numara ve tarih yeter", `ValueSeed.withoutFile`: a health report); a signed one is missing until its file is added.
 - The "Belgesi eksik" tile of Bugün counts who its list shows; a paper that is only ending waits under Bekleyenler.
+- A merge of two cards can be taken back ("Birleştirmeyi geri al" under Diğer işlemler of the card that stayed;
+  `party.duplicates.merged`, `party.duplicates.unmerge`): the family accounts, enrolments, marks, rights, refunds and the
+  sector's own rows go back to the card they came from. It is refused, with the reason, once the user, or the night's
+  settling of missed days (money), wrote something new for the card that stayed. `mergeAndTakeBack` of the testing entry proves it over a program's own file.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.20.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.4.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.

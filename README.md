@@ -10,7 +10,7 @@ one-line entries; everything a user sees and every rule of the data comes from h
 | `/react`      | the page         | `MembershipProgram`, the whole program                            |
 | `/main`       | the main process | `membershipProgramOptions` for app-kit's `startProgram`           |
 | `/preload`    | the preload      | `exposeMembershipProgramBridge`                                   |
-| `/testing`    | tests            | `createTestWorld`                                                 |
+| `/testing`    | tests            | `createTestWorld`, `mergeAndTakeBack`                             |
 | `/styles.css` | the page         | the one stylesheet a program imports                              |
 
 `host/src` is a whole program on the engine and shows each entry's use.

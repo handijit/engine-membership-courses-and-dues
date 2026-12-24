@@ -166,6 +166,24 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await menu(page, "Öğrenciler");
     await expect(page.getByText("1 kayıt", { exact: true })).toBeVisible();
   });
+
+  await test.step("and are two again when the merge is taken back", async () => {
+    await openRow(page, /Ada Kaya/);
+    await more(page, "Birleştirmeyi geri al");
+    await button(dialog(page), "Birleştirmeyi geri al").click();
+    await expect(page.getByText(/Birleştirme geri alındı/)).toBeVisible();
+    // Offered only while a card that went can come back.
+    await button(page, "Diğer işlemler").click();
+    await expect(
+      page.getByRole("menuitem", { name: "Aynı kişiyi birleştir" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Birleştirmeyi geri al" })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await menu(page, "Öğrenciler");
+    await expect(page.getByText("2 kayıt", { exact: true })).toBeVisible();
+  });
   await app.close();
 });
 
@@ -294,7 +312,7 @@ test("a person's papers, kept with the program's backup", async () => {
     "Kaydet"
   );
   await tab(page, /^Belgeler/);
-  await button(page, /Ekle|Dosya/).click();
+  await button(page, "Dosya ekle").click();
   await expect(page.getByText(/saglik/).first()).toBeVisible();
 
   await test.step("a paper that ends soon asks for a message to its owner", async () => {

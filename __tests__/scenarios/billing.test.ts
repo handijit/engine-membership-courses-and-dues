@@ -388,6 +388,32 @@ describe("meals not eaten", () => {
     expect(run(club).lines).toEqual([]);
   });
 
+  it("written at night for a card made of two, stops the merge's taking back: it is money", () => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({ now: () => now });
+    const service = nursery(club);
+    const ada = child(club, service, "Ada", { endsOn: "2026-12-31" });
+    const twin = child(club, service, "Ada Ak");
+    absent(club, ada, ["2026-12-07"]);
+    const merge = (): unknown =>
+      club.call("party.duplicates.merge", {
+        keep: twin.contact,
+        merge: ada.contact,
+        version: club.read<{ version: number }>(
+          "SELECT version FROM party_contact WHERE id = ?",
+          ada.contact
+        )[0]?.version,
+      });
+    const back = { merge: ada.contact };
+    merge();
+    club.call("enrollment.expire", {});
+    expect(club.refusal("party.duplicates.unmerge", back)).toBeUndefined();
+    merge();
+    now = Date.parse("2027-01-04T09:00:00Z");
+    expect(club.call("enrollment.expire", {})).toMatchObject({ absences: 1 });
+    expect(club.refusal("party.duplicates.unmerge", back)).toBe("BLOCKED");
+  });
+
   const HALF = 20_000;
   const mark = (
     club: Club,

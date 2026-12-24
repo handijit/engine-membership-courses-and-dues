@@ -89,6 +89,8 @@ describe("a sector's own table", () => {
       version,
     });
     expect(consents(club).map((row) => row["contact_id"])).toEqual([ada.id]);
+    club.call("party.duplicates.unmerge", { merge: twin.id });
+    expect(consents(club).map((row) => row["contact_id"])).toEqual([twin.id]);
   });
 
   it("goes with the sample that filled it", () => {

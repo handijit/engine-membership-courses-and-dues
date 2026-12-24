@@ -12,6 +12,7 @@ import {
   moveReferences,
   referencesTo,
 } from "../../lib/sqlite/merge";
+import { readState, stateDifferences } from "../../lib/testing/merge-back";
 
 type Card = Contact & { readonly account: string };
 
@@ -69,6 +70,37 @@ describe("a merge of two cards", () => {
       []
     );
   });
+
+  // The same rows, column by column: what the merge wrote is all in the journal, or it stays behind.
+  it("is taken back whole, every column that names a card", () => {
+    const {
+      data,
+      services: { party },
+    } = open();
+    const read = (<R>(sql: string) =>
+      data.db.prepare(sql).all() as R[]) as Parameters<typeof readState>[0];
+    const left: string[] = [];
+    const contacts: typeof party.contacts = {
+      ...party.contacts,
+      merge: (input) => {
+        const before = readState(read);
+        party.contacts.merge(input);
+        const { contact } = party.contacts.unmerge({ mergeId: input.mergeId });
+        left.push(...stateDifferences(before, readState(read)));
+        return party.contacts.merge({
+          ...input,
+          mergeVersion: contact.version,
+        });
+      },
+    };
+    const { checked, problems } = auditPartyMerge({
+      data,
+      party: { ...party, contacts },
+      exempt: EXEMPT,
+    });
+    expect(checked.length).toBeGreaterThan(50);
+    expect([...problems, ...new Set(left)]).toEqual([]);
+  }, 180_000); // three merges for every column of every package
 
   it("leaves one card with one account", () => {
     const {

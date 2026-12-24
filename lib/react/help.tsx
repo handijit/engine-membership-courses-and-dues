@@ -617,10 +617,18 @@ const helpOf = (
         <p>
           Kalacak kaydın sayfasını açın, Diğer işlemler&apos;den Aynı kişiyi
           birleştir&apos;i seçin ve öteki kaydı gösterin. Borç, belgeler ve
-          yakınlar kalan kayda geçer; öteki kayıt silinir.
+          yakınlar kalan kayda geçer; öteki kayıt silinir. Yanlış kaydı
+          birleştirdiyseniz aynı menüden Birleştirmeyi geri al&apos;ı seçin:
+          öteki kayıt kendi borcu, belgeleri ve yakınlarıyla geri gelir. Kalan
+          kayda bu arada yeni bir işlem yazıldıysa birleştirme geri alınmaz.
         </p>
       ),
-      keywords: ["birleştir", "mükerrer", "çift kayıt"],
+      keywords: [
+        "birleştir",
+        "mükerrer",
+        "çift kayıt",
+        "birleştirmeyi geri al",
+      ],
       screens: ["people"],
       route: { view: "people" },
     },

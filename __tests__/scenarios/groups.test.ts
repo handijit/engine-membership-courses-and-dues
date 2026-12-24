@@ -286,6 +286,9 @@ describe("the periods, the levels and the groups", () => {
       version,
     });
     expect(club.get("program.group", group.id)["members"]).toBe(1);
+    // And taken back, the closed period's stays are each their own person's again.
+    club.call("party.duplicates.unmerge", { merge: twin.id });
+    expect(club.get("program.group", group.id)["members"]).toBe(2);
   });
 
   it("offers the groups that suit first and asks before one that does not", () => {

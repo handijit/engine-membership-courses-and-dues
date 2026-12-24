@@ -449,9 +449,20 @@ const partyModule = (
             mergeId: merge as ContactId,
             mergeVersion: version,
           });
-          for (const account of party.accounts.forContact(keep as ContactId))
-            accounts.settle(account.id);
           return card(keep);
+        },
+      }),
+      /** The last card made one with this one, which can still come back. */
+      "party.duplicates.merged": operation({
+        input: z.object({ contact: id }),
+        run: ({ contact }) => party.contacts.lastMerged(contact as ContactId),
+      }),
+      "party.duplicates.unmerge": operation({
+        input: z.object({ merge: id }),
+        write: true,
+        run: ({ merge }) => {
+          party.contacts.unmerge({ mergeId: merge as ContactId });
+          return card(merge);
         },
       }),
       "party.openingDebt": operation({

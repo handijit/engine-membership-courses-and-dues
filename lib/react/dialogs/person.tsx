@@ -109,7 +109,7 @@ const MergeDialog = ({
       isOpen
       onClose={onClose}
       title={`${keep.name} ile birleştir`}
-      description={`Seçilen kaydın borcu, belgeleri, grupları ve yakınları bu ${lower("person")} kaydına geçer; o kayıt kalkar. Geri alınamaz.`}
+      description={`Seçilen kaydın borcu, belgeleri, grupları ve yakınları bu ${lower("person")} kaydına geçer; o kayıt kalkar. Yanlış kaydı seçtiyseniz, bu kayda yeni bir işlem yazılana kadar Birleştirmeyi geri al ile dönersiniz.`}
       submitLabel="Birleştir"
       isSubmitting={save.isSaving}
       isSubmitDisabled={other === null}

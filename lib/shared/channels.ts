@@ -31,6 +31,8 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "party.unlink": "write",
     "party.duplicates.find": "read",
     "party.duplicates.merge": "write",
+    "party.duplicates.merged": "read",
+    "party.duplicates.unmerge": "write",
     "party.openingDebt": "write",
     "party.accounts": "read",
     "party.account.state": "read",
