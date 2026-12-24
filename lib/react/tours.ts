@@ -5,7 +5,7 @@ import type {
   ProgramFace,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { MENU } from "./menu";
+import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 
 const { action, button, listRow, menu, tab } = tourTargets;
@@ -17,37 +17,64 @@ type Tour = GuidedTour<Route> & {
   readonly module?: string;
 };
 
-/** What the general tour says of each menu item; it walks the program's own menu, seven at most. */
-const WORDS: Partial<Readonly<Record<MenuItemId, string>>> = {
-  today:
+type Says = (face: ProgramFace) => string;
+
+const lowerOf = (face: ProgramFace, key: string): string =>
+  face.term(key).toLocaleLowerCase("tr-TR");
+
+/** What the general tour says of each menu item: an item without its words does not compile. */
+const WORDS: Readonly<Record<MenuItemId, Says>> = {
+  today: () =>
     "Günün özeti buradadır. Bir kutuya tıklayınca listesi açılır; Bekleyenler’de bugün yapılacaklar durur.",
-  people:
+  people: () =>
     "Herkes burada: iletişim bilgisi, yakınları, belgeleri, kaydı ve borcu kendi sayfasındadır.",
-  units:
-    "Her dairenin maliki, kiracısı ve borcu kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.",
-  attendance:
+  enrollments: (face) =>
+    `Her ${lowerOf(face, "enrollment")} burada durur. Yenisini buradan açar, süresi bitmek üzere olanı buradan yenilersiniz.`,
+  leads: () =>
+    "Arayan, soran herkesi yazın. Görüşmeleri ve yer bekleyenleri buradan izler, karar vereni kayda çevirirsiniz.",
+  units: (face) =>
+    face.isModuleOn("program")
+      ? `Her ${lowerOf(face, "unit")} bir kez yazılır; aynı yere aynı saatte iki ders konursa program uyarır.`
+      : `Her ${lowerOf(face, "unit")} için malik, kiracı ve borç kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.`,
+  schedule: () =>
+    "Haftanın planı takvimdedir. Tek tek ya da seri olarak ekler, sürükleyip başka saate taşırsınız.",
+  attendance: () =>
     "Günün yoklamaları burada durur. Satıra tıklayıp gelenleri işaretleyin, sonra yoklamayı kapatın.",
-  gate: "Girişler buraya düşer: kimin girdiği, girişi reddedilenin nedeniyle birlikte görünür.",
-  flow: "Kim geldi, kim bekleniyor, kim teslim edildi: gün boyunca bu sayfa açık durabilir.",
-  meetings:
+  groups: (face) =>
+    `Her ${lowerOf(face, "group")} için kontenjan, doluluk ve katılanlar buradadır. ${face.term("period.plural")} ve ${lowerOf(face, "level.plural")} kendi sekmelerindedir.`,
+  flow: () =>
+    "Kim geldi, kim bekleniyor, kim teslim edildi: gün boyunca bu sayfa açık durabilir.",
+  logbook: (face) =>
+    `Günün notlarını ${lowerOf(face, "group")} ${lowerOf(face, "group")} yazın; veliye gidecek özet bunlardan hazırlanır.`,
+  assessment: (face) =>
+    `Notları girin, ${lowerOf(face, "reportCard.plural")} hazır olsun. Neye not vereceğinizi Şablonlar sekmesinde yazarsınız.`,
+  exams: () =>
+    "Sınav sonuçlarını dosyadan alın: netler, sıralama, konu eksikleri ve neti düşenler burada çıkar.",
+  gate: () =>
+    "Girişler buraya düşer: kimin girdiği, girişi reddedilenin nedeniyle birlikte görünür.",
+  visitors: () =>
+    "Gelen ziyaretçiyi, gittiği yeri ve araç plakasını yazın; çıkınca satırındaki Çıktı düğmesine basın.",
+  matches: () =>
+    "Her maçın kadrosu, davetlere gelen yanıtlar, kafile ve masraflar kendi sayfasındadır.",
+  meetings: () =>
     "Toplantı çağrısı, hazirun, oylama ve karar defteri aynı sayfadadır.",
-  dues: "Kim ne kadar borçlu, hangi gün ödeyecek: tahsilatı ve toplu aidatı buradan yaparsınız.",
-  cash: "Giderleri yazdığınız ve gün sonunda kasayı saydığınız yer.",
-  reports: "Listeleri tarihe göre süzün, yazdırın ya da Excel’e aktarın.",
+  requests: () =>
+    "Arızayı yazın, bakacak kişiye atayın. Düzenli bakımların sıradaki günü de buradadır.",
+  contracts: (face) =>
+    `${face.term("partner.plural")} ile yaptığınız sözleşmeler, tutarları ve bitiş günleri burada durur.`,
+  equipment: () =>
+    "Kime ne verdiğinizi yazın, geri alınca işaretleyin. Bedenleri ve depoda kalanı ikinci sekmede görürsünüz.",
+  dues: () =>
+    "Kim ne kadar borçlu, hangi gün ödeyecek: tahsilatı ve toplu aidatı buradan yaparsınız.",
+  cash: () => "Giderleri yazdığınız ve gün sonunda kasayı saydığınız yer.",
+  services: (face) =>
+    `Fiyatlar burada: her ${lowerOf(face, "service")}, ${lowerOf(face, "discount.plural")} ve ${lowerOf(face, "revenueItem.plural")} kendi sekmesinde.`,
+  staff: (face) =>
+    face.isModuleOn("commission")
+      ? "Çalışanlarınız ve hakedişleri buradadır. Ne kadar ödeneceğini Kurallar sekmesinde bir kez yazarsınız."
+      : "Çalışanlarınızın iletişim bilgileri ve görevleri buradadır.",
+  reports: () => "Listeleri tarihe göre süzün, yazdırın ya da Excel’e aktarın.",
 };
-const GENERAL: readonly MenuItemId[] = [
-  "today",
-  "people",
-  "dues",
-  "cash",
-  "reports",
-  "units",
-  "attendance",
-  "gate",
-  "flow",
-  "meetings",
-];
-const GENERAL_STEPS = 7;
 
 /** The general tour first (the first start offers it), then one for each main task it has. */
 const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
@@ -77,19 +104,31 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
   const general: GuidedTour<Route> = {
     id: "general",
     title: "Programı tanıyın",
-    summary: "Bölümler ve günlük işin sırası.",
-    // The first ones the program has, walked in its menu's own order.
-    steps: GENERAL.filter((id) => items.includes(id))
-      .slice(0, GENERAL_STEPS)
-      .toSorted((a, b) => items.indexOf(a) - items.indexOf(b))
-      .map((id) =>
-        step(
-          id,
-          menu(label(id)),
-          [label(id), WORDS[id] as string],
-          MENU[id].route
-        )
+    summary: "Sol menünün her bölümü, baştan sona.",
+    // Every item of the menu in its own order, then the two that stand under it.
+    steps: [
+      ...items.map((id) =>
+        step(id, menu(label(id)), [label(id), WORDS[id](face)], MENU[id].route)
       ),
+      step(
+        "settings",
+        menu("Ayarlar"),
+        [
+          "Ayarlar",
+          "Firma bilgileriniz ve logonuz, mesaj metinleri, dosyadan aktarma, yedekleme ve lisans buradadır.",
+        ],
+        SETTINGS_ITEM.route
+      ),
+      step(
+        "help",
+        menu("Yardım"),
+        [
+          "Yardım",
+          "Takıldığınızda buraya ya da F1’e basın: açık sayfanın konusu önce gelir, bu turlar da oradadır.",
+        ],
+        { view: "today" }
+      ),
+    ],
   };
 
   const tasks: readonly Tour[] = [
