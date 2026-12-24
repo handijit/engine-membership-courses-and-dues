@@ -35,6 +35,26 @@ test("the shared parts work in the built host", async () => {
   await app.close();
 });
 
+test("all data is erased with a word typed, and the program starts anew", async () => {
+  const { app, page } = await launchHost();
+  await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
+  await menu(page, "Öğrenciler");
+  await expect(page.getByRole("row").nth(1)).toBeVisible();
+  await settings(page, "Yedekleme");
+  await page.getByRole("button", { name: "Tüm verileri sil" }).click();
+  await page.getByRole("button", { name: "Devam et" }).click();
+  await page.getByRole("textbox", { name: /SİL yazın/ }).fill("sil");
+  await page.getByRole("button", { name: "Hepsini sil" }).click();
+  await passFirstStart(page, { company: "Kaya Kurs", isSample: false });
+  await menu(page, "Öğrenciler");
+  await expect(page.getByText("Aktif kayıt yok.")).toBeVisible();
+  await settings(page, "Firma");
+  await expect(page.getByRole("textbox", { name: /Firma adı/ })).toHaveValue(
+    "Kaya Kurs"
+  );
+  await app.close();
+});
+
 // A card reader types wherever the focus is: at the door that is always the card's field.
 test("the door's field waits for the card whatever is pressed", async () => {
   const { app, page } = await launchHost();
