@@ -310,8 +310,8 @@ const createRefunds = (
 
   /** A stay the cancellation ended, as it was; one the user changed since stays as they left it. */
   const putBack = ({ id, isGone, to, why }: EndedStay, on: string): void => {
-    const stay = members.get(id, { deleted: true });
-    if (stay === undefined) return;
+    // A stay is never erased, only marked as removed: it is there.
+    const stay = members.get(id, { deleted: true }) as Record<string, unknown>;
     const isAsLeft = isGone
       ? stay["deleted_at"] !== null
       : stay["deleted_at"] === null && stay["ends_on"] === on;

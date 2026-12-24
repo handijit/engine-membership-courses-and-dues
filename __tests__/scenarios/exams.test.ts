@@ -630,6 +630,23 @@ describe("a person's exams", () => {
     }).quickTests;
     expect(more).toEqual([]);
     expect(corrected).toMatchObject({ id: test?.id, net: 750 });
+    // Another topic is written as it is said; the test stays the same one.
+    club.call("exams.quickTest.save", {
+      contact: ali.id,
+      takenOn: TODAY,
+      section: "Matematik",
+      topic: "Sayılar",
+      questions: 10,
+      correct: 8,
+      wrong: 2,
+      wrongPerRight: 4,
+      id: corrected?.id,
+      version: corrected?.version,
+    });
+    const [renamed] = club.call<typeof seen>("exams.person", {
+      contact: ali.id,
+    }).quickTests;
+    expect(renamed).toMatchObject({ id: test?.id, topic: "Sayılar", net: 750 });
     expect(
       club.refusal("exams.quickTest.save", {
         contact: ali.id,
@@ -644,8 +661,8 @@ describe("a person's exams", () => {
       })
     ).toBe("NOT_FOUND");
     club.call("exams.quickTest.remove", {
-      id: corrected?.id,
-      version: corrected?.version,
+      id: renamed?.id,
+      version: renamed?.version,
     });
     expect(
       club.call<typeof seen>("exams.person", { contact: ali.id }).quickTests

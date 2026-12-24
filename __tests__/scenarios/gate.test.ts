@@ -262,7 +262,7 @@ describe("the gate", () => {
   });
 
   it("answers with the last photo kept on the person's card", () => {
-    const { club } = door();
+    const { club, at } = door();
     const selin = join(club, membership(club));
     card(club, selin.contact);
     const { attachments } = club.engine().services;
@@ -298,6 +298,9 @@ describe("the gate", () => {
     expect(photo()).toBeNull();
     const kept = keep("image", "photo");
     expect(photo()).toBe(kept);
+    at("2026-12-22T12:05");
+    const newer = keep("image", "photo");
+    expect(photo()).toBe(newer);
   });
 
   it("opens to the card its person has now, and keeps who came in", () => {

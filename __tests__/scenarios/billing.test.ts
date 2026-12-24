@@ -687,6 +687,76 @@ describe("meals not eaten", () => {
     ).toEqual({ reversed: 1, kept: 0 });
     expect(balance(club, ada.account)).toBe(owed);
   });
+
+  it("keeps the half days of a run that settled days alone once they are paid", () => {
+    const club = openClub();
+    const ada = child(
+      club,
+      nursery(club, { billing_period: "once", arrival_charge: HALF }),
+      "Ada",
+      { endsOn: "2027-06-30" }
+    );
+    const [came] = absent(club, ada, ["2026-12-08"]);
+    mark(club, ada, came, "present");
+    post(club);
+    collect(club, ada.account, balance(club, ada.account));
+    expect(
+      club.call("billing.run.reverse", {
+        month: "2027-01",
+        on: TODAY,
+        reason: "Yanlış",
+      })
+    ).toEqual({ reversed: 0, kept: 1 });
+    expect(balance(club, ada.account)).toBe(0);
+  });
+
+  it("takes the credit of a month back when its only absence is corrected", () => {
+    const club = openClub();
+    const ada = child(club, nursery(club), "Ada");
+    const [day] = absent(club, ada, ["2026-12-07"]);
+    post(club);
+    const credited = balance(club, ada.account);
+    mark(club, ada, day, "present");
+    expect(run(club).lines).toMatchObject([{ usage: [{ units: 0 }] }]);
+    post(club);
+    expect(missed(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(credited + MEAL);
+    expect(run(club).lines).toEqual([]);
+  });
+
+  it("corrects a mark of one who left a course paid at once", () => {
+    const club = openClub();
+    const ada = child(club, nursery(club, { billing_period: "once" }), "Ada", {
+      endsOn: "2027-06-30",
+    });
+    const [day] = absent(club, ada, ["2026-12-07", "2026-12-08"]);
+    leave(club, ada);
+    const left = balance(club, ada.account);
+    mark(club, ada, day, "present");
+    expect(corrections(club, ada)).toEqual([["refund", "debit", MEAL]]);
+    expect(balance(club, ada.account)).toBe(left + MEAL);
+  });
+
+  it("does not ask a price set after somebody left for the days they were here", () => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({ now: () => now });
+    const service = monthly(club);
+    const group = club.add("program.group", {
+      name: "Papatya",
+      service: service.id,
+    });
+    const ada = child(club, group, "Ada");
+    const [day] = absent(club, ada, ["2026-12-07"]);
+    leave(club, ada);
+    const left = balance(club, ada.account);
+    now = Date.parse("2026-12-24T09:00:00Z");
+    club.change("catalog.service", club.get("catalog.service", service.id), {
+      arrival_charge: HALF,
+    });
+    mark(club, ada, day, "present");
+    expect(corrections(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(left);
+  });
 });
 
 describe("charges by hand and late charges", () => {

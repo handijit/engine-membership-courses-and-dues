@@ -275,11 +275,10 @@ const createInvoices = (world: MembershipWorld): Invoices => {
           "WRONG_STATUS",
           "Yalnız kesilmiş fatura iptal edilir."
         );
-      const today = clock.today();
       const { number } = documents.cancel(invoice.id, {
         reason: "Fatura iptal edildi",
-        // An invoice dated ahead is taken back on its own day.
-        date: invoice.date > today ? invoice.date : today,
+        // Never before the invoice: it is dated the day it is issued, and the file's clock only goes forward.
+        date: clock.today(),
       });
       return { id, number: number as string };
     },

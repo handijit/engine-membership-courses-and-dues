@@ -1,6 +1,7 @@
 import { mergeAndTakeBack } from "@handijitcom/engine-membership-courses-and-dues/testing";
 import { describe, expect, it } from "vitest";
 
+import { readState, stateDifferences } from "../../lib/testing/merge-back";
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
 
@@ -229,5 +230,34 @@ describe("a merge taken back", () => {
         .page("enrollment.enrollment", { filters: { contact: [contact] } })
         .rows.map(({ id }) => id)
     ).toEqual([enrollment]);
+  });
+});
+
+describe("the differences between two states of a file", () => {
+  it("tells a row that changed, came or went, and not one that came and went again", () => {
+    const club = openClub();
+    const before = readState(club.read);
+    expect(stateDifferences(before, readState(club.read))).toEqual([]);
+    const ada = club.person("Ada Ak");
+    const gone = club.add("catalog.revenue-item", { name: "Kitap" });
+    club.call("catalog.revenue-item:remove", {
+      id: gone.id,
+      version: gone.version,
+    });
+    const came = readState(club.read);
+    const told = stateDifferences(before, came);
+    expect(told.some((line) => line.startsWith("party_contact: none → "))).toBe(
+      true
+    );
+    expect(told.join()).not.toContain(gone.id);
+    expect(stateDifferences(came, before)).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^party_contact: .* → none$/),
+      ])
+    );
+    club.change("party.contact", ada, { name: "Ada Er" });
+    expect(stateDifferences(came, readState(club.read)).join()).toMatch(
+      /Ada Ak.* → .*Ada Er/
+    );
   });
 });

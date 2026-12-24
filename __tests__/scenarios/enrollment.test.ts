@@ -731,6 +731,23 @@ describe("leaving", () => {
       ]);
     });
 
+    it("leaves the group they were put back in before the day they were to move", () => {
+      const { club, a, b, stays, move } = open();
+      const { enrollment, contact } = enrolled(
+        club,
+        {},
+        { group: a.id, startsOn: "2026-12-01" }
+      );
+      move(contact, { from: a.id, to: b.id, on: NEXT });
+      cancel(club, enrollment);
+      move(contact, { to: a.id, on: "2026-12-23" });
+      club.call("enrollment.cancel.reverse", { enrollment, reason: "Kaldı" });
+      expect(stays(contact).filter(([group]) => group === "A")).toEqual([
+        ["A", "2026-12-01", TODAY],
+        ["A", "2026-12-23", null],
+      ]);
+    });
+
     it("of one who was in the group before enrolling, or was put in one after", () => {
       const { club, a, b, count, move } = open();
       const [ada, can] = [club.person("Ada Ak"), club.person("Can Er")];
