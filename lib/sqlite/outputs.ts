@@ -131,13 +131,12 @@ const registerOutputs = (
     layouts: {
       A4: {
         ...statementPaper,
+        // Above the whole of the debt, in the same table.
         source: statementPaper.source.replace(
-          "{{> footer}}",
-          `{{#if dues}}<table class="hd-totals">
-<tr><td>${DUES_NOW}</td><td class="num">{{dues.now}}</td></tr>
+          "{{#if closingCredit}}",
+          `{{#if dues}}<tr><td>${DUES_NOW}</td><td class="num">{{dues.now}}</td></tr>
 <tr><td>${DUES_LATER}</td><td class="num">{{dues.later}}</td></tr>
-</table>{{/if}}
-{{> footer}}`
+{{/if}}{{#if closingCredit}}`
         ),
       },
     },
