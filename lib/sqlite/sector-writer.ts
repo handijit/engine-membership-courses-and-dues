@@ -125,7 +125,6 @@ const createSectorWriter = (
         name,
         kind: "dues",
         price: kurus(lira),
-        vat_pct2: 1_000,
         revenue_item: named("catalog.revenue-item", "Aidat").id,
         billing_period: "monthly",
         ...more,

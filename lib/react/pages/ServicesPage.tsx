@@ -108,12 +108,7 @@ const ServicesPage = ({
           empty: `Henüz ${lower("revenueItem")} yok.`,
           hint: "Gelir raporda bu kalemlere göre toplanır",
           add: { label: `Yeni ${lower("revenueItem")}` },
-          columns: [
-            name(),
-            percent("vat_pct2", "KDV"),
-            choice("late_rule", term("lateRule")),
-            inUse,
-          ],
+          columns: [name(), choice("late_rule", term("lateRule")), inUse],
         }),
       ]}
     />

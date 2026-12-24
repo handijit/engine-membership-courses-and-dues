@@ -7,6 +7,7 @@ import type {
   RevenueItemId,
 } from "@handijitcom/domain-billing-schedule";
 
+import type { Pct2 } from "@handijitcom/decimal";
 import type { Method } from "@handijitcom/domain-cost-allocation";
 
 import { METER_TYPE } from "./meters";
@@ -78,9 +79,13 @@ const installPresets = (world: MembershipWorld): void => {
       once(`${list}:${seed.code}`, () => {
         lists.install(list, [seed]);
       });
-  for (const { code, name } of revenueItems)
+  for (const { code, name, vatPct2 = null } of revenueItems)
     once(`revenue_item:${code}`, () => {
-      billingSchedule.saveRevenueItem({ code, name });
+      billingSchedule.saveRevenueItem({
+        code,
+        name,
+        vatPct: vatPct2 as Pct2 | null,
+      });
     });
   for (const { code, name, ratePct2, graceDays = 0 } of lateRules)
     once(`late_rule:${code}`, () => {

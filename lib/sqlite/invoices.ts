@@ -10,6 +10,7 @@ import {
   omit,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { companyVat } from "./vat";
 import type { MembershipWorld } from "./world";
 
 const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
@@ -63,10 +64,10 @@ const NET_SQL = `r.amount - COALESCE((SELECT SUM(x.amount) FROM party_allocation
   WHERE x.debit_id = r.party_movement_id AND k.reversal_of IS NULL AND k.reversed_by IS NULL
     AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL), 0)`;
 
-/** VAT of a charge: its service's, else its revenue item's. */
+/** VAT of a charge: its service's, else its revenue item's, else the company's. 0 is a rate, not a blank. */
 const VAT_SQL = `COALESCE((SELECT s.vat_pct2 FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
     WHERE e.id = r.source_id OR (r.plan_id IS NOT NULL AND e.billing_plan_id = r.plan_id) LIMIT 1),
-  (SELECT i.vat_pct FROM billingschedule_revenue_item i WHERE i.id = r.revenue_item_id), 0)`;
+  (SELECT i.vat_pct FROM billingschedule_revenue_item i WHERE i.id = r.revenue_item_id), ?)`;
 
 /** One piece (UBL "C62") at the amount: an e-invoice asks for each line's unit. */
 const priceOf = (amount: number) => ({
@@ -75,11 +76,12 @@ const priceOf = (amount: number) => ({
   unitPrice: (amount * 100) as never,
 });
 
-const createInvoices = ({
-  clock,
-  data,
-  services: { documents, invoices },
-}: MembershipWorld): Invoices => {
+const createInvoices = (world: MembershipWorld): Invoices => {
+  const {
+    clock,
+    data,
+    services: { documents, invoices },
+  } = world;
   const rowsOf = (
     where: string,
     ...params: string[]
@@ -91,7 +93,7 @@ const createInvoices = ({
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
          WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
       )
-      .all(...params) as Omit<InvoiceableLine, "vat">[];
+      .all(companyVat(world), ...params) as Omit<InvoiceableLine, "vat">[];
   const isInvoiced = (accrual: string): boolean =>
     invoices.liveInvoices({
       origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual },

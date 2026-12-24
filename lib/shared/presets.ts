@@ -8,6 +8,8 @@ import type { MeterKind } from "./records/allocation";
 type RevenueItemSeed = {
   readonly code: string;
   readonly name: string;
+  /** Its own VAT rate, `Pct2`: 0 where it is sold without VAT (a building's dues). None: the company's. */
+  readonly vatPct2?: number;
   /** The code of its late rule. */
   readonly lateRule?: string;
 };
@@ -43,6 +45,8 @@ type ShareKeySeed = {
  * business's own.
  */
 type Presets = {
+  /** The company's VAT rate until it says its own, `Pct2`. Default the general one. */
+  readonly vatPct2?: number;
   readonly lists?: Partial<Record<ValueListCode, readonly ValueSeed[]>>;
   readonly revenueItems?: readonly RevenueItemSeed[];
   readonly lateRules?: readonly LateRuleSeed[];
@@ -61,8 +65,9 @@ type FullPresets = Required<Omit<Presets, "lists">> & {
   readonly lists: Readonly<Record<ValueListCode, readonly ValueSeed[]>>;
 };
 
-const ENGINE_PRESETS: FullPresets = Object.freeze({
+const ENGINE_PRESETS = Object.freeze<FullPresets>({
   lists: VALUE_SEEDS,
+  vatPct2: 2_000,
   lateRules: [],
   discounts: [],
   skills: [],

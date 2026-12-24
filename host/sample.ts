@@ -28,7 +28,6 @@ export const SAMPLE: SampleScript = (call, { today }) => {
   });
   add("catalog.revenue-item", {
     name: "Malzeme",
-    vat_pct2: 2_000,
     late_rule: rule.id,
   });
   // The building: both kinds of business have it.

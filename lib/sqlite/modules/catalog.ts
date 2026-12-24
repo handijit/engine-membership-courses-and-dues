@@ -34,6 +34,7 @@ import { nameOf, pageOf } from "../rows";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { SERVICE_TYPE } from "../services";
 import { codeOf, holderOf } from "../taken";
+import { companyVat } from "../vat";
 import type { MembershipWorld } from "../world";
 
 type Meta = {
@@ -61,10 +62,11 @@ const shortRecord = (
   ...write,
 });
 
-const serviceRecord = ({
-  data,
-  services: { entitlements },
-}: MembershipWorld): RecordService => {
+const serviceRecord = (world: MembershipWorld): RecordService => {
+  const {
+    data,
+    services: { billingSchedule, entitlements },
+  } = world;
   const numbers = createSequences(data);
   /** The one kind of right per unit, made when a service first gives it. */
   const kindOf = (unit: string | null): string | null => {
@@ -79,6 +81,14 @@ const serviceRecord = ({
         unit: unit as never,
       })
     ).id;
+  };
+  /** The rate a service takes while it has none of its own: its item's, else the company's. */
+  const vatElse = (item: RevenueItemId) => {
+    const { vatPct } = billingSchedule.getRevenueItem(item);
+    return {
+      vat_else: vatPct ?? companyVat(world),
+      is_vat_of_item: vatPct !== null,
+    };
   };
   const rule = (kind: string, column: string): string =>
     `(SELECT u.${column} FROM membership_usage_rule u WHERE u.service_id = t.id
@@ -112,6 +122,7 @@ const serviceRecord = ({
       ${rule("charge", "unit_amount")} AS arrival_charge`,
     booleans: ["active"],
     read: (row) => ({
+      ...vatElse(row["revenue_item"] as RevenueItemId),
       windows: data.db
         .prepare(
           `SELECT CAST(weekday AS TEXT) AS weekday, starts_at, ends_at FROM membership_service_window
@@ -230,10 +241,11 @@ const serviceRecord = ({
   });
 };
 
-const revenueItemRecord = ({
-  data,
-  services: { billingSchedule },
-}: MembershipWorld): RecordService => {
+const revenueItemRecord = (world: MembershipWorld): RecordService => {
+  const {
+    data,
+    services: { billingSchedule },
+  } = world;
   const rows = (): RecordServiceRow[] => {
     const rules = new Map(
       billingSchedule.listLateRules().map(({ id, name }) => [id, name])

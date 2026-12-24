@@ -119,6 +119,7 @@ const SERVICE = defineRecord({
       scale: "pct2",
       min: 0,
       max: 10_000,
+      help: "Boşsa ücret kaleminin, o da boşsa Firma ayarındaki oran geçerlidir. KDV’siz satılıyorsa 0 yazın.",
     },
     revenue_item: { ...revenueItem, required: true },
     billing_period: {
@@ -277,13 +278,6 @@ const REVENUE_ITEM = defineRecord({
   terms: { one: "revenueItem", many: "revenueItem.plural" },
   fields: {
     name: { kind: "text", label: "Ad", required: true, maxLength: 100 },
-    vat_pct2: {
-      kind: "number",
-      label: "KDV oranı (%)",
-      scale: "pct2",
-      min: 0,
-      max: 10_000,
-    },
     late_rule: {
       kind: "ref",
       label: { term: "lateRule" },
@@ -292,12 +286,19 @@ const REVENUE_ITEM = defineRecord({
       table: "billingschedule_late_rule",
     },
     active,
+    vat_pct2: {
+      kind: "number",
+      label: "KDV oranı (%)",
+      scale: "pct2",
+      min: 0,
+      max: 10_000,
+      help: "Boşsa Firma ayarındaki oran geçerlidir. KDV’siz alınıyorsa 0 yazın.",
+    },
   },
   title: "name",
   list: {
     columns: [
       { field: "name" },
-      { field: "vat_pct2", sortable: false },
       { field: "late_rule", sortable: false },
       { field: "active", sortable: false },
     ],

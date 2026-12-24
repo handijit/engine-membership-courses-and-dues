@@ -26,6 +26,8 @@ type FactsProps = {
   readonly fields: readonly string[];
   /** What a referred record's name opens, by field. */
   readonly openers?: Readonly<Record<string, (() => void) | undefined>>;
+  /** What a field left empty reads as, by field (the rate that then holds). */
+  readonly blanks?: Readonly<Record<string, string>>;
   /** Opens the card's form. */
   readonly onEdit?: () => void;
 };
@@ -37,6 +39,7 @@ const Facts = ({
   row,
   fields,
   openers = {},
+  blanks = {},
   onEdit,
 }: FactsProps): ReactElement => {
   const { profile, recordOf } = useEngine();
@@ -98,7 +101,7 @@ const Facts = ({
             <FormGridItem key={name} span={4}>
               <ReadOnlyValue
                 label={label === undefined ? "" : profile.text(label)}
-                value={valueOf(name)}
+                value={valueOf(name) ?? blanks[name]}
               />
             </FormGridItem>
           );

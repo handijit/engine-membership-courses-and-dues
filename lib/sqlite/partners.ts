@@ -29,8 +29,6 @@ const CONTRACT_TYPE = "contract.contract";
 const PARTNER_ITEM = Object.freeze({
   code: "sponsorship",
   name: "Sponsorluk geliri",
-  /** The general rate: advertising is a service (KDV Kanunu md. 28). */
-  vatPct: 2000,
 });
 
 type Term = {
@@ -252,7 +250,6 @@ const createPartners = (
       .find(({ code }) => code === PARTNER_ITEM.code)?.id ??
     billingSchedule.saveRevenueItem({
       ...PARTNER_ITEM,
-      vatPct: PARTNER_ITEM.vatPct as never,
       lateRuleId: duesRule(billingSchedule),
     }).id;
 

@@ -1,3 +1,4 @@
+import { formatPct } from "@handijitcom/app-kit";
 import {
   ProgramRecordDialog,
   useLoad,
@@ -26,7 +27,6 @@ const PARTS = {
     "name",
     "kind",
     "price",
-    "vat_pct2",
     "revenue_item",
     "billing_period",
     "max_installments",
@@ -48,6 +48,7 @@ const PARTS = {
     "arrival_charge",
     "windows",
   ],
+  other: ["vat_pct2"],
   sale: ["code", "valid_from", "valid_to", "active"],
 } as const;
 
@@ -94,6 +95,11 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
       onEdit={() => setDialog(part)}
     />
   );
+  /** The rate that holds while the service has none of its own, and whose it is. */
+  const vatElse =
+    row === null
+      ? ""
+      : `${formatPct(numberOf(row, "vat_else") as never)}, ${row["is_vat_of_item"] === true ? "ücret kaleminden" : "Firma ayarından"}`;
   return (
     <>
       <RecordPage
@@ -181,6 +187,14 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
                     </TableCard>
                   )}
                   {card("Satış", "sale")}
+                  <Facts
+                    title="Diğer bilgiler"
+                    record="service"
+                    row={row}
+                    fields={PARTS.other}
+                    blanks={{ vat_pct2: vatElse }}
+                    onEdit={() => setDialog("other")}
+                  />
                 </>
               ),
           },

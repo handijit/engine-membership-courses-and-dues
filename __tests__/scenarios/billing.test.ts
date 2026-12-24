@@ -443,6 +443,40 @@ describe("invoices", () => {
     });
   });
 
+  it("takes the rate of the service, else of its item, else the company's; 0 is a rate", () => {
+    const club = openClub();
+    const dues = itemOf(club);
+    const rate = (own: number | null, item: number | null): number => {
+      club.change("catalog.revenue-item", itemOf(club), { vat_pct2: item });
+      const service = club.add("catalog.service", {
+        name: `Aidat ${String(own)} ${String(item)}`,
+        kind: "dues",
+        price: 10_000,
+        vat_pct2: own,
+        revenue_item: dues.id,
+        billing_period: "monthly",
+      });
+      const read = club.get("catalog.service", service.id);
+      expect(read["vat_pct2"]).toBe(own);
+      return own ?? (read["vat_else"] as number);
+    };
+    expect(rate(null, null)).toBe(2_000);
+    expect(rate(null, 1_000)).toBe(1_000);
+    // A club that is an association sells its dues without VAT.
+    expect(rate(null, 0)).toBe(0);
+    expect(rate(0, 1_000)).toBe(0);
+    const ada = club.accountOf(club.person("Ada Kaya").id);
+    charge(club, ada, 12_000);
+    const vat = (item: number | null): number => {
+      club.change("catalog.revenue-item", itemOf(club), { vat_pct2: item });
+      return club.call<[{ vat: number }]>("billing.invoice.lines", {
+        account: ada,
+      })[0].vat;
+    };
+    expect(vat(null)).toBe(2_000);
+    expect(vat(0)).toBe(0);
+  });
+
   it("S21: the paper of a charge on the account, its series, its return", () => {
     const club = openClub();
     company(club);
