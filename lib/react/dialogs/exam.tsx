@@ -13,13 +13,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
-import {
-  attempt,
-  NumberField,
-  RecordChoice,
-  useEngine,
-  useSave,
-} from "../kit";
+import { attempt, NumberField, RecordChoice, useEngine, useSave } from "../kit";
 import type { Named } from "../kit";
 
 type Target = {
