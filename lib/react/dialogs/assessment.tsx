@@ -193,7 +193,7 @@ const LevelsDialog = ({
     <WriteFormDialog
       isOpen
       onClose={onClose}
-      title={`Seviye geçişi${next === null ? "" : ` · ${level} → ${next}`}`}
+      title={`${term("level")} geçişi${next === null ? "" : ` · ${level} → ${next}`}`}
       submitLabel={`${String(chosen.length)} kişiyi geçir`}
       isSubmitting={save.isSaving}
       isSubmitDisabled={chosen.length === 0 || next === null}
@@ -214,8 +214,8 @@ const LevelsDialog = ({
     >
       {load.data !== null && next === null ? (
         <Alert tone="info" title={`${level} bu programın son seviyesi`}>
-          Geçirmek için sonraki seviyeyi {term("group.plural")} › Seviyeler
-          sekmesinden ekleyin.
+          Geçirmek için sonraki seviyeyi {term("group.plural")} ›{" "}
+          {term("level.plural")} sekmesinden ekleyin.
         </Alert>
       ) : (
         <PickTable<Mover>

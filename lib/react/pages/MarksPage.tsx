@@ -229,7 +229,7 @@ const MarksPage = (asked: {
               disabled={isTyped || missing !== null || isClosed}
               onClick={() => setMoving(true)}
             >
-              Seviye geçişi
+              {`${term("level")} geçişi`}
             </WriteButton>
           )}
           <Button

@@ -1,8 +1,8 @@
-import { HELD_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { badge, balance, count, name, text } from "../columns";
+import { hasFlats } from "../flats";
 import { useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
@@ -51,15 +51,7 @@ const newFields = (isHeld: boolean): readonly string[] => [
 ];
 
 /** Whether the program has places someone owns or lives in. */
-const useHasFlats = (): boolean => {
-  const { recordOf } = useEngine();
-  const kind = recordOf("unit")?.fields["kind"];
-  return (
-    kind !== undefined &&
-    "options" in kind &&
-    kind.options.some(({ value }) => HELD_KINDS.includes(value))
-  );
-};
+const useHasFlats = (): boolean => hasFlats(useEngine().profile);
 
 /** Daireler, derslikler, salonlar: the places, and of a flat who holds it and what it owes. */
 const UnitsPage = ({
@@ -70,8 +62,8 @@ const UnitsPage = ({
   const { lower, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
-  const hasFlats = useHasFlats();
-  const states = hasFlats ? STATES : STATES.slice(-1);
+  const isHeld = useHasFlats();
+  const states = isHeld ? STATES : STATES.slice(-1);
   return (
     <ListScreen
       title={term("unit.plural")}
@@ -85,8 +77,8 @@ const UnitsPage = ({
           filters,
           source: "units.unit",
           record: "unit",
-          fields: newFields(hasFlats),
-          ...(hasFlats
+          fields: newFields(isHeld),
+          ...(isHeld
             ? { placeholder: `${term("apartment")}, ad ya da telefon` }
             : {}),
           empty: empty ?? `Henüz ${lower("unit")} yok.`,
@@ -109,7 +101,7 @@ const UnitsPage = ({
               label: "Tür",
               render: (row) => optionOf("unit", "kind", row["kind"]),
             },
-            ...(hasFlats
+            ...(isHeld
               ? [
                   text("owner", "Malik"),
                   text("occupant", "Oturan"),

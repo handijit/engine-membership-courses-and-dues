@@ -1,17 +1,15 @@
 import type { HelpArticle } from "@handijitcom/app-kit/react";
 import type { ProgramFace } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { hasFlats } from "./flats";
 import type { Route } from "./routes";
 
 /** The help panel's articles in the program's words (TASARIM section 11): one per main task. */
-const helpOf = ({
-  isModuleOn,
-  menu,
-  term,
-}: Pick<
-  ProgramFace,
-  "isModuleOn" | "menu" | "term"
->): readonly HelpArticle<Route>[] => {
+const helpOf = (
+  face: Pick<ProgramFace, "isModuleOn" | "menu" | "records" | "term">
+): readonly HelpArticle<Route>[] => {
+  const { isModuleOn, menu, term } = face;
+  const isHeld = hasFlats(face);
   const people = term("person.plural");
   const person = term("person").toLocaleLowerCase("tr-TR");
   const group = term("group").toLocaleLowerCase("tr-TR");
@@ -296,10 +294,10 @@ const helpOf = ({
               <p>
                 Şablonlar sekmesinde neye not vereceğinizi bir kez yazın. Not
                 gir&apos;de her satır bir {person}, her sütun bir ölçüt;
-                ortalama ve sonuç kendiliğinden çıkar. Seviyesi olan{" "}
-                {group.toLocaleLowerCase("tr-TR")} için Seviye geçişi kimin
-                geçebileceğini gösterir. Verdiğiniz belgeyi doğrulama kodunu
-                arayarak bulursunuz.
+                ortalama ve sonuç kendiliğinden çıkar. {term("level")} yazılmış{" "}
+                {group} için {term("level")} geçişi kimin geçebileceğini
+                gösterir. Verdiğiniz belgeyi doğrulama kodunu arayarak
+                bulursunuz.
               </p>
             ),
             keywords: ["not", "karne", "sertifika", "seviye", "puan"],
@@ -377,7 +375,7 @@ const helpOf = ({
       screens: ["cash"],
       route: { view: "day-end" },
     },
-    ...(menu.includes("units")
+    ...(isHeld
       ? []
       : [
           {
@@ -455,7 +453,7 @@ const helpOf = ({
           },
         ]
       : []),
-    ...(menu.includes("units")
+    ...(isHeld
       ? [
           {
             id: "unit",
@@ -494,7 +492,7 @@ const helpOf = ({
           },
         ]
       : []),
-    ...(menu.includes("units") && isModuleOn("allocation")
+    ...(isHeld && isModuleOn("allocation")
       ? [
           {
             id: "share",
@@ -549,7 +547,7 @@ const helpOf = ({
           },
         ]
       : []),
-    ...(menu.includes("units")
+    ...(isHeld
       ? [
           {
             id: "legal",
@@ -569,7 +567,7 @@ const helpOf = ({
           },
         ]
       : []),
-    ...(menu.includes("units") && isModuleOn("fund")
+    ...(isHeld && isModuleOn("fund")
       ? [
           {
             id: "fund",

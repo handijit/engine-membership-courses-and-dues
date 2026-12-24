@@ -5,6 +5,7 @@ import type {
   ProgramFace,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { hasFlats } from "./flats";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 
@@ -15,6 +16,8 @@ type Tour = GuidedTour<Route> & {
   /** The menu items its screens stand in: a program without one has no such tour. */
   readonly needs: readonly MenuItemId[];
   readonly module?: string;
+  /** Only where there are flats. */
+  readonly isForFlats?: true;
 };
 
 type Says = (face: ProgramFace) => string;
@@ -33,7 +36,7 @@ const WORDS: Readonly<Record<MenuItemId, Says>> = {
   leads: () =>
     "Arayan, soran herkesi yazın. Görüşmeleri ve yer bekleyenleri buradan izler, karar vereni kayda çevirirsiniz.",
   units: (face) =>
-    face.isModuleOn("program")
+    !hasFlats(face)
       ? `Her ${lowerOf(face, "unit")} bir kez yazılır; aynı yere aynı saatte iki ${lowerOf(face, "lesson")} konursa program uyarır.`
       : `Her ${lowerOf(face, "unit")} için malik, kiracı ve borç kendi sayfasındadır. Oturan değişince eski borç eski kişide kalır.`,
   schedule: () =>
@@ -556,6 +559,7 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
     {
       id: "share",
       needs: ["units", "cash"],
+      isForFlats: true,
       module: "allocation",
       title: "Gideri dairelere dağıtın",
       summary: "Arsa payı, eşit, alan ya da sayaçla.",
@@ -628,9 +632,10 @@ const toursOf = (face: ProgramFace): readonly GuidedTour<Route>[] => {
   return [
     general,
     ...tasks.filter(
-      ({ module, needs }) =>
+      ({ isForFlats, module, needs }) =>
         needs.every((item) => items.includes(item)) &&
-        (module === undefined || isModuleOn(module))
+        (module === undefined || isModuleOn(module)) &&
+        (isForFlats === undefined || hasFlats(face))
     ),
   ];
 };
