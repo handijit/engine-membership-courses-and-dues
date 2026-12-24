@@ -25,10 +25,17 @@ The third slice: `commission`, `assessment`, `exams`, `handover`, `logbook`, `ro
 the guided tours; the duties of ux section 6 within their clicks (`host/tests/duties.e2e.ts`); every kind of
 import from a CSV and an Excel file (`host/tests/imports.e2e.ts`).
 
+What is typed by hand is edited in its table's cell (`lib/react/cells.tsx`); the VAT rate goes from the service to its
+revenue item to Firma (`company.vat_rate`, `vatPct2` of the program); days away of the staff and the lessons given to
+someone else (`lib/sqlite/absences.ts`).
+
 ## Next
 
-The closing runs of the third slice: `npm run verify` with `WORLDS=200`, `npm run test:host` (the QA of both
-kinds with it) and the volumes of `scale.test.ts`. Then the programs on the engine.
+- `package-lock.json` is written anew once ui 4.25.0, app-kit 8.21.0, data 2.19.0 and qa 3.24.0 are on npm.
+- Not run on this code yet: `npm run verify` (with `WORLDS=200`), the coverage, `npm run test:host` and the volumes
+  of `scale.test.ts`. This repository has no git hook: `npm run verify` is run by hand before a push.
+- The VAT fields of a service and of a revenue item stand in a card or at the form's end: app-kit has no section of a
+  form that opens and closes.
 
 ## Hooks the next modules plug into
 
@@ -41,10 +48,6 @@ kinds with it) and the volumes of `scale.test.ts`. Then the programs on the engi
 - A merge: a table with a card in it is found by its reference; what must be joined, not moved, is written in
   `lib/sqlite/merge.ts`. `auditPartyMerge` fails until it is right.
 - `useSaid` (`lib/react/kit.tsx`): the done message with "Geri al", for an operation with `undo`.
-
-## Open
-
-- Nothing runs `documents.expiry.scan`: the list is read live.
 
 ## Pitfalls
 
