@@ -13,6 +13,7 @@ import { ENDS_AT, wallOf } from "./lesson-phase";
 import { SESSION_TYPE } from "./roster";
 import type { Lesson, RosterRow, Rosters } from "./roster";
 import { CONTACT_TYPE } from "./services";
+import type { Usage } from "./usage";
 import type { MembershipWorld } from "./world";
 
 /** Where a mark came from: the screen, the printed sheet, or the card read at the door. */
@@ -71,7 +72,8 @@ const ATTENDANCE_TYPE = SCHEDULING_RECORD_TYPES.attendance;
 
 const createAttendance = (
   world: MembershipWorld,
-  rosters: Rosters
+  rosters: Rosters,
+  usage: Usage
 ): Attendance => {
   const {
     clock,
@@ -105,18 +107,19 @@ const createAttendance = (
   };
 
   /** The live use of a person's right by a lesson, whichever enrolment it was taken from. */
-  const useOf = (session: string, contact: string): string | null =>
-    (
-      data.db
-        .prepare(
-          `SELECT v.operation_id AS id FROM entitlement_movement v JOIN entitlement_package k ON k.id = v.package_id
+  const useOf = (
+    session: string,
+    contact: string
+  ): { readonly id: string; readonly isCancelled: number } | undefined =>
+    data.db
+      .prepare(
+        `SELECT v.operation_id AS id, e.status = 'cancelled' AS isCancelled FROM entitlement_movement v JOIN entitlement_package k ON k.id = v.package_id
              JOIN membership_enrollment e ON e.id = k.owner_id
            WHERE v.source_type = '${SESSION_TYPE}' AND v.source_id = ? AND v.kind = 'consume'
              AND v.reversed_by IS NULL AND v.reverses_id IS NULL AND k.owner_type = '${ENROLLMENT_TYPE}'
              AND e.contact_id = ? LIMIT 1`
-        )
-        .get(session, contact) as { id: string } | undefined
-    )?.id ?? null;
+      )
+      .get(session, contact) as { id: string; isCancelled: number } | undefined;
   const markOf = (session: string, contact: string): string =>
     (
       data.db
@@ -155,11 +158,12 @@ const createAttendance = (
     const rule = rules().get(row.status as string);
     const used = useOf(lesson.id, contact);
     const takes = rule?.deducts === true && !row.isMakeup;
-    if (!takes && used !== null)
-      entitlements.ledger.reverse(used as never, {
+    // A cancelled enrolment's rights were settled with its refund: they wait for its reversal.
+    if (!takes && used?.isCancelled === 0)
+      entitlements.ledger.reverse(used.id as never, {
         reason: "Yoklama düzeltildi",
       });
-    if (takes && used === null && row.isShort) {
+    if (takes && used === undefined && row.isShort) {
       const amount =
         entitlements.packages.list({
           owner: ownerOf(row.enrollment as string),
@@ -210,8 +214,10 @@ const createAttendance = (
         "BLOCKED",
         `${row.name} dondurulmuş; önce dondurmayı bitirin.`
       );
-    attendance.mark(lesson.id, contact, status, source, {
-      ...(note === undefined ? {} : { note }),
+    usage.following(contact, lesson.startsAt.slice(0, 10), () => {
+      attendance.mark(lesson.id, contact, status, source, {
+        ...(note === undefined ? {} : { note }),
+      });
     });
     settle(lesson, contact);
   };
@@ -275,6 +281,21 @@ const createAttendance = (
       if (personIn(lesson, contactId).isShort) settle(lesson, contactId);
     }
   });
+  hooks.events.on(
+    "membership.enrollment.resumed",
+    ({ enrollment, contactId, since }) => {
+      const lessons = data.db
+        .prepare(
+          `SELECT a.session_id AS id FROM scheduling_attendance a JOIN scheduling_session s ON s.id = a.session_id
+             JOIN membership_enrollment e ON e.id = ?1
+           WHERE a.contact_id = ?2 AND a.deleted_at IS NULL AND a.updated_at >= ?3 AND s.deleted_at IS NULL
+             AND substr(s.starts_at, 1, 10) BETWEEN e.starts_on AND COALESCE(e.ends_on, '9999-12-31')
+           ORDER BY s.starts_at`
+        )
+        .all(enrollment, contactId, since) as { id: string }[];
+      for (const { id } of lessons) settle(need(id), contactId);
+    }
+  );
   // Every lesson that is over and not closed waits on Bugün.
   hooks.waiting.push(() => {
     const minutes = settings.read("attendance.unclosed_alert_min") as number;
@@ -340,9 +361,12 @@ const createAttendance = (
     book: (session, contact) => seat(session, contact, false),
     sayNo: (session, contact) => {
       const lesson = markable(session);
-      if (personIn(lesson, contact).status === null)
-        seat(session, contact, false);
-      const { status } = attendance.cancel(session, contact);
+      let status = "";
+      usage.following(contact, lesson.startsAt.slice(0, 10), () => {
+        if (personIn(lesson, contact).status === null)
+          seat(session, contact, false);
+        ({ status } = attendance.cancel(session, contact));
+      });
       settle(lesson, contact);
       return { status };
     },

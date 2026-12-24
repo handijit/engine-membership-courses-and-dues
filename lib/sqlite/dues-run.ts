@@ -7,7 +7,7 @@ import type { Days } from "@handijitcom/engine-membership-courses-and-dues";
 import type { Accounts } from "./account";
 import { duesKey, ENROLLMENT_TYPE, PAYER_SQL } from "./dues";
 import type { Dues, DuesPayer } from "./dues";
-import { usageTotal } from "./usage";
+import { CORRECTION_TYPES, usageTotal } from "./usage";
 import type { Usage, UsageLine } from "./usage";
 import type { MembershipWorld } from "./world";
 
@@ -329,13 +329,25 @@ const createDuesRuns = (
            AND source_type = '${ENROLLMENT_TYPE}' AND source_id = ? AND period = ? AND date = ?
            AND reversal_of IS NULL AND reversed_by IS NULL`
       );
+      // A line taken back takes with it what was corrected of it after somebody left.
+      const corrections = data.db.prepare(
+        `SELECT id FROM billingschedule_accrual WHERE source_type IN ('${CORRECTION_TYPES.refund}', '${CORRECTION_TYPES.charge}')
+           AND source_id = ? AND period = ? AND reversal_of IS NULL AND reversed_by IS NULL`
+      );
       const before = addMonths(`${month}-01`, -1).slice(0, 7);
       let kept = 0;
       for (const { id, enrollment } of rows) {
         // What the attendance took off goes first: it may have closed a part of the dues.
-        const extras = settled.all(enrollment, before, on) as {
+        const written = settled.all(enrollment, before, on) as {
           id: AccrualId;
         }[];
+        const extras =
+          written.length === 0
+            ? []
+            : [
+                ...written,
+                ...(corrections.all(enrollment, before) as { id: AccrualId }[]),
+              ];
         const credits = extras.reduce(
           (sum, extra) => sum + closedBy(extra.id, id),
           0
@@ -355,7 +367,10 @@ const createDuesRuns = (
           side === "debit" &&
           (billingSchedule.getAccrual(id).openAmount as number) !== amount;
         if (isPaid) paid.add(enrollment);
-        else billingSchedule.reverseAccrual(id, reason);
+        else {
+          billingSchedule.reverseAccrual(id, reason);
+          usage.takeBack(enrollment, { month: before }, reason);
+        }
       }
       const every = [...rows, ...alone];
       for (const account of new Set(every.map((row) => row.account)))

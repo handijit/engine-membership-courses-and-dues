@@ -323,6 +323,7 @@ type RefundPreview = {
   readonly owed: number;
   /** The meals not eaten: a credit on the account beside the refund. */
   readonly absence: { readonly units: number; readonly amount: number };
+  readonly halfDay: { readonly units: number; readonly amount: number };
   /** The last day the money may be given back. */
   readonly payBy: string | null;
 };
@@ -463,6 +464,14 @@ const CancelDialog = ({
                         {
                           term: `Gelinmeyen ${String(sum.absence.units)} günün yemeği (hesabına alacak)`,
                           description: formatMoney(sum.absence.amount),
+                        },
+                      ]
+                    : []),
+                  ...(sum.halfDay.amount > 0
+                    ? [
+                        {
+                          term: `Gelinen ${String(sum.halfDay.units)} ek yarım günün ücreti (hesabına borç)`,
+                          description: formatMoney(sum.halfDay.amount),
                         },
                       ]
                     : []),

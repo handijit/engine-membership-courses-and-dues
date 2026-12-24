@@ -85,8 +85,10 @@ All notable changes to this package are documented here. The format follows
   page of lessons is not shown the texts about them.
 - An invoice's total says the VAT rate by rate when its lines have several.
 - A mock test of one topic is typed in its table: "Mini deneme ekle" opens an empty row, which is saved when it is left.
-- The meals not eaten in somebody's last month are a credit on the account, once: written with the cancellation (and taken
-  back with it), or by the start of the day after the enrolment ran out. A dues run settles the month before also for who
+- The meals not eaten in somebody's last month are a credit on the account and its half days come a debt, once: written with
+  the cancellation, or by the start of the day after the enrolment ran out. What stands written of an enrolment that ended
+  never changes: a mark corrected later, or a cancellation that counts fewer days, writes the difference as a line of its
+  own, and a cancellation taken back leaves the account as it was before it. A dues run settles the month before also for who
   is frozen all month, was charged ahead or pays by a plan.
 - An invoice given by mistake is cancelled (`billing.invoice.cancel`): it stays listed, debts and payments stay as they
   are, and its charges can be invoiced again.
@@ -96,6 +98,7 @@ All notable changes to this package are documented here. The format follows
 - A new enrolment is one screen: who, the group or service and the instalments, with the fee in sight; the T.C. no, the end,
   the first day of payment and the card wait in the closed "Diğer bilgiler".
 - Tahsil et without an account open is one window: what is owed is filled in as soon as somebody is chosen.
+  When all of it is on one other account (the family's) the window goes to that account and names it.
 - Closing a roll writes whoever has no mark as come (`attendance.close` answers `came`); only who is away is marked. A
   lesson whose day has not come is not closed.
 - A charge by hand without a description goes by its item's name.

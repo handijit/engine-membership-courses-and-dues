@@ -44,6 +44,13 @@ type MembershipEvent =
       readonly type: "membership.rights.added";
       readonly enrollment: string;
       readonly contactId: string;
+    }
+  /** A cancellation was taken back: marks corrected since it stood settle their rights now. */
+  | {
+      readonly type: "membership.enrollment.resumed";
+      readonly enrollment: string;
+      readonly contactId: string;
+      readonly since: string;
     };
 
 /** A line of a person's day that a sector's own record says. */

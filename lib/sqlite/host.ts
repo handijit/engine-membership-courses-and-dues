@@ -167,7 +167,7 @@ const createMembershipDataHost = ({
         pricing,
         units,
       });
-      const usage = createUsage(world);
+      const usage = createUsage(world, accounts);
       const refunds = createRefunds(world, {
         accounts,
         dues,
@@ -175,7 +175,7 @@ const createMembershipDataHost = ({
         usage,
       });
       const rosters = createRosters(world);
-      const attendance = createAttendance(world, rosters);
+      const attendance = createAttendance(world, rosters, usage);
       const letters = createLetters(world, { accounts, people });
       const schedule = createSchedule(world, { people, rosters });
       const book = createAttendanceBook(world, rosters);

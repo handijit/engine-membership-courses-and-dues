@@ -29,8 +29,9 @@ import type { Named, Row } from "../kit";
 type State = {
   readonly offered: number;
   readonly isBankOnly: boolean;
-  /** The account of others that owes for this person; null when none does. */
-  readonly owedOn: string | null;
+  readonly balance: number;
+  /** The other accounts that owe for the person whose own account this is. */
+  readonly owedOn: readonly Named[];
 };
 
 /** Takes the money of an account: the oldest debt closes first; the receipt is offered at once. */
@@ -125,19 +126,23 @@ const CollectFrom = ({
   const [typed, setTyped] = useState<number | null | undefined>(undefined);
   const [picked, setPicked] = useState<PayMethod | null>(null);
   const save = useSave(["account", "amount"]);
-  const load = useLoad(
-    async () =>
-      account === null
-        ? null
-        : {
-            of: account.id,
-            ...(await call<State>("party.account.state", {
-              account: account.id,
-            })),
-          },
-    [account?.id]
-  );
+  const load = useLoad(async () => {
+    if (account === null) return null;
+    const stateOf = (id: string) =>
+      call<State>("party.account.state", { account: id });
+    const own = await stateOf(account.id);
+    const [other, ...rest] = own.owedOn;
+    // Owed on one account alone, another's: the window goes to it, and says so by its name.
+    return other !== undefined && rest.length === 0 && own.balance <= 0
+      ? { of: account.id, payer: other, ...(await stateOf(other.id)) }
+      : { of: account.id, payer: account, ...own };
+  }, [account?.id]);
   const state = load.data?.of === account?.id ? load.data : null;
+  const payer = state?.payer ?? account;
+  const isMoved = payer?.id !== account?.id;
+  const elsewhere = (state?.owedOn ?? [])
+    .map(({ name }) => `"${name}"`)
+    .join(", ");
   const offered = state !== null && state.offered > 0 ? state.offered : null;
   const amount = typed === undefined ? offered : typed;
   const methods = methodsOf(state?.isBankOnly === true);
@@ -157,7 +162,7 @@ const CollectFrom = ({
         const isDone = await save.run(
           () =>
             collect({
-              account: (account as Named).id,
+              account: (payer as Named).id,
               amount: amount as number,
               method,
               isBankOnly: state?.isBankOnly === true,
@@ -178,7 +183,10 @@ const CollectFrom = ({
             channel="party.account"
             label="Kimden"
             nameOf={payerOf}
-            value={account}
+            value={payer}
+            {...(isMoved
+              ? { hint: `${(account as Named).name} için borç bu hesapta.` }
+              : {})}
             onChange={(next) => {
               setAccount(next);
               setTyped(undefined);
@@ -193,14 +201,13 @@ const CollectFrom = ({
             value={amount}
             onChange={setTyped}
             error={save.fieldError("amount")}
-            {...(state !== null && offered === null
+            {...(elsewhere !== ""
               ? {
-                  hint:
-                    state.owedOn === null
-                      ? "Borcu yok; alınan para hesabında alacak kalır."
-                      : `Kendi hesabında borcu yok. Borcu "${state.owedOn}" hesabında; Kimden alanında onu seçin.`,
+                  hint: `${offered === null ? "Borcu şu hesaplarda" : "Şu hesapta da borcu var"}: ${elsewhere}. Oradan alınacaksa Kimden alanında onu seçin.`,
                 }
-              : {})}
+              : state !== null && offered === null
+                ? { hint: "Borcu yok; alınan para hesabında alacak kalır." }
+                : {})}
           />
         </FormGridItem>
         <FormGridItem span={12}>

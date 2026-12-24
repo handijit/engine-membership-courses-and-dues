@@ -776,3 +776,63 @@ describe("days away", () => {
     ]);
   });
 });
+
+describe("a mark corrected after a cancellation", () => {
+  it("leaves the rights the refund closed, and settles them when it is taken back", () => {
+    const club = openClub();
+    const service = club.add("catalog.service", {
+      name: "8 ders",
+      kind: "entitlement_pack",
+      price: 100_000,
+      revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+      billing_period: "once",
+      entitlement_unit: "session",
+      entitlement_amount: 8,
+    });
+    const group = club.add("program.group", {
+      name: "Sabah",
+      service: service.id,
+    });
+    const { contact, enrollment } = club.call<{
+      contact: string;
+      enrollment: string;
+    }>("enrollment.wizard.submit", {
+      person: { name: "Ada" },
+      startsOn: "2026-12-01",
+      service: service.id,
+      group: group.id,
+    });
+    const [first, second] = ["07", "08"].map(
+      (day) =>
+        club.call<{ id: string }>("schedule.session.save", {
+          group: group.id,
+          startsAt: `2026-12-${day}T09:00`,
+          duration: 60,
+        }).id
+    );
+    const mark = (session: string | undefined, status: string): void => {
+      club.call("attendance.mark", { session, contact, status });
+    };
+    const left = (): number =>
+      club.get("enrollment.enrollment", enrollment)["remaining"] as number;
+    mark(first, "present");
+    mark(second, "excused");
+    expect(left()).toBe(7);
+    club.call("enrollment.cancel", {
+      enrollment,
+      on: TODAY,
+      reason: "Taşındı",
+      payout: "credit_left",
+    });
+    mark(first, "excused");
+    mark(second, "present");
+    mark(second, "late");
+    club.call("enrollment.cancel.reverse", {
+      enrollment,
+      reason: "Vazgeçti",
+    });
+    expect(left()).toBe(7);
+    mark(second, "excused");
+    expect(left()).toBe(8);
+  });
+});

@@ -303,6 +303,30 @@ const partyModule = (
       );
     return accountId as AccountId;
   };
+  /** The other accounts that owe for the person whose own account this is; a shared one has none. */
+  const owedElsewhere = (
+    accountId: AccountId
+  ): readonly { readonly id: string; readonly name: string }[] => {
+    const own = party.accounts.get(accountId) as NonNullable<
+      ReturnType<typeof party.accounts.get>
+    >;
+    if (own.kind !== "person") return [];
+    const others = new Map(
+      [
+        ...party.accounts.forContact(own.contactId),
+        ...party.members
+          .ofContact(own.contactId)
+          .map((member) => party.accounts.get(member.accountId)),
+      ].flatMap((other) =>
+        other === null || other.id === accountId
+          ? []
+          : [[other.id as string, other.name] as const]
+      )
+    );
+    return [...others]
+      .filter(([other]) => accounts.state(other).balance > 0)
+      .map(([other, name]) => ({ id: other, name }));
+  };
   /** The row a ledger movement was written by, or null. */
   const idBy = (sql: string, movement: string): string | null =>
     (data.db.prepare(sql).get(movement) as { id: string } | undefined)?.id ??
@@ -492,22 +516,7 @@ const partyModule = (
               )
               .get(account) !== undefined,
           // A child's fees are on the family's account: money put on their own would close none of them.
-          owedOn:
-            party.members
-              .ofContact(
-                (
-                  party.accounts.get(needAccount(account)) as {
-                    contactId: ContactId;
-                  }
-                ).contactId
-              )
-              .map(({ accountId }) => party.accounts.get(accountId))
-              .find(
-                (other) =>
-                  other !== null &&
-                  other.id !== account &&
-                  accounts.state(other.id).balance > 0
-              )?.name ?? null,
+          owedOn: owedElsewhere(needAccount(account)),
           debts: accounts.openDebts(account).map((debt) => ({
             ...debt,
             accrual: idBy(

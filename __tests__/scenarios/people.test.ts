@@ -164,12 +164,20 @@ describe("the people", () => {
     // Tahsil et on Ada's own account says whose account owes for her.
     expect(
       club.call("party.account.state", { account: club.accountOf(ada.id) })
-    ).toMatchObject({ offered: 0, owedOn: "Kaya ailesi" });
+    ).toMatchObject({
+      offered: 0,
+      balance: 0,
+      owedOn: [{ id: family.id, name: "Kaya ailesi" }],
+    });
+    // Ece owes on both; the family's own names no other.
+    expect(
+      club.call("party.account.state", { account: club.accountOf(ece.id) })
+    ).toMatchObject({ balance: 30_000, owedOn: [{ name: "Kaya ailesi" }] });
     expect(
       club.call("party.account.state", { account: family.id })
     ).toMatchObject({
       balance: 100_000,
-      owedOn: null,
+      owedOn: [],
       overdue: 100_000,
       overdueDays: 12,
       lastPayment: "2026-12-15",

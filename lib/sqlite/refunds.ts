@@ -45,6 +45,8 @@ type RefundPreview = RefundAnswer & {
   readonly paid: number;
   /** The meals not eaten that were not settled yet: a credit on the account, never paid out. */
   readonly absence: { readonly units: number; readonly amount: number };
+  /** The half days come that were not charged yet: a debt on the account. */
+  readonly halfDay: { readonly units: number; readonly amount: number };
 };
 
 type Refunds = {
@@ -57,7 +59,7 @@ type Refunds = {
   }) => RefundPreview;
   /** Takes the cancellation back whole: the refund, the money paid out and the rights closed. */
   readonly reverse: (enrollment: string, reason: string) => void;
-  /** Credits the last days of who ran out by their own end; a second run writes nothing new. */
+  /** Settles the last days of who ran out by their own end; a second run writes nothing new. */
   readonly settleEnded: () => number;
   /** The refund that stands for a cancelled enrolment. */
   readonly standing: (
@@ -159,8 +161,8 @@ const createRefunds = (
   };
 
   /**
-   * The meals not eaten in the month somebody leaves and in the one before it, where no run has
-   * settled them. What is given back never passes what the business keeps of the same days.
+   * The meals not eaten and the half days come in the month somebody leaves and in the one before
+   * it, where no run has settled them. What is given back never passes what the business keeps of the same days.
    */
   const absencesOf = (
     enrollment: string,
@@ -178,12 +180,11 @@ const createRefunds = (
       const lines = usage.within(
         enrollment,
         month,
-        (usage.read({ month, enrollment, until }).get(enrollment) ?? []).filter(
-          ({ kind }) => kind === "refund"
-        ),
+        usage.read({ month, enrollment, until }).get(enrollment) ?? [],
         isKept ? { most: left } : {}
       );
-      if (isKept) left += usageTotal(lines);
+      if (isKept)
+        left += usageTotal(lines.filter(({ kind }) => kind === "refund"));
       return lines.length === 0 ? [] : [{ month, lines }];
     });
   };
@@ -200,6 +201,7 @@ const createRefunds = (
         lines,
         on: clock.today(),
         dueOn: clock.today(),
+        isEnded: true,
       })
     );
 
@@ -283,6 +285,16 @@ const createRefunds = (
     const missed = absencesOf(enrollment, on, answer.kept).flatMap(
       ({ lines: each }) => each
     );
+    const sumOf = (which: UsageLine["kind"]): RefundPreview["absence"] =>
+      missed
+        .filter(({ kind }) => kind === which)
+        .reduce(
+          (sum, { settled, settledUnits, unitAmount, units }) => ({
+            units: sum.units + units - settledUnits,
+            amount: sum.amount + units * unitAmount - settled,
+          }),
+          { units: 0, amount: 0 }
+        );
     return {
       regime,
       basis,
@@ -290,10 +302,8 @@ const createRefunds = (
       total,
       contract,
       paid,
-      absence: {
-        units: missed.reduce((sum, { units }) => sum + units, 0),
-        amount: Math.max(0, -usageTotal(missed)),
-      },
+      absence: sumOf("refund"),
+      halfDay: sumOf("charge"),
       ...answer,
     };
   };
@@ -491,6 +501,12 @@ const createRefunds = (
         refund["absences"] as string
       ) as readonly AccrualId[])
         billingSchedule.reverseAccrual(credit, reason);
+      // The marks corrected since: the enrolment goes on, and its next dues settle them.
+      usage.takeBack(
+        enrollment,
+        { since: refund["created_at"] as string },
+        reason
+      );
       for (const each of enrollments.packages(enrollment)) {
         const [closing] = entitlements.ledger.list({
           packageId: each.id,
@@ -517,6 +533,12 @@ const createRefunds = (
         refund["stays"] as string
       ) as readonly EndedStay[])
         putBack(stay, refund["refund_on"] as string);
+      world.hooks.events.emit({
+        type: "membership.enrollment.resumed",
+        enrollment,
+        contactId: row["contact"] as string,
+        since: refund["created_at"] as string,
+      });
       accounts.settle(row["account"] as string);
     },
   };

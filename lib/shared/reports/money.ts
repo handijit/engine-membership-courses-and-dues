@@ -133,7 +133,11 @@ const discounts = ({ term }: ReportWords): ReportDefinition => ({
   sort: { key: "date", direction: "desc" },
 });
 
-/** The meals not eaten and the half days come, as the next dues took them. */
+/** A line of the meals not eaten; one corrected after somebody left moves it either way. */
+const IS_REFUND =
+  "(r.purpose = 'attendance_refund' OR r.source_type = 'membership.meal_refund')";
+
+/** The meals not eaten and the half days come, as they were settled, with what was corrected since. */
 const attendanceMoney = ({ term }: ReportWords): ReportDefinition => ({
   id: "attendance-money",
   group: "attendance",
@@ -142,11 +146,12 @@ const attendanceMoney = ({ term }: ReportWords): ReportDefinition => ({
   keywords: "yemek iade yarım gün devamsızlık",
   source: `SELECT r.id AS id, r.period || '-01' AS month, c.name AS name, c.name_sort AS name_sort,
       s.name AS service, COALESCE(r.description, '') AS description,
-      CASE r.side WHEN 'credit' THEN r.amount ELSE 0 END AS refunded,
-      CASE r.side WHEN 'debit' THEN r.amount ELSE 0 END AS charged
+      CASE WHEN ${IS_REFUND} THEN CASE r.side WHEN 'credit' THEN r.amount ELSE -r.amount END ELSE 0 END AS refunded,
+      CASE WHEN ${IS_REFUND} THEN 0 ELSE CASE r.side WHEN 'debit' THEN r.amount ELSE -r.amount END END AS charged
     FROM billingschedule_accrual r JOIN membership_enrollment e ON e.id = r.source_id
       JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
-    WHERE r.purpose IN ('attendance_refund', 'attendance_charge') AND r.deleted_at IS NULL
+    WHERE (r.purpose IN ('attendance_refund', 'attendance_charge')
+        OR r.source_type IN ('membership.meal_refund', 'membership.half_day')) AND r.deleted_at IS NULL
       AND r.reversal_of IS NULL AND r.reversed_by IS NULL`,
   rowKey: "id",
   columns: [
