@@ -26,7 +26,12 @@ import {
 } from "../kit";
 import type { Named, Row } from "../kit";
 
-type State = { readonly offered: number; readonly isBankOnly: boolean };
+type State = {
+  readonly offered: number;
+  readonly isBankOnly: boolean;
+  /** The account of others that owes for this person; null when none does. */
+  readonly owedOn: string | null;
+};
 
 /** Takes the money of an account: the oldest debt closes first; the receipt is offered at once. */
 const useCollecting = (): ((payment: {
@@ -188,6 +193,14 @@ const CollectFrom = ({
             value={amount}
             onChange={setTyped}
             error={save.fieldError("amount")}
+            {...(state !== null && offered === null
+              ? {
+                  hint:
+                    state.owedOn === null
+                      ? "Borcu yok; alınan para hesabında alacak kalır."
+                      : `Kendi hesabında borcu yok. Borcu "${state.owedOn}" hesabında; Kimden alanında onu seçin.`,
+                }
+              : {})}
           />
         </FormGridItem>
         <FormGridItem span={12}>

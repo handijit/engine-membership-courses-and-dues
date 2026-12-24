@@ -491,6 +491,23 @@ const partyModule = (
                    AND r.kind = 'refund' AND r.refund_regime = 'meb' AND r.deleted_at IS NULL LIMIT 1`
               )
               .get(account) !== undefined,
+          // A child's fees are on the family's account: money put on their own would close none of them.
+          owedOn:
+            party.members
+              .ofContact(
+                (
+                  party.accounts.get(needAccount(account)) as {
+                    contactId: ContactId;
+                  }
+                ).contactId
+              )
+              .map(({ accountId }) => party.accounts.get(accountId))
+              .find(
+                (other) =>
+                  other !== null &&
+                  other.id !== account &&
+                  accounts.state(other.id).balance > 0
+              )?.name ?? null,
           debts: accounts.openDebts(account).map((debt) => ({
             ...debt,
             accrual: idBy(
