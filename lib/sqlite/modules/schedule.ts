@@ -2,7 +2,8 @@ import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { z } from "zod";
 
-import { day, id, reason } from "../input";
+import type { Absences } from "../absences";
+import { day, id, nothing, reason } from "../input";
 import type { Attendance } from "../attendance";
 import type { Schedule } from "../schedule";
 import type { MembershipWorld } from "../world";
@@ -37,9 +38,14 @@ const override = reason.nullable().default(null);
 const scheduleModule = (
   { operations }: MembershipWorld,
   {
+    absences,
     attendance,
     schedule,
-  }: { readonly attendance: Attendance; readonly schedule: Schedule }
+  }: {
+    readonly absences: Absences;
+    readonly attendance: Attendance;
+    readonly schedule: Schedule;
+  }
 ): OperationTable =>
   operationTable(operations, "schedule", {
     "schedule.board": operation({
@@ -101,6 +107,42 @@ const scheduleModule = (
       input: z.object({ session: id, contact: id }),
       undo: "Yer ayırma",
       run: ({ session, contact }) => attendance.book(session, contact),
+    }),
+    "schedule.absence.list": operation({
+      input: nothing,
+      run: () => absences.list(),
+    }),
+    "schedule.absence.lessons": operation({
+      input: z.object({ id }),
+      run: ({ id: absence }) => absences.lessons(absence),
+    }),
+    "schedule.absence.save": operation({
+      input: z.object({
+        id: id.nullable().default(null),
+        staff: id,
+        from: day,
+        to: day,
+        start: clockTime.nullable().default(null),
+        end: clockTime.nullable().default(null),
+        note: z.string().trim().min(1).max(200).nullable().default(null),
+      }),
+      undo: "İzin",
+      run: (given) => absences.save(given),
+    }),
+    "schedule.absence.remove": operation({
+      input: z.object({ id }),
+      undo: "İzni silme",
+      run: ({ id: absence }) => absences.remove(absence),
+    }),
+    "schedule.absence.cover": operation({
+      input: z.object({
+        id,
+        lessons: z.array(id).min(1, "En az bir ders seçin.").max(500),
+        instructor: id,
+        reason: override,
+      }),
+      undo: "Yerine atama",
+      run: (given) => absences.cover(given),
     }),
   });
 

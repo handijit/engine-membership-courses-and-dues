@@ -151,13 +151,10 @@ describe("lessons", () => {
     expect(
       club.read("SELECT name FROM scheduling_resource WHERE kind = 'group'")
     ).toEqual([{ name: "A1 Akşam" }]);
-    const [{ id: resourceId }] = club.read(
-      "SELECT id FROM scheduling_resource WHERE kind = 'instructor'"
-    ) as [{ id: string }];
-    club.engine().services.scheduling.availability.save({
-      resourceId,
-      date: "2026-12-30",
-      available: false,
+    club.call("schedule.absence.save", {
+      staff: teacher.id,
+      from: "2026-12-30",
+      to: "2026-12-30",
     });
     expect(
       club.call("schedule.series.preview", {
@@ -166,7 +163,7 @@ describe("lessons", () => {
         until: "2026-12-30",
         slots: [{ weekday: 3, startsAt: "18:00", duration: 60 }],
       })
-    ).toMatchObject({ clashes: [{ text: "Deniz Ak: çalışma saati dışında" }] });
+    ).toMatchObject({ clashes: [{ text: "Deniz Ak: izinli" }] });
   });
 });
 

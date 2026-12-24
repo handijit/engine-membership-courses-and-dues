@@ -75,6 +75,8 @@ type BoardLesson = {
 type Clash = { readonly startsAt: string; readonly text: string };
 
 type Schedule = {
+  /** The board's resource of someone who works here: what their days away stand on. */
+  readonly instructorOf: (staff: string) => ResourceId;
   readonly preview: (plan: SeriesPlan) => {
     readonly count: number;
     readonly clashes: readonly Clash[];
@@ -153,6 +155,8 @@ const createSchedule = (
       );
     return row["name"] as string;
   };
+  const instructorOf = (staff: string): ResourceId =>
+    resourceOf("instructor", staff, nameIn("employee", staff));
   /** A group's lesson as the package keeps it: who and where from the group unless said. */
   const fieldsOf = (groupId: string, place: LessonPlace, duration: number) => {
     const group = world.record(GROUP.id).get(groupId);
@@ -179,15 +183,7 @@ const createSchedule = (
       resources: [
         { resourceId: resourceOf("group", groupId, name) },
         ...(typeof instructor === "string"
-          ? [
-              {
-                resourceId: resourceOf(
-                  "instructor",
-                  instructor,
-                  nameIn("employee", instructor)
-                ),
-              },
-            ]
+          ? [{ resourceId: instructorOf(instructor) }]
           : []),
         ...(typeof room === "string"
           ? [{ resourceId: resourceOf("place", room, nameIn(UNIT.id, room)) }]
@@ -231,10 +227,11 @@ const createSchedule = (
   const optionsOf = (reason: string | null): WriteOptions =>
     reason === null ? {} : { override: { reason } };
   // Every record of the board is a group's lesson.
-  const textOf = ({ resourceName, item }: Conflict): string =>
-    `${resourceName}: ${item === null ? "çalışma saati dışında" : (item.groupName as string)}`;
+  const textOf = ({ kind, resourceName, item }: Conflict): string =>
+    `${resourceName}: ${kind === "unavailable" ? "izinli" : (item as { groupName: string }).groupName}`;
 
   return {
+    instructorOf,
     preview: (plan) => {
       const occurrences = seriesOf(plan).flatMap((series) =>
         scheduling.sessions.previewSeries(series)

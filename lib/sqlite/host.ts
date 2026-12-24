@@ -19,6 +19,7 @@ import { createBudgets } from "./budget";
 import { createBilling } from "./billing";
 import { MEMBERSHIP_MIGRATION_CHAIN } from "./chain";
 import { createAssessments } from "./assessment";
+import { createAbsences } from "./absences";
 import { createAttendance } from "./attendance";
 import { createAttendanceBook } from "./attendance-book";
 import { createCertificates } from "./certificates";
@@ -205,6 +206,7 @@ const createMembershipDataHost = ({
         ...programModule(world, { groups, people }),
         ...enrollmentModule(world, { dues, enrollments, refunds }),
         ...scheduleModule(world, {
+          absences: createAbsences(world, schedule),
           attendance,
           schedule,
         }),

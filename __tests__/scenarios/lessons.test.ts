@@ -622,3 +622,131 @@ describe("attendance", () => {
     });
   });
 });
+
+describe("days away", () => {
+  type Absence = { id: string; name: string; lessons: number };
+  const absences = (club: Club) =>
+    club.call<Absence[]>("schedule.absence.list", {});
+
+  it("says which lessons are left and gives them to someone else", () => {
+    const club = openClub();
+    const { group, teacher } = course(club);
+    const [monday, tuesday] = [
+      "2026-12-28T18:00",
+      "2026-12-29T18:00",
+      "2026-12-31T18:00",
+    ].map((at) => lesson(club, group, at)) as [string, string, string];
+    const away = club.call<Absence>("schedule.absence.save", {
+      staff: teacher.id,
+      from: "2026-12-28",
+      to: "2026-12-29",
+      note: "Rapor",
+    });
+    expect(away).toMatchObject({
+      name: "Deniz Ak",
+      from: "2026-12-28",
+      to: "2026-12-29",
+      start: null,
+      note: "Rapor",
+      lessons: 2,
+    });
+    // A lesson is not written on such a day without a reason.
+    const more = {
+      group: group.id,
+      startsAt: "2026-12-29T10:00",
+      duration: 60,
+    };
+    expect(club.why("schedule.session.save", more)).toContain("uygun değil");
+
+    const other = club.add("staff.employee", {
+      name: "Ece Su",
+      title: "Öğretmen",
+    });
+    const cover = { id: away.id, instructor: other.id };
+    expect(
+      club.call("schedule.absence.cover", { ...cover, lessons: [monday] })
+    ).toEqual({ count: 1 });
+    expect(board(club).map(({ instructorName }) => instructorName)).toEqual([
+      "Ece Su",
+      "Deniz Ak",
+      "Deniz Ak",
+    ]);
+    expect(
+      club
+        .call<Lesson[]>("schedule.absence.lessons", { id: away.id })
+        .map(({ id }) => id)
+    ).toEqual([tuesday]);
+    // What is already given is not given again.
+    expect(
+      club.refusal("schedule.absence.cover", { ...cover, lessons: [monday] })
+    ).toBe("WRONG_STATUS");
+    club.undo();
+    expect(absences(club)[0]?.lessons).toBe(2);
+
+    // Someone who is away themselves takes a lesson with a reason only.
+    club.call("schedule.absence.save", {
+      staff: other.id,
+      from: "2026-12-28",
+      to: "2026-12-28",
+    });
+    const both = { ...cover, lessons: [monday, tuesday] };
+    expect(club.refusal("schedule.absence.cover", both)).toBe("CONFLICT");
+    expect(absences(club).map(({ lessons }) => lessons)).toEqual([2, 0]);
+    club.call("schedule.absence.cover", { ...both, reason: "Geldi" });
+    // The lessons that are theirs now fall in their own leave.
+    expect(absences(club).map(({ lessons }) => lessons)).toEqual([0, 1]);
+  });
+
+  it("is of some hours, is changed and taken back, and never overlaps", () => {
+    const club = openClub();
+    const { group, teacher } = course(club);
+    lesson(club, group, "2026-12-28T18:00");
+    const day = { staff: teacher.id, from: "2026-12-28", to: "2026-12-28" };
+    const morning = club.call<Absence>("schedule.absence.save", {
+      ...day,
+      start: "09:00",
+      end: "12:00",
+    });
+    expect(morning.lessons).toBe(0);
+    const evening = club.call<Absence>("schedule.absence.save", {
+      ...day,
+      start: "19:00",
+      end: "20:00",
+    });
+    expect(evening.lessons).toBe(1);
+    for (const wrong of [
+      day,
+      { ...day, start: "11:00", end: "13:00" },
+      { ...day, to: "2026-12-27" },
+      { ...day, start: "21:00" },
+      { ...day, start: "22:00", end: "21:00" },
+    ])
+      expect(club.refusal("schedule.absence.save", wrong)).toBe("INVALID");
+    // The same absence, longer: its own days are no clash.
+    club.call("schedule.absence.save", {
+      ...day,
+      id: evening.id,
+      to: "2026-12-30",
+      start: "19:00",
+      end: "20:00",
+    });
+    expect(absences(club)).toHaveLength(2);
+  });
+
+  it("goes and comes back", () => {
+    const club = openClub();
+    const { teacher } = course(club);
+    const { id } = club.call<Absence>("schedule.absence.save", {
+      staff: teacher.id,
+      from: "2026-12-28",
+      to: "2026-12-30",
+    });
+    club.call("schedule.absence.remove", { id });
+    expect(absences(club)).toEqual([]);
+    expect(club.refusal("schedule.absence.remove", { id })).toBe("NOT_FOUND");
+    club.undo();
+    expect(absences(club)).toMatchObject([
+      { from: "2026-12-28", to: "2026-12-30" },
+    ]);
+  });
+});

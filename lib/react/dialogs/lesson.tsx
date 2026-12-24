@@ -145,13 +145,22 @@ const TimeField = ({
   value,
   onChange,
   error,
+  hint,
+  isRequired = true,
 }: {
   readonly label: string;
+  readonly hint?: string;
+  readonly isRequired?: boolean;
   readonly value: string;
   readonly onChange: (time: string) => void;
   readonly error: string | undefined;
 }): ReactElement => (
-  <Field label={label} isRequired error={error}>
+  <Field
+    label={label}
+    isRequired={isRequired}
+    error={error}
+    {...(hint === undefined ? {} : { hint })}
+  >
     {(props) => (
       <Input
         {...props}
@@ -604,4 +613,12 @@ const SheetDialog = ({
   );
 };
 
-export { LessonDialog, SeriesDialog, SessionDialog, SheetDialog, TimeField };
+export {
+  LessonDialog,
+  ReasonField,
+  SeriesDialog,
+  SessionDialog,
+  SheetDialog,
+  TimeField,
+  whyOf,
+};

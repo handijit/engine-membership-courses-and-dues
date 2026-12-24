@@ -34,7 +34,8 @@ type VisitorsTab = "inside" | "today" | "all";
 type AttendanceTab = "today" | "unclosed" | "all" | "makeups" | "rules";
 type EnrollmentsTab =
   "active" | "ending" | "low" | "frozen" | "over" | "all" | "rules";
-type StaffTab = "active" | "left" | "all" | "skills" | "earnings" | "rules";
+type StaffTab =
+  "active" | "left" | "all" | "absences" | "skills" | "earnings" | "rules";
 
 /** Every screen of the program: one route per screen, a record's page carries its id. */
 type Route =

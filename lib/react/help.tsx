@@ -80,6 +80,27 @@ const helpOf = (
           },
         ]
       : []),
+    ...(isModuleOn("schedule")
+      ? [
+          {
+            id: "absences",
+            title: "İzin yazmak, yerine birini vermek",
+            summary: `${term("staff.plural")} > İzinler > İzin yaz.`,
+            body: (
+              <p>
+                Günleri yazıp kaydedin; o günlerde{" "}
+                {term("lesson").toLocaleLowerCase("tr-TR")} varsa liste
+                kendiliğinden açılır. Yerine geleni seçip Yerine ver&apos;e
+                basın. Birkaç kişiye bölmek için önce bir kısmını seçin,
+                kalanını İzinler sekmesinden verin.
+              </p>
+            ),
+            keywords: ["izin", "rapor", "yerine", "gelmedi"],
+            screens: ["staff", "schedule"],
+            route: { view: "staff", tab: "absences" } as const,
+          },
+        ]
+      : []),
     ...(isModuleOn("commission")
       ? [
           {
