@@ -411,7 +411,7 @@ const LeadsPage = ({
       {act?.kind === "trial" && (
         <LessonDialog
           title={`Deneme dersi · ${act.lead.name}`}
-          description="Dersin olduğu gün aramanız için Bugün'e hatırlatma yazılır."
+          description="O gün aramanız için Bugün'e hatırlatma yazılır."
           submitLabel="Yerini ayır"
           onClose={() => setAct(null)}
           onSubmit={async (session) => {

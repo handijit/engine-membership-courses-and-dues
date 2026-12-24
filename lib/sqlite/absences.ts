@@ -60,7 +60,7 @@ const gone = () =>
 
 /** İzin ve yerine atama: who is away when, the lessons that leaves, and who gives them instead. */
 const createAbsences = (
-  { data, services: { scheduling } }: MembershipWorld,
+  { data, program, services: { scheduling } }: MembershipWorld,
   schedule: Schedule
 ): Absences => {
   /** The board keeps a row for each day: those that follow each other alike are one absence. */
@@ -186,7 +186,7 @@ const createAbsences = (
         if (lesson === undefined)
           throw membershipError(
             "WRONG_STATUS",
-            "Bu dersin eğitmeni değişmiş ya da ders yapılmış; listeyi yenileyin."
+            `Seçilenler arasında artık verilemeyecek bir ${program.lower("lesson")} var; pencereyi kapatıp yeniden açın.`
           );
         const { version, group, startsAt, duration, room } = lesson;
         schedule.saveLesson(

@@ -600,7 +600,7 @@ const createTerm = (
       if (unrolled > 0)
         throw membershipError(
           "BLOCKED",
-          `${String(unrolled)} dersin yoklaması alınmadı. Yoklamalarını alın ya da dersleri iptal edin.`
+          `${String(unrolled)} ${program.lower("lesson.gen")} yoklaması alınmadı. Yoklamalarını alın ya da iptal edin.`
         );
       const people = planned.flatMap((each) => each.people);
       let up = 0;

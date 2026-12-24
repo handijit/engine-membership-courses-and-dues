@@ -432,7 +432,7 @@ const createAssessments = (
           "Devam",
           lessons === 0
             ? ""
-            : `${String(lessons)} dersin ${String(came)} tanesine geldi`,
+            : `${String(lessons)} ${program.lower("lesson.gen")} ${String(came)} tanesine geldi`,
         ],
         ["Ortalama", found.percent === null ? "" : percentText(found.percent)],
         [

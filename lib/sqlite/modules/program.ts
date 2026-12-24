@@ -145,7 +145,7 @@ const programModule = (
               "SELECT 1 FROM membership_group WHERE room_object_id = ? AND deleted_at IS NULL"
             )
             .get(target) !== undefined
-        ? "Bu yerde dersi olan grup var."
+        ? "Bu yeri kullanan grup var."
         : null
   );
   return {

@@ -369,7 +369,7 @@ const registerContracts = (
               : [
                   fact(
                     program.term("entitlement"),
-                    `${rights} ${{ session: "ders", minute: "dakika", entry: "giriş" }[service["entitlement_unit"] as string] as string}`
+                    `${rights} ${{ session: program.lower("lesson"), minute: "dakika", entry: "giriş" }[service["entitlement_unit"] as string] as string}`
                   ),
                 ]),
             ...priceFacts(loaded),

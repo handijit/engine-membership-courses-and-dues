@@ -23,6 +23,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { SegmentedControl } from "@handijitcom/ui";
 import type { FC } from "react";
+import { useMemo } from "react";
 
 import { useEngine, useScreenNavigation } from "../kit";
 
@@ -68,6 +69,8 @@ const useDeviceSettings = () => {
   };
 };
 
+const LESSON_TEXTS: readonly string[] = ["trial", "sessionCancelled"];
+
 /** Ayarlar (TASARIM section 3): app-kit's closed list; records, lists and rules are in the menu. */
 const SettingsScreen: FC<SettingsScreenProps> = ({
   bridge,
@@ -77,8 +80,17 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   const { profile, records } = useEngine();
   const company = useCompanySettings();
   const documents = useDocumentChoiceSettings();
+  // What is written about a lesson, where the program has a page of lessons.
+  const texts = useMemo(
+    () =>
+      MESSAGE_TEXTS.filter(
+        ({ kind }) =>
+          !LESSON_TEXTS.includes(kind) || profile.menu.includes("attendance")
+      ),
+    [profile.menu]
+  );
   const messages = useMessageTextSettings({
-    texts: MESSAGE_TEXTS,
+    texts,
     commonMarks: { recipient: profile.personMark },
   });
   const devices = useDeviceSettings();

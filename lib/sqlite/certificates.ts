@@ -156,7 +156,7 @@ const createCertificates = (
       if (came === 0)
         throw membershipError(
           "BLOCKED",
-          `${name} bu kayıtla hiçbir derse gelmemiş görünüyor; katılım belgesi verilmez.`,
+          `${name} bu kayıtla hiç gelmemiş görünüyor; katılım belgesi verilmez.`,
           "enrollment"
         );
       return {

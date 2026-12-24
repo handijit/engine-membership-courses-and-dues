@@ -74,6 +74,7 @@ const createAttendance = (
     clock,
     data,
     hooks,
+    program,
     settings,
     services: { entitlements, scheduling, tasks },
   } = world;
@@ -82,7 +83,10 @@ const createAttendance = (
   const need = (session: string): Lesson => {
     const lesson = rosters.lesson(session);
     if (lesson === null)
-      throw membershipError("NOT_FOUND", "Ders bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("lesson")} bulunamadı; silinmiş olabilir.`
+      );
     return lesson;
   };
   const rules = (): ReadonlyMap<string, StatusRule> =>
@@ -90,7 +94,10 @@ const createAttendance = (
   const personIn = (lesson: Lesson, contact: string): RosterRow => {
     const [row] = rosters.of(lesson, contact);
     if (row === undefined)
-      throw membershipError("NOT_FOUND", "Bu kişi bu dersin listesinde değil.");
+      throw membershipError(
+        "NOT_FOUND",
+        `Bu kişi bu ${program.lower("lesson.gen")} listesinde değil.`
+      );
     return row;
   };
 
@@ -170,7 +177,7 @@ const createAttendance = (
       if (makeup.status === "used")
         throw membershipError(
           "CONFLICT",
-          `${row.name}: telafisi verilmiş ders düzeltilmez; önce telafi dersindeki yerini kaldırın.`
+          `${row.name}: telafisi verilmiş ${program.lower("lesson")} düzeltilmez; önce telafideki yerini kaldırın.`
         );
       entitlements.makeups.cancel(makeup.id as never, {
         reason: "Yoklama düzeltildi",
@@ -200,7 +207,7 @@ const createAttendance = (
     if (lesson.status === "cancelled")
       throw membershipError(
         "WRONG_STATUS",
-        "İptal edilmiş dersin yoklaması alınmaz."
+        `İptal edilmiş ${program.lower("lesson.gen")} yoklaması alınmaz.`
       );
     return lesson;
   };
@@ -296,7 +303,7 @@ const createAttendance = (
       )
         throw membershipError(
           "WRONG_STATUS",
-          "Günü gelmemiş derste yalnız Mazeretli ya da Hasta işaretlenir."
+          "Günü gelmeden yalnız Mazeretli ya da Hasta işaretlenir."
         );
       for (const mark of marks) markOne(lesson, mark, source);
     },
@@ -349,7 +356,7 @@ const createAttendance = (
         .get(right.owner.id) as { contact: string };
       const { status } = seat(session, contact, true);
       if (status === "waiting")
-        throw membershipError("BLOCKED", "Bu derste boş yer yok.");
+        throw membershipError("BLOCKED", "Seçtiğiniz günde boş yer yok.");
       entitlements.makeups.use(right.id, {
         sourceType: SESSION_TYPE,
         sourceId: session,

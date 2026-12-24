@@ -1,4 +1,4 @@
-import { formatDay } from "@handijitcom/app-kit";
+import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -201,19 +201,31 @@ type Invoiceable = {
   readonly label: string;
   readonly date: string;
   readonly amount: number;
-  /** The VAT inside the amount, as the invoice works it out. */
+  /** The VAT inside the amount, as the invoice works it out, and its rate. */
   readonly vat: number;
+  readonly vatPct2: number;
 };
 
-/** What the chosen lines come to: the VAT is said here, once, and on no line. */
+/** What the chosen lines come to: the VAT is said here and on no line, by its rate when there are several. */
 const totalText = (lines: readonly Invoiceable[]): string => {
   const sumOf = (field: "amount" | "vat"): number =>
     lines.reduce((sum, line) => sum + line[field], 0);
   const [total, vat] = [sumOf("amount"), sumOf("vat")];
+  const rates = new Map<number, number>();
+  for (const line of lines)
+    if (line.vat !== 0)
+      rates.set(line.vatPct2, (rates.get(line.vatPct2) ?? 0) + line.vat);
   return [
     `Toplam ${formatMoney(total)}`,
     ...(vat === 0 ? [] : [`KDV hariç ${formatMoney(total - vat)}`]),
-    ...(vat === 0 ? [] : [`KDV ${formatMoney(vat)}`]),
+    ...(rates.size === 1
+      ? [`KDV ${formatMoney(vat)}`]
+      : [...rates]
+          .toSorted(([a], [b]) => a - b)
+          .map(
+            ([rate, sum]) =>
+              `KDV ${formatPct(rate as never)} ${formatMoney(sum)}`
+          )),
   ].join(" · ");
 };
 

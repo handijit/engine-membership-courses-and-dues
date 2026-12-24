@@ -137,7 +137,7 @@ const scheduleModule = (
     "schedule.absence.cover": operation({
       input: z.object({
         id,
-        lessons: z.array(id).min(1, "En az bir ders seçin.").max(500),
+        lessons: z.array(id).min(1, "En az birini seçin.").max(500),
         instructor: id,
         reason: override,
       }),

@@ -115,6 +115,7 @@ const createSchedule = (
     clock,
     data,
     hooks,
+    program,
     services: { scheduling },
   } = world;
   for (const [kind, subject] of Object.entries(RESOURCE_KINDS))
@@ -251,7 +252,7 @@ const createSchedule = (
       if (count === 0)
         throw membershipError(
           "INVALID",
-          "Bu günlerde ders oluşmuyor.",
+          `Bu günlerde ${program.lower("lesson")} oluşmuyor.`,
           "slots"
         );
       return { count };
@@ -275,7 +276,7 @@ const createSchedule = (
       if (id !== null && rosters.lesson(id)?.status !== "planned")
         throw membershipError(
           "WRONG_STATUS",
-          "Yapılmış ya da iptal edilmiş ders değişmez."
+          `Yapılmış ya da iptal edilmiş ${program.lower("lesson")} değişmez.`
         );
       return scheduling.sessions.save(
         {
@@ -289,12 +290,15 @@ const createSchedule = (
     cancelLesson: (session, reason) => {
       const lesson = rosters.lesson(session);
       if (lesson === null)
-        throw membershipError("NOT_FOUND", "Ders bulunamadı.");
+        throw membershipError(
+          "NOT_FOUND",
+          `${program.term("lesson")} bulunamadı.`
+        );
       const called = rosters.of(lesson);
       if (called.some(({ status }) => status !== null && status !== "enrolled"))
         throw membershipError(
           "WRONG_STATUS",
-          "Yoklaması alınmış ders iptal edilmez."
+          `Yoklaması alınmış ${program.lower("lesson")} iptal edilmez.`
         );
       scheduling.sessions.cancel(session, reason);
       return called.map(({ contact, name }) => ({

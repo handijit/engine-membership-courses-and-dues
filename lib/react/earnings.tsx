@@ -7,25 +7,28 @@ import {
   EARNING_TEXTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactElement, ReactNode } from "react";
+import { useMemo } from "react";
 
 import { useEngine, useScreenNavigation } from "./kit";
 
 const worded = asEarnings(COMMISSION_SCREEN_TEXTS);
-const TEXTS: typeof COMMISSION_SCREEN_TEXTS = {
+/** The screens' texts, a lesson said in the program's word. */
+const textsOf = (
+  lesson: string,
+  lessons: string
+): typeof COMMISSION_SCREEN_TEXTS => ({
   ...worded,
   wizard: {
     ...worded.wizard,
-    monthHint:
-      "Yoklaması kapanmış dersler, Kurallar sekmesindeki ücretlerle hesaplanır.",
-    peopleHint: "Her kişinin hakedişi ve dayandığı dersler.",
-    empty:
-      "Bu ay hakediş doğuran ders yok. Yoklaması kapanmış dersleri ve Kurallar sekmesini kontrol edin.",
+    monthHint: `Yoklaması kapanmış ${lessons}, Kurallar sekmesindeki ücretlerle hesaplanır.`,
+    peopleHint: `Her kişinin hakedişi ve dayandığı ${lessons}.`,
+    empty: `Bu ay hakediş doğuran ${lesson} yok. Yoklamaların kapandığını ve Kurallar sekmesini kontrol edin.`,
     running:
-      "Bu ay henüz bitmedi; onaydan sonra kapanan dersin hakedişi bu aya yazılmaz.",
-    warnings: "Hakediş yazılmayan dersler",
-    warning: "{reason}: {count} ders",
+      "Bu ay henüz bitmedi; onaydan sonra kapanan yoklamanın hakedişi bu aya yazılmaz.",
+    warnings: `Hakediş yazılmayan ${lessons}`,
+    warning: `{reason}: {count} ${lesson}`,
   },
-};
+});
 
 /** domain-commission's screens in the program's words and on its pages. */
 const Earnings = ({
@@ -33,17 +36,19 @@ const Earnings = ({
 }: {
   readonly children: ReactNode;
 }): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, lower, print, term } = useEngine();
   const navigation = useScreenNavigation();
+  const [lesson, lessons] = [lower("lesson"), lower("lesson.plural")];
+  const texts = useMemo(() => textsOf(lesson, lessons), [lesson, lessons]);
   return (
     <CommissionProvider
       call={call}
       pays
       person={term("staff")}
-      job="Ders"
-      jobs="Dersler"
-      base="Ders ücreti"
-      texts={TEXTS}
+      job={term("lesson")}
+      jobs={term("lesson.plural")}
+      base={`${term("lesson")} ücreti`}
+      texts={texts}
       moduleTexts={EARNING_TEXTS}
       onOpenSource={(id) => navigation.navigate({ view: "lesson", id })}
       onPrint={(period) =>

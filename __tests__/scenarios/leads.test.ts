@@ -161,7 +161,7 @@ describe("leads", () => {
     });
     expect(
       club.why("leads.trial.book", { lead: can.id, session: lesson(club, of) })
-    ).toContain("Bu derste boş yer yok.");
+    ).toContain("Seçtiğiniz günde boş yer yok.");
     expect(read(club, can)["stage"]).toBe("new");
     expect(tiles(club).waiting).toEqual([]);
     now += 4 * 86_400_000;

@@ -290,7 +290,7 @@ const createEnrollments = (
     if (kind === undefined)
       throw membershipError(
         "INVALID",
-        "Bu hizmet ders ya da giriş hakkı vermiyor."
+        `Bu hizmet ${world.program.lower("lesson")} ya da giriş hakkı vermiyor.`
       );
     const days = service["expires_after_days"] as number | null;
     return entitlements.packages.grant({

@@ -261,7 +261,7 @@ const createLeads = (
       const lesson = rosters.lesson(session);
       const { status } = attendance.book(session, contact);
       if (status === "waiting")
-        throw membershipError("BLOCKED", "Bu derste boş yer yok.");
+        throw membershipError("BLOCKED", "Seçtiğiniz günde boş yer yok.");
       const { startsAt } = lesson as NonNullable<typeof lesson>;
       const day = startsAt.slice(0, 10);
       if (stage !== "trial") files.move(lead, "trial");

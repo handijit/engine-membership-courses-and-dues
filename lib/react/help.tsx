@@ -14,6 +14,8 @@ const helpOf = (
   const person = term("person").toLocaleLowerCase("tr-TR");
   const group = term("group").toLocaleLowerCase("tr-TR");
   const level = term("level").toLocaleLowerCase("tr-TR");
+  const lesson = term("lesson").toLocaleLowerCase("tr-TR");
+  const lessons = term("lesson.plural").toLocaleLowerCase("tr-TR");
   return [
     {
       id: "person",
@@ -65,13 +67,13 @@ const helpOf = (
           {
             id: "attendance",
             title: "Yoklama almak",
-            summary: "Yoklama > dersi açın > işaretleyin > Yoklamayı kapat.",
+            summary: `Yoklama > ${term("lesson.acc")} açın > işaretleyin > Yoklamayı kapat.`,
             body: (
               <p>
                 Gelmeyenleri işaretleyin, Kalanlar geldi&apos;ye basın ve
-                yoklamayı kapatın; ders hakkı o anda düşer. Yanlış işareti
-                değiştirince hak geri gelir. Kâğıtta aldıysanız Diğer
-                işlemler&apos;den Föyden gir&apos;i açın.
+                yoklamayı kapatın; hak o anda düşer. Yanlış işareti değiştirince
+                hak geri gelir. Kâğıtta aldıysanız Diğer işlemler&apos;den
+                Föyden gir&apos;i açın.
               </p>
             ),
             keywords: ["yoklama", "geldi", "gelmedi", "föy", "telafi"],
@@ -80,7 +82,7 @@ const helpOf = (
           },
         ]
       : []),
-    ...(isModuleOn("schedule")
+    ...(menu.includes("schedule")
       ? [
           {
             id: "absences",
@@ -88,8 +90,7 @@ const helpOf = (
             summary: `${term("staff.plural")} > İzinler > İzin yaz.`,
             body: (
               <p>
-                Günleri yazıp kaydedin; o günlerde{" "}
-                {term("lesson").toLocaleLowerCase("tr-TR")} varsa liste
+                Günleri yazıp kaydedin; o günlerde {lesson} varsa liste
                 kendiliğinden açılır. Yerine geleni seçip Yerine ver&apos;e
                 basın. Birkaç kişiye bölmek için önce bir kısmını seçin,
                 kalanını İzinler sekmesinden verin.
@@ -109,11 +110,11 @@ const helpOf = (
             summary: `${term("staff.plural")} > Hakediş > Ayın hakedişini hesapla.`,
             body: (
               <p>
-                Önce Kurallar sekmesine ders, saat ya da kişi başına ne
+                Önce Kurallar sekmesine {lesson}, saat ya da kişi başına ne
                 ödediğinizi yazın. Ay bitince Hakediş sekmesinde ayı hesaplayın,
-                derslere bakıp onaylayın; onaylanan ay değişmez. Öde&apos;ye
+                listeye bakıp onaylayın; onaylanan ay değişmez. Öde&apos;ye
                 basınca tutar kasadan gider olarak çıkar. Yalnız yoklaması
-                kapanmış dersler sayılır.
+                kapanmış {lessons} sayılır.
               </p>
             ),
             keywords: ["hakediş", "ücret", "eğitmen", "maaş", "ders ücreti"],

@@ -402,7 +402,7 @@ const toursOf = (
       needs: ["leads"],
       title: `${term("lead")} takip edin`,
       summary: items.includes("attendance")
-        ? "İlk aramadan deneme dersine ve kayda."
+        ? "İlk aramadan denemeye ve kayda."
         : "İlk aramadan kayda.",
       steps: [
         step(
@@ -420,7 +420,7 @@ const toursOf = (
           items.includes("attendance")
             ? [
                 "Denemeye ve kayda",
-                "Satırdaki Deneme dersi ver bir derste yer ayırır; Kayda çevir bilgileriyle kayıt sihirbazını açar.",
+                "Satırdaki Deneme dersi ver deneme için yer ayırır; Kayda çevir bilgileriyle kayıt sihirbazını açar.",
               ]
             : [
                 "Kayda çevirin",

@@ -54,7 +54,7 @@ type AttendanceBook = {
 const SHEET_LESSONS = 31;
 
 const createAttendanceBook = (
-  { clock, data }: MembershipWorld,
+  { clock, data, program }: MembershipWorld,
   rosters: Rosters
 ): AttendanceBook => ({
   sessions: ({ view, search, offset, limit }) => {
@@ -136,11 +136,15 @@ const createAttendanceBook = (
       )
       .all(group, from, `${to}~`) as { id: string }[];
     if (ids.length === 0)
-      throw membershipError("INVALID", "Bu günlerde ders yok.", "from");
+      throw membershipError(
+        "INVALID",
+        `Bu günlerde ${program.lower("lesson")} yok.`,
+        "from"
+      );
     if (ids.length > SHEET_LESSONS)
       throw membershipError(
         "INVALID",
-        `Bir föye en çok ${SHEET_LESSONS} ders sığar; daha kısa bir aralık seçin.`,
+        `Bir föye en çok ${SHEET_LESSONS} ${program.lower("lesson")} sığar; daha kısa bir aralık seçin.`,
         "to"
       );
     const people = new Map<

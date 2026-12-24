@@ -537,7 +537,7 @@ describe("certificates", () => {
       club.why("assessment.certificate.issue", { enrollment: id, kind });
     expect(why("diploma")).toContain("türünü seçin");
     expect(why("attendance", NOWHERE)).toContain("Kayıt bulunamadı");
-    expect(why("attendance")).toContain("hiçbir derse gelmemiş");
+    expect(why("attendance")).toContain("hiç gelmemiş");
     expect(why("level")).toContain("seviye değerlendirmesi yok");
     club.call("schedule.session.save", {
       group: group.id,

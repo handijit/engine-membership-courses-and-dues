@@ -38,7 +38,7 @@ const StaffPage = ({
 }: {
   readonly tab?: StaffTab;
 }): ReactElement => {
-  const { call, has, lower, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
   const said = useSaid();
   const [changes, setChanges] = useState(0);
   const [dialog, setDialog] = useState<
@@ -106,7 +106,7 @@ const StaffPage = ({
             label: "Tümü",
             empty: `Henüz ${lower("staff")} yok.`,
           }),
-          ...(has("schedule")
+          ...(profile.menu.includes("schedule")
             ? [
                 listTab<Absence>({
                   id: "absences",
@@ -248,8 +248,7 @@ const StaffPage = ({
                   source: "commission.rule",
                   record: "pay_rule",
                   empty: "Henüz ücret kuralı yok.",
-                  emptyHint:
-                    "Ders, saat ya da kişi başına ne ödendiğini yazın; ay sonunda hakediş buradan hesaplanır.",
+                  emptyHint: `${term("lesson")}, saat ya da kişi başına ne ödendiğini yazın; ay sonunda hakediş buradan hesaplanır.`,
                   add: { label: `Yeni ${lower("payRule")}` },
                   columns: [
                     name(),

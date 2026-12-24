@@ -303,7 +303,7 @@ const TermPage = ({
             }
             const seen = await call<Plan>("term.close.preview", ask);
             if (seen.unrolled > 0)
-              return `${String(seen.unrolled)} dersin yoklaması alınmadı. Yoklamalarını alın ya da dersleri iptal edin.`;
+              return `${String(seen.unrolled)} ${lower("lesson.gen")} yoklaması alınmadı. Yoklamalarını alın ya da iptal edin.`;
             setPlan(seen);
             return null;
           },

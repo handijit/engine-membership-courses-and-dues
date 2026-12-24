@@ -5,6 +5,8 @@ import type {
 
 /** The program's words and modules, read anew on every call: the kind is chosen while it runs. */
 type LiveProgram = Pick<ProgramFace, "isModuleOn" | "term" | "text"> & {
+  /** A term inside a sentence. */
+  readonly lower: (key: string) => string;
   readonly face: () => ProgramFace;
   /** The kind of business from now on; null before it is chosen. */
   readonly become: (kind: string | null) => void;
@@ -21,6 +23,7 @@ const createLiveProgram = (
     },
     isModuleOn: (module) => face.isModuleOn(module),
     term: (key) => face.term(key),
+    lower: (key) => face.term(key).toLocaleLowerCase("tr"),
     text: (ref) => face.text(ref),
   };
 };
