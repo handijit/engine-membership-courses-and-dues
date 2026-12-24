@@ -1,4 +1,10 @@
-export { DayField, RecordChoice, useSaid, useSave } from "./react/kit";
+export {
+  DayField,
+  RecordChoice,
+  saveCell,
+  useSaid,
+  useSave,
+} from "./react/kit";
 export type { Named } from "./react/kit";
 export { useDocuments } from "./react/documents";
 export { MembershipProgram } from "./react/program";

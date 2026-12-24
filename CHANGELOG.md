@@ -49,7 +49,7 @@ All notable changes to this package are documented here. The format follows
 - A sector's part under the day's log (`slots.logbook`), and the tab of the card a waiting line opens (`Waiting.tab`).
 - Borçlar ve tahsilat names those an account pays for beside the payer, and finds the account by them; so does
   "Kimden" of a payment.
-- `useDocuments`, `useSaid`, `useSave`, `DayField` and `RecordChoice` for a sector's own screens.
+- `useDocuments`, `useSaid`, `useSave`, `saveCell`, `DayField` and `RecordChoice` for a sector's own screens.
 - Guided tours of the program and of each main task.
 - Seven kinds of records come in from a CSV or an Excel file and are taken back whole; imported expenses are
   reversed, for written money is never removed.
