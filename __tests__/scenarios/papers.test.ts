@@ -406,10 +406,14 @@ describe("the printouts", () => {
     const elif = club.person("Elif Kaya", { phone: "05321112233" });
     const own = club.accountOf(elif.id);
     club.owe(own, 10_000, "2026-12-01");
-    expect(
-      print(club, "account-statement", own, { from: "2026-12-01", to: TODAY })
-        .html
-    ).toContain("Elif Kaya");
+    const paper = print(club, "account-statement", own, {
+      from: "2026-12-01",
+      to: TODAY,
+    }).html;
+    expect(paper).toContain("Elif Kaya");
+    // One's own statement does not call them a family.
+    expect(paper).toContain("Ödeyen");
+    expect(paper).not.toMatch(/aile/iu);
     const family = club.add("party.account", {
       name: "Kaya ailesi",
       kind: "family",

@@ -115,7 +115,7 @@ const registerOutputs = (
     layouts: {
       A4: accountStatementTemplate({
         key: "membership.account-statement",
-        partyLabel: program.term("account"),
+        partyLabel: "Ödeyen",
       }),
     },
     title: (record) => titled("account-statement", customerOf(record).name),

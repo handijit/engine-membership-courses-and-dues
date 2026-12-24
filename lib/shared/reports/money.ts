@@ -73,7 +73,7 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
 });
 
 /** Every payment with its receipt. */
-const payments = ({ term }: ReportWords): ReportDefinition => ({
+const payments = (): ReportDefinition => ({
   id: "payments",
   group: "billing",
   title: "Tahsilatlar",
@@ -90,7 +90,7 @@ const payments = ({ term }: ReportWords): ReportDefinition => ({
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },
     { key: "number", label: "Makbuz no", kind: "code" },
-    { key: "name", label: term("account"), kind: "text" },
+    { key: "name", label: "Ödeyen", kind: "text" },
     { key: "method", label: "Ödeme türü", kind: "text" },
     { key: "account", label: "Kasa ya da banka", kind: "text" },
     { key: "description", label: "Açıklama", kind: "text" },
