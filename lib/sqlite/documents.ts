@@ -13,10 +13,16 @@ const PARTICIPANT_ROLES = Object.freeze([
 
 const quote = (text: string): string => `'${text.replaceAll("'", "''")}'`;
 
+/** Whether a document (`d`) stands for its kind: by its file, or where the kind says so without one. */
+const holdsFor = ({ withoutFile }: Pick<ValueItem, "withoutFile">): string =>
+  withoutFile
+    ? "1"
+    : `EXISTS (SELECT 1 FROM attachment_version f WHERE f.document_id = d.id AND f.deleted_at IS NULL)`;
+
 /** Whether a person (`c`) has a valid document of a kind on the day. */
-const hasDocument = (code: string, today: string): string =>
+const hasDocument = (kind: ValueItem, today: string): string =>
   `EXISTS (SELECT 1 FROM attachment_document d WHERE d.entity_type = '${CONTACT_TYPE}'
-     AND d.entity_id = c.id AND d.category = ${quote(code)} AND d.deleted_at IS NULL
+     AND d.entity_id = c.id AND d.category = ${quote(kind.code)} AND d.deleted_at IS NULL AND ${holdsFor(kind)}
      AND (d.expires_on IS NULL OR d.expires_on >= '${today}'))`;
 
 /** Whether a person takes part, and so owes the documents. */
@@ -32,7 +38,7 @@ const missingClause = (kinds: readonly ValueItem[], today: string): string => {
   return required.length === 0
     ? "0"
     : `(${PARTICIPATES} AND NOT (${required
-        .map(({ code }) => hasDocument(code, today))
+        .map((kind) => hasDocument(kind, today))
         .join(" AND ")}))`;
 };
 
@@ -47,4 +53,11 @@ const isEnding = (today: string): string =>
      AND n.entity_id = d.entity_id AND n.category = d.category AND n.category <> ''
      AND n.deleted_at IS NULL AND (n.expires_on IS NULL OR n.expires_on > d.expires_on))`;
 
-export { hasDocument, isEnding, missingClause, PARTICIPANT_ROLES, requiredOf };
+export {
+  hasDocument,
+  holdsFor,
+  isEnding,
+  missingClause,
+  PARTICIPANT_ROLES,
+  requiredOf,
+};

@@ -10,6 +10,8 @@ type ValueSeed = {
   readonly required?: boolean;
   /** How many days before its end a document is said to be ending. */
   readonly warnDays?: number;
+  /** Its number and days are enough (a licence, a health report); else the paper itself is asked for. */
+  readonly withoutFile?: boolean;
 };
 
 const SEEDS = {
@@ -17,7 +19,7 @@ const SEEDS = {
     { code: "identity", label: "Kimlik fotokopisi" },
     // The door shows it (`PHOTO_KIND`).
     { code: "photo", label: "Vesikalık fotoğraf" },
-    { code: "health", label: "Sağlık raporu", warnDays: 30 },
+    { code: "health", label: "Sağlık raporu", warnDays: 30, withoutFile: true },
     { code: "other", label: "Diğer" },
   ],
   fault_kind: [
@@ -65,6 +67,12 @@ const DOCUMENT_KIND = defineRecord({
       default: false,
       help: "Olmayan kişi “Belgesi eksik” diye işaretlenir.",
     },
+    without_file: {
+      kind: "boolean",
+      label: "Numara ve tarih yeter",
+      default: false,
+      help: "İşaretliyse dosyası eklenmeden de belge tamam sayılır. İmzalı kâğıtlarda işaretlemeyin.",
+    },
     warn_days: {
       kind: "integer",
       label: "Bitmeden kaç gün önce uyarılsın",
@@ -80,6 +88,7 @@ const DOCUMENT_KIND = defineRecord({
     columns: [
       { field: "label" },
       { field: "required", sortable: false },
+      { field: "without_file", sortable: false },
       { field: "warn_days", sortable: false },
       { field: "active", sortable: false },
     ],

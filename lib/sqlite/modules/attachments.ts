@@ -116,7 +116,7 @@ const attachmentsModule = (
     const rows = data.db
       .prepare(
         `SELECT c.id, c.name, ${missingClause(kinds, today)} AS isMissing
-           ${required.map(({ code }, index) => `, ${hasDocument(code, today)} AS has${String(index)}`).join("")}
+           ${required.map((kind, index) => `, ${hasDocument(kind, today)} AS has${String(index)}`).join("")}
          FROM party_contact c WHERE ${where} ORDER BY c.name_sort, c.id LIMIT ? OFFSET ?`
       )
       .all(limit, offset) as ({

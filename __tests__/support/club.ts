@@ -49,7 +49,8 @@ type Club = TestWorld & {
   readonly document: (
     contact: string,
     kind: string,
-    expiresOn?: string
+    expiresOn?: string,
+    hasFile?: boolean
   ) => string;
 };
 
@@ -174,7 +175,7 @@ const openClub = ({
       const last = world.call<{ step: number }>("core.undo.peek");
       world.call("core.undo", { step: last.step });
     },
-    document: (contact, kind, expiresOn) => {
+    document: (contact, kind, expiresOn, hasFile = true) => {
       const { attachments } = opened().services;
       const hash = createHash("sha256").update(randomUUID()).digest("hex");
       attachments.putFile({
@@ -192,7 +193,7 @@ const openClub = ({
         entity: { type: "party.contact", id: contact },
         title: kind,
         category: kind,
-        file: { hash, fileName: "belge.pdf" },
+        ...(hasFile ? { file: { hash, fileName: "belge.pdf" } } : {}),
         expiresOn: expiresOn ?? null,
       }).id;
     },

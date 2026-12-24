@@ -138,6 +138,7 @@ const PeoplePage = ({
             columns: [
               name("Ad", "label"),
               yesNo("required", "Herkeste olmalı"),
+              yesNo("without_file", "Numara ve tarih yeter"),
               {
                 key: "warn_days",
                 label: "Uyarı",

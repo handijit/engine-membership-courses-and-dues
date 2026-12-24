@@ -78,6 +78,29 @@ describe("the kinds of document", () => {
 });
 
 describe("the documents", () => {
+  it("a paper without its file stands for its kind only where its number and day are enough", () => {
+    const club = openClub();
+    const kinds = club.page("attachments.kind").rows;
+    for (const label of ["Kimlik fotokopisi", "Sağlık raporu"])
+      club.change(
+        "attachments.kind",
+        kinds.find((row) => row["label"] === label) as Row,
+        { required: true }
+      );
+    const ada = club.person("Ada");
+    const missing = (): unknown =>
+      club.call<{ rows: readonly { missing: unknown }[] }>(
+        "attachments.missing",
+        {}
+      ).rows[0]?.missing;
+    expect(missing()).toEqual(["Kimlik fotokopisi", "Sağlık raporu"]);
+    club.document(ada.id, "identity", undefined, false);
+    club.document(ada.id, "health", "2027-06-01", false);
+    expect(missing()).toEqual(["Kimlik fotokopisi"]);
+    club.document(ada.id, "identity");
+    expect(missing()).toBeUndefined();
+  });
+
   it("lists them with the days left, and changes, removes and restores one", () => {
     const club = openClub();
     const ada = club.person("Ada");

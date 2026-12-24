@@ -29,6 +29,7 @@ type ValueItem = {
   readonly label: string;
   readonly required: boolean;
   readonly warnDays: number;
+  readonly withoutFile: boolean;
   readonly active: boolean;
 };
 
@@ -51,7 +52,13 @@ const createLists = (data: DataContext): Lists => {
     }) > 0;
   const add = (
     list: ValueListCode,
-    { code, label, required = false, warnDays = DEFAULT_WARN_DAYS }: ValueSeed
+    {
+      code,
+      label,
+      required = false,
+      warnDays = DEFAULT_WARN_DAYS,
+      withoutFile = false,
+    }: ValueSeed
   ) => ({
     list_code: list,
     code,
@@ -60,7 +67,7 @@ const createLists = (data: DataContext): Lists => {
     label_sort: sortKeyTr(label),
     sort_order: store.count({ where: "list_code = ?", params: [list] }),
     active: true,
-    attributes_json: { required, warnDays },
+    attributes_json: { required, warnDays, withoutFile },
   });
 
   /** A new entry's code: its label folded, with a number when another entry has it. */
@@ -82,27 +89,34 @@ const createLists = (data: DataContext): Lists => {
           .prepare(
             `SELECT id, code, label, active,
                json_extract(attributes_json, '$.required') AS required,
-               json_extract(attributes_json, '$.warnDays') AS warnDays
+               json_extract(attributes_json, '$.warnDays') AS warnDays,
+               json_extract(attributes_json, '$.withoutFile') AS withoutFile
              FROM membership_value WHERE list_code = ? AND deleted_at IS NULL
              ORDER BY sort_order, label_sort`
           )
-          .all(list) as (Omit<ValueItem, "active" | "required"> & {
+          .all(list) as (Omit<
+          ValueItem,
+          "active" | "required" | "withoutFile"
+        > & {
           active: number;
           required: number;
+          withoutFile: number | null;
         })[]
       ).map((row) => ({
         ...row,
         active: row.active === 1,
         required: row.required === 1,
+        withoutFile: row.withoutFile === 1,
       })),
     record: (list) =>
       tableRecord(data, {
         table: MEMBERSHIP_TABLE.value,
         select: `t.label AS label, t.active AS active, t.code AS code,
           json_extract(t.attributes_json, '$.required') AS required,
+          COALESCE(json_extract(t.attributes_json, '$.withoutFile'), 0) AS without_file,
           json_extract(t.attributes_json, '$.warnDays') AS warn_days`,
         where: `t.list_code = '${list}'`,
-        booleans: ["active", "required"],
+        booleans: ["active", "required", "without_file"],
         filters: { active: "t.active" },
         name: "t.label_sort",
         write: ({ value, previous }) => {
@@ -124,6 +138,7 @@ const createLists = (data: DataContext): Lists => {
                 : (previous["code"] as string),
             label,
             required: value("required") === true,
+            withoutFile: value("without_file") === true,
             warnDays: (value("warn_days") ?? DEFAULT_WARN_DAYS) as number,
           });
           return previous === null

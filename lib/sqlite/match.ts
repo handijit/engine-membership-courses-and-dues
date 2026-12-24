@@ -14,7 +14,7 @@ import type {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { formatPhone } from "@handijitcom/tr";
 
-import { PARTICIPANT_ROLES, requiredOf } from "./documents";
+import { holdsFor, PARTICIPANT_ROLES, requiredOf } from "./documents";
 import type { People, Recipient } from "./people";
 import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
@@ -211,11 +211,11 @@ const createMatches = (
     )
       return [];
     return requiredOf(lists.items("document_kind")).flatMap(
-      ({ code, label }) => {
+      ({ code, label, withoutFile }) => {
         const latest = data.db
           .prepare(
-            `SELECT expires_on AS until FROM attachment_document WHERE entity_type = ? AND entity_id = ? AND category = ?
-               AND deleted_at IS NULL ORDER BY expires_on IS NULL DESC, expires_on DESC LIMIT 1`
+            `SELECT d.expires_on AS until FROM attachment_document d WHERE d.entity_type = ? AND d.entity_id = ? AND d.category = ?
+               AND d.deleted_at IS NULL AND ${holdsFor({ withoutFile })} ORDER BY d.expires_on IS NULL DESC, d.expires_on DESC LIMIT 1`
           )
           .get(CONTACT_TYPE, contact, code) as
           { until: string | null } | undefined;

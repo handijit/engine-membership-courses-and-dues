@@ -308,10 +308,10 @@ const createGate = (
       .listDocuments({ entity: { type: CONTACT_TYPE, id: contact } })
       .filter(
         ({ category, current }) =>
-          category === PHOTO_KIND && current.kind === "image"
+          category === PHOTO_KIND && current?.kind === "image"
       )
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .at(-1)?.current.hash ?? null;
+      .at(-1)?.current?.hash ?? null;
 
   const answer = (
     {

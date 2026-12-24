@@ -100,4 +100,6 @@ All notable changes to this package are documented here. The format follows
   lesson whose day has not come is not closed.
 - A charge by hand without a description goes by its item's name.
 - Two people excused from one lesson each get a makeup of their own; the second mark was refused.
+- A paper whose file is not there yet is written down with its number and days. A kind of document says whether that is
+  enough ("Numara ve tarih yeter", `ValueSeed.withoutFile`: a health report); a signed one is missing until its file is added.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.27.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.8.1, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.19.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.25.0
