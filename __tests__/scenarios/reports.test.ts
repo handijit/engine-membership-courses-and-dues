@@ -1,3 +1,4 @@
+import { journalEventSql } from "@handijitcom/data/sqlite";
 import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
@@ -44,6 +45,7 @@ describe("the reports", () => {
       .flatMap(({ reports }) => reports.map(({ id }) => id));
     const written = membershipReports({
       settlePlans: () => 0,
+      journalEvent: journalEventSql(),
       term: (key) => key,
       today: () => TODAY,
     });
@@ -301,5 +303,31 @@ describe("the reports", () => {
       ["Eklendi", "Ada Su"],
     ]);
     expect(JSON.stringify(rows(club, "journal"))).not.toContain("party_");
+  });
+
+  // Guard: every payment also said the account changed, for its matching with the debt it paid.
+  it("tell no matching of a payment, and still tell the account's own changes", () => {
+    const club = openClub();
+    const family = club.add("party.account", {
+      name: "Su",
+      kind: "family",
+      contact: club.person("Ada").id,
+    });
+    const told = () =>
+      rows(club, "journal")
+        .filter(({ record, name }) => record === "Aile" && name !== "")
+        .map(({ action }) => action);
+    club.owe(family.id, 120_000, "2026-12-01");
+    const before = told();
+    expect(before).toContain("Eklendi");
+    club.pay(family.id, 120_000, "2026-12-22");
+    expect(
+      club.read(
+        "SELECT 1 FROM data_journal WHERE changes LIKE '%party.account.settled%'"
+      )
+    ).toHaveLength(1);
+    expect(told()).toEqual(before);
+    club.change("party.account", family, { name: "Kaya" });
+    expect(told().slice(0, -before.length)).toEqual(["Değişti"]);
   });
 });

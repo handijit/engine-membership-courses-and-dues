@@ -7,6 +7,8 @@ type ReportWords = {
   readonly today: () => string;
   /** Works out the next days of the maintenance plans (`plans.settle`), before a report reads them. */
   readonly settlePlans: () => unknown;
+  /** Which event a row of the journal is, as SQL: data's `journalEventSql`, which only the data process has. */
+  readonly journalEvent: string;
 };
 
 /**

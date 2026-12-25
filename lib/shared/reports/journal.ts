@@ -1,3 +1,4 @@
+import { PARTY_DERIVED_EVENTS } from "@handijitcom/domain-party";
 import type { ReportDefinition } from "@handijitcom/report";
 
 import type { ReportWords } from "./common";
@@ -81,6 +82,9 @@ const KNOWN = (
   ["attachment_document", term("document"), "x.title"],
 ];
 
+/** What the program wrote by itself beside what was done: kept in the journal, not told here. */
+const DERIVED = PARTY_DERIVED_EVENTS.map((type) => `'${type}'`).join(", ");
+
 type Period = {
   readonly from?: string | null;
   readonly to?: string | null;
@@ -91,7 +95,7 @@ const own = (column: string): string =>
   `(SELECT d.${column} FROM data_journal d WHERE d.seq = j.seq)`;
 
 /** Who writes nothing down: a program has no users; the journal says what was done and when. */
-const journal = ({ term }: ReportWords): ReportDefinition => {
+const journal = ({ term, journalEvent }: ReportWords): ReportDefinition => {
   const known = KNOWN(term);
   const labels = known
     .map(
@@ -121,6 +125,7 @@ const journal = ({ term }: ReportWords): ReportDefinition => {
           .join(" ")} END, '') AS name,
         COALESCE(${own("reason")}, '') AS reason
       FROM (SELECT seq, at, table_name FROM data_journal WHERE table_name IN (${tables})
+          AND COALESCE(${journalEvent}, '') NOT IN (${DERIVED})
           AND at >= COALESCE(date(?1, '-1 day'), '') AND at < COALESCE(date(?2, '+2 days'), '${OPEN}')
         ORDER BY table_name DESC, at DESC LIMIT -1) j`,
       params: [

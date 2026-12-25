@@ -1,3 +1,4 @@
+import { journalEventSql } from "@handijitcom/data/sqlite";
 import { addDays } from "@handijitcom/date";
 import {
   activePeople,
@@ -38,6 +39,7 @@ const dashboardModule = ({
         term: program.term,
         today: clock.today,
         settlePlans: assets.plans.settle,
+        journalEvent: journalEventSql(),
       }),
     groups: REPORT_GROUPS,
     isModuleOn: program.isModuleOn,

@@ -26,19 +26,27 @@ const chargesAndPayments = (): ReportDefinition => ({
   title: "Borçlandırma ve tahsilat",
   description: "Ay ay yazılan borç, düşülen, tahsil edilen ve iade edilen.",
   keywords: "tahakkuk tahsilat özet aylık",
-  // What was taken back is taken off on its own day (`o`: the line it takes back), so that a month
-  // gone by keeps what it said; a pair of one day (`x`: the other of the two) never stood.
+  // What was taken back (`o`) stays on its own day and is taken off on the day it was (`m`), so that
+  // a month gone by keeps what it said; a pair of one day never stood. What stands is added up from
+  // the index of days alone, what was taken back is found by its own.
   source: (values) => ({
     sql: `SELECT y.month AS id, y.month || '-01' AS month, y.charged, y.taken_off, y.collected, y.refunded FROM (
       SELECT z.month, SUM(CASE WHEN z.side = 'debit' AND z.kind <> 'refund' THEN z.amount ELSE 0 END) AS charged,
         SUM(CASE WHEN z.side = 'credit' AND z.kind <> 'collection' THEN z.amount ELSE 0 END) AS taken_off,
         SUM(CASE WHEN z.side = 'credit' AND z.kind = 'collection' THEN z.amount ELSE 0 END) AS collected,
         SUM(CASE WHEN z.side = 'debit' AND z.kind = 'refund' THEN z.amount ELSE 0 END) AS refunded
-      FROM (SELECT substr(m.date, 1, 7) AS month, COALESCE(o.side, m.side) AS side, COALESCE(o.kind, m.kind) AS kind,
-          CASE WHEN o.id IS NULL THEN m.amount ELSE -m.amount END AS amount
-        FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
-          LEFT JOIN party_movement x ON x.id = COALESCE(m.reversal_of, m.reversed_by)
-        WHERE m.deleted_at IS NULL AND m.date <= ?1 AND x.date IS NOT m.date) z
+      FROM (SELECT substr(m.date, 1, 7) AS month, m.side AS side, m.kind AS kind, SUM(m.amount) AS amount
+        FROM party_movement m
+        WHERE m.deleted_at IS NULL AND m.reversal_of IS NULL AND m.reversed_by IS NULL AND m.date <= ?1
+        GROUP BY m.date, m.side, m.kind
+        UNION ALL
+        SELECT substr(v.date, 1, 7), v.side, v.kind, v.amount
+        FROM (SELECT o.date, o.side, o.kind, o.amount FROM party_movement m JOIN party_movement o ON o.id = m.reversal_of
+            WHERE m.reversal_of IS NOT NULL AND m.date <> o.date
+          UNION ALL
+          SELECT m.date, o.side, o.kind, -o.amount FROM party_movement m JOIN party_movement o ON o.id = m.reversal_of
+            WHERE m.reversal_of IS NOT NULL AND m.date <> o.date) v
+        WHERE v.date <= ?1) z
       WHERE z.kind <> 'opening' GROUP BY z.month) y
     WHERE y.charged <> 0 OR y.taken_off <> 0 OR y.collected <> 0 OR y.refunded <> 0`,
     params: [until(values)],

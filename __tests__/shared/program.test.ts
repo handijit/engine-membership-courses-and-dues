@@ -1,3 +1,4 @@
+import { journalEventSql } from "@handijitcom/data/sqlite";
 import {
   ALL_RECORDS,
   BASE_MODULES,
@@ -129,6 +130,7 @@ describe("the engine's lists", () => {
       term,
       today: () => "2026-12-22",
       settlePlans: () => 0,
+      journalEvent: journalEventSql(),
     });
     const groups = REPORT_GROUPS.map(({ id }) => id);
     for (const { group } of reports) {

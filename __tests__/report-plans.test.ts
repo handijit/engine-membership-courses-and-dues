@@ -1,6 +1,7 @@
 // What a report reads as it opens, in a book of any size: `scale.test.ts` says how long it takes, and
 // runs only when asked for. Guards: the handover added a till's balance up from its whole history,
 // the budget read every collection, the journal looked up each row it sorted.
+import { journalEventSql } from "@handijitcom/data/sqlite";
 import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
 import { initialValues } from "@handijitcom/report";
 import type { ReportDefinition } from "@handijitcom/report";
@@ -12,6 +13,7 @@ const REPORTS = membershipReports({
   term: (key) => key,
   today: () => TODAY,
   settlePlans: () => 0,
+  journalEvent: journalEventSql(),
 });
 
 /** The steps SQLite takes for a report as it opens. */
@@ -40,6 +42,13 @@ it("the budget reads the money of its items alone", () => {
   const plan = planOf("budget");
   expect(plan).toContain("SEARCH t USING INDEX treasury_movement_category_idx");
   expect(plan).not.toContain("SCAN t\n");
+});
+
+it("what was charged and collected is added up from the index of days", () => {
+  const plan = planOf("charges-and-payments");
+  expect(plan).toContain("party_movement_day_idx");
+  expect(plan).toContain("party_movement_reversal_idx");
+  expect(plan).not.toMatch(/SCAN [mo]$/m);
 });
 
 it("the journal finds its rows in the index alone", () => {

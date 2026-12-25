@@ -1,4 +1,5 @@
 // A past day's report is the report of a file that knows nothing of the days after it.
+import { journalEventSql } from "@handijitcom/data/sqlite";
 import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReportDefinition } from "@handijitcom/report";
 
@@ -21,6 +22,7 @@ const isDated = ({ filters = [] }: ReportDefinition): boolean =>
   filters.some(({ type }) => type === "date" || type === "dateRange");
 const DATED = membershipReports({
   settlePlans: () => 0,
+  journalEvent: journalEventSql(),
   term: (key) => key,
   today: () => "2026-12-22",
 }).filter((report) => isDated(report) && !(report.id in SHOWS_NOW));
