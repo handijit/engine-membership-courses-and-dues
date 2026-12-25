@@ -492,6 +492,23 @@ describe("meals not eaten", () => {
     expect(balance(club, ada.account)).toBe(0);
   });
 
+  it("settles nothing at the end by a price set in the first hour after it", () => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({ now: () => now });
+    const service = monthly(club);
+    const group = club.add("program.group", {
+      name: "Papatya",
+      service: service.id,
+    });
+    const ada = child(club, group, "Ada", { endsOn: "2026-12-31" });
+    absent(club, ada, ["2026-12-07"]);
+    now = Date.parse("2026-12-31T21:30:00Z");
+    club.change("catalog.service", club.get("catalog.service", service.id), {
+      absence_credit: MEAL,
+    });
+    expect(club.call("enrollment.expire", {})).toMatchObject({ absences: 0 });
+  });
+
   it("charges the half days of who ran out once, and one line again when they go on", () => {
     let now = Date.parse(`${TODAY}T09:00:00Z`);
     const club = openClub({ now: () => now });
@@ -749,7 +766,8 @@ describe("meals not eaten", () => {
     const [day] = absent(club, ada, ["2026-12-07"]);
     leave(club, ada);
     const left = balance(club, ada.account);
-    now = Date.parse("2026-12-24T09:00:00Z");
+    // Half past midnight in Türkiye: the day before still goes on in UTC.
+    now = Date.parse("2026-12-22T21:30:00Z");
     club.change("catalog.service", club.get("catalog.service", service.id), {
       arrival_charge: HALF,
     });

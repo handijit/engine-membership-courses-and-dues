@@ -117,4 +117,10 @@ All notable changes to this package are documented here. The format follows
 - While the program is read-only no way opens a page that is a form (a day's end, a new enrolment, the month's dues, a
   late charge, a share, a fund's request, a sheet, a roll, a period's closing, an import): a help article's "Bu ekrana
   git" did. Why is said and the open screen stays.
+- A report asked for a day or a period that is over says what it said then: who was enrolled, who joined and left,
+  cancellations, discounts, entries at the door and the year's budget. What was cancelled, taken back, extended or
+  revised since does not change it; what is written for an earlier day counts from that day.
+- A day is the company's, not UTC's, where it is read from an instant: how long a lead waits, the day it was last
+  talked to, the day a price was set and the day a meeting's call was sent. In the first three hours of a day it was
+  the day before.
 - Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.21.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.7.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.20.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.4.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.0, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.

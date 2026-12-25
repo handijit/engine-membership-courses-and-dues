@@ -148,6 +148,24 @@ describe("leads", () => {
     expect(club.page("party.contact").total).toBe(1);
   });
 
+  it("counts the days of one who asked in the first hour of a day from that day", () => {
+    let now = Date.parse("2026-12-23T00:30:00+03:00");
+    const club = openClub({ now: () => now });
+    const can = lead(club);
+    expect(can).toMatchObject({ opened_on: "2026-12-23", days: 0 });
+    advance(club, can, "contacted");
+    expect(read(club, can)).toMatchObject({
+      days: 0,
+      last_contact: "2026-12-23",
+    });
+    const ece = lead(club, { name: "Ece Ak", phone: "0532 111 22 34" });
+    now += 3 * 86_400_000;
+    expect(read(club, ece)["days"]).toBe(3);
+    expect(tiles(club).waiting.map(({ detail }) => detail)).toContain(
+      "Yeni, 3 gündür"
+    );
+  });
+
   it("says who has waited too long, and refuses a trial in a full lesson", () => {
     let now = Date.parse(`${TODAY}T09:00:00Z`);
     const club = openClub({ now: () => now });

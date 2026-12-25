@@ -93,9 +93,9 @@ const createLeads = (
       t.object_id AS service, ${nameOf("membership_service", "t.object_id")} AS service_name,
       t.source AS source, f.owner_user_id AS owner, ${nameOf("employee_staff", "f.owner_user_id")} AS owner_name,
       f.note AS note, f.stage AS stage, f.opened_on AS opened_on, t.decision_date AS trial_on,
-      substr(t.last_contact_at, 1, 10) AS last_contact,
+      report_day(t.last_contact_at) AS last_contact,
       CASE WHEN f.state = 'cancelled' THEN l.code END AS lost_reason,
-      CAST(julianday('${clock.today()}') - julianday(substr(f.stage_entered_at, 1, 10)) AS INTEGER) AS days`,
+      CAST(julianday('${clock.today()}') - julianday(report_day(f.stage_entered_at)) AS INTEGER) AS days`,
     search: "c.search",
     sorts: { opened_on: "f.opened_on", name: "c.name_sort" },
     filters: {
@@ -181,9 +181,9 @@ const createLeads = (
     const days = settings.read("leads.stage_alert_days") as number;
     return data.db
       .prepare(
-        `SELECT t.id, f.party_name AS name, f.stage, substr(f.stage_entered_at, 1, 10) AS since
+        `SELECT t.id, f.party_name AS name, f.stage, report_day(f.stage_entered_at) AS since
          FROM opportunity_opportunity t JOIN casefile_file f ON f.id = t.file_id
-         WHERE t.deleted_at IS NULL AND f.state = 'open' AND substr(f.stage_entered_at, 1, 10) <= ?
+         WHERE t.deleted_at IS NULL AND f.state = 'open' AND report_day(f.stage_entered_at) <= ?
          ORDER BY f.stage_entered_at LIMIT 20`
       )
       .all(addDays(clock.today(), -days)) as {

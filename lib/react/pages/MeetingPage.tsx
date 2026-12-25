@@ -1,4 +1,5 @@
 import { formatDay } from "@handijitcom/app-kit";
+import { instantToZonedTime } from "@handijitcom/date";
 import {
   MessageButton,
   MessageDialog,
@@ -561,7 +562,9 @@ const MeetingPage = ({
                         render: ({ calledAt }) =>
                           calledAt === null
                             ? "Çağrılmadı"
-                            : formatDay(calledAt.slice(0, 10)),
+                            : formatDay(
+                                instantToZonedTime(Date.parse(calledAt)).date
+                              ),
                       },
                       {
                         key: "act",

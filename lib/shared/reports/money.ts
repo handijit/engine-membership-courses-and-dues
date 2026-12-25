@@ -3,6 +3,7 @@ import type { ReportDefinition } from "@handijitcom/report";
 import { PAY_METHODS } from "../payments";
 import { count, during, labelled, LIVE_MONEY, lower, money } from "./common";
 import type { ReportWords } from "./common";
+import { lastDay, stoodOn } from "./past";
 
 /** What was asked for and what was paid, month by month. */
 const chargesAndPayments = (): ReportDefinition => ({
@@ -105,18 +106,22 @@ const payments = (): ReportDefinition => ({
 });
 
 /** Discounts given, by their rule. */
-const discounts = ({ term }: ReportWords): ReportDefinition => ({
+const discounts = ({ term, today }: ReportWords): ReportDefinition => ({
   id: "discounts",
   group: "enrollment",
   title: `${term("discount.plural")}`,
   description: "Kime, hangi kayıtta, hangi indirim yapıldı.",
   keywords: "kardeş erken kayıt peşin burs",
-  source: `SELECT p.id AS id, e.starts_on AS date, c.name AS name, c.name_sort AS name_sort,
+  source: (values) => ({
+    sql: `SELECT p.id AS id, e.starts_on AS date, c.name AS name, c.name_sort AS name_sort,
       e.enrollment_no AS number, s.name AS service, p.rule_name AS discount, p.amount AS amount
-    FROM promotion_applied p JOIN membership_enrollment e ON e.id = p.subject_id AND e.deleted_at IS NULL
+    FROM promotion_applied p JOIN membership_enrollment e ON e.id = p.subject_id AND ${stoodOn("?1", "e.created_at", "e.deleted_at")}
+      LEFT JOIN promotion_applied w ON w.id = p.reversed_by
       JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
     WHERE p.subject_type = 'membership.enrollment' AND p.deleted_at IS NULL AND p.amount > 0
-      AND p.reverses IS NULL AND p.reversed_by IS NULL`,
+      AND p.reverses IS NULL AND ${stoodOn("?1", "p.created_at", "w.created_at")}`,
+    params: [lastDay(values, today())],
+  }),
   rowKey: "id",
   columns: [
     { key: "date", label: "Başlangıç", kind: "date", sort: true },

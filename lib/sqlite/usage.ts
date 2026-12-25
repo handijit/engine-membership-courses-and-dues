@@ -183,7 +183,7 @@ const createUsage = (
       (
         data.db
           .prepare(
-            `SELECT e.id AS enrollment, u.unit_amount AS price, u.revenue_item_id AS item, date(u.updated_at) AS pricedOn,
+            `SELECT e.id AS enrollment, u.unit_amount AS price, u.revenue_item_id AS item, report_day(u.updated_at) AS pricedOn,
                (SELECT COUNT(DISTINCT substr(s.starts_at, 1, 10)) FROM scheduling_attendance a
                   JOIN scheduling_session s ON s.id = a.session_id AND s.deleted_at IS NULL
                 WHERE a.contact_id = e.contact_id AND a.deleted_at IS NULL AND s.starts_at >= ?2 AND s.starts_at < ?3
@@ -458,7 +458,7 @@ const createUsage = (
         .prepare(
           `SELECT DISTINCT e.id AS enrollment, e.account_id AS account, e.ends_on AS endsOn FROM membership_enrollment e
              JOIN membership_usage_rule u ON u.service_id = e.service_id AND u.kind IN ('credit', 'charge') AND u.active = 1
-               AND u.deleted_at IS NULL AND u.unit_amount > 0 AND date(u.updated_at) <= e.ends_on
+               AND u.deleted_at IS NULL AND u.unit_amount > 0 AND report_day(u.updated_at) <= e.ends_on
            WHERE e.status = 'active' AND e.deleted_at IS NULL AND e.ends_on < ? AND e.ends_on >= ? ORDER BY e.id`
         )
         .all(clock.today(), addMonths(clock.today(), -ENDED_MONTHS)) as {

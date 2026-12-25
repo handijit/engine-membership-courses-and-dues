@@ -2,6 +2,13 @@ import type { ReportDefinition } from "@handijitcom/report";
 
 import { byName, count, during, lower, money } from "./common";
 import type { ReportWords } from "./common";
+import {
+  cancelledOn,
+  endsOnAt,
+  lastDay,
+  standingRefund,
+  stoodOn,
+} from "./past";
 
 const PEOPLE = `FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id
   JOIN membership_service s ON s.id = e.service_id LEFT JOIN membership_group g ON g.id = e.group_id
@@ -9,9 +16,8 @@ const PEOPLE = `FROM membership_enrollment e JOIN party_contact c ON c.id = e.co
 const WHO = `c.name AS name, c.name_sort AS name_sort, e.enrollment_no AS number, s.name AS service,
   COALESCE(g.name, u.code, '') AS place`;
 
-/** The day an enrolment was cancelled. */
-const CANCELLED_ON = `(SELECT r.refund_on FROM membership_refund r
-  WHERE r.enrollment_id = e.id AND r.deleted_at IS NULL AND r.reversed_by IS NULL)`;
+/** Whether an enrolment stood on the day asked for (`?1`). */
+const STOOD = stoodOn("?1", "e.created_at", "e.deleted_at");
 
 const whoColumns = ({ term }: ReportWords): ReportDefinition["columns"] => [
   { key: "name", label: term("person"), kind: "text", sort: "name_sort" },
@@ -20,7 +26,7 @@ const whoColumns = ({ term }: ReportWords): ReportDefinition["columns"] => [
   { key: "place", label: `${term("group")} ya da yer`, kind: "text" },
 ];
 
-/** How many were enrolled on a day, service by service. */
+/** How many were enrolled on a day, service by service, whatever became of them since. */
 const activeMembers = ({ term, today }: ReportWords): ReportDefinition => ({
   id: "active-members",
   group: "enrollment",
@@ -31,8 +37,8 @@ const activeMembers = ({ term, today }: ReportWords): ReportDefinition => ({
     sql: `SELECT s.id AS id, s.name AS service, s.name_sort AS name_sort, COUNT(DISTINCT e.contact_id) AS people,
         COUNT(*) AS enrollments
       FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
-      WHERE e.deleted_at IS NULL AND e.starts_on <= ?1 AND (e.ends_on IS NULL OR e.ends_on >= ?1)
-        AND COALESCE(${CANCELLED_ON}, '9999') > ?1 GROUP BY s.id`,
+      WHERE ${STOOD} AND e.starts_on <= ?1 AND ${endsOnAt("?1")} >= ?1
+        AND ${cancelledOn("?1", "refund_on")} IS NULL GROUP BY s.id`,
     params: [(on as string | null) ?? today()],
   }),
   rowKey: "id",
@@ -45,21 +51,24 @@ const activeMembers = ({ term, today }: ReportWords): ReportDefinition => ({
   sort: { key: "service", direction: "asc" },
 });
 
-/** Who came and who went. */
+/** Who came and who went, as it stood when the last day asked for was over. */
 const joinedAndLeft = (words: ReportWords): ReportDefinition => ({
   id: "joined-and-left",
   group: "enrollment",
   title: "Yeni kayıt ve ayrılan",
   description: "Dönem içinde kaydolanlar ve kaydı bitenler.",
   keywords: "yeni ayrılan biten",
-  source: () => ({
+  source: (values) => ({
     sql: `SELECT e.id || ':in' AS id, e.starts_on AS date, 'Kaydoldu' AS what, '' AS reason, ${WHO}, 1 AS joined, 0 AS gone
-      ${PEOPLE} WHERE e.deleted_at IS NULL
+      ${PEOPLE} WHERE ${STOOD}
       UNION ALL
-      SELECT e.id || ':out', COALESCE(${CANCELLED_ON}, e.ends_on), CASE e.status WHEN 'cancelled' THEN 'İptal etti' ELSE 'Süresi bitti' END,
-        COALESCE(e.end_reason, ''), ${WHO}, 0, 1
-      ${PEOPLE} WHERE e.deleted_at IS NULL AND (e.status = 'cancelled' OR e.ends_on < ?1)`,
-    params: [words.today()],
+      SELECT x.id || ':out', COALESCE(x.cancelled_on, x.ended_on), CASE WHEN x.cancelled_on IS NULL THEN 'Süresi bitti' ELSE 'İptal etti' END,
+        COALESCE(x.reason, ''), x.name, x.name_sort, x.number, x.service, x.place, 0, 1
+      FROM (SELECT e.id AS id, ${cancelledOn("?1", "refund_on")} AS cancelled_on, ${cancelledOn("?1", "reason")} AS reason,
+          ${endsOnAt("?1")} AS ended_on, ${WHO}
+        ${PEOPLE} WHERE ${STOOD}) x
+      WHERE x.cancelled_on IS NOT NULL OR (x.ended_on <= ?1 AND x.ended_on < ?2)`,
+    params: [lastDay(values, words.today()), words.today()],
   }),
   rowKey: "id",
   columns: [
@@ -88,12 +97,16 @@ const refunds = (words: ReportWords): ReportDefinition => ({
   title: "İptal ve iade",
   description: "İptal edilen kayıtlar, kesilen ve iade edilen tutar.",
   keywords: "iptal iade cayma",
-  source: `SELECT r.id AS id, r.refund_on AS date, r.reason AS reason, r.net_amount AS contract, r.paid AS paid,
+  source: (values) => ({
+    sql: `SELECT r.id AS id, r.refund_on AS date, r.reason AS reason, r.net_amount AS contract, r.paid AS paid,
       r.kept AS kept, MAX(r.refund_amount, 0) AS refunded, ${WHO}
-    FROM membership_refund r JOIN membership_enrollment e ON e.id = r.enrollment_id
+    FROM membership_refund r LEFT JOIN membership_refund w ON w.id = r.reversed_by
+      JOIN membership_enrollment e ON e.id = r.enrollment_id
       JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
       LEFT JOIN membership_group g ON g.id = e.group_id LEFT JOIN asset_object u ON u.id = e.unit_object_id
-    WHERE r.deleted_at IS NULL AND r.reversed_by IS NULL`,
+    WHERE r.deleted_at IS NULL AND ${standingRefund("?1")}`,
+    params: [lastDay(values, words.today())],
+  }),
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },
