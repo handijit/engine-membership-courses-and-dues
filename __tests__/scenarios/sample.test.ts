@@ -45,7 +45,7 @@ it("the handover report of a building leaves nothing out", () => {
   const sum = (rows: readonly Record<string, unknown>[], key: string): number =>
     rows.reduce((total, row) => total + (row[key] as number), 0);
   expect(sum(part("Borçlular"), "amount")).toBe(
-    sum(rowsOf("debtors", { as_of: TODAY }), "balance")
+    sum(rowsOf("debtors"), "balance")
   );
   expect(part("Borçlular").map(({ detail }) => detail)).toContain(
     "0535 700 10 03"

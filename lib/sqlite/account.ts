@@ -80,7 +80,8 @@ const createAccounts = ({
         return {
           movement: movement.id,
           label: movement.description || movementLabel(movement),
-          date: movement.date,
+          // One written again on a later day is as old as it was.
+          date: movement.countsFrom ?? movement.date,
           dueOn: day,
           open: movement.openAmount,
           isDue: day <= today,
@@ -129,13 +130,16 @@ const createAccounts = ({
         accountId as AccountId,
         range
       );
-      // A debt goes by what it is for; a reference alone ("2026-12") says nothing to who pays.
+      // A debt goes by what it is for; a reference alone ("2026-12") says nothing to who pays. One
+      // taken back says which, not why.
       const said = new Map(
         (
           data.db
             .prepare(
-              `SELECT id, description FROM party_movement WHERE account_id = ? AND description <> ''
-                 AND kind IN (SELECT value FROM json_each(?))`
+              `SELECT m.id, CASE WHEN o.id IS NULL THEN m.description ELSE 'Geri alındı: ' || o.description END AS description
+               FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
+               WHERE m.account_id = ?1 AND COALESCE(o.description, m.description) <> ''
+                 AND COALESCE(o.kind, m.kind) IN (SELECT value FROM json_each(?2))`
             )
             .all(
               accountId,
@@ -153,7 +157,7 @@ const createAccounts = ({
             .prepare(
               `SELECT m.id AS movement, COALESCE(d.due_on, m.due_date) AS dueOn FROM party_movement m
                LEFT JOIN party_item_due d ON d.movement_id = m.id AND d.deleted_at IS NULL
-               WHERE m.account_id = ? AND m.side = 'debit' AND m.reversal_of IS NULL AND m.reversed_by IS NULL`
+               WHERE m.account_id = ? AND m.side = 'debit' AND m.reversal_of IS NULL`
             )
             .all(accountId) as Pick<OpenDebt, "movement" | "dueOn">[]
         ).map(({ dueOn, movement }) => [movement, dueOn])
@@ -162,7 +166,9 @@ const createAccounts = ({
         ...statement,
         rows: statement.rows.map((row) => {
           const label = said.get(row.id) ?? row.label;
-          const dueOn = dueOf.get(row.id) ?? row.date;
+          // A debt corrected downwards is a row that takes off: nothing of it is to be paid.
+          const dueOn =
+            (row.debit > 0 ? dueOf.get(row.id) : undefined) ?? row.date;
           return {
             ...row,
             label:

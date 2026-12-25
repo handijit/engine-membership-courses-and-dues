@@ -53,20 +53,17 @@ const timeReports = (
       id,
       request: { limit: 50, ...request },
     });
-  // The day a report of debts is asked for; the others know no such filter.
-  const asked = (id: string): object =>
-    id === "debtors" ? { as_of: TODAY } : {};
   for (const report of reports)
     time(`report ${report.id}`, 1_000, () =>
       read(report.id, {
-        filters: { ...initialValues(report, TODAY), ...asked(report.id) },
+        filters: initialValues(report, TODAY),
         grouping: report.defaultGrouping ?? null,
       })
     );
   for (const { id } of reports)
     time(`report ${id}, whole`, 3_000, () =>
       read(id, {
-        filters: asked(id),
+        filters: {},
       })
     );
 };

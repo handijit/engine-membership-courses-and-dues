@@ -168,6 +168,7 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
     group: "party",
     dueBy: "terms",
     partyLabel: "Ödeyen",
+    today: words.today,
   }),
   unitDebts(words),
   chargesAndPayments(),

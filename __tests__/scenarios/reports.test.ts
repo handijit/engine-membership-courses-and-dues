@@ -55,7 +55,7 @@ describe("the reports", () => {
             id,
             request: {
               grouping,
-              filters: id === "debtors" ? { as_of: TODAY } : {},
+              filters: {},
             },
           })
         ).toMatchObject({ rows: expect.any(Array) as unknown });
@@ -171,7 +171,7 @@ describe("the reports", () => {
       refunded: 0,
     });
     // What is owed is what was charged less what was taken off and paid.
-    const owed = rows(club, "debtors", { as_of: TODAY }).reduce(
+    const owed = rows(club, "debtors").reduce(
       (sum, row) => sum + Number(row["balance"]),
       0
     );

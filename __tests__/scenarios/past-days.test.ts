@@ -371,3 +371,44 @@ it("what is written for an earlier day counts from that day", () => {
   expect(people(first)).toEqual([1]);
   expect(people(addDays(first, 1))).toEqual([]);
 });
+
+it("the statement of an account shows what was taken back on both days", () => {
+  const { club, next, today } = openDays();
+  const { call } = club;
+  const account = club.accountOf(club.person("Ada").id);
+  const first = today();
+  const owe = (amount: number): void => {
+    call("party.openingDebt", { account, amount, on: first });
+  };
+  owe(5_000);
+  const { id: book } = call<{ id: string }>("billing.charge", {
+    account,
+    item: club.page("catalog.revenue-item").rows[0]?.id,
+    amount: 7_000,
+    dueOn: addDays(first, 6),
+    description: "Kitap",
+  });
+  next();
+  call("billing.charge.reverse", { accrual: book, reason: "Alınmadı" });
+  owe(3_000);
+  const { rows } = call<{
+    rows: { date: string; label: string; debit: number; credit: number }[];
+  }>("party.account.statement", { account });
+  const day = addDays(first, 1);
+  expect(
+    rows
+      .map(({ date, label, debit, credit }) => [date, label, debit - credit])
+      .toSorted()
+  ).toEqual(
+    [
+      [first, "Devir", 5_000],
+      [first, "Kitap · son ödeme 28.12.2026", 7_000],
+      [day, "Devir", -2_000],
+      [day, "Geri alındı: Kitap", -7_000],
+    ].toSorted()
+  );
+  // The debt from before is as old as it was.
+  expect(
+    call<{ debts: unknown[] }>("party.account.state", { account }).debts
+  ).toMatchObject([{ date: first, dueOn: first, open: 3_000 }]);
+});

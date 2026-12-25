@@ -484,6 +484,7 @@ const partyModule = (
             date: on,
             amount: amount as never,
             description: "Devir",
+            reversedOn: clock.today(),
           });
           accounts.settle(account);
           return accounts.state(account);

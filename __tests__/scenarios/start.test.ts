@@ -237,7 +237,7 @@ describe("Bugün, the search and the reports", () => {
     expect(page("group-fill")).toMatchObject([
       { values: { name: "Ada takımı", members: 0 } },
     ]);
-    expect(page("debtors", { as_of: TODAY })).toHaveLength(1);
+    expect(page("debtors")).toHaveLength(1);
   });
 });
 
