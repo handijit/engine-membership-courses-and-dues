@@ -123,6 +123,8 @@ All notable changes to this package are documented here. The format follows
 - A day is the company's, not UTC's, where it is read from an instant: how long a lead waits, the day it was last
   talked to, the day a price was set and the day a meeting's call was sent. In the first three hours of a day it was
   the day before.
+- A debt or a credit taken back or changed later is taken off on the day that happens and keeps its own day and due day: the
+  charges and payments, the income and expense and the shared expenses of a month gone by say what they said.
 - A row whose cell was changed stays in the open tab, even when it belongs to another now ("Çalışıyor" unticked under
   Çalışan): a slip is put right where it was made. It is gone once the tab is left.
 - `qa-screens.json` comes with the package: what the engine's own window tested in full, which `qaScopes` of @handijitcom/qa

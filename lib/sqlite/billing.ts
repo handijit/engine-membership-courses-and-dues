@@ -183,8 +183,13 @@ const createBilling = (
         )
         .get(id) as { id: ChargeId } | undefined;
       if (late === undefined)
-        billingSchedule.reverseAccrual(accrual.id, reason);
-      else billingSchedule.reverseCharges({ chargeIds: [late.id], reason });
+        billingSchedule.reverseAccrual(accrual.id, reason, clock.today());
+      else
+        billingSchedule.reverseCharges({
+          chargeIds: [late.id],
+          reason,
+          date: clock.today(),
+        });
       accounts.settle(accrual.accountId);
     },
     late,

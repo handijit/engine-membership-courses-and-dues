@@ -496,11 +496,11 @@ const createRefunds = (
         sourceType: REFUND_TYPE,
         sourceId: refundId,
       }).rows)
-        billingSchedule.reverseAccrual(credit.id, reason);
+        billingSchedule.reverseAccrual(credit.id, reason, clock.today());
       for (const credit of JSON.parse(
         refund["absences"] as string
       ) as readonly AccrualId[])
-        billingSchedule.reverseAccrual(credit, reason);
+        billingSchedule.reverseAccrual(credit, reason, clock.today());
       // The marks corrected since: the enrolment goes on, and its next dues settle them.
       usage.takeBack(
         enrollment,

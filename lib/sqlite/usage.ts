@@ -283,7 +283,7 @@ const createUsage = (
         `SELECT id FROM billingschedule_accrual WHERE ${IS_CORRECTION} AND ${where} ORDER BY id`
       )
       .all(...params) as { id: AccrualId }[])
-      billingSchedule.reverseAccrual(id, reason);
+      billingSchedule.reverseAccrual(id, reason, clock.today());
   };
   const correct = (given: {
     readonly enrollment: string;
@@ -403,6 +403,7 @@ const createUsage = (
           unitAmount: unitAmount as never,
           date: on,
           dueDate: dueOn,
+          reversedOn: clock.today(),
           revenueItemId: revenueItem as RevenueItemId | null,
           description: `${kind === "refund" ? "Gelinmeyen" : "Gelinen"} ${String(units)} gün · ${monthLabel(month)}`,
         });

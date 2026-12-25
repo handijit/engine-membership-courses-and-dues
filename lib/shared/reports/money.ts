@@ -3,7 +3,7 @@ import type { ReportDefinition } from "@handijitcom/report";
 import { PAY_METHODS } from "../payments";
 import { count, during, labelled, LIVE_MONEY, lower, money } from "./common";
 import type { ReportWords } from "./common";
-import { lastDay, stoodOn } from "./past";
+import { lastDay, stoodOn, until } from "./past";
 
 /** What was asked for and what was paid, month by month. */
 const chargesAndPayments = (): ReportDefinition => ({
@@ -12,13 +12,23 @@ const chargesAndPayments = (): ReportDefinition => ({
   title: "Borçlandırma ve tahsilat",
   description: "Ay ay yazılan borç, düşülen, tahsil edilen ve iade edilen.",
   keywords: "tahakkuk tahsilat özet aylık",
-  source: `SELECT substr(m.date, 1, 7) AS id, substr(m.date, 1, 7) || '-01' AS month,
-      SUM(CASE WHEN m.side = 'debit' AND m.kind NOT IN ('refund', 'opening') THEN m.amount ELSE 0 END) AS charged,
-      SUM(CASE WHEN m.side = 'credit' AND m.kind NOT IN ('collection', 'opening') THEN m.amount ELSE 0 END) AS taken_off,
-      SUM(CASE WHEN m.side = 'credit' AND m.kind = 'collection' THEN m.amount ELSE 0 END) AS collected,
-      SUM(CASE WHEN m.side = 'debit' AND m.kind = 'refund' THEN m.amount ELSE 0 END) AS refunded
-    FROM party_movement m WHERE m.deleted_at IS NULL AND m.reversal_of IS NULL AND m.reversed_by IS NULL
-    GROUP BY substr(m.date, 1, 7)`,
+  // What was taken back is taken off on its own day (`o`: the line it takes back), so that a month
+  // gone by keeps what it said; a pair of one day (`x`: the other of the two) never stood.
+  source: (values) => ({
+    sql: `SELECT y.month AS id, y.month || '-01' AS month, y.charged, y.taken_off, y.collected, y.refunded FROM (
+      SELECT z.month, SUM(CASE WHEN z.side = 'debit' AND z.kind <> 'refund' THEN z.amount ELSE 0 END) AS charged,
+        SUM(CASE WHEN z.side = 'credit' AND z.kind <> 'collection' THEN z.amount ELSE 0 END) AS taken_off,
+        SUM(CASE WHEN z.side = 'credit' AND z.kind = 'collection' THEN z.amount ELSE 0 END) AS collected,
+        SUM(CASE WHEN z.side = 'debit' AND z.kind = 'refund' THEN z.amount ELSE 0 END) AS refunded
+      FROM (SELECT substr(m.date, 1, 7) AS month, COALESCE(o.side, m.side) AS side, COALESCE(o.kind, m.kind) AS kind,
+          CASE WHEN o.id IS NULL THEN m.amount ELSE -m.amount END AS amount
+        FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
+          LEFT JOIN party_movement x ON x.id = COALESCE(m.reversal_of, m.reversed_by)
+        WHERE m.deleted_at IS NULL AND m.date <= ?1 AND x.date IS NOT m.date) z
+      WHERE z.kind <> 'opening' GROUP BY z.month) y
+    WHERE y.charged <> 0 OR y.taken_off <> 0 OR y.collected <> 0 OR y.refunded <> 0`,
+    params: [until(values)],
+  }),
   rowKey: "id",
   columns: [
     { key: "month", label: "Ay başı", kind: "date", sort: true },
@@ -45,13 +55,16 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
   group: "treasury",
   title: "Gelir ve gider",
   description:
-    "Kalem kalem yazılan gelir ve ödenen gider; geri alınanlar düşülmüştür.",
+    "Kalem kalem yazılan gelir ve ödenen gider; geri alınan, geri alındığı gün düşülür.",
   keywords: "kâr zarar kalem gider gelir",
   source: `SELECT r.id AS id, r.date AS date, 'Gelir' AS side, COALESCE(i.name, 'Diğer') AS item,
-      COALESCE(r.description, '') AS description, CASE r.side WHEN 'debit' THEN r.amount ELSE -r.amount END AS income,
+      CASE WHEN r.reversal_of IS NULL THEN COALESCE(r.description, '')
+        ELSE 'Geri alındı: ' || COALESCE(x.description, '') END AS description,
+      CASE r.side WHEN 'debit' THEN r.amount ELSE -r.amount END AS income,
       0 AS expense
     FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
-    WHERE r.deleted_at IS NULL AND r.reversal_of IS NULL AND r.reversed_by IS NULL
+      LEFT JOIN billingschedule_accrual x ON x.id = COALESCE(r.reversal_of, r.reversed_by)
+    WHERE r.deleted_at IS NULL AND x.date IS NOT r.date
     UNION ALL
     SELECT t.id, t.date, CASE t.kind WHEN 'income' THEN 'Gelir' ELSE 'Gider' END, COALESCE(g.name, 'Diğer'),
       COALESCE(t.description, ''), CASE t.kind WHEN 'income' THEN t.amount ELSE 0 END,

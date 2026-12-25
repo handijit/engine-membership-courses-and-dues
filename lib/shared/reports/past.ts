@@ -1,5 +1,8 @@
 import type { FilterValues } from "@handijitcom/report";
 
+/** Never: the last day of what has none. */
+const OPEN = "9999-12-31";
+
 /** The last day a report's period asks about; today when the period goes on. */
 const lastDay = (
   { period }: Readonly<Record<string, FilterValues[string]>>,
@@ -8,6 +11,12 @@ const lastDay = (
   const to = (period as { readonly to?: string | null } | null)?.to ?? today;
   return to < today ? to : today;
 };
+
+/** The day a period's rows end with, as it was asked for; never when it goes on. */
+const until = ({
+  period,
+}: Readonly<Record<string, FilterValues[string]>>): string =>
+  (period as { readonly to?: string | null } | null)?.to ?? OPEN;
 
 /** A day in SQL (`?1`) and the instants of a row compared with it, as the company's days. */
 const writtenBy = (instant: string, day: string): string =>
@@ -29,8 +38,6 @@ const cancelledOn = (day: string, column: string): string =>
 const standingRefund = (day: string): string =>
   `(r.reversed_by IS NULL OR w.id > r.id) AND ${stoodOn(day, "r.created_at", "w.created_at")}`;
 
-/** Never: the last day of an enrolment without one. */
-const OPEN = "9999-12-31";
 /** The last day an enrolment (`e`) had on a day: one moved since had the day it was moved from. */
 const endsOnAt = (day: string): string =>
   `COALESCE(CASE WHEN NOT ${writtenBy("e.updated_at", day)} THEN (SELECT COALESCE(j.changes ->> '$.ends_on[0]', '${OPEN}')
@@ -38,4 +45,4 @@ const endsOnAt = (day: string): string =>
       AND NOT ${writtenBy("j.at", day)} AND json_type(j.changes, '$.ends_on') = 'array' ORDER BY j.seq LIMIT 1) END,
     e.ends_on, '${OPEN}')`;
 
-export { cancelledOn, endsOnAt, lastDay, standingRefund, stoodOn };
+export { cancelledOn, endsOnAt, lastDay, standingRefund, stoodOn, until };

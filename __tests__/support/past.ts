@@ -16,14 +16,8 @@ const SHOWS_NOW: Readonly<Record<string, string>> = {
   "rights-left": "the day is the rights' last day",
   journal: "a line names its record as it is called now",
 };
-/** Money or a debt taken back later: the owner is asked on which day it is shown. */
-const MONEY_TAKEN_BACK: ReadonlySet<string> = new Set([
-  "debtors",
-  "payments",
-  "income-and-expense",
-  "charges-and-payments",
-  "expense-shares",
-]);
+/** A payment taken back later is still gone from its own day. */
+const MONEY_TAKEN_BACK: ReadonlySet<string> = new Set(["payments"]);
 
 const isDated = ({ filters = [] }: ReportDefinition): boolean =>
   filters.some(({ type }) => type === "date" || type === "dateRange");
@@ -33,8 +27,6 @@ const REPORTS = membershipReports({
   today: () => "2026-12-22",
 }).filter((report) => isDated(report) && !(report.id in SHOWS_NOW));
 const DATED = REPORTS.filter(({ id }) => !MONEY_TAKEN_BACK.has(id));
-/** Who owed what: a day gone by keeps it as long as no debt is taken back. */
-const DEBTORS = REPORTS.filter(({ id }) => id === "debtors");
 const FIRST_DAY = "2026-01-01";
 
 type Readings = Readonly<Record<string, readonly string[]>>;
@@ -68,4 +60,4 @@ const reportsOn = (
     ])
   );
 
-export { DATED, DEBTORS, reportsOn };
+export { DATED, reportsOn };

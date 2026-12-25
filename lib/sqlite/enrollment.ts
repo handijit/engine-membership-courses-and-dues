@@ -992,7 +992,7 @@ const createEnrollments = (
       const row = needActive(enrollment);
       for (const line of dues.accruals(enrollment))
         if (line.key === `extra:${eventId}`)
-          billingSchedule.reverseAccrual(line.id, reason);
+          billingSchedule.reverseAccrual(line.id, reason, clock.today());
       for (const each of packages(enrollment)) {
         if (each.sourceId === eventId)
           entitlements.packages.cancel(each.id, {
@@ -1040,10 +1040,12 @@ const createEnrollments = (
           billingSchedule.cancelPlan(
             plan,
             billingSchedule.getPlan(plan).version,
-            reason
+            reason,
+            clock.today()
           );
         for (const { id, planId } of lines)
-          if (planId === null) billingSchedule.reverseAccrual(id, reason);
+          if (planId === null)
+            billingSchedule.reverseAccrual(id, reason, clock.today());
         for (const { id, version } of packages(enrollment))
           entitlements.packages.cancel(id, { reason, version });
         promotions.revoke({ type: ENROLLMENT_TYPE, id: enrollment }, reason);

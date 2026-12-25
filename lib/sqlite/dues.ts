@@ -158,7 +158,7 @@ const createDues = ({
         const written = byKey.get(key);
         if ((written?.amount ?? 0) === credit) continue;
         if (written !== undefined)
-          billingSchedule.reverseAccrual(written.id, "Dondurma değişti");
+          billingSchedule.reverseAccrual(written.id, "Dondurma değişti", on);
         if (credit > 0)
           billingSchedule.accrue({
             accountId: charged.accountId,

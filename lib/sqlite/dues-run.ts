@@ -334,6 +334,7 @@ const createDuesRuns = (
         `SELECT id FROM billingschedule_accrual WHERE source_type IN ('${CORRECTION_TYPES.refund}', '${CORRECTION_TYPES.charge}')
            AND source_id = ? AND period = ? AND reversal_of IS NULL AND reversed_by IS NULL`
       );
+      const today = clock.today();
       const before = addMonths(`${month}-01`, -1).slice(0, 7);
       let kept = 0;
       for (const { id, enrollment } of rows) {
@@ -358,8 +359,8 @@ const createDuesRuns = (
           continue;
         }
         for (const extra of extras)
-          billingSchedule.reverseAccrual(extra.id, reason);
-        billingSchedule.reverseAccrual(id, reason);
+          billingSchedule.reverseAccrual(extra.id, reason, today);
+        billingSchedule.reverseAccrual(id, reason, today);
       }
       const paid = new Set<string>();
       for (const { id, enrollment, side, amount } of alone) {
@@ -368,7 +369,7 @@ const createDuesRuns = (
           (billingSchedule.getAccrual(id).openAmount as number) !== amount;
         if (isPaid) paid.add(enrollment);
         else {
-          billingSchedule.reverseAccrual(id, reason);
+          billingSchedule.reverseAccrual(id, reason, today);
           usage.takeBack(enrollment, { month: before }, reason);
         }
       }

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
-import { DATED, DEBTORS, reportsOn } from "../support/past";
+import { DATED, reportsOn } from "../support/past";
 
 type Enrolled = { enrollment: string; contact: string; account: string };
 
@@ -155,43 +155,103 @@ it("every dated report of a day gone by reads as it read when the day was over",
     expect(reportsOn(club, day), day).toEqual(reports);
 });
 
-it("who owed what on a day gone by is not changed by what is owed and paid after it", () => {
+it("a debt taken back is taken off on that day, and stays on the day it was written", () => {
   const { club, enrol, next, today } = openDays();
-  const people = new Map<string, Enrolled>();
-  const of = (name: string): string => (people.get(name) as Enrolled).account;
-  const pay = (name: string, amount: number): void => {
-    club.call("billing.collect", {
-      account: of(name),
+  const { add, call, person } = club;
+  const flat = add("units.unit", {
+    name: "1",
+    parent: add("units.unit", { name: "A Blok", kind: "block" }).id,
+    kind: "apartment",
+    land_share: 10,
+  });
+  call("units.owner.change", {
+    unit: flat.id,
+    role: "owner",
+    contact: person("Bora").id,
+    on: "2026-01-01",
+  });
+  const item = club.page("catalog.revenue-item").rows[0]?.id;
+  const key = club
+    .page("allocation.key")
+    .rows.find(({ name }) => name === "Arsa payına göre")?.id;
+  let ada = "";
+  let book = "";
+  let slip = "";
+  let runs: readonly string[] = [];
+  const charge = (amount: number): string =>
+    call<{ id: string }>("billing.charge", {
+      account: ada,
+      item,
       amount,
-      method: "cash",
-    });
+      dueOn: today(),
+      description: "Kitap",
+    }).id;
+  const takeOff = (accrual: string): void => {
+    call("billing.charge.reverse", { accrual, reason: "Alınmadı" });
   };
   const days: readonly (() => void)[] = [
-    () => people.set("Ada", enrol("Ada")),
-    () => people.set("Can", enrol("Can", { endsOn: addDays(TODAY, 1) })),
-    () => pay("Ada", 300_000),
-    () => pay("Ada", 500_000),
+    () => {
+      ada = enrol("Ada").account;
+    },
+    () => {
+      book = charge(50_000);
+      // Put right on the day it was written: it is on neither.
+      slip = charge(70_000);
+      takeOff(slip);
+    },
+    () => {
+      const expense = add("treasury.expense", {
+        date: today(),
+        category: club
+          .page("treasury.category")
+          .rows.find(({ name }) => name === "Kira")?.id,
+        amount: 30_000,
+        account: club
+          .engine()
+          .services.treasury.accountFor({ method: "wire_transfer" }).id,
+      }).id;
+      const asked = { expenses: [expense], key, payer: "owner" };
+      const { token } = call<{ token: string }>(
+        "allocation.run.preview",
+        asked
+      );
+      ({ runs } = call<{ runs: string[] }>("allocation.run.post", {
+        ...asked,
+        token,
+        dueOn: today(),
+      }));
+    },
     () =>
-      club.call("enrollment.extend", {
-        enrollment: (people.get("Can") as Enrolled).enrollment,
-        days: 30,
-        amount: 90_000,
-        reason: "Uzattı",
-      }),
-    () => pay("Can", 850_000),
+      call("billing.collect", { account: ada, amount: 1_000, method: "cash" }),
+    () => takeOff(book),
+    () => call("allocation.run.reverse", { runs, reason: "Yanlış" }),
   ];
   const said = days.map((happens) => {
     happens();
     const day = today();
     next();
-    return { day, owed: reportsOn(club, day, DEBTORS) };
+    return { day, reports: reportsOn(club, day) };
   });
-  // Every day differs from the one before it: each of them was seen.
-  expect(new Set(said.map(({ owed }) => JSON.stringify(owed))).size).toBe(
-    days.length
-  );
-  for (const { day, owed } of said)
-    expect(reportsOn(club, day, DEBTORS), day).toEqual(owed);
+  const read = (id: string, column: string): readonly unknown[] =>
+    said.map(({ reports }) =>
+      (reports[id] ?? []).reduce(
+        (sum, row) =>
+          sum + Number((JSON.parse(row) as Record<string, number>)[column]),
+        0
+      )
+    );
+  expect(read("charges-and-payments", "charged")).toEqual([
+    800_000, 850_000, 880_000, 880_000, 830_000, 800_000,
+  ]);
+  expect(read("income-and-expense", "income")).toEqual([
+    800_000, 850_000, 880_000, 880_000, 830_000, 800_000,
+  ]);
+  expect(read("expense-shares", "amount")).toEqual([
+    0, 0, 30_000, 30_000, 30_000, 0,
+  ]);
+  expect(JSON.stringify(said)).not.toContain("70000");
+  for (const { day, reports } of said)
+    expect(reportsOn(club, day), day).toEqual(reports);
 });
 
 it("what is written for an earlier day counts from that day", () => {

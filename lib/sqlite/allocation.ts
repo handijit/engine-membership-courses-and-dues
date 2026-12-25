@@ -729,7 +729,8 @@ const createAllocation = (
           "Bu dağıtımın faturası kesilmiş payı var; önce o faturayı iptal edin."
         );
       costs.runs.reverse(run as RunId, reason);
-      for (const { id } of accruals) billingSchedule.reverseAccrual(id, reason);
+      for (const { id } of accruals)
+        billingSchedule.reverseAccrual(id, reason, clock.today());
       for (const account of new Set(accruals.map((row) => row.account)))
         accounts.settle(account);
     },

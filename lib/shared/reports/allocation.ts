@@ -63,12 +63,19 @@ const shares = ({ term }: ReportWords): ReportDefinition => ({
   id: "expense-shares",
   group: "allocation",
   title: "Dağıtılan giderler",
-  description: `Her ${lower(term("apartment"))} için dağıtılan gider payları; geri alınanlar düşülmüştür.`,
+  description: `Her ${lower(term("apartment"))} için dağıtılan gider payları; geri alınan, geri alındığı gün düşülür.`,
   keywords: "gider dağıtım pay arsa payı sayaç",
-  source: `SELECT s.id AS id, date(r.created_at, '+3 hours') AS date, r.label AS label,
-      json_extract(r.lines, '$[' || (s.line_no - 1) || '].label') AS expense, s.target_label AS unit, s.amount AS amount
-    FROM costallocation_result s JOIN costallocation_run r ON r.id = s.run_id
-    WHERE r.kind = 'actual' AND r.reversed_by IS NULL AND r.reverses_id IS NULL AND r.source_id IS NULL`,
+  // A sharing taken back later stays on its own day and is taken off on that one.
+  source: `SELECT s.id || y.sign AS id, y.date AS date, y.label AS label,
+      json_extract(y.lines, '$[' || (s.line_no - 1) || '].label') AS expense, s.target_label AS unit,
+      y.sign * s.amount AS amount
+    FROM (SELECT w.id, w.lines, v.sign, CASE v.sign WHEN 1 THEN w.date ELSE w.back END AS date,
+        CASE v.sign WHEN 1 THEN w.label ELSE 'Geri alındı: ' || w.label END AS label
+      FROM (SELECT r.id, r.lines, r.label, report_day(r.created_at) AS date, report_day(b.created_at) AS back
+          FROM costallocation_run r LEFT JOIN costallocation_run b ON b.id = r.reversed_by
+          WHERE r.kind = 'actual' AND r.reverses_id IS NULL AND r.source_id IS NULL) w
+        JOIN (SELECT 1 AS sign UNION ALL SELECT -1) v ON v.sign = 1 OR w.back IS NOT NULL
+      WHERE w.back IS NOT w.date) y JOIN costallocation_result s ON s.run_id = y.id`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },
