@@ -412,3 +412,55 @@ it("the statement of an account shows what was taken back on both days", () => {
     call<{ debts: unknown[] }>("party.account.state", { account }).debts
   ).toMatchObject([{ date: first, dueOn: first, open: 3_000 }]);
 });
+
+it("a month's dues taken back and written again are each on its own day, due as before", () => {
+  const { club, next, today } = openDays();
+  const { call } = club;
+  const service = club.add("catalog.service", {
+    name: "Aylık",
+    kind: "membership",
+    price: 100_000,
+    revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+    billing_period: "monthly",
+  });
+  const { account } = call<Enrolled>("enrollment.wizard.submit", {
+    person: { name: "Ada" },
+    service: service.id,
+    startsOn: today(),
+    isSure: true,
+  });
+  const month = "2027-01";
+  const post = (): void => {
+    const { token } = call<{ token: string }>("billing.run.preview", { month });
+    call("billing.run.post", { month, token, dueOn: "2027-01-05" });
+  };
+  const days: readonly (() => void)[] = [
+    post,
+    () => call("billing.collect", { account, amount: 1_000, method: "cash" }),
+    () => call("billing.run.reverse", { month, on: TODAY, reason: "Yanlış" }),
+    post,
+  ];
+  // Paid dues stay: the payment closes the debt of the enrolment's own month first.
+  const said = days.map((happens) => {
+    happens();
+    const day = today();
+    next();
+    return { day, reports: reportsOn(club, day) };
+  });
+  const charged = said.map(({ reports }) =>
+    (reports["income-and-expense"] ?? []).reduce(
+      (sum, row) => sum + (JSON.parse(row) as { income: number }).income,
+      0
+    )
+  );
+  const [before, , without] = charged as [number, number, number, number];
+  expect(charged).toEqual([before, before, before - 100_000, before]);
+  expect(without).toBeGreaterThan(0);
+  for (const { day, reports } of said)
+    expect(reportsOn(club, day), day).toEqual(reports);
+  expect(
+    call<{ debts: { dueOn: string }[] }>("party.account.state", {
+      account,
+    }).debts.map(({ dueOn }) => dueOn)
+  ).toContain("2027-01-05");
+});
