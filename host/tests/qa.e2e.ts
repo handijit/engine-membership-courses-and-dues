@@ -9,6 +9,8 @@ import {
   DEFAULT_ALLOW,
   defineQa,
   electronHooks,
+  engineOf,
+  keepScreenList,
   runQa,
 } from "@handijitcom/qa";
 import type { QaPage } from "@handijitcom/qa";
@@ -26,6 +28,11 @@ import {
   settings,
 } from "./drive";
 import { launchHost, launchReadOnlyHost, passFirstStart } from "./launch";
+
+/** The engine's own folder, and the folder of the runs' reports. */
+const ROOT = join(import.meta.dirname, "../..");
+const REPORTS_FOLDER = join(import.meta.dirname, "../qa-report");
+const ENGINE = engineOf(ROOT);
 
 /** qa hands its structural page; the program's page is Playwright's. */
 const asPage = (page: QaPage): Page => page as unknown as Page;
@@ -754,7 +761,7 @@ const IMPORTS = {
   ),
 };
 
-/** `QA_SCREENS="Ders|Grup"`: the button tour of these screens alone. */
+/** `QA_SCREENS="Ders|Grup"`: the button and typing tours of these screens alone. */
 const PICKED = process.env["QA_SCREENS"]?.split("|");
 
 for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
@@ -774,13 +781,14 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
       page,
       defineQa({
         app: app(host),
+        engine: ENGINE,
         allow,
         routes: ROUTES[kind],
         // Every cell is edited in place or says why it is not (TASARIM section 6).
         rules: { cells: true },
       }),
       {
-        out: join(import.meta.dirname, `../qa-report/${kind}`),
+        out: join(REPORTS_FOLDER, kind),
         checks: ["tour"],
       }
     );
@@ -800,6 +808,7 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
       page,
       defineQa({
         app: app(host),
+        engine: ENGINE,
         allow,
         routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
         viewports: [{ width: 1280, height: 800 }],
@@ -809,7 +818,7 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
         },
       }),
       {
-        out: join(import.meta.dirname, `../qa-report/tours-${kind}`),
+        out: join(REPORTS_FOLDER, `tours-${kind}`),
         checks: ["tours"],
       }
     );
@@ -829,6 +838,7 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
       page,
       defineQa({
         app: app(host),
+        engine: ENGINE,
         allow,
         routes: [{ name: "Bugün", open: { menu: "Bugün" } }],
         viewports: [{ width: 1280, height: 800 }],
@@ -836,7 +846,7 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
         imports: IMPORTS[kind],
       }),
       {
-        out: join(import.meta.dirname, `../qa-report/imports-${kind}`),
+        out: join(REPORTS_FOLDER, `imports-${kind}`),
         checks: ["imports"],
       }
     );
@@ -844,8 +854,8 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
     assertQaPassed(report);
   });
 
-  // Every button of every screen, a few screens at a time: pressing them changes the data, so each
-  // group starts on a sample of its own. What a button does depends on neither theme nor size.
+  // Every button of every screen pressed and every field typed in, a few screens at a time: pressing
+  // changes the data, so each group starts on a sample of its own. Neither depends on theme or size.
   const GROUP = 5;
   const screens = ROUTES[kind].filter(
     ({ name }) => PICKED === undefined || PICKED.includes(name)
@@ -861,35 +871,34 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
           }
         : route;
     });
-    test(`QA buttons: ${group.map(({ name }) => name).join(", ")}`, async () => {
-      test.setTimeout(30 * 60_000);
-      const { app: host, page } = await launchHost();
-      await passFirstStart(page, {
-        company: "Demir Ticaret",
-        isSample: true,
-        kind,
+    for (const check of ["buttons", "typing"] as const)
+      test(`QA ${check}: ${group.map(({ name }) => name).join(", ")}`, async () => {
+        test.setTimeout(30 * 60_000);
+        const { app: host, page } = await launchHost();
+        await passFirstStart(page, {
+          company: "Demir Ticaret",
+          isSample: true,
+          kind,
+        });
+        const report = await runQa(
+          page,
+          defineQa({
+            app: app(host),
+            engine: ENGINE,
+            allow,
+            routes: group,
+            targets: TARGETS,
+            viewports: [{ width: 1280, height: 800 }],
+            themes: ["light"],
+          }),
+          {
+            out: join(REPORTS_FOLDER, `${check}-${kind}-${from / GROUP}`),
+            checks: [check],
+          }
+        );
+        await host.close();
+        assertQaPassed(report);
       });
-      const report = await runQa(
-        page,
-        defineQa({
-          app: app(host),
-          allow,
-          routes: group,
-          targets: TARGETS,
-          viewports: [{ width: 1280, height: 800 }],
-          themes: ["light"],
-        }),
-        {
-          out: join(
-            import.meta.dirname,
-            `../qa-report/buttons-${kind}-${from / GROUP}`
-          ),
-          checks: ["buttons"],
-        }
-      );
-      await host.close();
-      assertQaPassed(report);
-    });
   }
 }
 
@@ -906,11 +915,21 @@ test("QA gates of the read-only program", async () => {
       ),
     }),
     {
-      out: join(import.meta.dirname, "../qa-report/read-only"),
+      out: join(REPORTS_FOLDER, "read-only"),
       // Its buttons are the shell test's: which are greyed, which stay open.
       checks: ["tour"],
     }
   );
   await host.close();
   assertQaPassed(report);
+});
+
+// Last: what passed above, for the programs of this engine to leave out of their own runs.
+test("QA screen list", () => {
+  keepScreenList({
+    reports: REPORTS_FOLDER,
+    engine: ENGINE,
+    program: PROGRAM,
+    file: join(ROOT, "qa-screens.json"),
+  });
 });

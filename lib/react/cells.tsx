@@ -16,8 +16,8 @@ type RecordColumnOptions<Item = Row> = {
   readonly closed?: DataTableReadOnlyReason;
   /** Whether a row's cell of the record's field is open; every one is without it. */
   readonly isOpen?: (row: Item, field: string) => boolean;
-  /** A cell was saved: the rows are read again. `saved` is the record as it is now. */
-  readonly onChanged: (saved: Readonly<Record<string, unknown>>) => void;
+  /** A cell was saved: the rows are read again. */
+  readonly onChanged: () => void;
 };
 
 type CardRow = Readonly<Record<string, unknown>> & { readonly id: string };

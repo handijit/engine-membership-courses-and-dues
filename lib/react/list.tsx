@@ -106,45 +106,6 @@ const countOf = async (call: Call, tab: ListTab): Promise<number> =>
         })
       ).total;
 
-/** A row edited in its cell, where it stood in the list. */
-type Held = { readonly row: Row; readonly at: number };
-
-/**
- * A row whose cell was changed stays where it is while its tab is open, even when it belongs to
- * another now ("Çalışıyor" unticked): a slip is put right where it was made.
- */
-const useHeld = (place: string) => {
-  const [kept, setKept] = useState<{
-    readonly place: string;
-    readonly rows: readonly Held[];
-  }>({ place, rows: [] });
-  // Another tab or search starts with what it is asked for.
-  if (kept.place !== place) setKept({ place, rows: [] });
-  const rows = kept.place === place ? kept.rows : [];
-  return {
-    hold: (drawn: readonly Row[], saved: Readonly<Record<string, unknown>>) => {
-      const at = drawn.findIndex(({ id }) => id === saved["id"]);
-      const row = drawn[at];
-      if (row !== undefined)
-        setKept((now) => ({
-          place,
-          rows: [
-            ...(now.place === place ? now.rows : []).filter(
-              (each) => each.row.id !== row.id
-            ),
-            { row: { ...row, ...saved }, at },
-          ],
-        }));
-    },
-    release: () => setKept({ place, rows: [] }),
-    withHeld: (asked: readonly Row[]): readonly Row[] =>
-      rows
-        .filter(({ row }) => asked.every(({ id }) => id !== row.id))
-        .toSorted((one, other) => one.at - other.at)
-        .reduce((all, { at, row }) => all.toSpliced(at, 0, row), [...asked]),
-  };
-};
-
 /** The rows of a tab answered whole: those the search finds, drawn as many at a time as any list. */
 const useWhole = ({ id, source }: ListTab, search: string, round: number) => {
   const { call } = useEngine();
@@ -227,8 +188,6 @@ const ListScreen = ({
   const whole = useWhole(tab, search, revision + changes);
   const list = channel === null ? whole : asked;
   const page = list.data;
-  const held = useHeld(JSON.stringify([tab.id, search, revision]));
-  const rows = page === null ? [] : held.withHeld(page.rows);
   const { add, record } = tab;
   const primary =
     add === undefined
@@ -249,10 +208,7 @@ const ListScreen = ({
   const columns = useRecordColumns(kept, tab.columns, {
     ...tab,
     onOpen,
-    onChanged: (saved) => {
-      held.hold(rows, saved);
-      setChanges((round) => round + 1);
-    },
+    onChanged: () => setChanges((round) => round + 1),
   });
   return (
     <>
@@ -292,7 +248,7 @@ const ListScreen = ({
         isLoading={tab.panel === undefined && list.isLoading && page === null}
         error={list.error}
         onRetry={list.reload}
-        isEmpty={page !== null && rows.length === 0}
+        isEmpty={page?.rows.length === 0}
         isFiltered={search !== ""}
         onClearFilter={() => setSearch("")}
         empty={{
@@ -307,7 +263,7 @@ const ListScreen = ({
       >
         <DataTable<Row>
           label={all.length === 1 ? title : `${title}: ${tab.label}`}
-          rows={rows}
+          rows={page?.rows ?? []}
           getRowKey={(row) => row.id}
           {...(onOpen === undefined ? {} : { onRowActivate: onOpen })}
           columns={columns}
@@ -329,7 +285,6 @@ const ListScreen = ({
           onClose={() => setDialog(null)}
           onSaved={(row, isNew) => {
             setDialog(null);
-            held.release();
             if (isNew && add?.onSaved !== undefined)
               add.onSaved(String(row.id));
             else setChanges(changes + 1);
