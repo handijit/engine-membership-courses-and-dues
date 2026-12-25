@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
-import { DATED, reportsOn } from "../support/past";
+import { DATED, DEBTORS, reportsOn } from "../support/past";
 
 type Enrolled = { enrollment: string; contact: string; account: string };
 
@@ -153,6 +153,45 @@ it("every dated report of a day gone by reads as it read when the day was over",
   }
   for (const { day, reports } of said)
     expect(reportsOn(club, day), day).toEqual(reports);
+});
+
+it("who owed what on a day gone by is not changed by what is owed and paid after it", () => {
+  const { club, enrol, next, today } = openDays();
+  const people = new Map<string, Enrolled>();
+  const of = (name: string): string => (people.get(name) as Enrolled).account;
+  const pay = (name: string, amount: number): void => {
+    club.call("billing.collect", {
+      account: of(name),
+      amount,
+      method: "cash",
+    });
+  };
+  const days: readonly (() => void)[] = [
+    () => people.set("Ada", enrol("Ada")),
+    () => people.set("Can", enrol("Can", { endsOn: addDays(TODAY, 1) })),
+    () => pay("Ada", 300_000),
+    () => pay("Ada", 500_000),
+    () =>
+      club.call("enrollment.extend", {
+        enrollment: (people.get("Can") as Enrolled).enrollment,
+        days: 30,
+        amount: 90_000,
+        reason: "Uzattı",
+      }),
+    () => pay("Can", 850_000),
+  ];
+  const said = days.map((happens) => {
+    happens();
+    const day = today();
+    next();
+    return { day, owed: reportsOn(club, day, DEBTORS) };
+  });
+  // Every day differs from the one before it: each of them was seen.
+  expect(new Set(said.map(({ owed }) => JSON.stringify(owed))).size).toBe(
+    days.length
+  );
+  for (const { day, owed } of said)
+    expect(reportsOn(club, day, DEBTORS), day).toEqual(owed);
 });
 
 it("what is written for an earlier day counts from that day", () => {

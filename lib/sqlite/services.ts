@@ -64,6 +64,7 @@ import type {
 import {
   DISCOUNT_FACTS,
   EARNING_TEXTS,
+  TREASURY_WORDS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { createMatchingService } from "@handijitcom/matching/sqlite";
 import { WORKFLOW_PERMISSIONS } from "@handijitcom/workflow";
@@ -221,6 +222,7 @@ const createServices = (
     ledger: () => party.ledger,
     onEvent,
     requireReversalReason: true,
+    texts: TREASURY_WORDS,
   });
   const party = createPartyStore(data, {
     cash: treasury.cashBridge,

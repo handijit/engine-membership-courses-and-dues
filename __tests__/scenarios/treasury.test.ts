@@ -95,6 +95,15 @@ const paper = (club: Club, output: string, record: string): string =>
   club.call<{ html: string }>("outputs.render", { output, record }).html;
 
 describe("tills, banks and expenses", () => {
+  it("says why a till that holds money stays in use, in the program's own words", () => {
+    const club = openClub();
+    const held = bank(club, { opening_balance: 5_000 });
+    const stop = () =>
+      club.change("treasury.account", held, { is_active: false });
+    expect(stop).toThrow(/“Ziraat” içinde hâlâ/u);
+    expect(stop).not.toThrow(/hesab/u);
+  });
+
   it("keeps the accounts, and a bank may hold more than the program knows", () => {
     const club = openClub();
     day(club);

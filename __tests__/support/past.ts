@@ -15,10 +15,10 @@ const SHOWS_NOW: Readonly<Record<string, string>> = {
   "match-budget": "what is spent on a match is that match's, whenever paid",
   "rights-left": "the day is the rights' last day",
   journal: "a line names its record as it is called now",
-  debtors: "waits for domain-party 1.21",
 };
-/** Money taken back later: the owner is asked on which day it is shown. */
+/** Money or a debt taken back later: the owner is asked on which day it is shown. */
 const MONEY_TAKEN_BACK: ReadonlySet<string> = new Set([
+  "debtors",
   "payments",
   "income-and-expense",
   "charges-and-payments",
@@ -27,24 +27,26 @@ const MONEY_TAKEN_BACK: ReadonlySet<string> = new Set([
 
 const isDated = ({ filters = [] }: ReportDefinition): boolean =>
   filters.some(({ type }) => type === "date" || type === "dateRange");
-const DATED = membershipReports({
+const REPORTS = membershipReports({
   settlePlans: () => 0,
   term: (key) => key,
   today: () => "2026-12-22",
-}).filter(
-  (report) =>
-    isDated(report) &&
-    !(report.id in SHOWS_NOW) &&
-    !MONEY_TAKEN_BACK.has(report.id)
-);
+}).filter((report) => isDated(report) && !(report.id in SHOWS_NOW));
+const DATED = REPORTS.filter(({ id }) => !MONEY_TAKEN_BACK.has(id));
+/** Who owed what: a day gone by keeps it as long as no debt is taken back. */
+const DEBTORS = REPORTS.filter(({ id }) => id === "debtors");
 const FIRST_DAY = "2026-01-01";
 
 type Readings = Readonly<Record<string, readonly string[]>>;
 
-/** Every row of every dated report as it reads on `day`, by the report's id. */
-const reportsOn = ({ call }: Pick<Club, "call">, day: string): Readings =>
+/** Every row of the reports as it reads on `day`, by the report's id. */
+const reportsOn = (
+  { call }: Pick<Club, "call">,
+  day: string,
+  reports = DATED
+): Readings =>
   Object.fromEntries(
-    DATED.map(({ filters = [], id }) => [
+    reports.map(({ filters = [], id }) => [
       id,
       call<{ rows: { values: object }[] }>("dashboard.report.page", {
         id,
@@ -66,4 +68,4 @@ const reportsOn = ({ call }: Pick<Club, "call">, day: string): Readings =>
     ])
   );
 
-export { DATED, reportsOn };
+export { DATED, DEBTORS, reportsOn };

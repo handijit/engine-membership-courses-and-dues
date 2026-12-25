@@ -32,7 +32,7 @@ import {
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
-import { useCardCells } from "../cells";
+import { useCardCells, useRecordColumns } from "../cells";
 import { ReportCards } from "../cards";
 import { PersonEquipment } from "../equipment";
 import { PersonExams } from "../exams";
@@ -824,6 +824,24 @@ const Enrolled = ({
   const { term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
+  const open = (row: Row): void =>
+    navigation.navigate({ view: "enrollment", id: row.id });
+  const columns = useRecordColumns(
+    undefined,
+    [
+      name(term("service"), "service_name"),
+      text("group_name", term("group")),
+      day("starts_on", "Başlangıç"),
+      day("ends_on", "Bitiş"),
+      count("remaining", "Kalan hak"),
+      money("net_amount", "Ücret"),
+      badge("state", "Durum", ENROLLMENT_TONES, (state) =>
+        optionOf("enrollment", "state", state)
+      ),
+    ],
+    // Days, rights and the fee change on its page, where the debts follow: no cell is saved here.
+    { closed: "page", onOpen: open, onChanged: () => undefined }
+  );
   return (
     <TableCard>
       <DataTable<Row>
@@ -831,20 +849,8 @@ const Enrolled = ({
         rows={[...rows]}
         getRowKey={(row) => row.id}
         emptyMessage="Henüz kayıt yok."
-        onRowActivate={(row) =>
-          navigation.navigate({ view: "enrollment", id: row.id })
-        }
-        columns={[
-          name(term("service"), "service_name"),
-          text("group_name", term("group")),
-          day("starts_on", "Başlangıç"),
-          day("ends_on", "Bitiş"),
-          count("remaining", "Kalan hak"),
-          money("net_amount", "Ücret"),
-          badge("state", "Durum", ENROLLMENT_TONES, (state) =>
-            optionOf("enrollment", "state", state)
-          ),
-        ]}
+        onRowActivate={open}
+        columns={columns}
       />
     </TableCard>
   );
