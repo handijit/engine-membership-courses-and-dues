@@ -25,8 +25,9 @@ const budget = ({ term, today }: ReportWords): ReportDefinition => ({
   description:
     "Kalem kalem bütçeye yazılan, bugüne kadar gerçekleşen ve kalan. Kalan eksiyse bütçe aşılmıştır.",
   keywords: "bütçe işletme projesi gerçekleşen sapma",
-  // "+t.date": a budget is read by the year, and a year is most of the movements. Read in the
-  // table's own order they take a fifth of what looking each up by its day does.
+  // Only money of an item is in a budget, and the item is on the row that takes it back too: the few
+  // of them are found by the item's index. "+t.date" keeps the year's days from choosing the index
+  // of days, which holds every collection.
   source: (values) => ({
     sql: `SELECT x.id AS id, x.date AS date, x.month AS month, CASE g.kind WHEN 'income' THEN 'Gelir' ELSE 'Gider' END AS side,
       g.name AS item, x.budget AS budget, x.actual AS actual, x.budget - x.actual AS left_over
@@ -36,7 +37,7 @@ const budget = ({ term, today }: ReportWords): ReportDefinition => ({
       UNION ALL
       SELECT t.id, +t.date, substr(t.date, 1, 7), ${MONEY_ITEM}, 0,
           CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE -t.amount END
-        FROM ${MONEY_ROWS} WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}) x JOIN treasury_category g ON g.id = x.item_id`,
+        FROM ${MONEY_ROWS} WHERE t.category_id IS NOT NULL AND ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}) x JOIN treasury_category g ON g.id = x.item_id`,
     params: [lastDay(values, today())],
   }),
   rowKey: "id",

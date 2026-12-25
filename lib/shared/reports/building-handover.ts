@@ -35,17 +35,22 @@ const buildingHandover = ({
   source: () => {
     settlePlans();
     return {
-      sql: `SELECT x.*, CASE x.part ${PARTS.map((part, index) => `WHEN ${String(index)} THEN '${part}'`).join(" ")} END AS part_name FROM (
+      // A till's balance is the treasury's own, never the sum of its history; who owes is named after
+      // the page is chosen, so 20.000 debtors are not looked up to show fifty.
+      sql: `SELECT x.id, x.part,
+        CASE x.part WHEN 2 THEN (SELECT a.name FROM party_account a WHERE a.id = x.name) ELSE x.name END AS name,
+        CASE x.part WHEN 2 THEN (SELECT ${phoneOf("c")} FROM party_account a JOIN party_contact c ON c.id = a.contact_id
+          WHERE a.id = x.name) ELSE x.detail END AS detail, x.date, x.amount,
+        CASE x.part ${PARTS.map((part, index) => `WHEN ${String(index)} THEN '${part}'`).join(" ")} END AS part_name FROM (
       SELECT 'a-' || a.id AS id, 0 AS part, a.name AS name, COALESCE(a.iban, '') AS detail, NULL AS date,
-        (SELECT COALESCE(SUM(m.amount), 0) FROM treasury_movement m WHERE m.account_id = a.id AND m.deleted_at IS NULL) AS amount
-      FROM treasury_account a WHERE a.deleted_at IS NULL AND a.is_active = 1
+        COALESCE(b.balance, 0) AS amount
+      FROM treasury_account a LEFT JOIN treasury_balance b ON b.account_id = a.id WHERE a.deleted_at IS NULL AND a.is_active = 1
       UNION ALL
       SELECT 'f-' || f.id, 1, f.name, '', NULL, ${FUND_COLLECTED} - ${FUND_SPENT}
       FROM membership_fund f WHERE f.deleted_at IS NULL AND f.active = 1
       UNION ALL
-      SELECT 'd-' || a.id, 2, a.name, ${phoneOf("c")}, NULL, SUM(i.open_amount)
-      FROM party_open_item i JOIN party_account a ON a.id = i.account_id JOIN party_contact c ON c.id = a.contact_id
-      WHERE i.side = 'debit' GROUP BY a.id
+      SELECT 'd-' || i.account_id, 2, i.account_id, '', NULL, SUM(i.open_amount)
+      FROM party_open_item i WHERE i.side = 'debit' GROUP BY i.account_id
       UNION ALL
       SELECT 'l-' || t.id, 3, t.party_name, t.note, t.opened_on,
         (SELECT COALESCE(SUM(i.open_amount), 0) FROM membership_legal_debt g

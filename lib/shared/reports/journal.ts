@@ -1,6 +1,7 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
 import type { ReportWords } from "./common";
+import { OPEN } from "./past";
 
 /**
  * The tables a business knows by a word, each with how a row of it says its name. The others (a
@@ -80,6 +81,15 @@ const KNOWN = (
   ["attachment_document", term("document"), "x.title"],
 ];
 
+type Period = {
+  readonly from?: string | null;
+  readonly to?: string | null;
+} | null;
+
+/** A column of the row itself (`j`), read by its number. */
+const own = (column: string): string =>
+  `(SELECT d.${column} FROM data_journal d WHERE d.seq = j.seq)`;
+
 /** Who writes nothing down: a program has no users; the journal says what was done and when. */
 const journal = ({ term }: ReportWords): ReportDefinition => {
   const known = KNOWN(term);
@@ -96,18 +106,28 @@ const journal = ({ term }: ReportWords): ReportDefinition => {
     title: "İşlem günlüğü",
     description: "Ne zaman ne eklendi, değişti, silindi ya da geri alındı.",
     keywords: "geçmiş kayıt değişiklik log",
-    // Read from the newest back by its own number: the first page never waits for the rest.
-    source: `SELECT j.seq AS id, j.at AS at, CASE j.table_name ${labels} END AS record,
-        CASE j.op WHEN 'insert' THEN 'Eklendi' WHEN 'delete' THEN 'Silindi' WHEN 'restore' THEN 'Geri getirildi'
+    // The index alone says which rows, each table's newest first; what a row says is read only when
+    // it is among those shown. The days are one wider on both sides than the company's own, which
+    // the filter then keeps.
+    source: ({ period }) => ({
+      sql: `SELECT j.seq AS id, j.at AS at, CASE j.table_name ${labels} END AS record,
+        CASE ${own("op")} WHEN 'insert' THEN 'Eklendi' WHEN 'delete' THEN 'Silindi' WHEN 'restore' THEN 'Geri getirildi'
           ELSE 'Değişti' END AS action,
         COALESCE(CASE j.table_name ${known
           .map(
             ([table, , name]) =>
-              `WHEN '${table}' THEN (SELECT ${name} FROM ${table} x WHERE x.id = j.row_id)`
+              `WHEN '${table}' THEN (SELECT ${name} FROM ${table} x WHERE x.id = ${own("row_id")})`
           )
           .join(" ")} END, '') AS name,
-        COALESCE(j.reason, '') AS reason
-      FROM data_journal j WHERE j.table_name IN (${tables})`,
+        COALESCE(${own("reason")}, '') AS reason
+      FROM (SELECT seq, at, table_name FROM data_journal WHERE table_name IN (${tables})
+          AND at >= COALESCE(date(?1, '-1 day'), '') AND at < COALESCE(date(?2, '+2 days'), '${OPEN}')
+        ORDER BY table_name DESC, at DESC LIMIT -1) j`,
+      params: [
+        (period as Period)?.from ?? null,
+        (period as Period)?.to ?? null,
+      ],
+    }),
     rowKey: "id",
     columns: [
       { key: "at", label: "Zaman", kind: "instant", sort: "id" },

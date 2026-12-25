@@ -45,4 +45,4 @@ const endsOnAt = (day: string): string =>
       AND NOT ${writtenBy("j.at", day)} AND json_type(j.changes, '$.ends_on') = 'array' ORDER BY j.seq LIMIT 1) END,
     e.ends_on, '${OPEN}')`;
 
-export { cancelledOn, endsOnAt, lastDay, standingRefund, stoodOn, until };
+export { cancelledOn, endsOnAt, lastDay, OPEN, standingRefund, stoodOn, until };
