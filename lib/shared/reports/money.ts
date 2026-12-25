@@ -1,9 +1,23 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
 import { PAY_METHODS } from "../payments";
-import { count, during, labelled, LIVE_MONEY, lower, money } from "./common";
+import {
+  count,
+  COUNTED,
+  during,
+  labelled,
+  lower,
+  money,
+  MONEY_ITEM,
+  MONEY_KIND,
+  MONEY_ROWS,
+} from "./common";
 import type { ReportWords } from "./common";
 import { lastDay, stoodOn, until } from "./past";
+
+/** What a movement says of itself; one that takes another back, of which. */
+const MONEY_TEXT = `CASE WHEN o.id IS NULL THEN COALESCE(t.description, '')
+  ELSE 'Geri alındı: ' || COALESCE(o.description, '') END`;
 
 /** What was asked for and what was paid, month by month. */
 const chargesAndPayments = (): ReportDefinition => ({
@@ -66,11 +80,11 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
       LEFT JOIN billingschedule_accrual x ON x.id = COALESCE(r.reversal_of, r.reversed_by)
     WHERE r.deleted_at IS NULL AND x.date IS NOT r.date
     UNION ALL
-    SELECT t.id, t.date, CASE t.kind WHEN 'income' THEN 'Gelir' ELSE 'Gider' END, COALESCE(g.name, 'Diğer'),
-      COALESCE(t.description, ''), CASE t.kind WHEN 'income' THEN t.amount ELSE 0 END,
-      CASE t.kind WHEN 'expense' THEN -t.amount ELSE 0 END
-    FROM treasury_movement t LEFT JOIN treasury_category g ON g.id = t.category_id
-    WHERE ${LIVE_MONEY}`,
+    SELECT t.id, t.date, CASE ${MONEY_KIND} WHEN 'income' THEN 'Gelir' ELSE 'Gider' END, COALESCE(g.name, 'Diğer'),
+      ${MONEY_TEXT}, CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE 0 END,
+      CASE ${MONEY_KIND} WHEN 'expense' THEN -t.amount ELSE 0 END
+    FROM ${MONEY_ROWS} LEFT JOIN treasury_category g ON g.id = ${MONEY_ITEM}
+    WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },
@@ -91,15 +105,14 @@ const payments = (): ReportDefinition => ({
   id: "payments",
   group: "billing",
   title: "Tahsilatlar",
-  description: "Alınan ödemeler, makbuz numarası ve ödeme türüyle.",
+  description:
+    "Alınan ödemeler, makbuz numarası ve ödeme türüyle; geri alınan, geri alındığı gün düşülür.",
   keywords: "makbuz ödeme nakit kart havale",
-  source: `SELECT t.id AS id, t.date AS date, COALESCE(t.number, '') AS number,
-      COALESCE(t.party_name, '') AS name, ${labelled("t.method", PAY_METHODS)} AS method,
-      a.name AS account, COALESCE(t.description, '') AS description, t.amount AS amount
-    FROM treasury_movement t JOIN treasury_account a ON a.id = t.account_id
-    WHERE t.kind = 'collection' AND t.deleted_at IS NULL AND t.reversal_of IS NULL AND t.reversed_by IS NULL
-      AND NOT EXISTS (SELECT 1 FROM treasury_movement k WHERE k.document_ref_type = 'treasury.movement'
-        AND k.document_ref_id = t.id)`,
+  source: `SELECT t.id AS id, t.date AS date, COALESCE(o.number, t.number, '') AS number,
+      COALESCE(o.party_name, t.party_name, '') AS name, ${labelled("COALESCE(o.method, t.method)", PAY_METHODS)} AS method,
+      a.name AS account, ${MONEY_TEXT} AS description, t.amount AS amount
+    FROM ${MONEY_ROWS} JOIN treasury_account a ON a.id = t.account_id
+    WHERE ${MONEY_KIND} = 'collection' AND ${COUNTED}`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },

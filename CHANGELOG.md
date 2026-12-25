@@ -125,10 +125,13 @@ All notable changes to this package are documented here. The format follows
   the day before.
 - A debt or a credit taken back or changed later is taken off on the day that happens and keeps its own day and due day: the
   charges and payments, the income and expense and the shared expenses of a month gone by say what they said.
+- A payment or an expense taken back on a later day is seen on both: it came in on its own day and went out on that one, in
+  the payments, the charges and payments, the income and expense and what came of the budget. One put right on the day it
+  was written is on neither.
 - A row whose cell was changed stays in the open tab, even when it belongs to another now ("Çalışıyor" unticked under
   Çalışan): a slip is put right where it was made. It is gone once the tab is left.
 - `qa-screens.json` comes with the package: what the engine's own window tested in full, which `qaScopes` of @handijitcom/qa
   reads in its programs. The window types in every field, too.
 - The enrolments on a person's page open by the service's name, and say that their rights and fee change on their page.
 - What a till or a bank refuses is said without "hesap" (`TREASURY_WORDS`): that word is what a member owes.
-- Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.22.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.8.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.22.0, @handijitcom/domain-treasury ^3.15.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.5.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.1, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.
+- Requires @handijitcom/ui ^4.25.0, @handijitcom/app-kit ^8.22.0, @handijitcom/engine-kit ^2.28.0, @handijitcom/data ^2.19.0, @handijitcom/doc-template ^1.8.0, @handijitcom/document-theme ^1.9.0, @handijitcom/print ^1.6.0, @handijitcom/domain-party ^1.22.0, @handijitcom/domain-treasury ^3.16.0, @handijitcom/domain-asset ^1.4.0, @handijitcom/domain-commercial-document ^2.26.0, @handijitcom/domain-billing-schedule ^1.5.0, @handijitcom/domain-attachment ^2.0.0, @handijitcom/domain-product ^4.0.1, @handijitcom/domain-stock ^2.8.0, @handijitcom/domain-commission ^1.5.4, @handijitcom/domain-employee ^1.7.1, @handijitcom/domain-case-file ^1.1.1.

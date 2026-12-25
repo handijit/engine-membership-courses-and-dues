@@ -83,7 +83,13 @@ export * from "./shared/records/legal";
 export * from "./shared/records/staff";
 export * from "./shared/records/treasury";
 export * from "./shared/records/units";
-export { LIVE_MONEY } from "./shared/reports/common";
+export {
+  COUNTED,
+  LIVE_MONEY,
+  MONEY_ITEM,
+  MONEY_KIND,
+  MONEY_ROWS,
+} from "./shared/reports/common";
 export { FUND_ASKED, FUND_COLLECTED, FUND_SPENT } from "./shared/reports/fund";
 export { membershipReports, REPORT_GROUPS } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";

@@ -16,17 +16,14 @@ const SHOWS_NOW: Readonly<Record<string, string>> = {
   "rights-left": "the day is the rights' last day",
   journal: "a line names its record as it is called now",
 };
-/** A payment taken back later is still gone from its own day. */
-const MONEY_TAKEN_BACK: ReadonlySet<string> = new Set(["payments"]);
 
 const isDated = ({ filters = [] }: ReportDefinition): boolean =>
   filters.some(({ type }) => type === "date" || type === "dateRange");
-const REPORTS = membershipReports({
+const DATED = membershipReports({
   settlePlans: () => 0,
   term: (key) => key,
   today: () => "2026-12-22",
 }).filter((report) => isDated(report) && !(report.id in SHOWS_NOW));
-const DATED = REPORTS.filter(({ id }) => !MONEY_TAKEN_BACK.has(id));
 const FIRST_DAY = "2026-01-01";
 
 type Readings = Readonly<Record<string, readonly string[]>>;

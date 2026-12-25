@@ -1,6 +1,13 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
-import { LIVE_MONEY, lower, money } from "./common";
+import {
+  COUNTED,
+  lower,
+  money,
+  MONEY_ITEM,
+  MONEY_KIND,
+  MONEY_ROWS,
+} from "./common";
 import type { ReportWords } from "./common";
 import { lastDay } from "./past";
 
@@ -27,8 +34,9 @@ const budget = ({ term, today }: ReportWords): ReportDefinition => ({
         FROM budget_line l JOIN budget_version v ON v.id = l.version_id AND ${inForceOn("?1")}
         WHERE l.deleted_at IS NULL
       UNION ALL
-      SELECT t.id, +t.date, substr(t.date, 1, 7), t.category_id, 0, ABS(t.amount) FROM treasury_movement t
-        WHERE ${LIVE_MONEY}) x JOIN treasury_category g ON g.id = x.item_id`,
+      SELECT t.id, +t.date, substr(t.date, 1, 7), ${MONEY_ITEM}, 0,
+          CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE -t.amount END
+        FROM ${MONEY_ROWS} WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}) x JOIN treasury_category g ON g.id = x.item_id`,
     params: [lastDay(values, today())],
   }),
   rowKey: "id",

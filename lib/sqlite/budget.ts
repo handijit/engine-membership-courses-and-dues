@@ -2,7 +2,10 @@ import { spreadEvenly } from "@handijitcom/domain-budget";
 import type { Period, VersionDetail } from "@handijitcom/domain-budget";
 import type { CategoryKind } from "@handijitcom/domain-treasury";
 import {
-  LIVE_MONEY,
+  COUNTED,
+  MONEY_ITEM,
+  MONEY_KIND,
+  MONEY_ROWS,
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
@@ -82,8 +85,9 @@ const createBudgets = (
       (
         data.db
           .prepare(
-            `SELECT t.category_id AS id, SUM(ABS(t.amount)) AS amount FROM treasury_movement t
-             WHERE ${LIVE_MONEY} AND t.date >= ?1 || '-01-01' AND t.date <= ?1 || '-12-31' GROUP BY t.category_id`
+            `SELECT ${MONEY_ITEM} AS id, SUM(CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE -t.amount END) AS amount
+             FROM ${MONEY_ROWS} WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}
+               AND t.date >= ?1 || '-01-01' AND t.date <= ?1 || '-12-31' GROUP BY 1`
           )
           .all(String(Number(year) - 1)) as { id: string; amount: number }[]
       ).map(({ id, amount }) => [id, amount])

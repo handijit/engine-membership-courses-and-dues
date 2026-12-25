@@ -254,6 +254,101 @@ it("a debt taken back is taken off on that day, and stays on the day it was writ
     expect(reportsOn(club, day), day).toEqual(reports);
 });
 
+it.each([
+  ["open", false],
+  ["closed", true],
+])(
+  "money taken back later came in on its own day and goes out on that one, the till's day %s",
+  (_, isClosed) => {
+    const { club, enrol, next, today } = openDays();
+    const { add, call } = club;
+    const close = (): void => {
+      if (!isClosed) return;
+      const { tills } = call<{
+        tills: readonly {
+          summary: { session: { id: string }; expected: number };
+        }[];
+      }>("treasury.session.read", {});
+      call("treasury.session.close", {
+        counts: tills.map(({ summary }) => ({
+          sessionId: summary.session.id,
+          counted: summary.expected,
+          comparisons: [],
+          note: null,
+        })),
+      });
+    };
+    const rent = club
+      .page("treasury.category")
+      .rows.find(({ name }) => name === "Kira")?.id;
+    let ada = "";
+    let payment = "";
+    let expense = "";
+    const pay = (amount: number): string =>
+      call<{ movement: string }>("billing.collect", {
+        account: ada,
+        amount,
+        method: "cash",
+      }).movement;
+    const takeBack = (id: string): void => {
+      call("billing.collect.reverse", { movement: id, reason: "Yanlış" });
+    };
+    const days: readonly (() => void)[] = [
+      () => {
+        ada = enrol("Ada").account;
+        call("allocation.budget.save", {
+          year: "2026",
+          items: [{ id: rent, amount: 120_000 }],
+        });
+      },
+      () => {
+        payment = pay(200_000);
+        // Put right at once: it is on no day.
+        takeBack(pay(70_000));
+      },
+      () => {
+        expense = add("treasury.expense", {
+          date: today(),
+          category: rent,
+          amount: 30_000,
+          account: club.page("treasury.account").rows[0]?.id,
+        }).id;
+      },
+      () => {
+        pay(50_000);
+      },
+      () => takeBack(payment),
+      () => call("treasury.expense.reverse", { expense, reason: "Yanlış" }),
+    ];
+    const said = days.map((happens) => {
+      happens();
+      close();
+      const day = today();
+      next();
+      return { day, reports: reportsOn(club, day) };
+    });
+    const read = (id: string, column: string): readonly number[] =>
+      said.map(({ reports }) =>
+        (reports[id] ?? []).reduce(
+          (sum, row) =>
+            sum + Number((JSON.parse(row) as Record<string, number>)[column]),
+          0
+        )
+      );
+    const paid = [0, 200_000, 200_000, 250_000, 50_000, 50_000];
+    const spent = [0, 0, 30_000, 30_000, 30_000, 0];
+    expect(read("payments", "amount")).toEqual(paid);
+    const months = read("charges-and-payments", "collected");
+    const refunded = read("charges-and-payments", "refunded");
+    expect(months.map((sum, at) => sum - Number(refunded[at]))).toEqual(paid);
+    expect(read("income-and-expense", "expense")).toEqual(spent);
+    expect(read("budget", "actual")).toEqual(spent);
+    expect(JSON.stringify(said)).not.toContain("70000");
+    for (const { day, reports } of said)
+      expect(reportsOn(club, day), day).toEqual(reports);
+  }
+);
+
 it("what is written for an earlier day counts from that day", () => {
   const { club, enrol, next, today } = openDays();
   const first = today();
