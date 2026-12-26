@@ -196,7 +196,7 @@ const StaffPage = ({
                           )}
                           <RowButton
                             label="Sil"
-                            onClick={() => void remove(absence)}
+                            onClick={() => remove(absence)}
                           />
                         </RowButtons>
                       ),

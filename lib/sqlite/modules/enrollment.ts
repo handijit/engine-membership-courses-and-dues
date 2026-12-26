@@ -22,6 +22,8 @@ const person = z.union([
   }),
 ]);
 const amount = z.number().int().min(0).max(100_000_000_000);
+/** A part of a price, in hundredths of a percent. */
+const rate = z.number().int().min(1).max(10_000);
 const count = z.number().int().min(1).max(3660);
 
 /** `enrollment`: who takes what, from when to when, at which price; its freezing and its end. */
@@ -55,7 +57,9 @@ const enrollmentModule = (
     (
       [
         ["ending", "kaydın bitmesine bir haftadan az kaldı"],
-        ["low", "kaydın hakkı azaldı"],
+        ...(world.program.face().hasRights
+          ? ([["low", "kaydın hakkı azaldı"]] as const)
+          : []),
       ] as const
     ).flatMap(([filter, text]) => {
       const { total } = enrollments.record.list({
@@ -139,9 +143,25 @@ const enrollmentModule = (
           service: id,
           units: z.array(id).max(5000).nullable().default(null),
           startsOn: day,
+          discounts: z
+            .array(z.object({ unit: id, pct2: rate }))
+            .max(5000)
+            .default([]),
         }),
         write: true,
         run: enrollments.enrolUnits,
+      }),
+      "enrollment.units.without": operation({
+        input: z.object({ service: id, startsOn: day }),
+        run: enrollments.unitsWithout,
+      }),
+      "enrollment.units.discount": operation({
+        input: z.object({ enrollment: id, pct2: rate.nullable() }),
+        write: true,
+        run: (given) => {
+          enrollments.discountUnit(given);
+          return enrollments.need(given.enrollment);
+        },
       }),
       "enrollment.renew": operation({
         input: z.object({

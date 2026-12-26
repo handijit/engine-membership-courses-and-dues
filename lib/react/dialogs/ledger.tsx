@@ -43,6 +43,7 @@ const PaymentDialog = ({
 }): ReactElement | null => {
   const { call, print } = useEngine();
   const [isReversing, setReversing] = useState(false);
+  const printing = useSave();
   const { data } = useLoad(
     () => call<Payment>("billing.payment.detail", { movement }),
     [movement]
@@ -81,7 +82,13 @@ const PaymentDialog = ({
       title="Tahsilat"
       cancelLabel="Kapat"
       submitLabel="Makbuzu yazdır"
-      onSubmit={() => void print({ output: "payment", record: movement })}
+      isSubmitting={printing.isSaving}
+      error={printing.error}
+      onSubmit={async () => {
+        await printing.run(() =>
+          print({ output: "payment", record: movement })
+        );
+      }}
       {...(data.isTakenBack
         ? {}
         : {

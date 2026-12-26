@@ -64,7 +64,7 @@ const VisitorsPage = ({
               <RowButton
                 label="Çıktı"
                 onClick={() =>
-                  void attempt(async () => {
+                  attempt(async () => {
                     await call("gate.visitor.leave", { visitor: row.id });
                     again();
                     await said(`${textOf(row, "name") ?? ""} çıktı.`, again);

@@ -219,7 +219,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
                   label="Yazdır"
                   isWrite={false}
                   onClick={() =>
-                    void print({
+                    print({
                       output: "exam-report",
                       record: id,
                       layout: "A4",
@@ -445,7 +445,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
                   <RowButton
                     label="Sil"
                     onClick={() =>
-                      void attempt(async () => {
+                      attempt(async () => {
                         await call("exams.quickTest.remove", { id, version });
                         saved("Mini deneme silindi.");
                       })

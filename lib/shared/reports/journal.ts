@@ -1,4 +1,5 @@
 import { PARTY_DERIVED_EVENTS } from "@handijitcom/domain-party";
+import { addDays } from "@handijitcom/date";
 import type { ReportDefinition } from "@handijitcom/report";
 
 import type { ReportWords } from "./common";
@@ -8,9 +9,14 @@ import { OPEN } from "./past";
  * The tables a business knows by a word, each with how a row of it says its name. The others (a
  * balance, an index, a line of the ledger) follow from one of these and are not told apart.
  */
-const KNOWN = (
-  term: ReportWords["term"]
-): readonly (readonly [table: string, label: string, name: string])[] => [
+const KNOWN = ({
+  face: { hasRights, isModuleOn },
+  term,
+}: Pick<ReportWords, "face" | "term">): readonly (readonly [
+  table: string,
+  label: string,
+  name: string,
+])[] => [
   ["party_contact", term("person"), "x.name"],
   [
     "party_account",
@@ -18,13 +24,17 @@ const KNOWN = (
     "(SELECT c.name FROM party_contact c WHERE c.id = x.contact_id)",
   ],
   ["membership_service", term("service"), "x.name"],
-  ["membership_group", term("group"), "x.name"],
-  ["membership_period", term("period"), "x.name"],
-  [
-    "membership_group_member",
-    `${term("group")} üyeliği`,
-    `(SELECT c.name || ' · ' || g.name FROM party_contact c, membership_group g WHERE c.id = x.contact_id AND g.id = x.group_id)`,
-  ],
+  ...(isModuleOn("program")
+    ? ([
+        ["membership_group", term("group"), "x.name"],
+        ["membership_period", term("period"), "x.name"],
+        [
+          "membership_group_member",
+          `${term("group")} üyeliği`,
+          `(SELECT c.name || ' · ' || g.name FROM party_contact c, membership_group g WHERE c.id = x.contact_id AND g.id = x.group_id)`,
+        ],
+      ] as const)
+    : []),
   [
     "membership_enrollment",
     term("enrollment"),
@@ -35,26 +45,38 @@ const KNOWN = (
     "İptal ve iade",
     `(SELECT c.name || ' · ' || e.enrollment_no FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id WHERE e.id = x.enrollment_id)`,
   ],
-  [
-    "entitlement_freeze",
-    "Dondurma",
-    `(SELECT c.name || ' · ' || e.enrollment_no FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id WHERE e.id = x.owner_id)`,
-  ],
-  [
-    "membership_queue_entry",
-    "Bekleme listesi",
-    "(SELECT c.name FROM party_contact c WHERE c.id = x.contact_id)",
-  ],
-  [
-    "scheduling_session",
-    "Ders",
-    "COALESCE(x.title, x.group_name, '') || ' · ' || substr(x.starts_at, 9, 2) || '.' || substr(x.starts_at, 6, 2) || '.' || substr(x.starts_at, 1, 4)",
-  ],
-  [
-    "scheduling_attendance",
-    "Yoklama",
-    `(SELECT c.name || ' · ' || substr(l.starts_at, 9, 2) || '.' || substr(l.starts_at, 6, 2) || '.' || substr(l.starts_at, 1, 4) FROM party_contact c, scheduling_session l WHERE c.id = x.contact_id AND l.id = x.session_id)`,
-  ],
+  ...(hasRights
+    ? ([
+        [
+          "entitlement_freeze",
+          "Dondurma",
+          `(SELECT c.name || ' · ' || e.enrollment_no FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id WHERE e.id = x.owner_id)`,
+        ],
+      ] as const)
+    : []),
+  ...(isModuleOn("leads")
+    ? ([
+        [
+          "membership_queue_entry",
+          "Bekleme listesi",
+          "(SELECT c.name FROM party_contact c WHERE c.id = x.contact_id)",
+        ],
+      ] as const)
+    : []),
+  ...(isModuleOn("schedule")
+    ? ([
+        [
+          "scheduling_session",
+          term("lesson"),
+          "COALESCE(x.title, x.group_name, '') || ' · ' || substr(x.starts_at, 9, 2) || '.' || substr(x.starts_at, 6, 2) || '.' || substr(x.starts_at, 1, 4)",
+        ],
+        [
+          "scheduling_attendance",
+          term("attendance"),
+          `(SELECT c.name || ' · ' || substr(l.starts_at, 9, 2) || '.' || substr(l.starts_at, 6, 2) || '.' || substr(l.starts_at, 1, 4) FROM party_contact c, scheduling_session l WHERE c.id = x.contact_id AND l.id = x.session_id)`,
+        ],
+      ] as const)
+    : []),
   [
     "billingschedule_accrual",
     "Borç satırı",
@@ -84,6 +106,7 @@ const KNOWN = (
 
 /** What the program wrote by itself beside what was done: kept in the journal, not told here. */
 const DERIVED = PARTY_DERIVED_EVENTS.map((type) => `'${type}'`).join(", ");
+const BEGINNING = "0001-01-01";
 
 type Period = {
   readonly from?: string | null;
@@ -95,8 +118,13 @@ const own = (column: string): string =>
   `(SELECT d.${column} FROM data_journal d WHERE d.seq = j.seq)`;
 
 /** Who writes nothing down: a program has no users; the journal says what was done and when. */
-const journal = ({ term, journalEvent }: ReportWords): ReportDefinition => {
-  const known = KNOWN(term);
+const journal = ({
+  face,
+  term,
+  journalEvent,
+  journalPacked,
+}: ReportWords): ReportDefinition => {
+  const known = KNOWN({ face, term });
   const labels = known
     .map(
       ([table, label]) =>
@@ -113,26 +141,38 @@ const journal = ({ term, journalEvent }: ReportWords): ReportDefinition => {
     // The index alone says which rows, each table's newest first; what a row says is read only when
     // it is among those shown. The days are one wider on both sides than the company's own, which
     // the filter then keeps.
-    source: ({ period }) => ({
-      sql: `SELECT j.seq AS id, j.at AS at, CASE j.table_name ${labels} END AS record,
-        CASE ${own("op")} WHEN 'insert' THEN 'Eklendi' WHEN 'delete' THEN 'Silindi' WHEN 'restore' THEN 'Geri getirildi'
+    // Those packed away come beside them, told by the data process.
+    source: ({ period }) => {
+      const { from = null, to = null } = (period as Period) ?? {};
+      return {
+        sql: `SELECT j.seq AS id, j.at AS at, CASE j.table_name ${labels} END AS record,
+        CASE COALESCE(j.op, ${own("op")}) WHEN 'insert' THEN 'Eklendi' WHEN 'delete' THEN 'Silindi' WHEN 'restore' THEN 'Geri getirildi'
           ELSE 'Değişti' END AS action,
         COALESCE(CASE j.table_name ${known
           .map(
             ([table, , name]) =>
-              `WHEN '${table}' THEN (SELECT ${name} FROM ${table} x WHERE x.id = ${own("row_id")})`
+              `WHEN '${table}' THEN (SELECT ${name} FROM ${table} x WHERE x.id = COALESCE(j.row_id, ${own("row_id")}))`
           )
           .join(" ")} END, '') AS name,
-        COALESCE(${own("reason")}, '') AS reason
-      FROM (SELECT seq, at, table_name FROM data_journal WHERE table_name IN (${tables})
+        COALESCE(j.reason, ${own("reason")}, '') AS reason
+      FROM (SELECT * FROM (SELECT seq, at, table_name, NULL AS op, NULL AS row_id, NULL AS reason FROM data_journal WHERE table_name IN (${tables})
           AND COALESCE(${journalEvent}, '') NOT IN (${DERIVED})
           AND at >= COALESCE(date(?1, '-1 day'), '') AND at < COALESCE(date(?2, '+2 days'), '${OPEN}')
-        ORDER BY table_name DESC, at DESC LIMIT -1) j`,
-      params: [
-        (period as Period)?.from ?? null,
-        (period as Period)?.to ?? null,
-      ],
-    }),
+        ORDER BY table_name DESC, at DESC LIMIT -1)
+        UNION ALL
+        SELECT p.value ->> 0, p.value ->> 1, p.value ->> 2, p.value ->> 3, p.value ->> 4, p.value ->> 5 FROM json_each(?3) p) j`,
+        params: [
+          from,
+          to,
+          journalPacked({
+            tables: known.map(([table]) => table),
+            from: from === null ? BEGINNING : addDays(from, -1),
+            until: to === null ? OPEN : addDays(to, 2),
+            without: PARTY_DERIVED_EVENTS,
+          }),
+        ],
+      };
+    },
     rowKey: "id",
     columns: [
       { key: "at", label: "Zaman", kind: "instant", sort: "id" },

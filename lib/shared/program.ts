@@ -18,9 +18,12 @@ import { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./modules";
 import { ENGINE_PRESETS, mergePresets } from "./presets";
 import type { FullPresets, Presets } from "./presets";
 import { ALL_RECORDS } from "./records";
+import { hasFlats } from "./flats";
+import { serviceRecord } from "./records/catalog";
+import { enrollmentRecord } from "./records/enrollment";
 import { CONTACT, contactRecord, ROLES } from "./records/party";
 import type { PersonRole } from "./records/party";
-import { UNIT, UNIT_KINDS, unitRecord } from "./records/units";
+import { UNIT_KINDS, unitRecord } from "./records/units";
 import type { UnitKind } from "./records/units";
 import { ENGINE_TERMS } from "./terms";
 
@@ -160,6 +163,11 @@ type ProgramFace = {
   /** Every record with the program's own fields and kinds. */
   readonly records: readonly RecordDefinition[];
   readonly isModuleOn: (module: string) => boolean;
+  /**
+   * Whether it counts lessons or entries: it takes a roll or has a door. Only then can somebody
+   * have rights left or an enrolment stand still.
+   */
+  readonly hasRights: boolean;
   /** A word of the program; the key itself when it has none. */
   readonly term: (key: string) => string;
   /** The same for the screens: undefined when the program has none. */
@@ -185,6 +193,11 @@ type MembershipProgramDefinition = ProgramFace & {
 };
 
 const OWNER = "defineMembershipProgram";
+/** What a day's refund and charge are where the day log keeps the meals. */
+const MEAL_TERMS: TermWords = Object.freeze({
+  dayRefund: "Yemek iadesi",
+  dayCharge: "Yarım gün",
+});
 /** 20%, `Pct2`: what is in neither list of the decree. */
 const GENERAL_VAT = 2_000;
 
@@ -256,7 +269,15 @@ const defineMembershipProgram = (
     for (const list of Object.keys(lists.lists))
       if (!(VALUE_LISTS as readonly string[]).includes(list))
         throw new TypeError(`${OWNER}: unknown value list "${list}"`);
-    const words = { ...terms, ...kind.terms };
+    const logs = kind.logKinds ?? logKinds;
+    const words = {
+      ...(ownModules.includes("logbook") &&
+      logs.some(({ value }) => value === "meal")
+        ? MEAL_TERMS
+        : {}),
+      ...terms,
+      ...kind.terms,
+    };
     // A renamed word the sentences decline brings its forms; a bare label has none.
     ENGINE_TERMS.assertComplete(
       Object.fromEntries(
@@ -277,21 +298,28 @@ const defineMembershipProgram = (
       hasGroups: isModuleOn("program"),
       hasPhotoConsent: !hasConsentRecords,
     });
+    const hasRights = isModuleOn("attendance") || own.menu.includes("gate");
     const unit = unitRecord(unitKinds);
+    const ownRecords = new Map(
+      [
+        contact,
+        unit,
+        serviceRecord(hasRights),
+        enrollmentRecord({
+          hasRights,
+          hasFlats: hasFlats({ records: [unit] }),
+        }),
+      ].map((record) => [record.id, record])
+    );
     return Object.freeze({
       ...own,
       start: kind.start ?? (own.menu[0] as MenuItemId),
       terms: ENGINE_TERMS.all(words),
       presets: lists,
-      logKinds: kind.logKinds ?? logKinds,
+      logKinds: logs,
       assembly: kind.assembly ?? assembly,
-      records: ALL_RECORDS.map((record) =>
-        record.id === CONTACT.id
-          ? contact
-          : record.id === UNIT.id
-            ? unit
-            : record
-      ),
+      records: ALL_RECORDS.map((record) => ownRecords.get(record.id) ?? record),
+      hasRights,
       isModuleOn,
       term,
       lookup: ENGINE_TERMS.lookup(words),

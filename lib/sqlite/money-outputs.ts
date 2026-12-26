@@ -18,7 +18,7 @@ import type { MembershipWorld } from "./world";
 
 /** The papers of money: the receipt, the day end and the invoice; their look is the packages'. */
 const registerMoneyOutputs = (
-  { outputs, program, services: { treasury } }: MembershipWorld,
+  { data, outputs, program, services: { treasury } }: MembershipWorld,
   {
     accounts,
     invoices,
@@ -47,7 +47,13 @@ const registerMoneyOutputs = (
     layouts: { A4: templates.closing, "receipt-80": templates.closingRoll },
     data: (session, company) =>
       sessionPrintData(sessionOf(session), { company }),
-    frozen: (session) => sessionOf(session).session.status === "closed",
+    // Its status alone: the summary adds up every movement of the day.
+    frozen: (session) =>
+      data.db
+        .prepare(
+          "SELECT 1 FROM treasury_session WHERE id = ? AND status = 'closed'"
+        )
+        .get(session) !== undefined,
   });
   outputs.register({
     code: "invoice",

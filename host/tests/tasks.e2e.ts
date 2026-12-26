@@ -524,9 +524,10 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await test.step("an expense and the end of the day", async () => {
     await menu(page, "Kasa ve giderler");
     await more(page, "Gün sonu");
-    await page.getByRole("textbox").first().fill("7500");
-    await button(page, "İleri").click();
-    await page.getByRole("textbox", { name: "Fark nedeni" }).fill("Bozuk para");
+    await page.getByRole("textbox", { name: /^Sayılan tutar/ }).fill("7500");
+    await page
+      .getByRole("textbox", { name: /^Fark nedeni/ })
+      .fill("Bozuk para");
     await button(page, "Kasayı kapat").click();
     await expect(page.getByText("Kasa kapandı.").first()).toBeVisible();
   });

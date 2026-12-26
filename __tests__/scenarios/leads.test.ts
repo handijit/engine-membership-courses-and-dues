@@ -111,9 +111,38 @@ describe("leads", () => {
         filters: { stage: ["lost"], source: ["referral"] },
       }).total
     ).toBe(2);
+    // Taken back, it stands where it stood, and nobody was spoken to.
+    advance(club, can, "contacted", { undoes: "lost" });
+    expect(read(club, can)).toMatchObject({
+      stage: "contacted",
+      last_contact: null,
+    });
     advance(club, can, "new");
     expect(read(club, can)).toMatchObject({ stage: "new", lost_reason: null });
     expect(club.refusal("leads.convert", { lead: "yok" })).toBe("NOT_FOUND");
+  });
+
+  it("takes the talk back with the step that wrote it, and no other", () => {
+    let now = Date.parse("2026-12-20T09:00:00Z");
+    const club = openClub({ now: () => now });
+    const can = lead(club);
+    const seen = () => {
+      const { stage, last_contact } = read(club, can);
+      return [stage, last_contact];
+    };
+    advance(club, can, "contacted");
+    advance(club, can, "new", { undoes: "contacted" });
+    expect(seen()).toEqual(["new", null]);
+    advance(club, can, "contacted");
+    advance(club, can, "lost", { lostReason: "price" });
+    // Opened again two days later: a talk of its own.
+    now += 2 * 86_400_000;
+    advance(club, can, "contacted");
+    expect(seen()).toEqual(["contacted", "2026-12-22"]);
+    advance(club, can, "lost", { lostReason: "price", undoes: "contacted" });
+    expect(seen()).toEqual(["lost", "2026-12-20"]);
+    advance(club, can, "contacted", { undoes: "lost" });
+    expect(seen()).toEqual(["contacted", "2026-12-20"]);
   });
 
   it("changes a lead's card, removes it with its person", () => {

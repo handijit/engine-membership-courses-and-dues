@@ -2,7 +2,9 @@ import { debtorsReport } from "@handijitcom/domain-party";
 import { cashDayReport } from "@handijitcom/domain-treasury";
 import type { ReportDefinition, ReportGroup } from "@handijitcom/report";
 
+import { hasFlats } from "./flats";
 import { DEFAULT_WARN_DAYS } from "./lists";
+import type { ProgramFace } from "./program";
 import { GROUP_STATUSES } from "./records/program";
 import { certificates, evaluations } from "./reports/assessment";
 import { budget, shares } from "./reports/allocation";
@@ -161,8 +163,8 @@ const documentExpiry = ({ term, today }: ReportWords): ReportDefinition => ({
   sort: { key: "expires_on", direction: "asc" },
 });
 
-/** The engine's reports: the screen, printout and Excel of each come from its definition. */
-const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
+/** Every report of the engine: the screen, printout and Excel of each come from its definition. */
+const allReports = (words: ReportWords): readonly ReportDefinition[] => [
   debtorsReport({
     id: "debtors",
     group: "party",
@@ -208,6 +210,34 @@ const membershipReports = (words: ReportWords): readonly ReportDefinition[] => [
   documentExpiry(words),
   journal(words),
 ];
+
+/**
+ * What a report asks of the program beside the module it is grouped under: its rows are written on
+ * screens only such a program has.
+ */
+const NEEDS: Readonly<Record<string, (face: ReportWords["face"]) => boolean>> =
+  Object.freeze({
+    "unit-debts": hasFlats,
+    "expense-shares": hasFlats,
+    funds: hasFlats,
+    "rights-left": ({ hasRights }) => hasRights,
+    frozen: ({ hasRights }) => hasRights,
+    // The module keeps the visitors too; the entries are counted at the door.
+    "gate-entries": ({ menu }) => menu.includes("gate"),
+  });
+
+/** The reports of a program: those whose rows its own screens write. */
+const membershipReports = ({
+  face,
+  ...words
+}: Omit<ReportWords, "face" | "term"> & {
+  readonly face: ReportWords["face"] & Pick<ProgramFace, "term">;
+}): readonly ReportDefinition[] =>
+  allReports({ ...words, face, term: face.term }).filter(
+    ({ group, id }) =>
+      (group === undefined || face.isModuleOn(group)) &&
+      (NEEDS[id]?.(face) ?? true)
+  );
 
 export type { ReportWords };
 export { membershipReports, REPORT_GROUPS };

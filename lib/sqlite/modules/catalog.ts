@@ -65,6 +65,7 @@ const shortRecord = (
 const serviceRecord = (world: MembershipWorld): RecordService => {
   const {
     data,
+    hooks,
     services: { billingSchedule, entitlements },
   } = world;
   const numbers = createSequences(data);
@@ -163,7 +164,7 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
         entitlement_kind_id: kindOf(value("entitlement_unit") as string | null),
       };
     },
-    saved: (serviceId, { value }) => {
+    saved: (serviceId, { value, previous }) => {
       replaceChildren(
         data,
         MEMBERSHIP_TABLE.service_window,
@@ -222,6 +223,11 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
               ]),
         ]
       );
+      if (previous !== null && previous["price"] !== value("price"))
+        hooks.events.emit({
+          type: "membership.service.repriced",
+          service: serviceId,
+        });
     },
     canRemove: ({ id: serviceId }) => {
       const isUsed = data.db

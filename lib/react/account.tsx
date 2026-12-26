@@ -83,10 +83,10 @@ const AccountPanel = ({
   );
   const statement = useLoad(
     () =>
-      call<{ rows: readonly StatementLine[] }>("party.account.statement", {
-        account,
-        ...range,
-      }),
+      call<{ opening: number; rows: readonly StatementLine[] }>(
+        "party.account.statement",
+        { account, ...range }
+      ),
     [account, range.from, range.to]
   );
   const [debt, setDebt] = useState<Debt | null>(null);
@@ -196,10 +196,12 @@ const AccountPanel = ({
             },
           })
         )}
+        // What was owed before the range: the first line of the printed one as well.
+        opening={statement.data?.opening ?? 0}
         range={range}
         onRangeChange={setRange}
-        onPrint={() => void print(item)}
-        onExport={() => void excel(item)}
+        onPrint={() => print(item)}
+        onExport={() => excel(item)}
         isLoading={statement.isLoading && statement.data === null}
         error={statement.error}
         onRetry={statement.reload}
@@ -257,7 +259,7 @@ const useAccountActions = (
       dialog: null,
     };
   const letter = (kind: LetterKind) => () =>
-    void attempt(async () => {
+    attempt(async () => {
       await print(
         await call<ProgramOutputItem>("attachments.letter", {
           kind,

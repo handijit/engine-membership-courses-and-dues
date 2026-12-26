@@ -3,6 +3,8 @@ import { membershipReports } from "@handijitcom/engine-membership-courses-and-du
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
+import { pack } from "../support/past";
+import { WHOLE } from "../support/programs";
 import type { Club, Row } from "../support/club";
 
 type Enrolled = { enrollment: string; contact: string; account: string };
@@ -46,7 +48,8 @@ describe("the reports", () => {
     const written = membershipReports({
       settlePlans: () => 0,
       journalEvent: journalEventSql(),
-      term: (key) => key,
+      journalPacked: () => "[]",
+      face: WHOLE,
       today: () => TODAY,
     });
     expect(listed.toSorted()).toEqual(written.map(({ id }) => id).toSorted());
@@ -329,5 +332,28 @@ describe("the reports", () => {
     expect(told()).toEqual(before);
     club.change("party.account", family, { name: "Kaya" });
     expect(told().slice(0, -before.length)).toEqual(["Değişti"]);
+  });
+
+  // Guard: a program at rest packs what is older than 90 days, and the report lost those days.
+  it("tell the entries packed away as well, and still no matching of a payment", () => {
+    const club = openClub();
+    const family = club.add("party.account", {
+      name: "Su",
+      kind: "family",
+      contact: club.person("Ada").id,
+    });
+    club.owe(family.id, 120_000, "2026-12-01");
+    club.pay(family.id, 120_000, "2026-12-22");
+    const told = (from: string, to: string) =>
+      rows(club, "journal", { period: { from, to } });
+    const [today, before] = [
+      told(TODAY, TODAY),
+      told("2026-01-01", "2026-01-31"),
+    ];
+    expect(today.length).toBeGreaterThan(0);
+    expect(before).toEqual([]);
+    pack(club);
+    expect(told(TODAY, TODAY)).toEqual(today);
+    expect(told("2026-01-01", "2026-01-31")).toEqual([]);
   });
 });

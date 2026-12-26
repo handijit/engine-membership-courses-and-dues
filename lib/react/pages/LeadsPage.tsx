@@ -74,7 +74,7 @@ const LostDialog = ({
   onClose,
   onSaved,
 }: {
-  readonly lead: Named;
+  readonly lead: Named & { readonly stage: string };
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
@@ -106,7 +106,11 @@ const LostDialog = ({
         onClose();
         onSaved();
         await said(`${lead.name} kayıp olarak kapandı.`, onSaved, () =>
-          call("leads.advance", { lead: lead.id, stage: "contacted" })
+          call("leads.advance", {
+            lead: lead.id,
+            stage: lead.stage,
+            undoes: "lost",
+          })
         );
       }}
       size="compact"
@@ -168,16 +172,17 @@ const LeadsPage = ({
   const [revision, setRevision] = useState(0);
   const [act, setAct] = useState<{
     readonly kind: "trial" | "lost";
-    readonly lead: Named;
+    readonly lead: Named & { readonly stage: string };
   } | null>(null);
   const [message, setMessage] = useState<Message | null>(null);
   const again = (): void => setRevision((round) => round + 1);
-  const named = (row: Row): Named => ({
+  const named = (row: Row) => ({
     id: row.id,
     name: textOf(row, "name") ?? "",
+    stage: String(row["stage"]),
   });
-  const move = (row: Row, stage: string, done: string): void =>
-    void attempt(async () => {
+  const move = (row: Row, stage: string, done: string): Promise<void> =>
+    attempt(async () => {
       const before = String(row["stage"]);
       await call("leads.advance", { lead: row.id, stage });
       again();
@@ -187,8 +192,13 @@ const LeadsPage = ({
               lead: row.id,
               stage: "lost",
               lostReason: row["lost_reason"],
+              undoes: stage,
             })
-          : call("leads.advance", { lead: row.id, stage: before })
+          : call("leads.advance", {
+              lead: row.id,
+              stage: before,
+              undoes: stage,
+            })
       );
     });
   const actions = (row: Row): ReactElement | null => {
@@ -239,7 +249,7 @@ const LeadsPage = ({
           <RowButton
             label="Yer teklif et"
             onClick={() =>
-              void attempt(async () => {
+              attempt(async () => {
                 const offer = await call<{
                   name: string;
                   phone: string | null;
@@ -277,7 +287,7 @@ const LeadsPage = ({
         <RowButton
           label="Vazgeçti"
           onClick={() =>
-            void attempt(async () => {
+            attempt(async () => {
               await call("leads.queue.answer", {
                 entry: row.id,
                 isAccepted: false,

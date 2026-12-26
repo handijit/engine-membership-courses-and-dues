@@ -227,6 +227,142 @@ describe("the day's flow", () => {
   });
 });
 
+describe("an arrival taken back", () => {
+  type Seat = {
+    readonly name: string;
+    readonly status: string | null;
+    readonly remaining: number | null;
+  };
+  /** A course whose lesson at 14:00 takes one of Ada's eight rights; it is 13:50. */
+  const course = () => {
+    const made = nursery();
+    const { at, club } = made;
+    const service = club.add("catalog.service", {
+      name: "İngilizce A1",
+      kind: "term_course",
+      price: 800_000,
+      revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+      billing_period: "once",
+      entitlement_unit: "session",
+      entitlement_amount: 8,
+    });
+    const period = club.add("program.period", {
+      name: "Güz",
+      kind: "term",
+      starts_on: "2026-09-01",
+      ends_on: "2026-12-31",
+    });
+    const group = classOf(club, { service: service.id, period: period.id });
+    const { contact } = club.call<{ contact: string }>(
+      "enrollment.wizard.submit",
+      {
+        person: { name: "Ada Şahin" },
+        service: service.id,
+        group: group.id,
+        startsOn: "2026-12-01",
+        isSure: true,
+      }
+    );
+    const session = club.call<{ id: string }>("schedule.session.save", {
+      group: group.id,
+      startsAt: "2026-12-22T14:00",
+      duration: 60,
+    }).id;
+    at("2026-12-22T13:50");
+    const seat = () => {
+      const [found] = club.call<{ people: Seat[] }>("attendance.list", {
+        session,
+      }).people;
+      return [found?.status, found?.remaining];
+    };
+    const state = () => made.day().rows[0]?.state;
+    const back = () =>
+      club.call<{ undone?: string }>("handover.takeBack", { contact });
+    return { ...made, back, contact, seat, session, state };
+  };
+
+  it("goes with the lesson's mark and the right it took", () => {
+    const { back, club, contact, seat, state } = course();
+    club.call("handover.arrive", { contact });
+    expect([state(), ...seat()]).toEqual(["arrived", "present", 7]);
+    expect(back()).toEqual({});
+    expect([state(), ...seat()]).toEqual(["expected", null, 8]);
+    // One written as not coming is that again; the arrival after it starts anew.
+    club.call("handover.absent", { contact });
+    club.call("handover.arrive", { contact });
+    expect(seat()).toEqual(["present", 7]);
+    back();
+    expect([state(), ...seat()]).toEqual(["absent", null, 8]);
+    club.call("handover.arrive", { contact });
+    expect(seat()).toEqual(["present", 7]);
+    // Every step stays in the journal.
+    expect(
+      club.read(
+        "SELECT op FROM data_journal WHERE table_name = 'scheduling_attendance' ORDER BY seq"
+      )
+    ).toHaveLength(5);
+  });
+
+  it("gives a kept place back as a kept place", () => {
+    const { back, club, contact, seat, session } = course();
+    club.call("schedule.book", { session, contact });
+    club.call("handover.arrive", { contact });
+    expect(seat()).toEqual(["present", 7]);
+    back();
+    expect(seat()).toEqual(["enrolled", 8]);
+  });
+
+  it("puts a corrected hour back, with the lesson the new hour marked", () => {
+    const { at, back, club, contact, day, seat } = course();
+    at("2026-12-22T10:00");
+    club.call("handover.arrive", { contact });
+    expect(seat()).toEqual([null, 8]);
+    at("2026-12-22T13:50");
+    club.call("handover.arrive", { contact, at: "13:45" });
+    expect(seat()).toEqual(["present", 7]);
+    back();
+    expect(seat()).toEqual([null, 8]);
+    expect(day().rows[0]).toMatchObject({
+      state: "arrived",
+      arrivedAt: "10:00",
+    });
+    back();
+    expect(day().rows[0]?.state).toBe("expected");
+  });
+
+  it("leaves what the teacher said since, and says so", () => {
+    for (const change of [
+      ({ club, contact, session }: ReturnType<typeof course>) =>
+        club.call("attendance.mark", { session, contact, status: "absent" }),
+      ({ at, club, session }: ReturnType<typeof course>) => {
+        at("2026-12-22T14:10");
+        club.call("attendance.close", { session });
+      },
+    ]) {
+      const made = course();
+      const { back, club, contact, seat, state } = made;
+      club.call("handover.arrive", { contact });
+      change(made);
+      const before = seat();
+      expect(back().undone).toContain("olduğu gibi kaldı");
+      expect(seat()).toEqual(before);
+      expect(state()).not.toBe("arrived");
+    }
+  });
+
+  it("is refused whole in a period closed since", () => {
+    const { back, club, contact, seat, state } = course();
+    club.call("handover.arrive", { contact });
+    club
+      .engine()
+      .data.db.exec(
+        "UPDATE membership_period SET closed_at = '2026-12-22T11:00:00.000Z'"
+      );
+    expect(() => back()).toThrow("Kapatılmış dönem değişmez.");
+    expect([state(), ...seat()]).toEqual(["arrived", "present", 7]);
+  });
+});
+
 it("a program without the day's flow waits for nobody", () => {
   const club = openClub({
     now: () => Date.parse("2026-12-22T09:35:00+03:00"),

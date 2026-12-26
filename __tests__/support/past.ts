@@ -1,9 +1,11 @@
 // A past day's report is the report of a file that knows nothing of the days after it.
-import { journalEventSql } from "@handijitcom/data/sqlite";
+import { journalEventSql, packJournal } from "@handijitcom/data/sqlite";
 import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
+import { expect } from "vitest";
 import type { ReportDefinition } from "@handijitcom/report";
 
 import type { Club } from "./club";
+import { WHOLE } from "./programs";
 
 /** Reports that ask for a day and still show what is there now, each with why. */
 const SHOWS_NOW: Readonly<Record<string, string>> = {
@@ -20,12 +22,14 @@ const SHOWS_NOW: Readonly<Record<string, string>> = {
 
 const isDated = ({ filters = [] }: ReportDefinition): boolean =>
   filters.some(({ type }) => type === "date" || type === "dateRange");
-const DATED = membershipReports({
+const EVERY = membershipReports({
   settlePlans: () => 0,
   journalEvent: journalEventSql(),
-  term: (key) => key,
+  journalPacked: () => "[]",
+  face: WHOLE,
   today: () => "2026-12-22",
-}).filter((report) => isDated(report) && !(report.id in SHOWS_NOW));
+}).filter(isDated);
+const DATED = EVERY.filter(({ id }) => !(id in SHOWS_NOW));
 const FIRST_DAY = "2026-01-01";
 
 type Readings = Readonly<Record<string, readonly string[]>>;
@@ -59,4 +63,33 @@ const reportsOn = (
     ])
   );
 
-export { DATED, reportsOn };
+/** Every entry of the journal so far packed out of its table, as a program at rest does with old ones. */
+const pack = ({ engine, read }: Pick<Club, "engine" | "read">): void => {
+  const { data, db } = engine();
+  db.transaction(() => {
+    // The newest block is never packed: what fills it is of no table a report knows.
+    for (let index = 0; index < 2_000; index += 1)
+      data.journal.event({ type: "test.filler", table: "test", rowId: "0" });
+  });
+  packJournal(db.raw, db.transaction, { before: "9999-12-31", limit: 1_000 });
+  expect(
+    read(
+      "SELECT COUNT(*) AS count FROM data_journal WHERE table_name <> 'test'"
+    )
+  ).toEqual([{ count: 0 }]);
+};
+
+/** The days read as they did when each was over, and all the same once the journal is packed away. */
+const expectSame = (
+  club: Pick<Club, "call" | "engine" | "read">,
+  said: readonly { readonly day: string; readonly reports: Readings }[]
+): void => {
+  for (const { day, reports } of said)
+    expect(reportsOn(club, day), day).toEqual(reports);
+  const now = said.map(({ day }) => reportsOn(club, day, EVERY));
+  pack(club);
+  for (const [index, { day }] of said.entries())
+    expect(reportsOn(club, day, EVERY), day).toEqual(now[index]);
+};
+
+export { DATED, expectSame, pack, reportsOn };

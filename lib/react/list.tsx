@@ -31,54 +31,67 @@ type Input = Readonly<Record<string, unknown>>;
 const includes = (text: string, search: string): boolean =>
   text.toLocaleLowerCase("tr").includes(search.toLocaleLowerCase("tr"));
 
+/** What a press on a row does. */
+type RowPress<Item> =
+  | {
+      readonly isAct?: false;
+      /** Opens a row's page; without it the row opens its record's form. What it is called is the link. */
+      readonly onOpen?: ((row: Item) => void) | undefined;
+    }
+  | {
+      /** Something else than opening it: an expense is taken back, a paper printed. No link then. */
+      readonly isAct: true;
+      /** The row takes no second press until a promise is answered. */
+      readonly onOpen: (row: Item) => void | Promise<void>;
+    };
+
 /** One tab of a list screen: the rows it lists and what a new one is. */
 type ListTab<Item extends { readonly id: string } = Row> = Pick<
   RecordColumnOptions<Item>,
-  "closed" | "isAct" | "isOpen"
-> & {
-  readonly id: string;
-  readonly label: string;
-  /**
-   * The record's channels ("program.group"), a list of the engine's own (`channel`), or a short one
-   * answered whole and searched here in what `textOf` says of a row (`whole`).
-   */
-  readonly source:
-    | string
-    | { readonly channel: string; readonly input?: Input }
-    | {
-        readonly whole: string;
-        readonly textOf: (row: Item) => string;
-      };
-  readonly filters?: Readonly<Record<string, unknown>>;
-  readonly columns: readonly DataTableColumn<Item>[];
-  readonly empty: string;
-  readonly emptyHint?: string;
-  readonly placeholder?: string;
-  /** Under the table, beside the count. */
-  readonly hint?: string;
-  /** Opens a row's page; without it the row opens its record's form. */
-  readonly onOpen?: ((row: Item) => void) | undefined;
-  /** The record whose form a row and "Yeni …" open, by its definition's id. */
-  readonly record?: string;
-  readonly fields?: readonly string[];
-  /** The fields its form keeps in the closed "Diğer bilgiler", and the line under some. */
-  readonly more?: readonly string[];
-  readonly hints?: Readonly<Record<string, string>>;
-  /** What a new one starts with. */
-  readonly initial?: Readonly<Record<string, unknown>> | undefined;
-  /** The page's one primary: opens the record's form, or what `onClick` does. */
-  readonly add?: {
+  "closed" | "isOpen"
+> &
+  RowPress<Item> & {
+    readonly id: string;
     readonly label: string;
-    /** Whether Ctrl+N presses it, when its name does not begin with "Yeni" ("Gider ekle"). */
-    readonly isNew?: boolean;
-    readonly onClick?: () => void;
-    /** After a new one is saved (its page opens); otherwise the list is read again. */
-    readonly onSaved?: (id: string) => void;
+    /**
+     * The record's channels ("program.group"), a list of the engine's own (`channel`), or a short one
+     * answered whole and searched here in what `textOf` says of a row (`whole`).
+     */
+    readonly source:
+      | string
+      | { readonly channel: string; readonly input?: Input }
+      | {
+          readonly whole: string;
+          readonly textOf: (row: Item) => string;
+        };
+    readonly filters?: Readonly<Record<string, unknown>>;
+    readonly columns: readonly DataTableColumn<Item>[];
+    readonly empty: string;
+    readonly emptyHint?: string;
+    readonly placeholder?: string;
+    /** Under the table, beside the count. */
+    readonly hint?: string;
+    /** The record whose form a row and "Yeni …" open, by its definition's id. */
+    readonly record?: string;
+    readonly fields?: readonly string[];
+    /** The fields its form keeps in the closed "Diğer bilgiler", and the line under some. */
+    readonly more?: readonly string[];
+    readonly hints?: Readonly<Record<string, string>>;
+    /** What a new one starts with. */
+    readonly initial?: Readonly<Record<string, unknown>> | undefined;
+    /** The page's one primary: opens the record's form, or what `onClick` does. */
+    readonly add?: {
+      readonly label: string;
+      /** Whether Ctrl+N presses it, when its name does not begin with "Yeni" ("Gider ekle"). */
+      readonly isNew?: boolean;
+      readonly onClick?: () => void | Promise<void>;
+      /** After a new one is saved (its page opens); otherwise the list is read again. */
+      readonly onSaved?: (id: string) => void;
+    };
+    readonly moreActions?: ListPageProps["moreActions"];
+    /** Drawn in place of the list: the page's rules. */
+    readonly panel?: ReactNode;
   };
-  readonly moreActions?: ListPageProps["moreActions"];
-  /** Drawn in place of the list: the page's rules. */
-  readonly panel?: ReactNode;
-};
 
 /** What a tab's rows are asked by; no channel for one answered whole. */
 const askOf = ({
@@ -200,9 +213,12 @@ const ListScreen = ({
           isWrite: true,
           onClick: add.onClick ?? (() => setDialog({ row: null })),
         };
-  const onOpen =
-    tab.onOpen ??
-    (record === undefined ? undefined : (row: Row) => setDialog({ row }));
+  const opened =
+    tab.isAct === true
+      ? undefined
+      : (tab.onOpen ??
+        (record === undefined ? undefined : (row: Row) => setDialog({ row })));
+  const onPress = tab.isAct === true ? tab.onOpen : opened;
   const kept =
     record ??
     (typeof tab.source === "string" && tab.panel === undefined
@@ -210,7 +226,7 @@ const ListScreen = ({
       : undefined);
   const columns = useRecordColumns(kept, tab.columns, {
     ...tab,
-    onOpen,
+    onOpen: opened,
     onChanged: () => setChanges((round) => round + 1),
   });
   return (
@@ -268,7 +284,7 @@ const ListScreen = ({
           label={all.length === 1 ? title : `${title}: ${tab.label}`}
           rows={page?.rows ?? []}
           getRowKey={(row) => row.id}
-          {...(onOpen === undefined ? {} : { onRowActivate: onOpen })}
+          {...(onPress === undefined ? {} : { onRowActivate: onPress })}
           columns={columns}
         />
       </ListPage>

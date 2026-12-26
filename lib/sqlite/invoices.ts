@@ -205,8 +205,13 @@ const createInvoices = (world: MembershipWorld): Invoices => {
             isStanding(document) && document.eDocumentNumber === null,
         }),
         filters: {
-          "no-e-document": (row, value) =>
-            (row as Record<string, unknown>)["lacks_e_document"] === value,
+          // The same rule as `lacks_e_document`, asked of the file: no row is read for it.
+          "no-e-document": {
+            query: (value) => ({
+              lacksEDocument: value === true,
+              rejectedNeedsEDocument: false,
+            }),
+          },
         },
       }),
       "restore"

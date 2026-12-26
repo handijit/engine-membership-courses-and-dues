@@ -267,7 +267,7 @@ const RowDialog = ({
   readonly row: OpenRow;
   readonly booklets: readonly string[];
   readonly onClose: () => void;
-  readonly onDecided: (decision: Decision) => void;
+  readonly onDecided: (decision: Decision) => Promise<void>;
 }): ReactElement => {
   const { term } = useEngine();
   const [person, setPerson] = useState<Named | null>(null);
@@ -290,7 +290,7 @@ const RowDialog = ({
             row.isBookletMissing && booklet === null && "Kitapçığı seçin.",
         });
         if (isDone)
-          onDecided({
+          await onDecided({
             index: row.index,
             ...(person === null ? {} : { contact: person.id }),
             ...(booklet === null ? {} : { booklet }),
@@ -572,7 +572,7 @@ const ExamFileWizard = ({
           booklets={read.booklets}
           onClose={() => setRow(null)}
           onDecided={(decision) =>
-            void attempt(async () => {
+            attempt(async () => {
               await readAs(read.mapping, [
                 ...decisions.filter(({ index }) => index !== decision.index),
                 {

@@ -18,13 +18,15 @@ test("a day end of two tills", async () => {
   await menu(page, "Kasa ve giderler");
   await more(page, "Gün sonu");
   // The first till holds what it should, the second what nobody wrote.
-  await page.getByRole("textbox").first().fill("0");
-  await button(page, "İleri").click();
-  await expect(page.getByText("Akşam kasası").first()).toBeVisible();
-  await page.getByRole("textbox").first().fill("1");
-  await button(page, "İleri").click();
-  const reasons = page.getByRole("textbox", { name: /Fark nedeni/ });
-  await reasons.last().fill("Sayım farkı");
+  const counted = (till: string) =>
+    page.getByRole("textbox", {
+      name: new RegExp(`^Sayılan tutar \\(TL\\) · ${till}`),
+    });
+  await counted("Kasa").fill("0");
+  await counted("Akşam kasası").fill("1");
+  await page
+    .getByRole("textbox", { name: /^Fark nedeni · Akşam kasası/ })
+    .fill("Sayım farkı");
   await button(page, /Kasa.*kapat/).click();
   await expect(page.getByText(/kapandı/).first()).toBeVisible();
   await menu(page, "Kasa ve giderler");

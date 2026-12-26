@@ -230,7 +230,7 @@ const TodayPage = (): ReactElement => {
           label: "Yapıldı",
           isWrite: true,
           onClick: () =>
-            void attempt(async () => {
+            attempt(async () => {
               await call("messaging.task.complete", {
                 id: task.id,
                 version: task.version,

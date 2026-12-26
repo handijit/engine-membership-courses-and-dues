@@ -507,26 +507,39 @@ const createAssessments = (
           "INVALID",
           "Bu kişi bu grupta değil; sayfayı yenileyin."
         );
-      evaluations.saveMany({
-        templateId: templateId as AssessmentTemplateId,
-        period: {
-          type: PERIOD_TYPE,
-          id: periodId,
-          startsOn: period.starts_on,
-          label: period.name,
-        },
-        evaluatedOn: clock.today(),
-        rows: rows.map(({ comment, contact, result, scores, version }) => ({
-          subject: { type: CONTACT_TYPE, id: contact },
-          // One evaluated already stays the group's they were evaluated in.
-          ...(version === null
-            ? { context: { type: GROUP_TYPE, id: group } }
-            : { version }),
-          scores,
-          ...(result === undefined ? {} : { result }),
-          ...(comment === undefined ? {} : { comment }),
-        })),
-      });
+      const today = clock.today();
+      const first = new Map(
+        evaluated(templateId, periodId).map(({ evaluatedOn, subject }) => [
+          subject.id,
+          evaluatedOn,
+        ])
+      );
+      // What is put right later stays of the day it was first evaluated on.
+      const dayOf = ({ contact }: { readonly contact: string }): string =>
+        first.get(contact) ?? today;
+      for (const evaluatedOn of new Set(rows.map(dayOf)))
+        evaluations.saveMany({
+          templateId: templateId as AssessmentTemplateId,
+          period: {
+            type: PERIOD_TYPE,
+            id: periodId,
+            startsOn: period.starts_on,
+            label: period.name,
+          },
+          evaluatedOn,
+          rows: rows
+            .filter((row) => dayOf(row) === evaluatedOn)
+            .map(({ comment, contact, result, scores, version }) => ({
+              subject: { type: CONTACT_TYPE, id: contact },
+              // One evaluated already stays the group's they were evaluated in.
+              ...(version === null
+                ? { context: { type: GROUP_TYPE, id: group } }
+                : { version }),
+              scores,
+              ...(result === undefined ? {} : { result }),
+              ...(comment === undefined ? {} : { comment }),
+            })),
+        });
     },
   };
 };

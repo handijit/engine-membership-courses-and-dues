@@ -38,11 +38,32 @@ const cancelledOn = (day: string, column: string): string =>
 const standingRefund = (day: string): string =>
   `(r.reversed_by IS NULL OR w.id > r.id) AND ${stoodOn(day, "r.created_at", "w.created_at")}`;
 
+/** What of an enrolment (`e`) its own row keeps the past of, besides its freezes by their id. */
+type Kept = "ends_on" | "contact_id" | "group_id";
+
+/**
+ * What an enrolment (`e`) had on a day: what it had before the first change written after it, else
+ * `now`. The row itself keeps it (`past_json`): the journal is packed away in time.
+ */
+const wasOn = (day: string, what: string, now: string): string =>
+  `COALESCE((SELECT COALESCE(j.value ->> '$.was', '') FROM json_each(e.past_json) j
+    WHERE j.value ->> '$.what' = ${what} AND NOT ${writtenBy("j.value ->> '$.at'", day)} ORDER BY j.key LIMIT 1), ${now})`;
+const keptOn = (day: string, what: Kept): string =>
+  wasOn(day, `'${what}'`, `e.${what}`);
+
 /** The last day an enrolment (`e`) had on a day: one moved since had the day it was moved from. */
 const endsOnAt = (day: string): string =>
-  `COALESCE(CASE WHEN NOT ${writtenBy("e.updated_at", day)} THEN (SELECT COALESCE(j.changes ->> '$.ends_on[0]', '${OPEN}')
-    FROM data_journal j WHERE j.table_name = 'membership_enrollment' AND j.row_id = e.id AND j.op = 'update'
-      AND NOT ${writtenBy("j.at", day)} AND json_type(j.changes, '$.ends_on') = 'array' ORDER BY j.seq LIMIT 1) END,
-    e.ends_on, '${OPEN}')`;
+  `COALESCE(NULLIF(${keptOn(day, "ends_on")}, ''), '${OPEN}')`;
 
-export { cancelledOn, endsOnAt, lastDay, OPEN, standingRefund, stoodOn, until };
+export {
+  cancelledOn,
+  endsOnAt,
+  keptOn,
+  lastDay,
+  OPEN,
+  standingRefund,
+  stoodOn,
+  until,
+  wasOn,
+  writtenBy,
+};

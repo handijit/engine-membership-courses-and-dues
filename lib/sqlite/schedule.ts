@@ -11,6 +11,7 @@ import {
   UNIT,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { groupedBy } from "./every";
 import type { People, Recipient } from "./people";
 import { ENDS_AT, phaseSql, wallOf } from "./lesson-phase";
 import type { LessonPhase } from "./lesson-phase";
@@ -205,11 +206,10 @@ const createSchedule = (
         "Bitiş başlangıçtan önce olamaz.",
         "until"
       );
-    const alike = new Map<string, (typeof slots)[number][]>();
-    for (const slot of slots) {
-      const key = `${slot.startsAt}|${slot.duration}`;
-      alike.set(key, [...(alike.get(key) ?? []), slot]);
-    }
+    const alike = groupedBy(
+      slots,
+      (slot) => `${slot.startsAt}|${slot.duration}`
+    );
     return [...alike.values()].map((days) => {
       const { startsAt, duration } = days[0] as (typeof slots)[number];
       return {

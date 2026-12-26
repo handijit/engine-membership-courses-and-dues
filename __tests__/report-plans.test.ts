@@ -8,12 +8,14 @@ import type { ReportDefinition } from "@handijitcom/report";
 import { expect, it } from "vitest";
 
 import { openClub, TODAY } from "./support/club";
+import { WHOLE } from "./support/programs";
 
 const REPORTS = membershipReports({
-  term: (key) => key,
+  face: WHOLE,
   today: () => TODAY,
   settlePlans: () => 0,
   journalEvent: journalEventSql(),
+  journalPacked: () => "[]",
 });
 
 /** The steps SQLite takes for a report as it opens. */

@@ -132,6 +132,15 @@ const formFields = (record: RecordDefinition | undefined): readonly string[] =>
     readOnly === true ? [] : [field]
   );
 
+/** Of the fields named, those the program's own definition of a record has. */
+const useKnownFields = (
+  record: string
+): ((fields: readonly string[]) => readonly string[]) => {
+  const { recordOf } = useEngine();
+  const known = recordOf(record)?.fields ?? {};
+  return (fields) => fields.filter((field) => Object.hasOwn(known, field));
+};
+
 /** The label of a field's option, as the record's definition says it. */
 const useOption = (): ((
   record: string,
@@ -249,8 +258,10 @@ const useSaid = (): ((
               label: "Geri al",
               onClick: () =>
                 void attempt(async () => {
-                  await back();
-                  toast.success("Geri alındı.");
+                  // The engine says what stayed, when something did.
+                  const { undone = "Geri alındı." } = ((await back()) ??
+                    {}) as { undone?: string };
+                  toast.success(undone);
                   if (isOnScreen()) onUndone();
                   else takenBack();
                 }),
@@ -525,6 +536,7 @@ export {
   today,
   useDrawn,
   useEngine,
+  useKnownFields,
   useFieldSave,
   useHistory,
   useOpen,

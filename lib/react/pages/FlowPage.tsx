@@ -1,7 +1,7 @@
 import { MessageDialog } from "@handijitcom/app-kit/program-react";
 import { Reference } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
-import { StatusBadge } from "@handijitcom/ui";
+import { StatusBadge, toast } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -78,7 +78,7 @@ const FlowPage = ({
             <RowButton
               label={`${taker.name} aldı`}
               onClick={() =>
-                void attempt(async () => {
+                attempt(async () => {
                   await call("handover.pickup", {
                     contact: row.id,
                     by: taker.id,
@@ -108,9 +108,10 @@ const FlowPage = ({
         <RowButton
           label="Teslimi geri al"
           onClick={() =>
-            void attempt(async () => {
+            attempt(async () => {
               await call("handover.takeBack", { contact: row.id });
               again();
+              toast.success(`${row.name}: teslim geri alındı.`);
             })
           }
         />
@@ -119,7 +120,7 @@ const FlowPage = ({
       <RowButton
         label="Geldi"
         onClick={() =>
-          void attempt(async () => {
+          attempt(async () => {
             await call("handover.arrive", { contact: row.id });
             await done(`${row.name} geldi.`, row);
           })
@@ -133,7 +134,7 @@ const FlowPage = ({
         <RowButton
           label="Gelmedi"
           onClick={() =>
-            void attempt(async () => {
+            attempt(async () => {
               await call("handover.absent", { contact: row.id });
               await done(`${row.name} gelmedi.`, row);
             })
@@ -143,7 +144,7 @@ const FlowPage = ({
           <RowButton
             label="Mesaj yaz"
             onClick={() =>
-              void attempt(async () => {
+              attempt(async () => {
                 setDialog({
                   kind: "message",
                   recipient: await call<Recipient>("messaging.recipient", {
@@ -311,17 +312,14 @@ const FlowPage = ({
         <ArrivalDialog
           {...dialog.came}
           onClose={close}
-          onSaved={(person) => {
-            const { came } = dialog;
-            if (came === undefined) {
-              void done(`${person.name} geldi.`, person);
-              return;
-            }
-            again();
-            void said("Varış saati düzeltildi.", again, () =>
-              call("handover.arrive", { contact: person.id, at: came.at })
-            );
-          }}
+          onSaved={(person) =>
+            void done(
+              dialog.came === undefined
+                ? `${person.name} geldi.`
+                : "Varış saati düzeltildi.",
+              person
+            )
+          }
         />
       )}
       {dialog?.kind === "message" && (

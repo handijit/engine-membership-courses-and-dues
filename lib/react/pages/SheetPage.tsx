@@ -113,7 +113,7 @@ const SheetPage = (): ReactElement => {
             variant={UIVariant.PRIMARY}
             disabled={typed.size === 0}
             isLoading={isSaving}
-            onClick={() => void save()}
+            onClick={() => save()}
           >
             Kaydet
           </WriteButton>

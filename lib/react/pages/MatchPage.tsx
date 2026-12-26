@@ -217,7 +217,7 @@ const MatchPage = ({
             : {
                 label: "Kafile listesi yazdır",
                 onClick: () =>
-                  void print({ output: "squad", record: id, layout: "A4" }),
+                  print({ output: "squad", record: id, layout: "A4" }),
               }
         }
         actions={[
@@ -325,7 +325,7 @@ const MatchPage = ({
                           <RowButton
                             label="Çıkar"
                             onClick={() =>
-                              void attempt(async () => {
+                              attempt(async () => {
                                 await call("match.squad.remove", {
                                   match: id,
                                   contact: player.contact,

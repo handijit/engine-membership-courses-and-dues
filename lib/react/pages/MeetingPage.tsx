@@ -17,7 +17,6 @@ import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { Seat } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Alert,
-  Button,
   ConfirmDialog,
   DataTable,
   StatusBadge,
@@ -130,8 +129,8 @@ const MeetingPage = ({
     load.reload();
     void said(text, load.reload);
   };
-  const printed = (output: string): void =>
-    void print({ output, record: id, layout: "A4" });
+  const printed = (output: string): Promise<void> =>
+    print({ output, record: id, layout: "A4" });
   const called = (contacts: readonly string[], text: string): Promise<void> =>
     attempt(async () => {
       await call("board.called", { meeting: id, contacts });
@@ -153,14 +152,15 @@ const MeetingPage = ({
     </WriteButton>
   );
   const paper = (label: string, output: string): ReactElement => (
-    <Button
+    <WriteButton
+      isWrite={false}
       type="button"
       variant={UIVariant.SECONDARY}
       size={UISize.SMALL}
       onClick={() => printed(output)}
     >
       {label}
-    </Button>
+    </WriteButton>
   );
   const seatColumns = [
     ...(isShare
@@ -268,7 +268,7 @@ const MeetingPage = ({
                         label: "Hazirunu yeniden aç",
                         isWrite: true,
                         onSelect: () =>
-                          void attempt(async () => {
+                          attempt(async () => {
                             await call("board.reopen", { meeting: id });
                             changed("Hazirun yeniden açıldı.");
                           }),
@@ -374,7 +374,7 @@ const MeetingPage = ({
                                       : "Yeniden takibe al"
                                   }
                                   onClick={() =>
-                                    void attempt(async () => {
+                                    attempt(async () => {
                                       await call("board.resolution.follow", {
                                         resolution: decision.id,
                                         isDone: decision.followUp === "open",
@@ -484,7 +484,7 @@ const MeetingPage = ({
                               <RowButton
                                 label="Çıkar"
                                 onClick={() =>
-                                  void attempt(async () => {
+                                  attempt(async () => {
                                     await call("board.member.remove", {
                                       meeting: id,
                                       contact,

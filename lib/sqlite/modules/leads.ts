@@ -33,6 +33,7 @@ const leadsModule = (
         stage: oneOf<LeadStage>(LEAD_STAGES),
         note: z.string().trim().max(500).nullable().default(null),
         lostReason: oneOf(LOST_REASONS).nullable().default(null),
+        undoes: oneOf<LeadStage>(LEAD_STAGES).nullable().default(null),
       }),
       write: true,
       run: (given) => {

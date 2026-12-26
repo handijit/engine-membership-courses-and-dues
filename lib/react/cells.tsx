@@ -10,8 +10,6 @@ import type { Row } from "./kit";
 type RecordColumnOptions<Item = Row> = {
   /** Opens a row: what it is called is the link to it. */
   readonly onOpen?: ((row: Item) => void) | undefined;
-  /** A press on a row does something else than open it (an expense is taken back): no link then. */
-  readonly isAct?: boolean;
   /** Why no cell is edited (issued invoices, what the till holds). */
   readonly closed?: DataTableReadOnlyReason;
   /** Whether a row's cell of the record's field is open; every one is without it. */
@@ -33,7 +31,7 @@ const ANY_RECORD = "contact";
 const useRecordColumns = (
   record: string | undefined,
   columns: readonly DataTableColumn<Row>[],
-  { closed, isAct = false, isOpen, onChanged, onOpen }: RecordColumnOptions
+  { closed, isOpen, onChanged, onOpen }: RecordColumnOptions
 ): DataTableColumn<Row>[] => {
   const { recordOf } = useEngine();
   const cells = useProgramRecordCells<Row>(record ?? ANY_RECORD, { onChanged });
@@ -41,7 +39,7 @@ const useRecordColumns = (
   const named = columns.find(({ isAlwaysVisible }) => isAlwaysVisible === true);
   return columns.map((column) => {
     if (column.srLabel !== undefined) return column;
-    if (column === named && onOpen !== undefined && !isAct)
+    if (column === named && onOpen !== undefined)
       return {
         ...column,
         readOnly: "page",

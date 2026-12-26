@@ -245,7 +245,7 @@ const CashPage = ({
                   placeholder: "Gider kalemi ya da ay",
                   columns: postedColumns({
                     onPrint: (row) =>
-                      void print({
+                      print({
                         output: "allocation-basis",
                         record: row.id,
                       }),
@@ -355,8 +355,8 @@ const CashPage = ({
             empty: "Henüz kapanmış gün yok.",
             placeholder: "Tarih (21.12.2026)",
             hint: "Satıra tıklayınca gün sonu tutanağı açılır",
-            onOpen: (row) =>
-              void print({ output: "cash-close", record: row.id }),
+            isAct: true,
+            onOpen: (row) => print({ output: "cash-close", record: row.id }),
             add: {
               label: "Gün sonu yap",
               onClick: () => navigation.navigate({ view: "day-end" }),

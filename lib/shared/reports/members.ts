@@ -5,14 +5,18 @@ import type { ReportWords } from "./common";
 import {
   cancelledOn,
   endsOnAt,
+  keptOn,
   lastDay,
   standingRefund,
   stoodOn,
+  wasOn,
 } from "./past";
 
-const PEOPLE = `FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id
-  JOIN membership_service s ON s.id = e.service_id LEFT JOIN membership_group g ON g.id = e.group_id
+/** Whose an enrolment (`e`) is, for what and where, as it was on the day asked for (`?1`). */
+const WHOSE = `JOIN party_contact c ON c.id = ${keptOn("?1", "contact_id")}
+  JOIN membership_service s ON s.id = e.service_id LEFT JOIN membership_group g ON g.id = ${keptOn("?1", "group_id")}
   LEFT JOIN asset_object u ON u.id = e.unit_object_id`;
+const PEOPLE = `FROM membership_enrollment e ${WHOSE}`;
 const WHO = `c.name AS name, c.name_sort AS name_sort, e.enrollment_no AS number, s.name AS service,
   COALESCE(g.name, u.code, '') AS place`;
 
@@ -34,7 +38,7 @@ const activeMembers = ({ term, today }: ReportWords): ReportDefinition => ({
   description: `Seçilen günde kaydı süren kişi sayısı, ${lower(term("service.plural"))} bazında.`,
   keywords: "üye sayısı aktif",
   source: ({ on }) => ({
-    sql: `SELECT s.id AS id, s.name AS service, s.name_sort AS name_sort, COUNT(DISTINCT e.contact_id) AS people,
+    sql: `SELECT s.id AS id, s.name AS service, s.name_sort AS name_sort, COUNT(DISTINCT ${keptOn("?1", "contact_id")}) AS people,
         COUNT(*) AS enrollments
       FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
       WHERE ${STOOD} AND e.starts_on <= ?1 AND ${endsOnAt("?1")} >= ?1
@@ -101,9 +105,7 @@ const refunds = (words: ReportWords): ReportDefinition => ({
     sql: `SELECT r.id AS id, r.refund_on AS date, r.reason AS reason, r.net_amount AS contract, r.paid AS paid,
       r.kept AS kept, MAX(r.refund_amount, 0) AS refunded, ${WHO}
     FROM membership_refund r LEFT JOIN membership_refund w ON w.id = r.reversed_by
-      JOIN membership_enrollment e ON e.id = r.enrollment_id
-      JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
-      LEFT JOIN membership_group g ON g.id = e.group_id LEFT JOIN asset_object u ON u.id = e.unit_object_id
+      JOIN membership_enrollment e ON e.id = r.enrollment_id ${WHOSE}
     WHERE r.deleted_at IS NULL AND ${standingRefund("?1")}`,
     params: [lastDay(values, words.today())],
   }),
@@ -127,7 +129,7 @@ const rightsLeft = (words: ReportWords): ReportDefinition => ({
   group: "enrollment",
   title: "Kalan hak ve süresi dolacaklar",
   description: `Kullanılmamış ${lower(words.term("entitlement"))} olanlar, süresi yakın olan önce.`,
-  keywords: "ders hakkı giriş paket kalan",
+  keywords: `${lower(words.term("entitlement"))} paket kalan süre`,
   source: () => ({
     sql: `SELECT * FROM (SELECT p.id AS id, e.contact_id AS contact_id, ${WHO}, p.expires_on AS bought_until,
         (SELECT SUM(v.units) FROM entitlement_movement v WHERE v.package_id = p.id) AS remaining,
@@ -165,12 +167,16 @@ const frozen = (words: ReportWords): ReportDefinition => ({
   title: "Dondurulan kayıtlar",
   description: "Dondurulan kayıtlar, nedeni ve gün sayısıyla.",
   keywords: "dondurma askı",
-  source: `SELECT z.id AS id, z.starts_on AS date, COALESCE(z.ended_on, z.ends_on) AS until, COALESCE(z.reason, '') AS reason,
-      CAST(julianday(COALESCE(z.ended_on, z.ends_on)) - julianday(z.starts_on) AS INTEGER) + 1 AS days, ${WHO}
-    FROM entitlement_freeze z JOIN membership_enrollment e ON e.id = z.owner_id AND e.deleted_at IS NULL
-      JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
-      LEFT JOIN membership_group g ON g.id = e.group_id LEFT JOIN asset_object u ON u.id = e.unit_object_id
-    WHERE z.owner_type = 'membership.enrollment' AND z.status <> 'cancelled' AND z.deleted_at IS NULL`,
+  // One cancelled is not written again: the instant it was changed last is the one it went.
+  source: (values) => ({
+    sql: `SELECT x.*, CAST(julianday(x.until) - julianday(x.date) AS INTEGER) + 1 AS days
+      FROM (SELECT z.id AS id, z.starts_on AS date, COALESCE(z.reason, '') AS reason, ${WHO},
+          ${wasOn("?1", "z.id", "COALESCE(z.ended_on, z.ends_on)")} AS until
+        FROM entitlement_freeze z JOIN membership_enrollment e ON e.id = z.owner_id AND ${STOOD} ${WHOSE}
+        WHERE z.owner_type = 'membership.enrollment' AND z.deleted_at IS NULL
+          AND ${stoodOn("?1", "z.created_at", "CASE WHEN z.status = 'cancelled' THEN z.updated_at END")}) x`,
+    params: [lastDay(values, words.today())],
+  }),
   rowKey: "id",
   columns: [
     ...whoColumns(words),
@@ -196,7 +202,7 @@ const attendance = ({ term }: ReportWords): ReportDefinition => ({
   id: "attendance",
   group: "attendance",
   title: "Devam ve devamsızlık",
-  description: `Kişi kişi gelinen ve gelinmeyen dersler; ${lower(term("group"))} ve ${lower(term("staff"))} bazında da.`,
+  description: `Kişi kişi gelinen ve gelinmeyen ${lower(term("lesson.plural"))}; ${lower(term("group"))} ve ${lower(term("staff"))} bazında da.`,
   keywords: "yoklama devamsızlık geç mazeret",
   source: `SELECT a.id AS id, substr(l.starts_at, 1, 10) AS date, c.name AS name, c.name_sort AS name_sort, c.search AS search,
       COALESCE(g.name, l.title, '') AS group_name, COALESCE((SELECT r.name FROM json_each(l.resources) j JOIN scheduling_resource r

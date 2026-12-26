@@ -177,7 +177,7 @@ const ExamPage = ({
   const hasResults = students.length > 0;
   const uploading = {
     label: "Sonuç dosyası yükle",
-    onClick: () => void upload(),
+    onClick: () => upload(),
   };
   const personColumn = <Item extends Student>(): DataTableColumn<Item> => ({
     key: "name",
@@ -268,18 +268,19 @@ const ExamPage = ({
           {
             id: "print",
             label: "Karneleri yazdır",
-            onSelect: () =>
-              hasResults
-                ? void attempt(() =>
-                    printMerged(
-                      students.map(({ id: record }) => ({
-                        output: "exam-report",
-                        record,
-                        layout: "A4",
-                      }))
-                    )
+            onSelect: async () => {
+              if (hasResults)
+                await attempt(() =>
+                  printMerged(
+                    students.map(({ id: record }) => ({
+                      output: "exam-report",
+                      record,
+                      layout: "A4",
+                    }))
                   )
-                : void toast.info("Henüz sonuç yok."),
+                );
+              else toast.info("Henüz sonuç yok.");
+            },
           },
           {
             id: "enter",
@@ -379,7 +380,7 @@ const ExamPage = ({
                             label="Yazdır"
                             isWrite={false}
                             onClick={() =>
-                              void print({
+                              print({
                                 output: "exam-report",
                                 record: row.id,
                                 layout: "A4",
@@ -389,7 +390,7 @@ const ExamPage = ({
                           <RowButton
                             label="Sil"
                             onClick={() =>
-                              void attempt(async () => {
+                              attempt(async () => {
                                 await call("exams.result.remove", {
                                   id: row.id,
                                 });
@@ -486,7 +487,7 @@ const ExamPage = ({
                       variant={UIVariant.SECONDARY}
                       size={UISize.SMALL}
                       disabled={taken.length === 0}
-                      onClick={() => void openStudyGroups()}
+                      onClick={() => openStudyGroups()}
                     >
                       Etüt gruplarını aç
                     </WriteButton>

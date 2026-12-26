@@ -106,7 +106,7 @@ const useCardColumns = (): readonly DataTableColumn<Card>[] => {
           label="Yazdır"
           isWrite={false}
           onClick={() =>
-            void print({ output: "report-card", record: id, layout: "A4" })
+            print({ output: "report-card", record: id, layout: "A4" })
           }
         />
       ),
@@ -175,7 +175,7 @@ const useCertificateColumns = (
                 label="Yazdır"
                 isWrite={false}
                 onClick={() =>
-                  void print({
+                  print({
                     output: "certificate",
                     record: row.id,
                     layout: "A4-landscape",

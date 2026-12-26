@@ -189,7 +189,7 @@ const DuesPage = ({
             id: "notices",
             label: `${term("notice")} yazdır`,
             onSelect: () =>
-              void attempt(async () => {
+              attempt(async () => {
                 const rows = await readAll<Row>(call, "party.account:list", {
                   filters: { overdue: true },
                 });
@@ -209,7 +209,7 @@ const DuesPage = ({
             id: "call-list",
             label: "Arama listesini yazdır",
             onSelect: () =>
-              void print({
+              print({
                 output: "call-list",
                 record: "",
                 params: { overdue: tab === "overdue" },

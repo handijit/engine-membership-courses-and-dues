@@ -167,23 +167,22 @@ const BudgetPage = ({
             Gerçekleşenle karşılaştır
           </Button>
           {hasFlats && (
-            <Button
+            <WriteButton
+              isWrite={false}
               type="button"
               variant={UIVariant.SECONDARY}
               disabled={isTyped || budget?.isWritten !== true}
-              onClick={() =>
-                void print({ output: "operating-plan", record: year })
-              }
+              onClick={() => print({ output: "operating-plan", record: year })}
             >
               İşletme projesini yazdır
-            </Button>
+            </WriteButton>
           )}
           <WriteButton
             type="button"
             variant={UIVariant.PRIMARY}
             disabled={!isTyped}
             isLoading={isSaving}
-            onClick={() => void save()}
+            onClick={() => save()}
           >
             Kaydet
           </WriteButton>

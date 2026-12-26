@@ -4,6 +4,7 @@ import type { AccrualId } from "@handijitcom/domain-billing-schedule";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type { Days } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { groupedBy } from "./every";
 import type { Accounts } from "./account";
 import { duesKey, ENROLLMENT_TYPE, PAYER_SQL } from "./dues";
 import type { Dues, DuesPayer } from "./dues";
@@ -46,6 +47,12 @@ type RunPreview = {
   readonly frozen: readonly {
     readonly enrollment: string;
     readonly name: string;
+  }[];
+  /** Flats whose discount is the whole of their dues: nothing is written for them. */
+  readonly exempt: readonly {
+    readonly enrollment: string;
+    readonly name: string;
+    readonly unit: string;
   }[];
 };
 
@@ -162,14 +169,15 @@ const createDuesRuns = (
       unitCode: string | null;
       role: RunLine["role"];
     })[];
-    const frozen = new Map<string, Days[]>();
-    for (const { id, from, to } of data.db
-      .prepare(
-        `SELECT owner_id AS id, starts_on AS "from", COALESCE(ended_on, ends_on) AS "to" FROM entitlement_freeze
+    const frozen = groupedBy(
+      data.db
+        .prepare(
+          `SELECT owner_id AS id, starts_on AS "from", COALESCE(ended_on, ends_on) AS "to" FROM entitlement_freeze
          WHERE owner_type = '${ENROLLMENT_TYPE}' AND status <> 'cancelled' AND deleted_at IS NULL`
-      )
-      .all() as (Days & { id: string })[])
-      frozen.set(id, [...(frozen.get(id) ?? []), { from, to }]);
+        )
+        .all() as (Days & { id: string })[],
+      ({ id }) => id
+    );
     const written = new Set(
       (
         data.db
@@ -184,6 +192,7 @@ const createDuesRuns = (
     const attended = usage.read({ month: before });
     const lines: RunLine[] = [];
     const idle: { enrollment: string; name: string }[] = [];
+    const exempt: { enrollment: string; name: string; unit: string }[] = [];
     let charged = 0;
     for (const payer of payers) {
       // One who pays by a plan has no dues of the month: only their days are settled.
@@ -195,6 +204,18 @@ const createDuesRuns = (
       const isIdle = line !== null && !isWritten && line.usedDays === 0;
       if (isWritten) charged += 1;
       if (isIdle) idle.push({ enrollment: payer.id, name: payer.person });
+      if (
+        payer.unitCode !== null &&
+        payer.amount === 0 &&
+        line !== null &&
+        !isWritten &&
+        !isIdle
+      )
+        exempt.push({
+          enrollment: payer.id,
+          name: payer.person,
+          unit: payer.unitCode,
+        });
       const amount = line === null || isWritten || isIdle ? 0 : line.amount;
       // The month before is settled for everybody, whether or not this month asks for dues.
       const settled = usage.within(
@@ -238,6 +259,7 @@ const createDuesRuns = (
       total: lines.reduce((sum, line) => sum + line.total, 0),
       charged,
       frozen: idle,
+      exempt,
     };
   };
 

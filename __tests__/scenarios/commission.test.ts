@@ -266,4 +266,88 @@ describe("what a teacher earns", () => {
       { account: bank.id, category_name: "Maaş ve ücret" },
     ]);
   });
+
+  // Guard: a month was reckoned from every lesson's whole list, 50 seconds in a school of 5.000.
+  it("takes a part of the fee of the enrolment the lesson's list names", () => {
+    const club = openClub();
+    const { group, hold, lessons, service, teacher } = school(club, {
+      entitlement_unit: null,
+      entitlement_amount: null,
+      billing_period: "monthly",
+      price: 90_000,
+    });
+    const item = club.page("catalog.revenue-item").rows[0]?.id;
+    const other = club.add("catalog.service", {
+      name: "Aile paketi",
+      kind: "membership",
+      price: 60_000,
+      revenue_item: item,
+      billing_period: "monthly",
+    });
+    const pack = club.add("catalog.service", {
+      name: "Serbest paket",
+      kind: "entitlement_pack",
+      price: 100_000,
+      revenue_item: item,
+      billing_period: "once",
+      entitlement_unit: "session",
+      entitlement_amount: 10,
+    });
+    const enrol = (
+      contact: string,
+      of: Row,
+      values: Record<string, unknown> = {}
+    ): string =>
+      club.call<{ enrollment: string }>("enrollment.wizard.submit", {
+        person: { id: contact },
+        service: of.id,
+        startsOn: "2026-12-01",
+        isSure: true,
+        ...values,
+      }).enrollment;
+    const ece = club.person("Ece Su").id;
+    const naz = club.person("Naz Er").id;
+    const oya = club.person("Oya Ay").id;
+    // One with rights for any group and the group's own; one with rights alone, one of another service.
+    enrol(ece, pack);
+    enrol(ece, service, { group: group.id });
+    enrol(naz, pack);
+    enrol(oya, other);
+    // It ended before the last lesson.
+    enrol(naz, service, { startsOn: "2026-12-01", endsOn: "2026-12-10" });
+    for (const contact of [naz, oya])
+      club.call("schedule.book", { session: lessons[2], contact });
+    hold(lessons[2]);
+    const emptyGroup = club.add("program.group", {
+      name: "Boş",
+      service: service.id,
+      instructor: teacher.id,
+    }).id;
+    const listed = club
+      .call<{
+        people: readonly { enrollment: string | null; status: string }[];
+      }>("attendance.list", { session: lessons[2] })
+      .people.filter(({ status }) => status === "present")
+      .map(({ enrollment }) => enrollment);
+    expect(listed).toHaveLength(5);
+    expect(listed.filter((enrollment) => enrollment === null)).toHaveLength(1);
+    // Nobody came to another lesson of the day: it is given, and nothing is paid for it.
+    const empty = club.call<{ id: string }>("schedule.session.save", {
+      group: emptyGroup,
+      startsAt: "2026-12-22T09:00",
+      duration: 60,
+      isSure: true,
+    }).id;
+    hold(empty);
+    // 900 TL over three lessons for three, 1.000 TL over ten for one, nothing for the last.
+    rule(club, { method: "percent", rate: 10_000 });
+    const [entry] = compute(club).entries as unknown as readonly {
+      sources: readonly { reference: string; baseAmount: number }[];
+    }[];
+    expect(
+      entry?.sources.find(({ reference }) =>
+        reference.includes("A1 Akşam · 22.12")
+      )
+    ).toMatchObject({ baseAmount: 3 * 30_000 + 10_000 });
+  });
 });

@@ -98,7 +98,7 @@ const ExamQuestionsPage = ({ id }: { readonly id: string }): ReactElement => {
           variant={UIVariant.PRIMARY}
           disabled={!isTyped}
           isLoading={isSaving}
-          onClick={() => void save()}
+          onClick={() => save()}
         >
           Kaydet
         </WriteButton>

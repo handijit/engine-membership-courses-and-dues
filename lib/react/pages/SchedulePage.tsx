@@ -7,7 +7,7 @@ import {
   useReadOnly,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import { Button, Select, toast, UIVariant } from "@handijitcom/ui";
+import { Select, toast, UIVariant } from "@handijitcom/ui";
 import type { CalendarEvent } from "@handijitcom/ui/calendar";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -124,11 +124,12 @@ const SchedulePage = (): ReactElement => {
         testId="schedule"
         actions={
           <>
-            <Button
+            <WriteButton
+              isWrite={false}
               type="button"
               variant={UIVariant.SECONDARY}
               onClick={() =>
-                void print({
+                print({
                   output: "timetable",
                   record: mondayOf(day),
                   ...(group === EVERY ? {} : { params: { group } }),
@@ -136,7 +137,7 @@ const SchedulePage = (): ReactElement => {
               }
             >
               Haftalık programı yazdır
-            </Button>
+            </WriteButton>
             <WriteButton
               isNew
               type="button"

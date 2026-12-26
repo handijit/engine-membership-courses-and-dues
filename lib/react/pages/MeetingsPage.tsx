@@ -37,7 +37,7 @@ const MeetingsPage = ({
     id: `book-${body}`,
     label,
     onSelect: () =>
-      void print({
+      print({
         output: "resolution-book",
         record: body,
         layout: "A4",

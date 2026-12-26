@@ -18,4 +18,19 @@ const everyRow = <Item>(
   return rows;
 };
 
-export { everyRow };
+/** Rows by a key of theirs, each group in the rows' own order. */
+const groupedBy = <Row>(
+  rows: readonly Row[],
+  keyOf: (row: Row) => string
+): ReadonlyMap<string, readonly Row[]> => {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const group = groups.get(key);
+    if (group === undefined) groups.set(key, [row]);
+    else group.push(row);
+  }
+  return groups;
+};
+
+export { everyRow, groupedBy };

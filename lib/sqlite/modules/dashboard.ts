@@ -1,4 +1,4 @@
-import { journalEventSql } from "@handijitcom/data/sqlite";
+import { journalEventSql, packedEntries } from "@handijitcom/data/sqlite";
 import { addDays } from "@handijitcom/date";
 import {
   activePeople,
@@ -21,6 +21,7 @@ import type { MembershipWorld } from "../world";
 /** `dashboard`: Bugün's figures and Raporlar, each report as a page, a printout and an Excel file. */
 const dashboardModule = ({
   clock,
+  data,
   db,
   definition,
   hooks,
@@ -36,10 +37,34 @@ const dashboardModule = ({
     // Built when asked: the words are those of the kind chosen at the first start.
     definitions: () =>
       membershipReports({
-        term: program.term,
+        face: program.face(),
         today: clock.today,
         settlePlans: assets.plans.settle,
         journalEvent: journalEventSql(),
+        journalPacked: ({ from, tables, until, without }) => {
+          const asked = new Set(tables);
+          const left = new Set<unknown>(without);
+          const rows: unknown[] = [];
+          for (const {
+            at,
+            changes,
+            op,
+            reason,
+            row_id,
+            seq,
+            table_name,
+          } of packedEntries(data.db, { since: from }))
+            if (
+              at < until &&
+              asked.has(table_name) &&
+              !(
+                op === "event" &&
+                left.has((JSON.parse(changes) as { event?: unknown }).event)
+              )
+            )
+              rows.push([seq, at, table_name, op, row_id, reason]);
+          return JSON.stringify(rows);
+        },
       }),
     groups: REPORT_GROUPS,
     isModuleOn: program.isModuleOn,

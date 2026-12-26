@@ -317,6 +317,8 @@ const TABLES = {
       status: required,
       list_price: kurus,
       net_amount: kurus,
+      /** What a flat's dues are lowered by; its fee follows the price of its dues. */
+      discount_pct2: optionalPct2,
       currency,
       contract_no: optionalText,
       billing_plan_id: optionalRef("billingschedule_plan"),
@@ -324,6 +326,8 @@ const TABLES = {
       source_type: optionalText,
       source_id: optionalId,
       end_reason: optionalText,
+      /** What it was before each change of its last day, person, group or freeze: `[{ at, what, was }]`. */
+      past_json: json("[]"),
     },
     search: ["enrollment_no", "contract_no"],
     unique: ["enrollment_no"],
@@ -435,6 +439,8 @@ const TABLES = {
       unlisted_name: optionalText,
       parent_approval: optionalText,
       status: required,
+      /** What each arrival found and the lesson's mark it wrote, the last one at the end: "Geri al" puts them back. */
+      arrivals_json: json("[]"),
     },
     unique: ["contact_id, on_date"],
     index: ["on_date"],

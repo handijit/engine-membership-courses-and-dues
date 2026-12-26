@@ -9,12 +9,17 @@ import { EARNING_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { ENROLLMENT_TYPE } from "./dues";
 import { GROUP_TYPE, SESSION_TYPE } from "./roster";
+import { groupedBy } from "./every";
 import type { Lesson, Rosters } from "./roster";
 import type { Till } from "./till";
 import type { MembershipWorld } from "./world";
 
-/** The states of one who sat in the lesson. */
-const CAME: ReadonlySet<string | null> = new Set(["present", "late"]);
+/** The marks (`a`) of those who sat in the lesson. */
+const CAME = "a.deleted_at IS NULL AND a.status IN ('present', 'late')";
+/** Who sat in the lessons of a period whose attendance is closed (`?1` to `?2`). */
+const SAT = `FROM scheduling_session s CROSS JOIN scheduling_attendance a ON a.session_id = s.id AND ${CAME}
+  WHERE s.deleted_at IS NULL AND s.status <> 'cancelled' AND s.attendance_closed_at IS NOT NULL AND s.group_id IS NOT NULL
+    AND s.starts_at >= ?1 AND s.starts_at < date(?2, '+1 day')`;
 /** The months a fee is for, by how often it is written. */
 const MONTHS: Readonly<Record<string, number>> = {
   monthly: 1,
@@ -29,7 +34,28 @@ type Held = {
   readonly minutes: number;
   readonly group: string;
   readonly skill: string | null;
+  /** How many came. */
+  readonly came: number;
 };
+/** An enrolment one who came may sit in a group's lessons by, and what it pays. */
+type Seat = {
+  readonly contact: string;
+  readonly group: string;
+  readonly enrollment: string;
+  /** Whether it is for the group itself, or for the group's service. */
+  readonly isGroups: number;
+  readonly isService: number;
+  /** Whether it is good for any group: it has rights and names none. */
+  readonly isLoose: number;
+  readonly net: number;
+  readonly startsOn: string;
+  readonly endsOn: string | null;
+  readonly period: string;
+  readonly bought: number | null;
+};
+type Days = { readonly startsOn: string; readonly endsOn: string | null };
+const isOn = ({ startsOn, endsOn }: Days, day: string): boolean =>
+  startsOn <= day && (endsOn === null || endsOn >= day);
 
 /**
  * Hakediş (`commission`, rule 11): every lesson whose attendance is closed is paid to its teacher
@@ -46,6 +72,7 @@ const createCommission = (
     data.db
       .prepare(
         `SELECT s.id, substr(s.starts_at, 1, 10) AS date, s.duration_min AS minutes, g.id AS "group", g.scope_value AS skill,
+           (SELECT COUNT(*) FROM scheduling_attendance a WHERE a.session_id = s.id AND ${CAME}) AS came,
            (SELECT r.subject_id FROM json_each(s.resources) j JOIN scheduling_resource r
               ON r.id = json_extract(j.value, '$.resourceId') WHERE r.kind = 'instructor' LIMIT 1) AS staff
          FROM scheduling_session s JOIN membership_group g ON g.id = s.group_id
@@ -55,85 +82,146 @@ const createCommission = (
       )
       .all(startsOn, endsOn) as Held[];
 
-  /** A group's lessons that were not called off, between two days. */
-  const lessonsOf = (group: string, from: string, to: string): number =>
-    (
-      data.db
-        .prepare(
-          `SELECT COUNT(*) AS count FROM scheduling_session WHERE group_type = '${GROUP_TYPE}' AND group_id = ?
-             AND deleted_at IS NULL AND status <> 'cancelled' AND starts_at >= ? AND starts_at < date(?, '+1 day')`
-        )
-        .get(group, from, to) as { count: number }
-    ).count;
-
   /**
-   * What an enrolment pays for one lesson: its fee over the lessons it bought, a month's fee over
-   * the month's lessons, or a term's over the group's lessons of its days.
+   * What the people of a lesson pay for it. A month is a thousand lessons of twenty: who came, by
+   * which enrolments they may have and each group's lessons are read once for all of them.
    */
-  const priceOf = (enrollment: string, { date, group }: Held): number => {
-    const paid = data.db
-      .prepare(
-        `SELECT e.net_amount AS net, e.starts_on AS startsOn, e.ends_on AS endsOn, s.billing_period AS period,
-           (SELECT SUM(m.units) FROM entitlement_movement m JOIN entitlement_package p ON p.id = m.package_id
-              WHERE p.owner_type = '${ENROLLMENT_TYPE}' AND p.owner_id = e.id AND p.unit = 'session' AND m.kind = 'grant'
-                AND p.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reverses_id IS NULL) AS bought
-         FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id WHERE e.id = ?`
-      )
-      .get(enrollment) as {
-      net: number;
-      startsOn: string;
-      endsOn: string | null;
-      period: string;
-      bought: number | null;
-    };
-    if (paid.bought !== null) return paid.net / paid.bought;
-    const months = MONTHS[paid.period];
-    if (months === undefined && paid.endsOn !== null)
-      return paid.net / lessonsOf(group, paid.startsOn, paid.endsOn);
-    const month = date.slice(0, 7);
-    return (
-      paid.net / (months ?? 1) / lessonsOf(group, `${month}-01`, `${month}-31`)
+  const feesOfMonth = ({
+    startsOn: first,
+    endsOn: last,
+  }: PeriodDays): ((lesson: Held) => number) => {
+    const all = (sql: string): readonly unknown[] =>
+      data.db.prepare(sql).all(first, last);
+    const came = groupedBy(
+      all(
+        `SELECT s.id, a.contact_id AS contact ${SAT} ORDER BY a.contact_id`
+      ) as readonly {
+        id: string;
+        contact: string;
+      }[],
+      ({ id }) => id
     );
+    const linked = groupedBy(
+      all(`SELECT m.enrollment_id || m.group_id AS seat, m.starts_on AS startsOn, m.ends_on AS endsOn
+           FROM membership_group_member m
+           WHERE m.group_id IN (SELECT s.group_id FROM scheduling_session s WHERE s.starts_at >= ?1 AND s.starts_at < date(?2, '+1 day') AND s.deleted_at IS NULL)
+             AND m.enrollment_id IS NOT NULL AND m.deleted_at IS NULL AND m.makeup = 0
+             AND m.starts_on <= ?2 AND (m.ends_on IS NULL OR m.ends_on >= ?1)`) as readonly (Days & {
+        seat: string;
+      })[],
+      ({ seat }) => seat
+    );
+    const seats = groupedBy(
+      all(`WITH came AS (SELECT DISTINCT a.contact_id AS contact, s.group_id AS "group" ${SAT})
+           SELECT h.contact, h."group", e.id AS enrollment, e.group_id IS h."group" AS isGroups,
+             e.service_id IS g.service_id AS isService,
+             e.group_id IS NULL AND e.entitlement_package_id IS NOT NULL AS isLoose,
+             e.net_amount AS net, e.starts_on AS startsOn, e.ends_on AS endsOn, v.billing_period AS period,
+             (SELECT SUM(m.units) FROM entitlement_movement m JOIN entitlement_package p ON p.id = m.package_id
+                WHERE p.owner_type = '${ENROLLMENT_TYPE}' AND p.owner_id = e.id AND p.unit = 'session' AND m.kind = 'grant'
+                  AND p.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reverses_id IS NULL) AS bought
+           FROM came h JOIN membership_group g ON g.id = h."group"
+             CROSS JOIN membership_enrollment e ON e.contact_id = h.contact AND e.status = 'active' AND e.deleted_at IS NULL
+             JOIN membership_service v ON v.id = e.service_id
+           WHERE e.starts_on <= ?2 AND (e.ends_on IS NULL OR e.ends_on >= ?1)
+           ORDER BY e.starts_on, e.id`) as readonly Seat[],
+      ({ contact, group }) => contact + group
+    );
+    /** The enrolment a lesson is of, chosen as its list chooses it (`Rosters.of`). */
+    const seatOf = (
+      contact: string,
+      { date, group }: Held
+    ): Seat | undefined => {
+      const rankOf = (seat: Seat): number => {
+        const isLinked = (linked.get(seat.enrollment + group) ?? []).some(
+          (days) => isOn(days, date)
+        );
+        return !isOn(seat, date) ||
+          !(isLinked || seat.isGroups || seat.isService || seat.isLoose)
+          ? -1
+          : seat.isGroups * 4 + Number(isLinked) * 2 + seat.isService;
+      };
+      const ranked = (seats.get(contact + group) ?? [])
+        .map((seat) => ({ seat, rank: rankOf(seat) }))
+        .filter(({ rank }) => rank >= 0);
+      const best = Math.max(...ranked.map(({ rank }) => rank));
+      return ranked.find(({ rank }) => rank === best)?.seat;
+    };
+    const held = data.db.prepare(
+      `SELECT COUNT(*) AS count FROM scheduling_session WHERE group_type = '${GROUP_TYPE}' AND group_id = ?
+         AND deleted_at IS NULL AND status <> 'cancelled' AND starts_at >= ? AND starts_at < date(?, '+1 day')`
+    );
+    const counts = new Map<string, number>();
+    /** A group's lessons that were not called off, between two days. */
+    const lessonsOf = (group: string, from: string, to: string): number => {
+      const key = [group, from, to].join(" ");
+      const count =
+        counts.get(key) ??
+        (held.get(group, from, to) as { count: number }).count;
+      counts.set(key, count);
+      return count;
+    };
+    /**
+     * What an enrolment pays for one lesson: its fee over the lessons it bought, a month's fee over
+     * the month's lessons, or a term's over the group's lessons of its days.
+     */
+    const priceOf = (
+      { bought, endsOn, net, period, startsOn }: Seat,
+      { date, group }: Held
+    ): number => {
+      if (bought !== null) return net / bought;
+      const months = MONTHS[period];
+      if (months === undefined && endsOn !== null)
+        return net / lessonsOf(group, startsOn, endsOn);
+      const month = date.slice(0, 7);
+      return (
+        net / (months ?? 1) / lessonsOf(group, `${month}-01`, `${month}-31`)
+      );
+    };
+    return (lesson) =>
+      Math.round(
+        (came.get(lesson.id) ?? []).reduce((sum, { contact }) => {
+          const seat = seatOf(contact, lesson);
+          return seat === undefined ? sum : sum + priceOf(seat, lesson);
+        }, 0)
+      );
   };
 
-  const factOf = (lesson: Held, rules: RuleReader): WorkFact => {
-    const roster = rosters
-      .of(rosters.lesson(lesson.id) as never)
-      .filter(({ status }) => CAME.has(status));
-    const fact: WorkFact = {
-      staffId: lesson.staff,
-      date: lesson.date,
-      sourceType: SESSION_TYPE,
-      sourceId: lesson.id,
-      jobType: SESSION_TYPE,
-      jobId: lesson.id,
-      sessions: 1,
-      minutes: lesson.minutes,
-      participants: roster.length,
-      attributes: {
-        group: lesson.group,
-        ...(lesson.skill === null ? {} : { skill: lesson.skill }),
-      },
+  const factsOf = (
+    days: PeriodDays,
+    rules: RuleReader
+  ): readonly WorkFact[] => {
+    // Read when a rule asks for it: only a part of the fee does.
+    let fees: ReturnType<typeof feesOfMonth> | undefined;
+    const feeOf = (lesson: Held): number => {
+      fees ??= feesOfMonth(days);
+      return fees(lesson);
     };
-    return rules.ruleOf(fact)?.method !== "percent"
-      ? fact
-      : {
-          ...fact,
-          amount: Math.round(
-            roster.reduce(
-              (sum, { enrollment }) =>
-                sum + (enrollment === null ? 0 : priceOf(enrollment, lesson)),
-              0
-            )
-          ),
-        };
+    return heldIn(days).map((lesson) => {
+      const fact: WorkFact = {
+        staffId: lesson.staff,
+        date: lesson.date,
+        sourceType: SESSION_TYPE,
+        sourceId: lesson.id,
+        jobType: SESSION_TYPE,
+        jobId: lesson.id,
+        sessions: 1,
+        minutes: lesson.minutes,
+        participants: lesson.came,
+        attributes: {
+          group: lesson.group,
+          ...(lesson.skill === null ? {} : { skill: lesson.skill }),
+        },
+      };
+      return rules.ruleOf(fact)?.method === "percent"
+        ? { ...fact, amount: feeOf(lesson) }
+        : fact;
+    });
   };
 
   return commissionPeriods({ ...data, now: clock.now }, commissions, {
     texts: EARNING_TEXTS,
-    facts: (days, rules) => ({
-      facts: heldIn(days).map((lesson) => factOf(lesson, rules)),
-    }),
+    facts: (days, rules) => ({ facts: factsOf(days, rules) }),
     sourceOf: ({ jobId }) => {
       // Every line is of a closed lesson, and a closed lesson is never removed.
       const { id, name, startsAt } = rosters.lesson(jobId as string) as Lesson;

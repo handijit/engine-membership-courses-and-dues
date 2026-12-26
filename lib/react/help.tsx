@@ -1,12 +1,15 @@
+import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
 import type { HelpArticle } from "@handijitcom/app-kit/react";
 import type { ProgramFace } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { hasFlats } from "./flats";
 import type { Route } from "./routes";
 
 /** The help panel's articles in the program's words (TASARIM section 11): one per main task. */
 const helpOf = (
-  face: Pick<ProgramFace, "isModuleOn" | "menu" | "records" | "term">
+  face: Pick<
+    ProgramFace,
+    "hasRights" | "isModuleOn" | "menu" | "records" | "term"
+  >
 ): readonly HelpArticle<Route>[] => {
   const { isModuleOn, menu, term } = face;
   const isHeld = hasFlats(face);
@@ -50,16 +53,25 @@ const helpOf = (
     },
     {
       id: "freeze",
-      title: "Dondurmak, uzatmak, iptal etmek",
+      title: face.hasRights
+        ? "Dondurmak, uzatmak, iptal etmek"
+        : "Uzatmak, iptal etmek",
       summary: `${term("enrollment.plural")} > kaydı açın > Diğer işlemler.`,
       body: (
         <p>
-          Dondurulan günler kadar bitiş ileri gider, aidat düşer. İptal ve
-          iade&apos;de program kanunun izin verdiği kesintiyi hesaplar ve
-          yazmadan önce gösterir. Yanlış yapılanı aynı sayfadan geri alın.
+          {face.hasRights &&
+            "Dondurulan günler kadar bitiş ileri gider, aidat düşer. "}
+          İptal ve iade&apos;de program kanunun izin verdiği kesintiyi hesaplar
+          ve yazmadan önce gösterir. Yanlış yapılanı aynı sayfadan geri alın.
         </p>
       ),
-      keywords: ["dondurma", "uzatma", "iptal", "iade", "cayma"],
+      keywords: [
+        ...(face.hasRights ? ["dondurma"] : []),
+        "uzatma",
+        "iptal",
+        "iade",
+        "cayma",
+      ],
       screens: ["enrollments"],
       route: { view: "enrollments" },
     },
@@ -118,7 +130,13 @@ const helpOf = (
                 kapanmış {lessons} sayılır.
               </p>
             ),
-            keywords: ["hakediş", "ücret", "eğitmen", "maaş", "ders ücreti"],
+            keywords: [
+              "hakediş",
+              "ücret",
+              "eğitmen",
+              "maaş",
+              `${lesson} ücreti`,
+            ],
             screens: ["staff"],
             route: { view: "staff" as const, tab: "earnings" as const },
           },
@@ -376,14 +394,39 @@ const helpOf = (
       body: (
         <p>
           Ayı ve son ödeme gününü seçin; program kime ne yazılacağını gösterir,
-          onaylayınca borçlar yazılır. Ay ortasında başlayan ya da donduran
-          yalnız kendi günlerini öder. Tümünü aynı yerden geri alabilirsiniz.
+          onaylayınca borçlar yazılır. Ay ortasında başlayan
+          {face.hasRights && " ya da donduran"} yalnız kendi günlerini öder.
+          Tümünü aynı yerden geri alabilirsiniz.
         </p>
       ),
       keywords: ["aidat", "toplu", "borç", "ay", "gecikme"],
       screens: ["dues"],
       route: { view: "dues-run" },
     },
+    ...(isHeld
+      ? [
+          {
+            id: "flat-dues",
+            title: "Dairelere aidat başlatmak, muaf ve az ödeyen daire",
+            summary: `${term("enrollment.plural")} > Diğer işlemler > Dairelere aidat başlat.`,
+            body: (
+              <p>
+                Aidatı ve ilk günü seçin; aidatı olmayan daireler listelenir. Az
+                ödeyen dairenin “İndirim (%)” hücresine indirimini, yönetici
+                gibi hiç ödemeyenin hücresine 100 yazın; ötekileri boş bırakın.
+                Muaf daireye borç yazılmaz, Toplu aidat’ta “Muaf” diye görünür.
+                İndirimi sonradan dairenin aidat kaydında değiştirirsiniz.
+                Aidatın fiyatını değiştirince yeni tutar ve indirimi bundan
+                sonra yazılacak aidatta geçerlidir; yazılmış borç değişmez.
+                Dağıtılan giderlerde muafiyet yoktur, o pay ayrıca yazılır.
+              </p>
+            ),
+            keywords: ["muaf", "yönetici", "indirim", "daire", "zam"],
+            screens: ["enrollments"],
+            route: { view: "enrollments" as const },
+          },
+        ]
+      : []),
     {
       id: "day-end",
       title: "Gün sonu yapmak",

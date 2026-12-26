@@ -159,7 +159,7 @@ const ContractPage = ({
                   id: "print",
                   label: "Sözleşmeyi yazdır",
                   onSelect: () =>
-                    void print({ output: "partner-contract", record: id }),
+                    print({ output: "partner-contract", record: id }),
                 },
               ]
             : []),

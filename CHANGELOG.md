@@ -6,6 +6,53 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-27
+
+### Fixed
+
+- A report is listed only where its rows can be written: debts by flat, shared expenses and funds in a program
+  of flats, rights left and freezes where lessons or entries are counted, entries and busy hours where a gate is kept.
+- A program of flats has no lesson rights and no freezing: their tabs, columns, menu lines, fields of the service
+  form, import and export columns, lines of Bugün and help are gone there.
+- Meal words are said only where meals are logged; elsewhere the same money is "Devamsızlık iadesi" and "Günlük ücret".
+- A club's reports say "antrenman" where the others say "ders".
+- One badge in "Güncel borç" for an account that is partly late (app-kit 8.24.2).
+- An account's statement on the screen opens with what was owed before its days, as the printed one does (app-kit 8.25.0).
+- A day gone by reads as it did when it was over: an enrolment keeps what its last day, person, group and freezes
+  were before each change (`past_json`), so "Aktif kayıt sayısı" and "Yeni kayıt ve ayrılan" no longer change when
+  the journal is packed away, a flat's earlier owner keeps their own name, and a freeze taken back or a discount
+  changed later is of its own day.
+- An evaluation put right later stays in the days it was first given in.
+- A month's earnings are shown at once in a big school: the lessons of the month are read together instead of each
+  one's whole list (5.000 enrolments: from 50 seconds to a tenth of one).
+- "Faturalar" with many invoices: its tabs, filters and orders are answered from the file instead of every
+  invoice read one by one (domain-commercial-document 2.27.0).
+- "Giderler" reads the expenses alone, not every movement of the till; the card total of "Gün sonu" reads no day
+  before the last close.
+- "Gün sonu" of a till that was never closed adds its years up once: the card total was read twice, and closing
+  added the whole day up once more only to learn that it is closed.
+- "İşlem günlüğü" also tells the entries packed out of the journal's table; days older than 90 were missing.
+- "Geri al" after "Geldi" takes back all the arrival wrote, or none of it: the person is where they were (waited for,
+  or "Gelmedi"), the lesson's mark goes with the right and the half day it took (domain-scheduling 1.7.0). A mark
+  changed since, or a closed roll call, stays, and the message says so. A corrected hour is taken back the same way.
+- "Geri al" after "Kayıp" puts a lead back on the stage it was on, and "Görüşüldü" taken back
+  takes its talk with it (domain-opportunity 1.1.1).
+- `/testing`: `read` keeps one connection open; a merge and its take-back are compared in half a second, not five.
+- A button that writes or prints at once ("Geldi", "Binenleri kaydet", "Dökümü yazdır", "Makbuzu yazdır") says it is at work
+  until the answer is here and takes no second press; so do the lines of the "…" menus, an account's statement, the
+  earnings and a row of "Gün sonları" (app-kit 8.25.2, ui 4.26.1, domain-commission 1.6.2).
+
+### Added
+
+- "İndirim (%)" of a flat's dues: typed in "Dairelere aidat başlat" and changed in place on the flat's
+  enrolment; 100 is "Muaf", for which nothing is written and the month's dues say so. What was charged stays.
+
+### Changed
+
+- "Ayın hakedişini hesapla" (domain-commission 1.6.1) and "Gün sonu" (domain-treasury 3.18.2) are one screen each.
+- A flat's dues follow the price of their service from the next dues on, less the flat's own discount.
+- `membershipReports` takes the program's `face` instead of its `term`; `hasFlats` is part of the main entry.
+
 ## [1.0.0] - 2026-12-26
 
 ### Added

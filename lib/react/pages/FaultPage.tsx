@@ -51,9 +51,9 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
   const status = row?.["status"];
   const isOpen = status === "open" || status === "assigned";
   const back = (): void => navigation.navigate({ view: "facility" });
-  const changed = (text: string): void => {
+  const changed = (text: string): Promise<void> => {
     load.reload();
-    void said(text, load.reload);
+    return said(text, load.reload);
   };
   const title =
     row === null
@@ -219,13 +219,13 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
           }
           vendor={staff === null ? (assignee ?? "") : ""}
           onClose={close}
-          onSaved={(name) => changed(`Arıza ${name} adına yazıldı.`)}
+          onSaved={(name) => void changed(`Arıza ${name} adına yazıldı.`)}
         />
       ) : act === "close" ? (
         <CloseFaultDialog
           fault={id}
           onClose={close}
-          onSaved={() => changed("Arıza kapandı.")}
+          onSaved={() => void changed("Arıza kapandı.")}
         />
       ) : act === "edit" ? (
         <ProgramRecordDialog
@@ -271,7 +271,7 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
           onClose={close}
           onSubmit={async (reason) => {
             await call(`facility.${act}`, { fault: id, reason });
-            changed(
+            await changed(
               act === "reopen" ? "Arıza yeniden açıldı." : "Arıza iptal edildi."
             );
           }}

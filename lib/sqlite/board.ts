@@ -7,7 +7,6 @@ import type { RecordService } from "@handijitcom/engine-kit";
 import { fieldOf, inClause, tableView } from "@handijitcom/engine-kit/sqlite";
 import {
   callBy,
-  HELD_KINDS,
   MEETING_BODIES,
   membershipError,
   proxyLimit,
@@ -22,10 +21,11 @@ import type {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { foldTurkish } from "@handijitcom/tr";
 
+import { groupedBy } from "./every";
 import type { People, Recipient } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE } from "./services";
-import { holder } from "./units";
+import { HELD, holder } from "./units";
 import type { MembershipWorld } from "./world";
 
 const MEETING_TYPE = "membership.meeting";
@@ -141,7 +141,7 @@ const ownersOf = (data: DataContext, today: string) =>
       `SELECT t.id AS unit, t.code AS unitCode, ${holder("owner", "c.id", today)} AS contact,
          json_extract(t.custom_json, '$.land_share') AS landShare, 0 AS owes
        FROM asset_object t JOIN asset_type y ON y.id = t.type_id LEFT JOIN asset_object p ON p.id = t.parent_id
-       WHERE t.deleted_at IS NULL AND y.code IN (${HELD_KINDS.map((kind) => `'${kind}'`).join(", ")})
+       WHERE t.deleted_at IS NULL AND y.code IN (${HELD})
        ORDER BY p.code_key, length(t.code), t.code_key`
     )
     .all() as SeatRow[];
@@ -418,12 +418,10 @@ const createBoard = (
 
   /** A proxy stands for as many as the law lets them; an association's member votes in person. */
   const checkProxies = (meeting: Meeting, rows: readonly Seat[]): void => {
-    const given = new Map<string, Seat[]>();
-    for (const row of rows)
-      if (row.present && row.proxy !== null) {
-        const key = foldTurkish(row.proxy.trim());
-        given.set(key, [...(given.get(key) ?? []), row]);
-      }
+    const given = groupedBy(
+      rows.filter(({ present, proxy }) => present && proxy !== null),
+      ({ proxy }) => foldTurkish((proxy as string).trim())
+    );
     if (given.size === 0) return;
     if (meeting.quorum_basis === "person")
       throw membershipError(

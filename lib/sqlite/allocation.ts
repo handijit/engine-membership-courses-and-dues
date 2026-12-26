@@ -24,7 +24,6 @@ import type { AccountId } from "@handijitcom/domain-party";
 import type { RecordService } from "@handijitcom/engine-kit";
 import { fieldOf } from "@handijitcom/engine-kit/sqlite";
 import {
-  HELD_KINDS,
   membershipError,
   METER_KINDS,
   monthLabel,
@@ -38,7 +37,7 @@ import type {
 import type { Accounts } from "./account";
 import { createMeters } from "./meters";
 import type { Meters } from "./meters";
-import { holder } from "./units";
+import { HELD, holder } from "./units";
 import type { MembershipWorld } from "./world";
 
 /** What a share of a run is written about on an account. */
@@ -212,7 +211,7 @@ const FLATS_SQL = (today: string): string =>
     FROM asset_object t JOIN asset_type y ON y.id = t.type_id
       LEFT JOIN asset_object p ON p.id = t.parent_id LEFT JOIN asset_type py ON py.id = p.type_id
       LEFT JOIN asset_object g ON g.id = p.parent_id LEFT JOIN asset_type gy ON gy.id = g.type_id
-    WHERE t.deleted_at IS NULL AND y.code IN (${HELD_KINDS.map((kind) => `'${kind}'`).join(", ")})
+    WHERE t.deleted_at IS NULL AND y.code IN (${HELD})
     ORDER BY p.code_key, length(t.code), t.code_key`;
 
 /** The runs in force. */

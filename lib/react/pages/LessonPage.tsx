@@ -185,7 +185,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                 label: "Yoklamayı kapat",
                 isWrite: true,
                 onClick: () =>
-                  void attempt(async () => {
+                  attempt(async () => {
                     const { came, ...list } = await call<
                       LessonList & { readonly came: number }
                     >("attendance.close", { session: id });
@@ -219,7 +219,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                         label: `${capital(lower("lesson.acc"))} değiştir`,
                         isWrite: true,
                         onSelect: () =>
-                          void attempt(async () => {
+                          attempt(async () => {
                             const board = await call<readonly BoardLesson[]>(
                               "schedule.board",
                               { from: date, to: date }
@@ -237,7 +237,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                         id: "sheet",
                         label: "Föyü yazdır",
                         onSelect: () =>
-                          void print({
+                          print({
                             output: "attendance-sheet",
                             record: lesson.group as string,
                             params: { from: date, to: date },

@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from "@handijitcom/date";
 import { SCHEDULING_RECORD_TYPES } from "@handijitcom/domain-scheduling";
-import type { StatusRule } from "@handijitcom/domain-scheduling";
+import type { MarkBefore, StatusRule } from "@handijitcom/domain-scheduling";
 import {
   ATTENDANCE_MARKS,
   membershipError,
@@ -22,6 +22,13 @@ type Mark = {
   readonly contact: string;
   readonly status: AttendanceMark;
   readonly note?: string | null;
+};
+
+/** The mark an arrival wrote, and what stood there before it. */
+type ArrivalMark = {
+  readonly session: string;
+  readonly version: number;
+  readonly previous: MarkBefore | null;
 };
 
 type LessonList = {
@@ -46,6 +53,13 @@ type Attendance = {
     marks: readonly Mark[],
     source: MarkSource
   ) => void;
+  /** Marks who comes in for a lesson and answers what `takeBack` needs. */
+  readonly arrive: (lesson: Lesson, mark: Mark) => ArrivalMark;
+  /**
+   * Takes an arrival's mark back with the right it took and the fee it changed. False: the mark was
+   * changed, or the roll call closed, since then, and stays as it is.
+   */
+  readonly takeBack: (contact: string, mark: ArrivalMark) => boolean;
   /** Writes whoever has no mark as come, closes the lesson and answers how many those were. */
   readonly close: (session: string) => number;
   /** Whether nobody of a lesson waits for a mark. */
@@ -153,8 +167,11 @@ const createAttendance = (
    * Rule 6: a mark that takes a right takes one, and a corrected mark gives it back by a reversed
    * row. Where none is left the mark stands and the right is taken when more are bought.
    */
-  const settle = (lesson: Lesson, contact: string): void => {
-    const row = personIn(lesson, contact);
+  const settle = (
+    lesson: Lesson,
+    contact: string,
+    row: RosterRow = personIn(lesson, contact)
+  ): void => {
     const rule = rules().get(row.status as string);
     const used = useOf(lesson.id, contact);
     const takes = rule?.deducts === true && !row.isMakeup;
@@ -230,6 +247,8 @@ const createAttendance = (
       );
     return lesson;
   };
+  const seatOf = (session: string, contact: string) =>
+    attendance.list(session).find(({ contactId }) => contactId === contact);
   const isAhead = ({ startsAt }: Lesson): boolean =>
     daysBetween(clock.today(), startsAt.slice(0, 10)) > 0;
   const waiting = (lesson: Lesson): readonly RosterRow[] =>
@@ -343,6 +362,29 @@ const createAttendance = (
         );
       for (const mark of marks) markOne(lesson, mark, source);
     },
+    arrive: (lesson, mark) => {
+      const previous = seatOf(lesson.id, mark.contact) ?? null;
+      markOne(lesson, mark, "manual");
+      const { version } = seatOf(lesson.id, mark.contact) as {
+        version: number;
+      };
+      return { session: lesson.id, version, previous };
+    },
+    takeBack: (contact, { previous, session, version }) => {
+      // A lesson somebody is marked in is neither cancelled nor removed.
+      const lesson = need(session);
+      if (
+        lesson.closedAt !== null ||
+        seatOf(session, contact)?.version !== version
+      )
+        return false;
+      const row = personIn(lesson, contact);
+      usage.following(contact, lesson.startsAt.slice(0, 10), () => {
+        attendance.unmark(session, contact, { version, previous });
+      });
+      settle(lesson, contact, { ...row, status: previous?.status ?? null });
+      return true;
+    },
     isComplete,
     close: (session) => {
       const lesson = markable(session);
@@ -402,5 +444,5 @@ const createAttendance = (
   };
 };
 
-export type { Attendance, LessonList, Makeup, Mark };
+export type { ArrivalMark, Attendance, LessonList, Makeup, Mark };
 export { ATTENDANCE_MARKS, createAttendance };

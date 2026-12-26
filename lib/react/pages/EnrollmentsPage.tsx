@@ -48,7 +48,8 @@ const EnrollmentsPage = ({
 }: {
   readonly tab?: EnrollmentsTab;
 }): ReactElement => {
-  const { call, has, lower, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
+  const { hasRights } = profile;
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const [revision, setRevision] = useState(0);
@@ -56,8 +57,8 @@ const EnrollmentsPage = ({
   const [isStarting, setStarting] = useState(false);
   const again = (): void => setRevision((round) => round + 1);
   const hasFlats = useHasFlats();
-  const renewAll = (): void =>
-    void attempt(async () => {
+  const renewAll = (): Promise<void> =>
+    attempt(async () => {
       const rows = await readAll<Row>(call, "enrollment.enrollment:list", {
         filters: { ending: true },
       });
@@ -112,7 +113,7 @@ const EnrollmentsPage = ({
           : [text("unit_name", term("unit"))]),
         day("starts_on", "Başlangıç"),
         day("ends_on", "Bitiş"),
-        count("remaining", "Kalan hak"),
+        ...(hasRights ? [count("remaining", "Kalan hak")] : []),
         badge("state", "Durum", ENROLLMENT_TONES, (state) =>
           optionOf("enrollment", "state", state)
         ),
@@ -173,19 +174,23 @@ const EnrollmentsPage = ({
             "Bu hafta biten kayıt yok.",
             true
           ),
-          list(
-            "low",
-            "Hakkı azalan",
-            { low: true },
-            "Hakkı azalan kayıt yok.",
-            true
-          ),
-          list(
-            "frozen",
-            "Dondurulmuş",
-            { state: ["frozen"] },
-            "Dondurulmuş kayıt yok."
-          ),
+          ...(hasRights
+            ? [
+                list(
+                  "low",
+                  "Hakkı azalan",
+                  { low: true },
+                  "Hakkı azalan kayıt yok.",
+                  true
+                ),
+                list(
+                  "frozen",
+                  "Dondurulmuş",
+                  { state: ["frozen"] },
+                  "Dondurulmuş kayıt yok."
+                ),
+              ]
+            : []),
           list(
             "over",
             "Bitti",
@@ -193,21 +198,25 @@ const EnrollmentsPage = ({
             "Biten kayıt yok."
           ),
           list("all", "Tümü", {}, "Henüz kayıt yok."),
-          rulesTab(
-            <NumberRules
-              label="Bitmek üzere olanlar"
-              testId="enrollment-rules"
-              rules={[
-                {
-                  key: "entitlement.low_threshold",
-                  label: "Kaç hak kalınca haber verilsin",
-                  hint: "Kalan hakkı bu sayıya inen kayıt Hakkı azalan sekmesinde ve Bugün'de görünür.",
-                  min: 0,
-                  max: 1000,
-                },
-              ]}
-            />
-          ),
+          ...(hasRights
+            ? [
+                rulesTab(
+                  <NumberRules
+                    label="Bitmek üzere olanlar"
+                    testId="enrollment-rules"
+                    rules={[
+                      {
+                        key: "entitlement.low_threshold",
+                        label: "Kaç hak kalınca haber verilsin",
+                        hint: "Kalan hakkı bu sayıya inen kayıt Hakkı azalan sekmesinde ve Bugün'de görünür.",
+                        min: 0,
+                        max: 1000,
+                      },
+                    ]}
+                  />
+                ),
+              ]
+            : []),
         ]}
       />
       {renewing !== null && (

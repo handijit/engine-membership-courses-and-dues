@@ -39,6 +39,11 @@ type MembershipEvent =
       readonly service: string;
       readonly group: string | null;
     }
+  /** A service has another price: what follows it is asked for from the next dues on. */
+  | {
+      readonly type: "membership.service.repriced";
+      readonly service: string;
+    }
   /** An enrolment has more rights than before: lessons that found none may take theirs now. */
   | {
       readonly type: "membership.rights.added";

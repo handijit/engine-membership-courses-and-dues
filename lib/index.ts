@@ -27,6 +27,7 @@ export {
   RECEIPT_ROLL,
   SETUP_KIND,
 } from "./shared/messages";
+export { hasFlats } from "./shared/flats";
 export { LOG_KINDS } from "./shared/logbook";
 export type { LogKind } from "./shared/logbook";
 export type { MessageText } from "./shared/messages";

@@ -481,6 +481,30 @@ describe("meals not eaten", () => {
     ]);
   });
 
+  it("takes the half day of an arrival back with it, before and after the month is settled", () => {
+    let now = Date.parse(`${TODAY}T09:00:00Z`);
+    const club = openClub({ now: () => now });
+    const ada = child(club, nursery(club, { arrival_charge: HALF }), "Ada", {
+      endsOn: TODAY,
+    });
+    club.call("schedule.session.save", {
+      group: ada.group,
+      startsAt: `${TODAY}T12:00`,
+      duration: 60,
+      isSure: true,
+    });
+    const owed = balance(club, ada.account);
+    club.call("handover.arrive", { contact: ada.contact });
+    club.call("handover.takeBack", { contact: ada.contact });
+    now = Date.parse(`${TODAY}T09:30:00Z`);
+    club.call("handover.arrive", { contact: ada.contact });
+    club.call("handover.takeBack", { contact: ada.contact });
+    now += 86_400_000;
+    club.call("enrollment.expire", {});
+    expect(corrections(club, ada)).toEqual([]);
+    expect(balance(club, ada.account)).toBe(owed);
+  });
+
   it("keeps a correction inside what the cancellation kept", () => {
     const club = openClub();
     const ada = child(club, nursery(club), "Ada", { isFirstCharged: false });

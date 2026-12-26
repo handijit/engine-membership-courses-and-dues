@@ -41,6 +41,8 @@ type Leads = {
     readonly stage: LeadStage;
     readonly note: string | null;
     readonly lostReason: string | null;
+    /** The stage of the step this takes back; the talk that step wrote goes with it. */
+    readonly undoes?: LeadStage | null;
   }) => void;
   /** Keeps a place in a lesson and writes down that they are to be called after it. */
   readonly bookTrial: (
@@ -49,6 +51,9 @@ type Leads = {
   ) => { readonly phone: string | null; readonly startsAt: string };
   readonly person: (lead: string) => LeadPerson;
 };
+
+/** What names the talks the stage "Görüşüldü" writes, so that taking it back finds its own. */
+const TALK = "stage:contacted";
 
 const createLeads = (
   world: MembershipWorld,
@@ -226,7 +231,7 @@ const createLeads = (
 
   return {
     record,
-    advance: ({ lead, stage, note, lostReason }) => {
+    advance: ({ lead, stage, note, lostReason, undoes = null }) => {
       const { contact, state, version, fileId } = need(lead);
       if (stage === "enrolled")
         throw membershipError(
@@ -245,6 +250,7 @@ const createLeads = (
           version,
           ...(note === null ? {} : { note }),
         });
+        if (undoes === "contacted") files.takeBackContact(lead, TALK);
         return;
       }
       if (state === "open") files.move(lead, stage, { version });
@@ -254,7 +260,9 @@ const createLeads = (
           stage,
         });
       if (state === "done") setLifecycle(contact, CANDIDATE);
-      if (stage === "contacted") files.recordContact(lead);
+      if (undoes === "contacted") files.takeBackContact(lead, TALK);
+      if (undoes === null && stage === "contacted")
+        files.recordContact(lead, undefined, TALK);
     },
     bookTrial: (lead, session) => {
       const { contact, stage } = need(lead);

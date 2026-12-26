@@ -78,7 +78,7 @@ const FundPage = ({ id }: { readonly id: string }): ReactElement => {
           {
             id: "print",
             label: "Fon raporunu yazdır",
-            onSelect: () => void print({ output: "fund-report", record: id }),
+            onSelect: () => print({ output: "fund-report", record: id }),
           },
           {
             id: "edit",
@@ -121,7 +121,7 @@ const FundPage = ({ id }: { readonly id: string }): ReactElement => {
                       columns={[
                         ...postedColumns({
                           onPrint: (each) =>
-                            void print({
+                            print({
                               output: "allocation-basis",
                               record: each.id,
                             }),

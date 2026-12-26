@@ -81,6 +81,12 @@ const createTestWorld = ({
     return host;
   };
   let host = open();
+  // Opened once: a connection reads the whole schema first, and a comparison asks for every table.
+  let reader: DatabaseSync | undefined;
+  const closeReader = (): void => {
+    reader?.close();
+    reader = undefined;
+  };
   const ask = (request: DataRequest): unknown => {
     const reply: DataReply = host.answer(++id, request);
     if (!reply.ok) throw serviceErrorFrom(reply.error as never);
@@ -132,25 +138,27 @@ const createTestWorld = ({
     answer,
     call,
     refusal,
-    request: ask,
+    request: (request) => {
+      // It may put another file in the place of this one.
+      closeReader();
+      return ask(request);
+    },
     read: <R = Record<string, unknown>>(
       sql: string,
       ...params: (string | number | null)[]
     ): R[] => {
-      const reader = new DatabaseSync(join(directory, "data", "data.sqlite"), {
+      reader ??= new DatabaseSync(join(directory, "data", "data.sqlite"), {
         readOnly: true,
       });
-      try {
-        return reader.prepare(sql).all(...params) as R[];
-      } finally {
-        reader.close();
-      }
+      return reader.prepare(sql).all(...params) as R[];
     },
     restart: (): void => {
+      closeReader();
       host.close();
       host = open();
     },
     close: (): void => {
+      closeReader();
       host.close();
       rmSync(directory, { recursive: true, force: true });
     },

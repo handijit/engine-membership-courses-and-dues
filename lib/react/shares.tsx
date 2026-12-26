@@ -52,7 +52,7 @@ const postedColumns = ({
   onPrint,
   onTakeBack,
 }: {
-  readonly onPrint: (row: PostedShare) => void;
+  readonly onPrint: (row: PostedShare) => Promise<void>;
   readonly onTakeBack: (row: PostedShare) => void;
 }): readonly DataTableColumn<PostedShare>[] => [
   {

@@ -4,7 +4,7 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 import { foldTurkish } from "@handijitcom/tr";
 import { holidaysOn } from "@handijitcom/tr-codes";
 
-import type { Attendance } from "./attendance";
+import type { ArrivalMark, Attendance } from "./attendance";
 import { frozenSql } from "./enrollment";
 import type { People } from "./people";
 import { GROUP_TYPE, minutesOf } from "./roster";
@@ -43,6 +43,17 @@ type Taker = {
   readonly kind: "guardian" | "pickup";
 };
 
+/** What one arrival changed. */
+type Arrival = {
+  /** The day's row before it; null: nothing was written of them. */
+  readonly was: {
+    readonly status: string;
+    readonly arrived_at: string | null;
+  } | null;
+  /** The mark it wrote in the lesson they came in for. */
+  readonly mark: ArrivalMark | null;
+};
+
 type Handover = {
   readonly day: (query: {
     readonly view?: FlowView | undefined;
@@ -68,8 +79,11 @@ type Handover = {
     readonly name?: string | null | undefined;
     readonly approval?: string | null | undefined;
   }) => void;
-  /** Takes the last step of a person's day back. */
-  readonly takeBack: (contact: string) => void;
+  /**
+   * Takes the last step of a person's day back. An arrival goes with all it wrote: the day as it was
+   * before, the lesson's mark and the right it took. False: the mark was changed since, and stays.
+   */
+  readonly takeBack: (contact: string) => boolean;
 };
 
 /** Whether classes without a timetable are open on a day: a weekday that is no public holiday. */
@@ -192,6 +206,10 @@ const createHandover = (
     else
       store.update(stored["id"] as string, stored["version"] as number, values);
   };
+  const arrivalsOf = (
+    stored: Readonly<Record<string, unknown>> | null
+  ): readonly Arrival[] =>
+    JSON.parse((stored?.["arrivals_json"] ?? "[]") as string) as Arrival[];
   const takers: Handover["takers"] = (contact) =>
     people
       .bonds(contact)
@@ -269,25 +287,29 @@ const createHandover = (
           `${name} bugün teslim edildi; önce teslimi geri alın.`
         );
       const hour = hourOf(at);
-      write(contact, stored, { status: "arrived", arrived_at: hour });
       // Coming in is being there: the lesson that starts or goes on is marked by it.
       const date = clock.today();
       const lesson = rosters.comingTo(contact, { date, time: hour });
-      if (lesson !== null)
-        attendance.mark(
-          lesson.id,
-          [
-            {
+      const mark =
+        lesson === null
+          ? null
+          : attendance.arrive(lesson, {
               contact,
               status:
                 minutesOf(hour) >
                 minutesOf(lesson.startsAt.slice(11)) + tolerance()
                   ? "late"
                   : "present",
-            },
-          ],
-          "manual"
-        );
+            });
+      const was =
+        stored === null
+          ? null
+          : { status: stored["status"], arrived_at: stored["arrived_at"] };
+      write(contact, stored, {
+        status: "arrived",
+        arrived_at: hour,
+        arrivals_json: JSON.stringify([...arrivalsOf(stored), { was, mark }]),
+      });
     },
     absent: (contact) => {
       const { name, stored } = rowOf(contact);
@@ -336,7 +358,7 @@ const createHandover = (
           "WRONG_STATUS",
           `${name} için bugün yazılmış bir şey yok.`
         );
-      if (stored["status"] === "picked_up")
+      if (stored["status"] === "picked_up") {
         write(contact, stored, {
           status: "arrived",
           picked_up_at: null,
@@ -344,7 +366,22 @@ const createHandover = (
           unlisted_name: null,
           parent_approval: null,
         });
-      else store.remove(stored["id"] as string, stored["version"] as number);
+        return true;
+      }
+      const arrivals = arrivalsOf(stored);
+      const last = arrivals.at(-1);
+      const isWhole =
+        last === undefined ||
+        last.mark === null ||
+        attendance.takeBack(contact, last.mark);
+      if (last === undefined || last.was === null)
+        store.remove(stored["id"] as string, stored["version"] as number);
+      else
+        write(contact, stored, {
+          ...last.was,
+          arrivals_json: JSON.stringify(arrivals.slice(0, -1)),
+        });
+      return isWhole;
     },
   };
 };

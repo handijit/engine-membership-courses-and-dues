@@ -10,11 +10,11 @@ import type {
   Owner,
 } from "@handijitcom/domain-entitlement";
 import type { AccountId, ContactId } from "@handijitcom/domain-party";
+import type { Rule } from "@handijitcom/domain-promotion";
 import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import {
   chargedAccount,
   CONTACT,
-  HELD_KINDS,
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PersonRole } from "@handijitcom/engine-membership-courses-and-dues";
@@ -33,6 +33,7 @@ import {
   tableRecord,
 } from "@handijitcom/engine-kit/sqlite";
 import { takeBackRow } from "./take-back";
+import { HELD } from "./units";
 import type { Units } from "./units";
 import type { MembershipWorld } from "./world";
 
@@ -57,6 +58,8 @@ type EnrollmentStart = {
   /** Null: the service's own length says it. */
   readonly endsOn: string | null;
   readonly price: Price;
+  /** What a flat's dues are lowered by. */
+  readonly discount?: number | null;
   readonly hasContract: boolean;
   readonly isSure: boolean;
   /** Dues are charged for the first month at once, not with the month's run. */
@@ -85,6 +88,9 @@ type Enrolled = {
   readonly contact: string;
   readonly account: string;
 };
+
+/** What a flat's dues are lowered by, in hundredths of a percent. */
+type FlatDiscount = { readonly unit: string; readonly pct2: number };
 
 type Enrollments = {
   readonly record: RecordService;
@@ -125,7 +131,23 @@ type Enrollments = {
     /** Null: every flat someone lives in. */
     readonly units: readonly string[] | null;
     readonly startsOn: string;
+    /** What some of them pay less, in hundredths of a percent; the whole of it is let off. */
+    readonly discounts?: readonly FlatDiscount[];
   }) => { readonly added: readonly string[]; readonly skipped: number };
+  /** The flats a service's dues would start in on a day, with who would pay them. */
+  readonly unitsWithout: (given: {
+    readonly service: string;
+    readonly startsOn: string;
+  }) => readonly {
+    readonly unit: string;
+    readonly name: string;
+    readonly payer: string;
+  }[];
+  /** Another discount of a flat, from its next dues on; null: none. */
+  readonly discountUnit: (given: {
+    readonly enrollment: string;
+    readonly pct2: number | null;
+  }) => void;
   readonly freeze: (given: {
     readonly enrollment: string;
     readonly startsOn: string;
@@ -192,6 +214,8 @@ const frozenSql = (today: string): string =>
 /** How many days before its last day an enrolment waits to be renewed. */
 const ENDING_DAYS = 7;
 
+/** What the reports ask the past of (`keptOn`). */
+const KEPT = ["ends_on", "contact_id", "group_id"] as const;
 /** Whether an enrolment (`t`) has not been renewed: nothing of the same service follows it, as SQL. */
 const LAST_OF_ITS_KIND = `NOT EXISTS (SELECT 1 FROM membership_enrollment n WHERE n.contact_id = t.contact_id
   AND n.service_id = t.service_id AND n.starts_on > t.starts_on AND n.status <> 'cancelled' AND n.deleted_at IS NULL)`;
@@ -211,6 +235,12 @@ const lowSql = (today: string, limit: number): string =>
 const stateSql = (today: string): string =>
   `CASE WHEN t.status = 'cancelled' THEN 'cancelled' WHEN t.ends_on < '${today}' THEN 'ended'
      WHEN t.starts_on > '${today}' THEN 'waiting' WHEN ${frozenSql(today)} THEN 'frozen' ELSE 'active' END`;
+
+/** Every flat that is held, block by block. */
+const EVERY_UNIT = `SELECT o.id, o.code FROM asset_object o JOIN asset_type y ON y.id = o.type_id
+    LEFT JOIN asset_object b ON b.id = o.parent_id
+  WHERE y.code IN (${HELD}) AND o.deleted_at IS NULL
+  ORDER BY b.code_key, length(o.code), o.code_key`;
 
 const createEnrollments = (
   world: MembershipWorld,
@@ -235,6 +265,28 @@ const createEnrollments = (
   const rows = createStore(data, MEMBERSHIP_TABLE.enrollment);
   const events = createStore(data, MEMBERSHIP_TABLE.member_event);
   const stays = createStore(data, MEMBERSHIP_TABLE.group_member);
+  /** An enrolment's past with what it had until now, for the reports of the days gone by (`wasOn`). */
+  const pastOf = (
+    id: string,
+    had: readonly (readonly [what: string, was: unknown])[]
+  ): string =>
+    JSON.stringify([
+      ...(JSON.parse(rows.get(id)?.["past_json"] as string) as unknown[]),
+      ...had.map(([what, was]) => ({ at: data.now(), what, was })),
+    ]);
+  /** What a write changes of what the reports ask the past of. */
+  const keeping = (
+    id: string,
+    columns: Readonly<Record<string, unknown>>
+  ): { past_json?: string } => {
+    const asked = KEPT.filter((what) => what in columns);
+    if (asked.length === 0) return {};
+    const row = rows.get(id);
+    const had = asked
+      .filter((what) => columns[what] !== row?.[what])
+      .map((what) => [what, row?.[what] ?? null] as const);
+    return had.length === 0 ? {} : { past_json: pastOf(id, had) };
+  };
   const numbers = createSequences(data);
   const numberOf = (): string =>
     numbers.next("membership.enrollment", { prefix: "K", width: 5 }).text;
@@ -322,7 +374,7 @@ const createEnrollments = (
         t.account_id AS account, t.service_id AS service, s.name AS service_name,
         t.group_id AS "group", g.name AS group_name, t.unit_object_id AS unit, u.code AS unit_name,
         t.starts_on AS starts_on, t.ends_on AS ends_on, t.net_amount AS net_amount,
-        t.list_price AS list_price, t.contract_no AS contract_no, t.end_reason AS end_reason,
+        t.list_price AS list_price, t.discount_pct2 AS discount_pct2, t.contract_no AS contract_no, t.end_reason AS end_reason,
         t.billing_plan_id AS billing_plan, ${remainingSql(today)} AS remaining, ${stateSql(today)} AS state`;
     },
     search: "(t.search || ' ' || c.search)",
@@ -359,10 +411,12 @@ const createEnrollments = (
             "INVALID",
             "Kişi, hizmet ve kalan hak sonradan değişmez; yeni bir kayıt yapın."
           );
+        const ends_on = value("ends_on");
         return {
           starts_on: startsOn,
-          ends_on: value("ends_on"),
+          ends_on,
           net_amount: value("net_amount") ?? previous["net_amount"],
+          ...keeping(previous.id, { ends_on }),
         };
       }
       const contact = value("contact") as ContactId;
@@ -425,7 +479,10 @@ const createEnrollments = (
     return row;
   };
   const put: Enrollments["put"] = (id, columns) => {
-    rows.update(id, need(id).version as number, columns);
+    rows.update(id, need(id).version as number, {
+      ...columns,
+      ...keeping(id, columns),
+    });
   };
   /** Puts the person in the group from a day on; one who is there already stays, by this enrolment now. */
   const join = (
@@ -518,6 +575,7 @@ const createEnrollments = (
     startsOn,
     endsOn: given,
     price,
+    discount = null,
     hasContract,
     isSure,
     isFirstCharged,
@@ -555,6 +613,7 @@ const createEnrollments = (
       status: "active",
       list_price: list,
       net_amount: net,
+      discount_pct2: discount,
       contract_no: hasContract
         ? numbers.next("membership.contract", { prefix: "S", width: 5 }).text
         : null,
@@ -617,6 +676,62 @@ const createEnrollments = (
     return { enrollment, contact, account };
   };
 
+  /**
+   * The discount a flat's rate is written as: what is given stands in the ledger of discounts and
+   * its report like any other. One the user changed or put away since is as it says again.
+   */
+  const flatDiscount = (pct2: number): string => {
+    const name =
+      pct2 === 10_000
+        ? "Muaf"
+        : `Daire indirimi %${(pct2 / 100).toLocaleString("tr-TR", { maximumFractionDigits: 2 })}`;
+    const wanted = {
+      code: `daire-${String(pct2)}`,
+      name,
+      active: true,
+      mode: "optional",
+      effect: { kind: "percent", pct2 },
+      condition: {},
+      combine: "sequential",
+      order: 0,
+    } as const;
+    const [bin] = promotions.rules
+      .list({ search: wanted.code, deleted: true })
+      .rows.filter(({ code }) => code === wanted.code);
+    if (bin !== undefined) promotions.rules.restore(bin.id, bin.version);
+    const [rule] = promotions.rules.ensure([wanted]) as [Rule];
+    const isAsSaid =
+      rule.active &&
+      rule.mode === "optional" &&
+      rule.condition.validTo === null &&
+      rule.condition.items.length === 0 &&
+      rule.condition.facts.length === 0 &&
+      (rule.effect as { pct2?: number }).pct2 === pct2;
+    return isAsSaid
+      ? rule.id
+      : promotions.rules.save({
+          ...wanted,
+          id: rule.id,
+          version: rule.version,
+        }).id;
+  };
+  /** What a flat's dues are today: its service's price less its own discount. */
+  const flatPrice = (service: string, pct2: number | null): Price =>
+    pricing.price({
+      service,
+      contact: null,
+      on: clock.today(),
+      discounts: pct2 === null ? [] : [flatDiscount(pct2)],
+    });
+  const repriceUnit = (row: RecordServiceRow, price: Price): void => {
+    const subject = { type: ENROLLMENT_TYPE, id: row.id };
+    const reason = "Aidat ya da indirim değişti";
+    if (price.evaluation.applied.length > 0)
+      promotions.apply(subject, price.evaluation, { replaceReason: reason });
+    else promotions.revoke(subject, reason);
+    put(row.id, { list_price: price.list, net_amount: price.net });
+  };
+
   const nextPrice: Enrollments["nextPrice"] = (
     old,
     { service, startsOn, together = new Set() }
@@ -632,6 +747,9 @@ const createEnrollments = (
       ),
       firstDueOn: startsOn,
       together,
+      ...(old["discount_pct2"] === null
+        ? {}
+        : { discounts: [flatDiscount(old["discount_pct2"] as number)] }),
     });
   };
   /** Writes the enrolment that follows another: the same person and payer. */
@@ -653,6 +771,7 @@ const createEnrollments = (
       startsOn,
       endsOn: null,
       price,
+      discount: old["discount_pct2"] as number | null,
       hasContract: true,
       isSure: true,
       isFirstCharged,
@@ -670,6 +789,8 @@ const createEnrollments = (
           .all(service, clock.today()) as { unit: string }[]
       ).map(({ unit }) => unit)
     );
+  const everyUnit = (): readonly string[] =>
+    (data.db.prepare(EVERY_UNIT).all() as { id: string }[]).map(({ id }) => id);
   /** The account and the person a flat's dues are written to on a day; null for an empty one. */
   const payerOf = (
     unit: string,
@@ -707,10 +828,26 @@ const createEnrollments = (
     });
     for (const row of held)
       if (row["account_id"] !== payer.account)
-        rows.update(row["id"] as string, row["version"] as number, {
+        put(row["id"] as string, {
           account_id: payer.account,
           contact_id: payer.contact,
         });
+  });
+
+  // A flat's dues are its service's: a raise is asked for from the next dues on, what was charged stays.
+  hooks.events.on("membership.service.repriced", ({ service }) => {
+    const prices = new Map<number | null, Price>();
+    for (const { id } of rows.list({
+      where:
+        "service_id = ? AND unit_object_id IS NOT NULL AND status = 'active'",
+      params: [service],
+    })) {
+      const row = need(id as string);
+      const pct2 = row["discount_pct2"] as number | null;
+      const price = prices.get(pct2) ?? flatPrice(service, pct2);
+      prices.set(pct2, price);
+      repriceUnit(row, price);
+    }
   });
 
   const history: Enrollments["history"] = (enrollment) =>
@@ -870,23 +1007,52 @@ const createEnrollments = (
       });
     },
     nextPrice,
-    enrolUnits: ({ service, units: asked, startsOn }) => {
+    unitsWithout: ({ service, startsOn }) => {
       const taken = activeUnits(service);
-      const every =
-        asked ??
-        (
-          data.db
-            .prepare(
-              `SELECT o.id FROM asset_object o JOIN asset_type y ON y.id = o.type_id
-               WHERE y.code IN (${HELD_KINDS.map(() => "?").join(", ")}) AND o.deleted_at IS NULL ORDER BY o.code_key`
-            )
-            .all(...HELD_KINDS) as { id: string }[]
-        ).map(({ id }) => id);
-      const price = pricing.price({ service, contact: null, on: startsOn });
+      // Who lives there pays: the tenant, else the owner (`payerOf`), read of every flat at once.
+      return (
+        data.db
+          .prepare(
+            `SELECT f.id AS unit, f.code AS name,
+               (SELECT c.name FROM asset_ownership w JOIN party_account a ON a.id = w.party_id
+                  JOIN party_contact c ON c.id = a.contact_id
+                WHERE w.object_id = f.id AND w.role IN ('owner', 'tenant') AND w.deleted_at IS NULL
+                  AND w.from_date <= ? AND (w.to_date IS NULL OR w.to_date >= ?)
+                ORDER BY w.role = 'tenant' DESC LIMIT 1) AS payer
+             FROM (${EVERY_UNIT}) f`
+          )
+          .all(startsOn, startsOn) as {
+          unit: string;
+          name: string;
+          payer: string | null;
+        }[]
+      ).flatMap(({ unit, name, payer }) =>
+        payer === null || taken.has(unit) ? [] : [{ unit, name, payer }]
+      );
+    },
+    discountUnit: ({ enrollment, pct2 }) => {
+      const row = needActive(enrollment);
+      if (row["unit"] === null)
+        throw membershipError(
+          "INVALID",
+          "Bu indirim yalnız daireye yazılan aidattadır."
+        );
+      if (row["discount_pct2"] === pct2) return;
+      put(enrollment, { discount_pct2: pct2 });
+      repriceUnit(row, flatPrice(row["service"] as string, pct2));
+    },
+    enrolUnits: ({ service, units: asked, startsOn, discounts = [] }) => {
+      const taken = activeUnits(service);
+      const every = asked ?? everyUnit();
+      const rates = new Map(discounts.map(({ unit, pct2 }) => [unit, pct2]));
+      const prices = new Map<number | null, Price>();
       const added: string[] = [];
       for (const unit of every) {
         const payer = taken.has(unit) ? null : payerOf(unit, startsOn);
         if (payer === null) continue;
+        const discount = rates.get(unit) ?? null;
+        const price = prices.get(discount) ?? flatPrice(service, discount);
+        prices.set(discount, price);
         const { enrollment } = start({
           ...payer,
           service,
@@ -895,6 +1061,7 @@ const createEnrollments = (
           startsOn,
           endsOn: null,
           price,
+          discount,
           hasContract: false,
           isSure: true,
           isFirstCharged: false,
@@ -936,6 +1103,11 @@ const createEnrollments = (
       const { usedDays } = entitlements.freezes.end(current.id, {
         endsOn,
         version: current.version,
+      });
+      put(enrollment, {
+        past_json: pastOf(enrollment, [
+          [freeze, current.endedOn ?? current.endsOn],
+        ]),
       });
       shift(row, usedDays - current.usedDays);
       dues.recharge(enrollment, clock.today());

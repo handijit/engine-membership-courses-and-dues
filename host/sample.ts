@@ -602,6 +602,13 @@ export const SAMPLE: SampleScript = (call, { today }) => {
       reason: "Etüt kaydı",
       isSure: true,
     });
+  // Its hour of today, so that a weekend's sample waits for them too.
+  call("schedule.session.save", {
+    group: care.id,
+    startsAt: `${today}T13:30`,
+    duration: 120,
+    isSure: true,
+  });
   for (const child of [ada, can])
     call("handover.arrive", { contact: child.id });
   call("handover.pickup", { contact: can.id, by: fatma.id });

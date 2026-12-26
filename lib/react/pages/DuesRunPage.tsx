@@ -48,6 +48,7 @@ type Preview = {
   readonly lines: readonly RunLine[];
   readonly charged: number;
   readonly frozen: readonly { readonly name: string }[];
+  readonly exempt: readonly { readonly name: string; readonly unit: string }[];
 };
 type Posted = {
   readonly month: string;
@@ -72,7 +73,7 @@ const monthName = (month: string): string =>
 const ROLES = { owner: "malik", tenant: "kiracı" };
 
 /** How a line was reckoned: the plain price, or by days not yet joined, frozen, meals not eaten. */
-const whyOf = (line: RunLine): string =>
+const whyOf = (line: RunLine, lower: (key: string) => string): string =>
   [
     line.amount === 0 ? "Bu ay aidat yok" : null,
     line.amount > 0 && line.usedDays < line.periodDays
@@ -83,8 +84,8 @@ const whyOf = (line: RunLine): string =>
       : null,
     ...line.usage.map(({ kind, units }) =>
       kind === "refund"
-        ? `${String(units)} gün yemek iadesi`
-        : `${String(units)} yarım gün`
+        ? `${String(units)} gün ${lower("dayRefund")}`
+        : `${String(units)} ${lower("dayCharge")}`
     ),
   ]
     .filter(Boolean)
@@ -92,7 +93,7 @@ const whyOf = (line: RunLine): string =>
 
 /** Toplu aidat: a month's dues seen line by line before they are written, or taken back whole. */
 const DuesRunPage = (): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const navigation = useScreenNavigation();
   const said = useSaid();
   const [month, setMonth] = useState(nextMonth);
@@ -250,6 +251,11 @@ const DuesRunPage = (): ReactElement => {
                     {`Ay boyunca dondurulmuş, aidat yazılmaz: ${(preview?.frozen ?? []).map(({ name }) => name).join(", ")}`}
                   </Alert>
                 )}
+                {(preview?.exempt.length ?? 0) > 0 && (
+                  <Alert tone="info">
+                    {`Muaf, aidat yazılmaz: ${(preview?.exempt ?? []).map(({ name, unit }) => `${unit} ${name}`).join(", ")}`}
+                  </Alert>
+                )}
                 <PickTable<RunLine>
                   label="Yazılacak aidatlar"
                   rows={preview?.lines ?? []}
@@ -301,7 +307,7 @@ const DuesRunPage = (): ReactElement => {
                       key: "why",
                       readOnly: "computed" as const,
                       label: "Nasıl hesaplandı",
-                      render: whyOf,
+                      render: (row) => whyOf(row, lower),
                     },
                     {
                       key: "total",

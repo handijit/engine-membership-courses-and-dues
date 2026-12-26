@@ -1,5 +1,9 @@
-import { formatDay } from "@handijitcom/app-kit";
-import { useLoad } from "@handijitcom/app-kit/program-react";
+import { formatDay, formatPct } from "@handijitcom/app-kit";
+import {
+  LIST_ROWS,
+  ListCount,
+  useLoad,
+} from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { REFUND_PAYOUTS } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
@@ -10,14 +14,18 @@ import {
   Alert,
   Checkbox,
   ChipGroup,
+  DataTable,
   Field,
   FormGrid,
   FormGridItem,
   formatMoney,
   Input,
+  SearchField,
   toast,
   TotalsList,
 } from "@handijitcom/ui";
+import type { DataTableCellEdit } from "@handijitcom/ui";
+import { numberCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -26,6 +34,7 @@ import {
   NumberField,
   RecordChoice,
   today,
+  useDrawn,
   useEngine,
   useSaid,
   useSave,
@@ -462,7 +471,7 @@ const CancelDialog = ({
                   ...(sum.absence.amount > 0
                     ? [
                         {
-                          term: `Gelinmeyen ${String(sum.absence.units)} günün yemeği (hesabına alacak)`,
+                          term: `Gelinmeyen ${String(sum.absence.units)} günün iadesi (hesabına alacak)`,
                           description: formatMoney(sum.absence.amount),
                         },
                       ]
@@ -470,7 +479,7 @@ const CancelDialog = ({
                   ...(sum.halfDay.amount > 0
                     ? [
                         {
-                          term: `Gelinen ${String(sum.halfDay.units)} ek yarım günün ücreti (hesabına borç)`,
+                          term: `Gelinen ${String(sum.halfDay.units)} günün ek ücreti (hesabına borç)`,
                           description: formatMoney(sum.halfDay.amount),
                         },
                       ]
@@ -579,6 +588,115 @@ const RenewDialog = ({
   );
 };
 
+/** A flat the dues would start in (`enrollment.units.without`). */
+type FlatWithout = {
+  readonly unit: string;
+  readonly name: string;
+  readonly payer: string;
+};
+type Discounted = { readonly pct2: number | null };
+/** What a flat's own discount is called: the whole of it is an exemption. */
+const discountText = (pct2: number | null): string =>
+  pct2 === null ? "–" : pct2 === 10_000 ? "Muaf" : formatPct(pct2 as never);
+/** The cell a flat's discount is typed in: 1 to 100, empty for none. */
+const discountCell = <Item,>(options: {
+  readonly value: (row: Item) => number | null;
+  readonly onSave: (
+    row: Item,
+    pct2: number | null
+  ) => Promise<string | null> | string | null;
+  readonly canEdit?: (row: Item) => boolean;
+}): DataTableCellEdit<Item> =>
+  numberCell<Item>({
+    ...options,
+    onSave: (row, typed) => options.onSave(row, typed === 0 ? null : typed),
+    scaleDigits: 2,
+    min: 0,
+    max: 10_000,
+    prefix: "%",
+  });
+
+/** The flats that would start, each with the discount it is to have. */
+const FlatDiscounts = ({
+  flats,
+  discounts,
+  onChange,
+}: {
+  readonly flats: readonly FlatWithout[];
+  readonly discounts: ReadonlyMap<string, number>;
+  readonly onChange: (discounts: ReadonlyMap<string, number>) => void;
+}): ReactElement => {
+  const { term } = useEngine();
+  const [search, setSearch] = useState("");
+  const { drawn, more } = useDrawn(search);
+  const wanted = search.toLocaleLowerCase("tr");
+  const found = flats.filter(({ name, payer }) =>
+    `${name} ${payer}`.toLocaleLowerCase("tr").includes(wanted)
+  );
+  // A cell drops what was typed once its row carries it.
+  const seen = found
+    .slice(0, drawn)
+    .map((flat) => ({ ...flat, pct2: discounts.get(flat.unit) ?? null }));
+  return (
+    <div className="hd-membership-stack">
+      {flats.length > 20 && (
+        <SearchField
+          label={`${term("apartment")} ya da ad ara`}
+          placeholder={`${term("apartment")} ya da ad`}
+          query={search}
+          onQueryChange={setSearch}
+        />
+      )}
+      <DataTable<FlatWithout & Discounted>
+        label="Aidatı başlayacak daireler"
+        rows={seen}
+        getRowKey={({ unit }) => unit}
+        emptyMessage="Bu aidatı olmayan daire yok."
+        columns={[
+          {
+            key: "name",
+            readOnly: "computed",
+            label: term("apartment"),
+            isAlwaysVisible: true,
+            render: ({ name }) => name,
+          },
+          {
+            key: "payer",
+            readOnly: "computed",
+            label: "Ödeyen",
+            render: ({ payer }) => payer,
+          },
+          {
+            key: "discount",
+            label: "İndirim (%)",
+            isNumeric: true,
+            isAlwaysVisible: true,
+            edit: discountCell<FlatWithout & Discounted>({
+              value: ({ pct2 }) => pct2,
+              onSave: ({ unit }, pct2) => {
+                const next = new Map(discounts);
+                if (pct2 === null) next.delete(unit);
+                else next.set(unit, pct2);
+                onChange(next);
+                return null;
+              },
+            }),
+            render: ({ pct2 }) => discountText(pct2),
+          },
+        ]}
+      />
+      {found.length > LIST_ROWS && (
+        <ListCount
+          list={{
+            data: { rows: seen, total: found.length },
+            ...(seen.length < found.length ? { more } : {}),
+          }}
+        />
+      )}
+    </div>
+  );
+};
+
 /** Dairelere aidat başlat: every flat that has none takes the dues from a day on. */
 const UnitsDialog = ({
   onClose,
@@ -591,13 +709,27 @@ const UnitsDialog = ({
   const said = useSaid();
   const [service, setService] = useState<Named | null>(null);
   const [startsOn, setStartsOn] = useState(today);
+  const [discounts, setDiscounts] = useState<ReadonlyMap<string, number>>(
+    new Map()
+  );
+  const chosen = service?.id ?? null;
+  const flats = useLoad(
+    () =>
+      chosen === null || startsOn === ""
+        ? Promise.resolve([])
+        : call<readonly FlatWithout[]>("enrollment.units.without", {
+            service: chosen,
+            startsOn,
+          }),
+    [chosen, startsOn]
+  );
   const save = useSave(["service", "startsOn"]);
   return (
     <WriteFormDialog
       isOpen
       onClose={onClose}
       title="Dairelere aidat başlat"
-      description="Bu aidatı olmayan bütün dairelere, o gün oturan kiracı ya da malik adına yazılır."
+      description="Bu aidatı olmayan bütün dairelere, o gün oturan kiracı ya da malik adına yazılır. Az ödeyen ya da muaf daireye indirimini yazın; ötekileri boş bırakın."
       submitLabel="Aidatı başlat"
       isSubmitting={save.isSaving}
       error={save.error}
@@ -607,7 +739,15 @@ const UnitsDialog = ({
           async () => {
             ({ added } = await call<{ added: readonly string[] }>(
               "enrollment.units.enroll",
-              { service: service?.id, startsOn }
+              {
+                service: service?.id,
+                startsOn,
+                // One typed for a flat the day or the service has since left out is of no use.
+                discounts: (flats.data ?? []).flatMap(({ unit }) => {
+                  const pct2 = discounts.get(unit);
+                  return pct2 === undefined ? [] : [{ unit, pct2 }];
+                }),
+              }
             ));
           },
           { service: service === null && `${term("service")} seçin.` }
@@ -623,7 +763,7 @@ const UnitsDialog = ({
             : [() => call("enrollment.takeBack", { enrollments: added })])
         );
       }}
-      size="compact"
+      isDirty={discounts.size > 0}
       testId="units-dues-dialog"
     >
       <FormGrid>
@@ -648,6 +788,18 @@ const UnitsDialog = ({
             error={save.fieldError("startsOn")}
           />
         </FormGridItem>
+        {service !== null && (
+          <FormGridItem span={12}>
+            {flats.error !== null && <Alert tone="danger">{flats.error}</Alert>}
+            {flats.data !== null && (
+              <FlatDiscounts
+                flats={flats.data}
+                discounts={discounts}
+                onChange={setDiscounts}
+              />
+            )}
+          </FormGridItem>
+        )}
       </FormGrid>
     </WriteFormDialog>
   );
@@ -655,6 +807,8 @@ const UnitsDialog = ({
 
 export {
   CancelDialog,
+  discountCell,
+  discountText,
   EndFreezeDialog,
   ExtraDialog,
   FreezeDialog,

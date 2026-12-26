@@ -283,7 +283,10 @@ const BankPage = ({
     setAct(null);
     setRevision((round) => round + 1);
   };
-  const small = (label: string, onClick: () => void): ReactElement => (
+  const small = (
+    label: string,
+    onClick: () => void | Promise<void>
+  ): ReactElement => (
     <WriteButton
       type="button"
       variant={UIVariant.SECONDARY}
@@ -380,7 +383,7 @@ const BankPage = ({
             id: "sure",
             label: "Kesin önerileri eşleştir",
             isWrite: true,
-            onSelect: () => void matchSure(),
+            onSelect: () => matchSure(),
           },
         ]}
         tabs={TABS.map(({ id, label, statuses, empty }) =>
@@ -396,7 +399,7 @@ const BankPage = ({
             placeholder: "Gönderen ya da açıklama",
             add: {
               label: "Ekstre yükle",
-              onClick: () => void upload(),
+              onClick: () => upload(),
             },
             columns: [
               {
@@ -451,16 +454,14 @@ const BankPage = ({
                 render: (line) => (
                   <span className="hd-membership-actions">
                     {line.status === "ignored" ? (
-                      small(
-                        "Geri getir",
-                        () =>
-                          void attempt(async () => {
-                            await call("treasury.statement.restore", {
-                              line: line.id,
-                              version: line.version,
-                            });
-                            again();
-                          })
+                      small("Geri getir", () =>
+                        attempt(async () => {
+                          await call("treasury.statement.restore", {
+                            line: line.id,
+                            version: line.version,
+                          });
+                          again();
+                        })
                       )
                     ) : line.status === "matched" ? (
                       small("Eşleşmeyi geri al", () =>

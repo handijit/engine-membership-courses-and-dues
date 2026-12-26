@@ -3,7 +3,12 @@ import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { choice, inUse, money, name, percent, yesNo } from "../columns";
-import { useEngine, useOption, useScreenNavigation } from "../kit";
+import {
+  useEngine,
+  useKnownFields,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { ServicesTab } from "../routes";
@@ -28,13 +33,14 @@ const ServicesPage = ({
   readonly tab?: ServicesTab;
 }): ReactElement => {
   const { lower, term } = useEngine();
+  const known = useKnownFields("service");
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const vatHint = useVatRateHint();
   const services = {
     source: "catalog.service",
     record: "service",
-    fields: NEW_FIELDS,
+    fields: known(NEW_FIELDS),
     more: VAT_FIELDS,
     onOpen: (row: Row) => navigation.navigate({ view: "service", id: row.id }),
     add: {

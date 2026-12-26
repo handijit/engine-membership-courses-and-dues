@@ -210,7 +210,7 @@ const MetersPage = (): ReactElement => {
               variant={UIVariant.PRIMARY}
               disabled={!isTyped}
               isLoading={isSaving}
-              onClick={() => void save()}
+              onClick={() => save()}
             >
               Kaydet
             </WriteButton>

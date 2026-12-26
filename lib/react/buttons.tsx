@@ -11,7 +11,7 @@ const RowButton = ({
   readonly label: string;
   /** `false`: it reads or prints, and stays open while the program is read-only. */
   readonly isWrite?: boolean;
-  readonly onClick: () => void;
+  readonly onClick: () => void | Promise<void>;
 }): ReactElement => (
   <WriteButton
     type="button"

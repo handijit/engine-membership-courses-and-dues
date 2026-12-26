@@ -147,7 +147,7 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
                 label: "Faturayı kes",
                 isWrite: true,
                 onClick: () =>
-                  void attempt(async () => {
+                  attempt(async () => {
                     const { number } = await call<{ number: string }>(
                       "billing.invoice.issue",
                       { invoice: id, version: invoice.version }
@@ -166,7 +166,7 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
                   label: "Taslağı sil",
                   isDanger: true,
                   onSelect: () =>
-                    void attempt(async () => {
+                    attempt(async () => {
                       await call("billing.invoice:remove", {
                         id,
                         version: invoice.version,
@@ -184,7 +184,7 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
                         label: "İade faturası hazırla",
                         isWrite: true,
                         onSelect: () =>
-                          void attempt(async () => {
+                          attempt(async () => {
                             const draft = await call<{ id: string }>(
                               "billing.invoice.return",
                               { invoice: id }

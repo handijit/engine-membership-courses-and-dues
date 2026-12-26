@@ -52,7 +52,7 @@ const Earnings = ({
       moduleTexts={EARNING_TEXTS}
       onOpenSource={(id) => navigation.navigate({ view: "lesson", id })}
       onPrint={(period) =>
-        void print({ output: "commission-statement", record: period })
+        print({ output: "commission-statement", record: period })
       }
     >
       {children}

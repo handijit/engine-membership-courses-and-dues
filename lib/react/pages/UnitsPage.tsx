@@ -1,8 +1,8 @@
+import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
 import { badge, balance, count, name, text } from "../columns";
-import { hasFlats } from "../flats";
 import { useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";

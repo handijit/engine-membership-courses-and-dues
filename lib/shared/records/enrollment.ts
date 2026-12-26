@@ -1,4 +1,7 @@
 import { defineRecord } from "@handijitcom/engine-kit";
+import type { RecordDefinition } from "@handijitcom/engine-kit";
+
+import { recordWithout } from "./without";
 
 /** Where an enrolment stands; frozen and ended are read from its days, the others are kept. */
 const ENROLLMENT_STATES = Object.freeze([
@@ -90,6 +93,12 @@ const ENROLLMENT = defineRecord({
       scale: "kurus",
       readOnly: true,
     },
+    discount_pct2: {
+      kind: "number",
+      label: "İndirim (%)",
+      scale: "pct2",
+      readOnly: true,
+    },
     contract_no: { kind: "text", label: "Sözleşme no", readOnly: true },
     is_ending: { kind: "boolean", label: "Bitmek üzere", readOnly: true },
     is_low: { kind: "boolean", label: "Hakkı azalan", readOnly: true },
@@ -153,6 +162,7 @@ const ENROLLMENT = defineRecord({
       "starts_on",
       "ends_on",
       "list_price",
+      "discount_pct2",
       "net_amount",
       "remaining",
       "state",
@@ -162,5 +172,28 @@ const ENROLLMENT = defineRecord({
   print: false,
 });
 
+/** The enrolment of a program: with a flat's discount where dues are a flat's, with rights where they are counted. */
+const enrollmentRecord = ({
+  hasFlats,
+  hasRights,
+}: {
+  readonly hasFlats: boolean;
+  readonly hasRights: boolean;
+}): RecordDefinition => {
+  if (hasRights)
+    return hasFlats ? ENROLLMENT : recordWithout(ENROLLMENT, ["discount_pct2"]);
+  const rest = recordWithout(ENROLLMENT, ["remaining", "is_low"]);
+  return defineRecord({
+    ...rest,
+    fields: {
+      ...rest.fields,
+      state: {
+        ...ENROLLMENT.fields.state,
+        options: ENROLLMENT_STATES.filter(({ value }) => value !== "frozen"),
+      },
+    },
+  });
+};
+
 export type { EnrollmentState, RefundPayout };
-export { ENROLLMENT, ENROLLMENT_STATES, REFUND_PAYOUTS };
+export { ENROLLMENT, ENROLLMENT_STATES, enrollmentRecord, REFUND_PAYOUTS };

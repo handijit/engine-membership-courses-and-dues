@@ -13,7 +13,7 @@ import {
   MONEY_ROWS,
 } from "./common";
 import type { ReportWords } from "./common";
-import { lastDay, stoodOn, until } from "./past";
+import { keptOn, lastDay, stoodOn, until, writtenBy } from "./past";
 
 /** What a movement says of itself; one that takes another back, of which. */
 const MONEY_TEXT = `CASE WHEN o.id IS NULL THEN COALESCE(t.description, '')
@@ -140,6 +140,7 @@ const payments = (): ReportDefinition => ({
 });
 
 /** Discounts given, by their rule. */
+/** Its day is the enrolment's: a discount given or changed later is of no day before that. */
 const discounts = ({ term, today }: ReportWords): ReportDefinition => ({
   id: "discounts",
   group: "enrollment",
@@ -151,9 +152,10 @@ const discounts = ({ term, today }: ReportWords): ReportDefinition => ({
       e.enrollment_no AS number, s.name AS service, p.rule_name AS discount, p.amount AS amount
     FROM promotion_applied p JOIN membership_enrollment e ON e.id = p.subject_id AND ${stoodOn("?1", "e.created_at", "e.deleted_at")}
       LEFT JOIN promotion_applied w ON w.id = p.reversed_by
-      JOIN party_contact c ON c.id = e.contact_id JOIN membership_service s ON s.id = e.service_id
+      JOIN party_contact c ON c.id = ${keptOn("?1", "contact_id")} JOIN membership_service s ON s.id = e.service_id
     WHERE p.subject_type = 'membership.enrollment' AND p.deleted_at IS NULL AND p.amount > 0
-      AND p.reverses IS NULL AND ${stoodOn("?1", "p.created_at", "w.created_at")}`,
+      AND p.reverses IS NULL AND ${stoodOn("?1", "p.created_at", "w.created_at")}
+      AND (${writtenBy("p.created_at", "?1")} OR NOT ${writtenBy("e.created_at", "?1")})`,
     params: [lastDay(values, today())],
   }),
   rowKey: "id",
@@ -180,9 +182,9 @@ const IS_REFUND =
 const attendanceMoney = ({ term }: ReportWords): ReportDefinition => ({
   id: "attendance-money",
   group: "attendance",
-  title: "Yemek iadesi ve yarım gün",
-  description: "Gelinmeyen günlerin iadesi, gelinen yarım günlerin ücreti.",
-  keywords: "yemek iade yarım gün devamsızlık",
+  title: `${term("dayRefund")} ve ${lower(term("dayCharge"))}`,
+  description: "Gelinmeyen günlerin iadesi, gelinen günlerin ek ücreti.",
+  keywords: `${lower(term("dayRefund"))} ${lower(term("dayCharge"))} devamsızlık`,
   source: `SELECT r.id AS id, r.period || '-01' AS month, c.name AS name, c.name_sort AS name_sort,
       s.name AS service, COALESCE(r.description, '') AS description,
       CASE WHEN ${IS_REFUND} THEN CASE r.side WHEN 'credit' THEN r.amount ELSE -r.amount END ELSE 0 END AS refunded,
@@ -219,7 +221,7 @@ const unitDebts = ({ term, today }: ReportWords): ReportDefinition => ({
   group: "party",
   title: `${term("apartment")} bazında borç ve gecikme`,
   description: `Her ${lower(term("apartment"))} için aidat borcu, gecikmiş kısmı ve gecikme tazminatı.`,
-  keywords: "daire aidat gecikme tazminatı",
+  keywords: `${lower(term("apartment"))} aidat gecikme tazminatı`,
   source: () => ({
     sql: `SELECT o.id AS id, o.code AS code, o.code_key AS code_key,
         GROUP_CONCAT(DISTINCT c.name) AS holder, COUNT(*) AS lines,

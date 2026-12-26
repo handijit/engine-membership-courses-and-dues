@@ -222,7 +222,9 @@ const createTill = ({
         AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)) AS is_taken_back`,
     joins:
       "JOIN treasury_account a ON a.id = t.account_id LEFT JOIN treasury_category g ON g.id = t.category_id",
-    where: "t.kind = 'expense' AND t.reversal_of IS NULL",
+    // Every expense has a category (`spend`), and few movements do: asked for, only they are read.
+    where:
+      "t.category_id IS NOT NULL AND t.kind = 'expense' AND t.reversal_of IS NULL",
     booleans: ["is_taken_back"],
     sorts: { date: "t.date", amount: "ABS(t.amount)" },
     filters: {
@@ -266,19 +268,26 @@ const createTill = ({
   /**
    * What came by card since a till was last closed, the POS's own slip to be held against it: the
    * till's day, not the calendar's, for a till may be left open overnight. A payment of an earlier
-   * day written later was on another slip, and a day that only gave money back has none.
+   * day written later was on another slip, and a day that only gave money back has none. What was
+   * written after the close is of its eve at the earliest: the days before are not read.
    */
-  const card = (account: string): number =>
-    (
-      data.db
-        .prepare(
-          `SELECT COALESCE(SUM(m.amount), 0) AS sum FROM treasury_movement m JOIN treasury_account a ON a.id = m.account_id
-           WHERE a.kind = 'pos' AND m.kind IN ('collection', 'payment') AND m.date >= date(m.created_at, '+3 hours', '-1 day')
-             AND m.created_at > COALESCE((SELECT MAX(s.closed_at) FROM treasury_session s
-               WHERE s.account_id = ? AND s.status = 'closed' AND s.deleted_at IS NULL), '')`
-        )
-        .get(account) as { sum: number }
-    ).sum;
+  const card = (account: string): number => {
+    const { closed, eve } = data.db
+      .prepare(
+        `SELECT COALESCE(MAX(closed_at), '') AS closed, date(MAX(closed_at), '+3 hours', '-1 day') AS eve
+         FROM treasury_session WHERE account_id = ? AND status = 'closed' AND deleted_at IS NULL`
+      )
+      .get(account) as { closed: string; eve: string | null };
+    // The POS first (CROSS JOIN keeps the order): by the day alone every till's rows would be read.
+    const { sum } = data.db
+      .prepare(
+        `SELECT COALESCE(SUM(m.amount), 0) AS sum FROM treasury_account a CROSS JOIN treasury_movement m
+         WHERE a.kind = 'pos' AND m.account_id = a.id AND m.kind IN ('collection', 'payment') AND m.date >= ? AND m.created_at > ?
+           AND (m.date >= substr(m.created_at, 1, 10) OR m.date >= date(m.created_at, '+3 hours', '-1 day'))`
+      )
+      .get(eve ?? "", closed) as { sum: number };
+    return sum;
+  };
 
   return {
     accounts,
@@ -301,14 +310,18 @@ const createTill = ({
       return {
         tills: treasury
           .dayTills({ date: clock.today() })
-          .map(({ account: { id }, session }, index) => ({
-            accountId: id,
-            summary: treasury.sessionSummary(session.id),
-            comparisons:
-              index > 0 || card(id) <= 0
-                ? []
-                : [{ label: "Kart", expected: card(id) as Kurus }],
-          })),
+          .map(({ account: { id }, session }, index) => {
+            // Read once: a till that was never closed has all its years in it.
+            const byCard = index > 0 ? 0 : card(id);
+            return {
+              accountId: id,
+              summary: treasury.sessionSummary(session.id),
+              comparisons:
+                byCard <= 0
+                  ? []
+                  : [{ label: "Kart", expected: byCard as Kurus }],
+            };
+          }),
       };
     },
   };

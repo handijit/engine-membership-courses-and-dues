@@ -59,6 +59,8 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "enrollment.detail": "read",
     "enrollment.wizard.submit": "write",
     "enrollment.units.enroll": "write",
+    "enrollment.units.without": "read",
+    "enrollment.units.discount": "write",
     "enrollment.freeze": "write",
     "enrollment.freeze.end": "write",
     "enrollment.freeze.cancel": "write",

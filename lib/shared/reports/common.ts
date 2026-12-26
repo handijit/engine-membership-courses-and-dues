@@ -1,14 +1,31 @@
 import { countedMovementSql, takesBackSql } from "@handijitcom/domain-treasury";
 import type { ReportColumn, ReportFilter } from "@handijitcom/report";
 
+import type { ProgramFace } from "../program";
+
 /** What the reports are written with: the program's words, and today where a report asks it. */
 type ReportWords = {
+  /** Whose reports they are: what it has decides which of them it shows. */
+  readonly face: Pick<
+    ProgramFace,
+    "hasRights" | "isModuleOn" | "menu" | "records"
+  >;
   readonly term: (key: string) => string;
   readonly today: () => string;
   /** Works out the next days of the maintenance plans (`plans.settle`), before a report reads them. */
   readonly settlePlans: () => unknown;
   /** Which event a row of the journal is, as SQL: data's `journalEventSql`, which only the data process has. */
   readonly journalEvent: string;
+  /**
+   * The journal's older rows, which data packs out of its table (`packedEntries`): those of these
+   * tables written from one instant until another, as a JSON list of `[seq, at, table, op, row, reason]`.
+   */
+  readonly journalPacked: (asked: {
+    readonly tables: readonly string[];
+    readonly from: string;
+    readonly until: string;
+    readonly without: readonly string[];
+  }) => string;
 };
 
 /**

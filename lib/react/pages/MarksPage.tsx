@@ -232,12 +232,12 @@ const MarksPage = (asked: {
               {`${term("level")} geçişi`}
             </WriteButton>
           )}
-          <Button
+          <WriteButton
             type="button"
             variant={UIVariant.SECONDARY}
             disabled={isTyped || evaluated.length === 0}
             onClick={() =>
-              void attempt(() =>
+              attempt(() =>
                 printMerged(
                   evaluated.map((record) => ({
                     output: "report-card",
@@ -249,13 +249,13 @@ const MarksPage = (asked: {
             }
           >
             Hepsini yazdır
-          </Button>
+          </WriteButton>
           <WriteButton
             type="button"
             variant={UIVariant.PRIMARY}
             disabled={!isTyped}
             isLoading={isSaving}
-            onClick={() => void save()}
+            onClick={() => save()}
           >
             Kaydet
           </WriteButton>

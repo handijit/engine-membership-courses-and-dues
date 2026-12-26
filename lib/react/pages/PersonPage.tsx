@@ -365,8 +365,7 @@ const PersonPage = ({
           {
             id: "card",
             label: "Kart bas",
-            onSelect: () =>
-              void print({ output: "card", record: id, layout: "A4" }),
+            onSelect: () => print({ output: "card", record: id, layout: "A4" }),
           },
           ...(profile.menu.includes("assessment") &&
           profile.certificateKinds.length > 0
@@ -797,7 +796,7 @@ const Bonds = ({
                 variant={UIVariant.SECONDARY}
                 size={UISize.XSMALL}
                 onClick={() =>
-                  void attempt(async () => {
+                  attempt(async () => {
                     await call("party.unlink", {
                       id: bond.id,
                       version: bond.version,
@@ -823,7 +822,7 @@ const Enrolled = ({
 }: {
   readonly rows: readonly Row[];
 }): ReactElement => {
-  const { term } = useEngine();
+  const { profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const open = (row: Row): void =>
@@ -835,7 +834,7 @@ const Enrolled = ({
       text("group_name", term("group")),
       day("starts_on", "Başlangıç"),
       day("ends_on", "Bitiş"),
-      count("remaining", "Kalan hak"),
+      ...(profile.hasRights ? [count("remaining", "Kalan hak")] : []),
       money("net_amount", "Ücret"),
       badge("state", "Durum", ENROLLMENT_TONES, (state) =>
         optionOf("enrollment", "state", state)

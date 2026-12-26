@@ -545,8 +545,27 @@ const BUILDING = [
   {
     name: "Site: Kayıtlar",
     open: { menu: "Kayıtlar" },
-    tabs: ["Sürüyor", "Tümü"],
-    dialogs: [more("Dairelere aidat başlat")],
+    tabs: ["Sürüyor", "Bitmek üzere", "Bitti", "Tümü"],
+    dialogs: [
+      more("Dairelere aidat başlat"),
+      {
+        name: "Dairelere aidat başlat: daireler",
+        open: async (qaPage: QaPage): Promise<void> => {
+          const page = asPage(qaPage);
+          await under(page, "Dairelere aidat başlat");
+          const form = page.getByRole("dialog");
+          await form.getByRole("combobox").first().click();
+          await page.getByRole("option", { name: "Aylık aidat" }).click();
+          await form.getByText("İndirim (%)").first().waitFor();
+        },
+      },
+    ],
+  },
+  {
+    name: "Site: Aidat kaydı",
+    open: opening("Kayıtlar", /Orhan Çelik/),
+    tabs: ["Özet", "Değişiklikler"],
+    dialogs: [more("Yenile"), more("İptal ve iade")],
   },
   {
     name: "Site: Borçlar",

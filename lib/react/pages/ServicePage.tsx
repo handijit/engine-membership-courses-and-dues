@@ -18,6 +18,7 @@ import {
   numberOf,
   useEngine,
   useFieldSave,
+  useKnownFields,
   useOption,
   useScreenNavigation,
 } from "../kit";
@@ -65,7 +66,10 @@ type Window = {
 
 /** Hizmet: its price, what it gives and for how long, where and when it is used. */
 const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
-  const { call, lower, term } = useEngine();
+  const { call, lower, profile, term } = useEngine();
+  const known = useKnownFields("service");
+  /** The fields of a card the program's own service has. */
+  const partOf = (part: Part): readonly string[] => known(PARTS[part]);
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const [dialog, setDialog] = useState<Part | "remove" | null>(null);
@@ -103,7 +107,7 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
       title={title}
       record="service"
       row={row as Row}
-      fields={PARTS[part].filter((field) => field !== "name")}
+      fields={partOf(part).filter((field) => field !== "name")}
       blanks={{ vat_pct2: vatElse }}
       onEdit={() => setDialog(part)}
     />
@@ -144,15 +148,17 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
               row === null ? null : (
                 <>
                   {card("Fiyat ve ödeme", "price")}
-                  {card("Süre ve haklar", "right")}
+                  {card(profile.hasRights ? "Süre ve haklar" : "Süre", "right")}
                   <Facts
                     title="Kullanım ve iade"
                     record="service"
                     row={row}
-                    fields={PARTS.use.slice(0, -1)}
+                    fields={partOf("use").filter(
+                      (field) => field !== "windows"
+                    )}
                     onEdit={() => setDialog("use")}
                   />
-                  {(row["windows"] as readonly Window[]).length > 0 && (
+                  {((row["windows"] ?? []) as readonly Window[]).length > 0 && (
                     <TableCard title="Giriş saatleri">
                       <DataTable<Window>
                         label="Giriş saatleri"
@@ -223,7 +229,7 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
         <ProgramRecordDialog
           record="service"
           row={row}
-          fields={PARTS[dialog]}
+          fields={partOf(dialog)}
           more={VAT_FIELDS}
           {...(vatHint === undefined ? {} : { hints: { vat_pct2: vatHint } })}
           title={name}

@@ -14,7 +14,7 @@ const words = z.string().trim().max(200).nullable().optional();
 
 /** `handover`: the day's flow, from the arrival to whom each is handed to. */
 const handoverModule = (
-  { operations }: MembershipWorld,
+  { operations, program }: MembershipWorld,
   handover: Handover
 ): OperationTable =>
   operationTable(operations, "handover", {
@@ -64,9 +64,13 @@ const handoverModule = (
     "handover.takeBack": operation({
       input: z.object({ contact: id }),
       write: true,
-      run: ({ contact }) => {
-        handover.takeBack(contact);
-      },
+      // `undone`: what "Geri al" says in place of its own words.
+      run: ({ contact }) =>
+        handover.takeBack(contact)
+          ? {}
+          : {
+              undone: `Geri alındı. ${program.term("lesson")} yoklaması sonradan değiştiği için olduğu gibi kaldı.`,
+            },
     }),
   });
 

@@ -154,6 +154,9 @@ const ENGINE_TERMS = createTerms({
   "visitor.plural": "Ziyaretçiler",
   "visitor.acc": "ziyaretçiyi",
   entitlement: "Ders hakkı",
+  /** What a day not come takes off the dues and a day come adds; where meals are kept it is theirs. */
+  dayRefund: "Devamsızlık iadesi",
+  dayCharge: "Günlük ücret",
   classroom: "Derslik",
   hall: "Salon",
   field: "Saha",

@@ -121,7 +121,7 @@ const RunCard = ({
   readonly sheet: RunDay;
   readonly onChanged: () => void;
   readonly onOff: (person: Named) => void;
-  readonly onBack: (change: string) => void;
+  readonly onBack: (change: string) => Promise<void>;
 }): ReactElement => {
   const { call, term } = useEngine();
   const open = useOpen();
@@ -160,7 +160,7 @@ const RunCard = ({
             type="button"
             variant={UIVariant.SECONDARY}
             onClick={() =>
-              void attempt(async () => {
+              attempt(async () => {
                 await call("routes.boarding.enter", {
                   route,
                   day,
@@ -348,7 +348,7 @@ const RoutePage = ({
             : {
                 label: "Biniş föyünü yazdır",
                 onClick: () =>
-                  void print({
+                  print({
                     output: "boarding-sheet",
                     record: id,
                     params: { day },
@@ -424,7 +424,7 @@ const RoutePage = ({
                       setDialog({ kind: "change", person, run: run.run })
                     }
                     onBack={(change) =>
-                      void attempt(async () => {
+                      attempt(async () => {
                         const notice = await call<Notice | null>(
                           "routes.change.reverse",
                           { change }
@@ -496,7 +496,7 @@ const RoutePage = ({
                         <RowButton
                           label="Çıkar"
                           onClick={() =>
-                            void attempt(async () => {
+                            attempt(async () => {
                               await call("routes.passenger.set", {
                                 route: id,
                                 contact: each.contact,

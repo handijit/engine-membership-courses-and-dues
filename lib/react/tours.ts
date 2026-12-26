@@ -1,3 +1,4 @@
+import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
 import { tourTargets } from "@handijitcom/app-kit/react";
 import type { GuidedTour, GuidedTourStep } from "@handijitcom/app-kit/react";
 import type {
@@ -5,7 +6,6 @@ import type {
   ProgramFace,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { hasFlats } from "./flats";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 import type { SectorPage } from "./slots";
@@ -420,11 +420,11 @@ const toursOf = (
           items.includes("attendance")
             ? [
                 "Denemeye ve kayda",
-                "Satırdaki Deneme dersi ver deneme için yer ayırır; Kayda çevir bilgileriyle kayıt sihirbazını açar.",
+                "Satırdaki Deneme dersi ver deneme için yer ayırır; Kayda çevir, bilgileriyle Yeni kayıt ekranını açar.",
               ]
             : [
                 "Kayda çevirin",
-                "Satırdaki Kayda çevir, bilgileriyle kayıt sihirbazını açar.",
+                "Satırdaki Kayda çevir, bilgileriyle Yeni kayıt ekranını açar.",
               ],
           { view: "leads" }
         ),

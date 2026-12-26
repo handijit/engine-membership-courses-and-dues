@@ -6,6 +6,7 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { LogKind } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { groupedBy } from "./every";
 import type { LogLine } from "./hooks";
 import type { People, Recipient } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
@@ -99,16 +100,6 @@ const SUMMARY: TemplateDefinition = {
 {{> footer}}`,
 };
 
-const grouped = <T extends Pick<LogLine, "contact" | "day">>(
-  rows: readonly T[],
-  key: "contact" | "day"
-): ReadonlyMap<string, readonly T[]> => {
-  const groups = new Map<string, T[]>();
-  for (const row of rows)
-    groups.set(row[key], [...(groups.get(row[key]) ?? []), row]);
-  return groups;
-};
-
 /** `logbook`: what each did in the day, written for the whole class and told to the guardians. */
 const createLogbook = (
   { clock, data, hooks, outputs, program }: MembershipWorld,
@@ -147,8 +138,11 @@ const createLogbook = (
       .get(group) as { name: string } | undefined;
     if (found === undefined)
       throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
-    const written = grouped(stored("on_date = ?", day), "contact");
-    const read = grouped(sourced({ day }), "contact");
+    const written = groupedBy(
+      stored("on_date = ?", day),
+      ({ contact }) => contact
+    );
+    const read = groupedBy(sourced({ day }), ({ contact }) => contact);
     const members = data.db
       .prepare(
         `SELECT DISTINCT c.id AS contact, c.name, c.name_sort, COALESCE(p.status = 'absent', 0) AS isAbsent
@@ -289,9 +283,9 @@ const createLogbook = (
     },
     history: ({ contact, limit, offset }) => {
       const days = [
-        ...grouped<LogLine | Stored>(
+        ...groupedBy<LogLine | Stored>(
           [...stored("contact_id = ?", contact), ...sourced({ contact })],
-          "day"
+          (line) => line.day
         ),
       ].sort(([a], [b]) => b.localeCompare(a));
       return {

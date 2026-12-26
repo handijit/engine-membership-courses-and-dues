@@ -7,9 +7,9 @@ import type { ReportWords } from "./common";
 const lessonsGiven = ({ term }: ReportWords): ReportDefinition => ({
   id: "lessons-given",
   group: "commission",
-  title: `${term("staff")} ders sayısı ve hakediş`,
-  description: `Yoklaması kapanmış dersler, gelen kişi ve hesaplanmış hakediş; ${lower(term("staff"))} ve ${lower(term("group"))} bazında.`,
-  keywords: "hakediş ders sayısı eğitmen antrenör ücret",
+  title: `${term("staff")} ${lower(term("lesson"))} sayısı ve hakediş`,
+  description: `Yoklaması kapanmış ${lower(term("lesson.plural"))}, gelen kişi ve hesaplanmış hakediş; ${lower(term("staff"))} ve ${lower(term("group"))} bazında.`,
+  keywords: `hakediş ${lower(term("lesson"))} sayısı ${lower(term("staff"))} ücret`,
   source: `SELECT s.id AS id, substr(s.starts_at, 1, 10) AS date, e.name AS staff, e.name_sort AS staff_sort,
       COALESCE(g.name, s.title, '') AS group_name, 1 AS lessons, s.duration_min AS minutes,
       (SELECT COUNT(*) FROM scheduling_attendance a WHERE a.session_id = s.id AND a.deleted_at IS NULL
@@ -25,7 +25,7 @@ const lessonsGiven = ({ term }: ReportWords): ReportDefinition => ({
     { key: "date", label: "Tarih", kind: "date", sort: true },
     { key: "staff", label: term("staff"), kind: "text", sort: "staff_sort" },
     { key: "group_name", label: term("group"), kind: "text" },
-    count("lessons", "Ders"),
+    count("lessons", term("lesson")),
     count("minutes", "Dakika"),
     count("came", "Gelen kişi"),
     money("earned", "Hakediş"),

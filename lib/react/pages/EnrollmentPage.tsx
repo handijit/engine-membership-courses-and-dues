@@ -16,6 +16,8 @@ import { RowButton } from "../buttons";
 import { CollectFor } from "../dialogs/collect";
 import {
   CancelDialog,
+  discountCell,
+  discountText,
   EndFreezeDialog,
   ExtraDialog,
   FreezeDialog,
@@ -107,7 +109,7 @@ type Dialog =
 
 /** Kayıt, üyelik: what is taken and until when, its plan, its rights and what happened to it. */
 const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
-  const { call, print, term } = useEngine();
+  const { call, print, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
@@ -200,18 +202,18 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                         id: "contract",
                         label: "Sözleşmeyi yazdır",
                         onSelect: () =>
-                          void print({ output: "contract", record: id }),
+                          print({ output: "contract", record: id }),
                       },
                     ]),
                 {
                   id: "form",
                   label: "Kayıt formunu yazdır",
                   onSelect: () =>
-                    void print({ output: "enrollment-form", record: id }),
+                    print({ output: "enrollment-form", record: id }),
                 },
                 ...(isOpen
                   ? [
-                      act("freeze", "Dondur"),
+                      ...(profile.hasRights ? [act("freeze", "Dondur")] : []),
                       ...(row["ends_on"] === null
                         ? []
                         : [act("extend", "Uzat")]),
@@ -245,8 +247,10 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       "service",
                       "group",
                       "unit",
-                      "list_price",
-                      "net_amount",
+                      // A flat's are in a card of their own, where its discount is typed.
+                      ...(row["unit"] === null
+                        ? ["list_price", "net_amount"]
+                        : []),
                       "remaining",
                     ].filter((field) => (row[field] ?? null) !== null)}
                     openers={{
@@ -256,6 +260,57 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       unit: open("unit", textOf(row, "unit")),
                     }}
                   />
+                  {row["unit"] !== null && (
+                    <TableCard title="Aidat">
+                      <DataTable<Row>
+                        label="Aidat"
+                        rows={[row]}
+                        getRowKey={(each) => each.id}
+                        columns={[
+                          {
+                            key: "price",
+                            readOnly: "computed",
+                            label: "Tam aidat",
+                            isMoney: true,
+                            isAlwaysVisible: true,
+                            render: (each) =>
+                              formatMoney(each["list_price"] as number),
+                          },
+                          {
+                            key: "discount",
+                            label: "İndirim (%)",
+                            isNumeric: true,
+                            isAlwaysVisible: true,
+                            edit: discountCell<Row>({
+                              canEdit: () => isOpen,
+                              value: (each) =>
+                                each["discount_pct2"] as number | null,
+                              onSave: (each, pct2) =>
+                                saveCell(async () => {
+                                  await call("enrollment.units.discount", {
+                                    enrollment: each.id,
+                                    pct2,
+                                  });
+                                  load.reload();
+                                }),
+                            }),
+                            render: (each) =>
+                              discountText(
+                                each["discount_pct2"] as number | null
+                              ),
+                          },
+                          {
+                            key: "net",
+                            readOnly: "computed",
+                            label: "Bundan sonra yazılacak",
+                            isMoney: true,
+                            render: (each) =>
+                              formatMoney(each["net_amount"] as number),
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
                   {data.refund !== null && (
                     <TableCard title="İptal ve iade">
                       <DataTable<Readonly<Record<string, unknown>>>
@@ -364,7 +419,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       ]}
                     />
                   </TableCard>
-                  {data.discounts.length > 0 && (
+                  {row["unit"] === null && data.discounts.length > 0 && (
                     <TableCard title={term("discount.plural")}>
                       <DataTable<Detail["discounts"][number]>
                         label={term("discount.plural")}
@@ -442,71 +497,75 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
           },
           {
             id: "history",
-            label: "Dondurma ve değişiklikler",
+            label: profile.hasRights
+              ? "Dondurma ve değişiklikler"
+              : "Değişiklikler",
             frame: "cards",
             content:
               data === null ? null : (
                 <>
-                  <TableCard title="Dondurmalar">
-                    <DataTable<Freeze>
-                      label="Dondurmalar"
-                      rows={data.freezes.filter(
-                        ({ status }) => status !== "cancelled"
-                      )}
-                      getRowKey={(freeze) => freeze.id}
-                      emptyMessage="Hiç dondurulmamış."
-                      columns={[
-                        {
-                          key: "from",
-                          readOnly: "log",
-                          label: "İlk gün",
-                          isAlwaysVisible: true,
-                          render: (freeze) => formatDay(freeze.startsOn),
-                        },
-                        {
-                          key: "to",
-                          readOnly: "log",
-                          label: "Son gün",
-                          render: (freeze) =>
-                            formatDay(freeze.endedOn ?? freeze.endsOn),
-                        },
-                        {
-                          key: "days",
-                          readOnly: "computed",
-                          label: "Gün",
-                          isNumeric: true,
-                          render: (freeze) => freeze.usedDays,
-                        },
-                        {
-                          key: "reason",
-                          readOnly: "final",
-                          label: "Neden",
-                          render: (freeze) => freeze.reason ?? "–",
-                        },
-                        {
-                          key: "act",
-                          srLabel: "İşlemler",
-                          align: "end",
-                          render: (freeze) =>
-                            isOpen && (
-                              <span className="hd-membership-actions">
-                                {(freeze.endedOn ?? freeze.endsOn) >=
-                                  today() && (
+                  {profile.hasRights && (
+                    <TableCard title="Dondurmalar">
+                      <DataTable<Freeze>
+                        label="Dondurmalar"
+                        rows={data.freezes.filter(
+                          ({ status }) => status !== "cancelled"
+                        )}
+                        getRowKey={(freeze) => freeze.id}
+                        emptyMessage="Hiç dondurulmamış."
+                        columns={[
+                          {
+                            key: "from",
+                            readOnly: "log",
+                            label: "İlk gün",
+                            isAlwaysVisible: true,
+                            render: (freeze) => formatDay(freeze.startsOn),
+                          },
+                          {
+                            key: "to",
+                            readOnly: "log",
+                            label: "Son gün",
+                            render: (freeze) =>
+                              formatDay(freeze.endedOn ?? freeze.endsOn),
+                          },
+                          {
+                            key: "days",
+                            readOnly: "computed",
+                            label: "Gün",
+                            isNumeric: true,
+                            render: (freeze) => freeze.usedDays,
+                          },
+                          {
+                            key: "reason",
+                            readOnly: "final",
+                            label: "Neden",
+                            render: (freeze) => freeze.reason ?? "–",
+                          },
+                          {
+                            key: "act",
+                            srLabel: "İşlemler",
+                            align: "end",
+                            render: (freeze) =>
+                              isOpen && (
+                                <span className="hd-membership-actions">
+                                  {(freeze.endedOn ?? freeze.endsOn) >=
+                                    today() && (
+                                    <RowButton
+                                      label="Erken bitir"
+                                      onClick={() => setDialog({ end: freeze })}
+                                    />
+                                  )}
                                   <RowButton
-                                    label="Erken bitir"
-                                    onClick={() => setDialog({ end: freeze })}
+                                    label="Geri al"
+                                    onClick={() => setDialog({ drop: freeze })}
                                   />
-                                )}
-                                <RowButton
-                                  label="Geri al"
-                                  onClick={() => setDialog({ drop: freeze })}
-                                />
-                              </span>
-                            ),
-                        },
-                      ]}
-                    />
-                  </TableCard>
+                                </span>
+                              ),
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
                   <TableCard title="Değişiklikler">
                     <DataTable<EnrollmentEvent>
                       label="Değişiklikler"
@@ -597,7 +656,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
       ) : dialog === "restore" ? (
         <ReasonDialog
           title="İptal geri alınsın mı?"
-          description="İade ve kasadan çıkan para geri alınır, kalan haklar geri gelir."
+          description={`İade ve kasadan çıkan para geri alınır${profile.hasRights ? ", kalan haklar geri gelir" : ""}.`}
           submitLabel="İptali geri al"
           onClose={close}
           onSubmit={async (reason) => {
@@ -611,7 +670,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
           isOpen
           variant="destructive"
           title="Yanlış kayıt geri alınsın mı?"
-          description="Yalnız ödemesi alınmamış ve hakkı kullanılmamış kayıt geri alınır; borcu da silinir. Ötekini İptal ve iade ile kapatın."
+          description={`Yalnız ödemesi alınmamış${profile.hasRights ? " ve hakkı kullanılmamış" : ""} kayıt geri alınır; borcu da silinir. Ötekini İptal ve iade ile kapatın.`}
           confirmLabel="Kaydı geri al"
           onClose={close}
           onConfirm={() =>
@@ -649,7 +708,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
       ) : (
         <ReasonDialog
           title={`${EVENTS[dialog.undo.kind] ?? ""}: geri alınsın mı?`}
-          description="Yazılan borcu ve verilen günler ya da haklar da geri alınır."
+          description={`Yazılan borcu ve verilen günler${profile.hasRights ? " ya da haklar" : ""} da geri alınır.`}
           submitLabel="Geri al"
           onClose={close}
           onSubmit={async (reason) => {

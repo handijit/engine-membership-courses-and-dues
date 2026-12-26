@@ -16,7 +16,7 @@ import type { Page } from "./kit";
 const useReturn = (
   onChanged: () => void
 ): {
-  readonly start: (issue: Issue) => void;
+  readonly start: (issue: Issue) => void | Promise<void>;
   readonly dialog: ReactElement | null;
 } => {
   const { call } = useEngine();
@@ -32,7 +32,7 @@ const useReturn = (
     start: (row) =>
       row.qty > 1
         ? setIssue(row)
-        : void attempt(async () => {
+        : attempt(async () => {
             done(
               row,
               await call<string>("equipment.return", { issue: row.id, qty: 1 })
@@ -65,7 +65,7 @@ const useIssued = (
 
 /** The columns of what was handed out, but whom it was given to. */
 const issueColumns = (
-  onReturn: (issue: Issue) => void
+  onReturn: (issue: Issue) => void | Promise<void>
 ): readonly DataTableColumn<Issue>[] => [
   {
     key: "item",
@@ -145,7 +145,7 @@ const PersonEquipment = ({
               variant={UIVariant.SECONDARY}
               size={UISize.SMALL}
               onClick={() =>
-                void print({
+                print({
                   output: "issue-list",
                   record: person,
                   layout: "A4",

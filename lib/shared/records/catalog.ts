@@ -1,8 +1,10 @@
 import type { FieldIssue } from "@handijitcom/data";
 import { defineRecord } from "@handijitcom/engine-kit";
+import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import { active, activeFilter, WEEKDAYS } from "./common";
 import { UNIT_KINDS } from "./units";
+import { recordWithout } from "./without";
 
 const SERVICE_KINDS = Object.freeze([
   { value: "membership", label: "Üyelik" },
@@ -48,9 +50,10 @@ const issue = (field: string, message: string): FieldIssue => ({
 const serviceIssues = (
   row: Readonly<Record<string, unknown>>
 ): FieldIssue[] => {
-  const windows = row["windows"] as readonly WindowRow[];
-  const hasUnit = row["entitlement_unit"] !== null;
-  const hasAmount = row["entitlement_amount"] !== null;
+  // A program that counts no rights has none of these fields.
+  const windows = (row["windows"] ?? []) as readonly WindowRow[];
+  const hasUnit = (row["entitlement_unit"] ?? null) !== null;
+  const hasAmount = (row["entitlement_amount"] ?? null) !== null;
   return [
     ...(row["kind"] === "entitlement_pack" && !hasAmount
       ? [issue("entitlement_amount", "Kaç hak verildiğini yazın.")]
@@ -174,7 +177,7 @@ const SERVICE = defineRecord({
     },
     cancel_window_min: {
       kind: "integer",
-      label: "Derse kaç dakika kala iptal edilir",
+      label: "Kaç dakika kala iptal edilir",
       min: 0,
       max: 10_080,
       help: "Daha geç bildirilen iptal haktan düşer.",
@@ -221,7 +224,7 @@ const SERVICE = defineRecord({
       label: "Gelmediği gün için düşülen",
       scale: "kurus",
       min: 1,
-      help: "Mazeretli her gün için sonraki aidattan düşülür (yemek).",
+      help: "Mazeretli her gün için sonraki aidattan düşülür.",
     },
     arrival_charge: {
       kind: "number",
@@ -268,6 +271,37 @@ const SERVICE = defineRecord({
   },
   print: false,
 });
+
+/** What of a service is about lessons and entries: how many, until when, and their freezing. */
+const RIGHT_FIELDS = [
+  "entitlement_unit",
+  "entitlement_amount",
+  "expires_after_days",
+  "freeze_allowance_days",
+  "freeze_allowance_count",
+  "cancel_window_min",
+  "windows",
+  "absence_credit",
+  "arrival_charge",
+] as const;
+
+/** The service of a program that counts lessons or entries, or of one that does not (`hasRights`). */
+const serviceRecord = (hasRights: boolean): RecordDefinition => {
+  if (hasRights) return SERVICE;
+  const rest = recordWithout(SERVICE, RIGHT_FIELDS);
+  return defineRecord({
+    ...rest,
+    fields: {
+      ...rest.fields,
+      kind: {
+        ...SERVICE.fields.kind,
+        options: SERVICE_KINDS.filter(
+          ({ value }) => value !== "entitlement_pack"
+        ),
+      },
+    },
+  });
+};
 
 /** Ücret kalemi (`catalog.revenue-item`): what income is grouped by, with its late rule. */
 const REVENUE_ITEM = defineRecord({
@@ -440,5 +474,6 @@ export {
   REFUND_REGIMES,
   REVENUE_ITEM,
   SERVICE,
+  serviceRecord,
   SERVICE_KINDS,
 };

@@ -125,12 +125,12 @@ describe("the engine's lists", () => {
 
   it("puts every record and report in a module of the engine", () => {
     for (const { module } of ALL_RECORDS) expect(MODULE_LIST).toContain(module);
-    const { term } = define();
     const reports = membershipReports({
-      term,
+      face: define(),
       today: () => "2026-12-22",
       settlePlans: () => 0,
       journalEvent: journalEventSql(),
+      journalPacked: () => "[]",
     });
     const groups = REPORT_GROUPS.map(({ id }) => id);
     for (const { group } of reports) {

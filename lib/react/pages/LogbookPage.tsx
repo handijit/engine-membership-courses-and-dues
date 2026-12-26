@@ -96,7 +96,7 @@ const SummaryDialog = ({
               variant={UIVariant.PRIMARY}
               disabled={rows.length === 0}
               onClick={() =>
-                void attempt(async () => {
+                attempt(async () => {
                   await printMerged(
                     rows.map(({ contact }) => ({
                       output: "day-summary",
@@ -270,7 +270,7 @@ const LogbookPage = ({
             variant={UIVariant.PRIMARY}
             disabled={typed.size === 0}
             isLoading={isSaving}
-            onClick={() => void save()}
+            onClick={() => save()}
           >
             Kaydet
           </WriteButton>

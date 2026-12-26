@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
-import { DATED, reportsOn } from "../support/past";
+import { DATED, expectSame, reportsOn } from "../support/past";
 
 type Enrolled = { enrollment: string; contact: string; account: string };
 
@@ -151,8 +151,7 @@ it("every dated report of a day gone by reads as it read when the day was over",
       id
     ).toBeGreaterThan(1);
   }
-  for (const { day, reports } of said)
-    expect(reportsOn(club, day), day).toEqual(reports);
+  expectSame(club, said);
 });
 
 it("a debt taken back is taken off on that day, and stays on the day it was written", () => {
@@ -250,8 +249,7 @@ it("a debt taken back is taken off on that day, and stays on the day it was writ
     0, 0, 30_000, 30_000, 30_000, 0,
   ]);
   expect(JSON.stringify(said)).not.toContain("70000");
-  for (const { day, reports } of said)
-    expect(reportsOn(club, day), day).toEqual(reports);
+  expectSame(club, said);
 });
 
 it.each([
@@ -344,8 +342,7 @@ it.each([
     expect(read("income-and-expense", "expense")).toEqual(spent);
     expect(read("budget", "actual")).toEqual(spent);
     expect(JSON.stringify(said)).not.toContain("70000");
-    for (const { day, reports } of said)
-      expect(reportsOn(club, day), day).toEqual(reports);
+    expectSame(club, said);
   }
 );
 
@@ -456,11 +453,212 @@ it("a month's dues taken back and written again are each on its own day, due as 
   const [before, , without] = charged as [number, number, number, number];
   expect(charged).toEqual([before, before, before - 100_000, before]);
   expect(without).toBeGreaterThan(0);
-  for (const { day, reports } of said)
-    expect(reportsOn(club, day), day).toEqual(reports);
+  expectSame(club, said);
   expect(
     call<{ debts: { dueOn: string }[] }>("party.account.state", {
       account,
     }).debts.map(({ dueOn }) => dueOn)
   ).toContain("2027-01-05");
+});
+
+/** Days one after another: what happens on each, then what every dated report says of it. */
+const live = (
+  {
+    club,
+    next,
+    today,
+  }: Pick<ReturnType<typeof openDays>, "club" | "next" | "today">,
+  days: readonly (() => void)[]
+) =>
+  days.map((happens) => {
+    happens();
+    const day = today();
+    next();
+    return { day, reports: reportsOn(club, day) };
+  });
+const column = (
+  said: ReturnType<typeof live>,
+  id: string,
+  key: string
+): readonly (readonly unknown[])[] =>
+  said.map(({ reports }) =>
+    (reports[id] ?? []).map(
+      (row) => (JSON.parse(row) as Record<string, unknown>)[key]
+    )
+  );
+
+it("a flat's discount, raise and new owner change no day before them", () => {
+  const days = openDays();
+  const { club, today } = days;
+  const { add, call, person } = club;
+  const dues = add("catalog.service", {
+    name: "Aidat",
+    kind: "dues",
+    price: 120_000,
+    revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+    billing_period: "monthly",
+  });
+  const own = (unit: string, name: string): void => {
+    call("units.owner.change", {
+      unit,
+      role: "owner",
+      contact: person(name).id,
+      on: name === "Yeni" ? today() : "2026-01-01",
+    });
+  };
+  const [half, full] = ["1", "2"].map((name) => {
+    const { id } = add("units.unit", { name, kind: "apartment" });
+    own(id, name === "1" ? "Ada" : "Can");
+    return id;
+  }) as [string, string];
+  const discount = (unit: string, pct2: number | null): void => {
+    const [row] = club.read(
+      "SELECT id FROM membership_enrollment WHERE unit_object_id = ?",
+      unit
+    );
+    call("enrollment.units.discount", { enrollment: row?.["id"], pct2 });
+  };
+  const said = live(days, [
+    () => {
+      call("enrollment.units.enroll", {
+        service: dues.id,
+        startsOn: "2026-12-01",
+        discounts: [{ unit: half, pct2: 5000 }],
+      });
+    },
+    () => {
+      club.change("catalog.service", club.get("catalog.service", dues.id), {
+        price: 200_000,
+      });
+    },
+    () => discount(full, 10_000),
+    () => own(half, "Yeni"),
+    () => discount(half, null),
+  ]);
+  expect(
+    column(said, "discounts", "amount").map((sums) => sums.toSorted())
+  ).toEqual([
+    [60_000],
+    [100_000],
+    [100_000, 200_000],
+    [100_000, 200_000],
+    [200_000],
+  ]);
+  const names = column(said, "joined-and-left", "name").map((all) =>
+    all.toSorted()
+  );
+  expect([names[2], names[3]]).toEqual([
+    ["Ada", "Can"],
+    ["Can", "Yeni"],
+  ]);
+  expectSame(club, said);
+});
+
+it("a freeze ended early or taken back, and a move to another group, are of their own day", () => {
+  const days = openDays();
+  const { club, enrol, service, today } = days;
+  const { add, call } = club;
+  const [a, b] = ["A", "B"].map((name) =>
+    add("program.group", { name, service: service.id })
+  ) as [Row, Row];
+  let ada = {} as Enrolled;
+  let can = {} as Enrolled;
+  const freeze = ({ enrollment }: Enrolled, days: number): void => {
+    call("enrollment.freeze", {
+      enrollment,
+      startsOn: today(),
+      endsOn: addDays(today(), days - 1),
+      reason: "Tatil",
+    });
+  };
+  const last = ({ enrollment }: Enrolled): unknown =>
+    club.read(
+      "SELECT id FROM entitlement_freeze WHERE owner_id = ?",
+      enrollment
+    )[0]?.["id"];
+  // The report picks by the last day: one that goes on is not in it yet.
+  const said = live(days, [
+    () => {
+      ada = enrol("Ada", { group: a.id });
+      can = enrol("Can", { group: a.id });
+      freeze(ada, 10);
+      freeze(can, 1);
+    },
+    () => {
+      call("enrollment.freeze.end", {
+        enrollment: ada.enrollment,
+        freeze: last(ada),
+        endsOn: addDays(today(), -1),
+      });
+    },
+    () => {
+      call("enrollment.freeze.cancel", {
+        enrollment: can.enrollment,
+        freeze: last(can),
+        reason: "Vazgeçti",
+      });
+    },
+    () => {
+      call("program.member.move", {
+        contact: can.contact,
+        from: a.id,
+        to: b.id,
+        on: today(),
+        reason: "İstedi",
+        isSure: true,
+      });
+    },
+  ]);
+  expect(column(said, "frozen", "days").map((all) => all.toSorted())).toEqual([
+    [1],
+    [1, 1],
+    [1],
+    [1],
+  ]);
+  expectSame(club, said);
+});
+
+it("an evaluation put right later stays in the days it was given in", () => {
+  const days = openDays();
+  const { club, today } = days;
+  const { add, call, person } = club;
+  const period = add("program.period", {
+    name: "Güz",
+    starts_on: "2026-10-01",
+    ends_on: "2027-01-31",
+  });
+  const group = add("program.group", { name: "A1", period: period.id });
+  const contact = person("Ada").id;
+  call("program.member.move", {
+    contact,
+    from: null,
+    to: group.id,
+    on: "2026-12-01",
+    reason: "Kayıt",
+  });
+  const template = add("assessment.template", {
+    name: "Karne",
+    criteria: [{ label: "Okuma", section: null, weight: null }],
+    pass_pct2: 6000,
+  }).id;
+  const place = { template, group: group.id, period: period.id };
+  const mark = (score: number): void => {
+    const [row] = call<{ people: { version: number | null }[] }>(
+      "assessment.sheet",
+      place
+    ).people;
+    call("assessment.enter", {
+      ...place,
+      rows: [{ contact, version: row?.version ?? null, scores: { k1: score } }],
+    });
+  };
+  const first = today();
+  mark(80);
+  days.next();
+  mark(95);
+  const read = (day: string): unknown[] =>
+    (reportsOn(club, day)["evaluations"] ?? []).map((row) => JSON.parse(row));
+  expect(read(first)).toEqual([
+    expect.objectContaining({ date: first, score: 95 }),
+  ]);
 });

@@ -82,14 +82,15 @@ const OWED = `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b WHER
 /** An owned flat nobody lives in: it has no tenant and its people count is written as none. */
 const NOBODY = `json_extract(t.custom_json, '$.people_count') = 0`;
 
-const holding = (today: string): string => {
-  const held = HELD_KINDS.map((kind) => `'${kind}'`).join(", ");
-  return `CASE WHEN y.code NOT IN (${held}) THEN NULL
+/** The kinds of place somebody holds, as SQL. */
+const HELD = HELD_KINDS.map((kind) => `'${kind}'`).join(", ");
+
+const holding = (today: string): string =>
+  `CASE WHEN y.code NOT IN (${HELD}) THEN NULL
     WHEN ${holder("tenant", "1", today)} IS NOT NULL THEN 'rented'
     WHEN ${holder("owner", "1", today)} IS NULL
       OR ${NOBODY} THEN 'empty'
     ELSE 'owned' END`;
-};
 
 const createUnits = (
   world: MembershipWorld,
@@ -334,4 +335,4 @@ const createUnits = (
 };
 
 export type { Holding, Units };
-export { createUnits, holder };
+export { HELD, createUnits, holder };
