@@ -113,6 +113,7 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
         title={term("fault.plural")}
         toolbar={
           <WriteButton
+            isNew
             type="button"
             variant={UIVariant.SECONDARY}
             size={UISize.SMALL}

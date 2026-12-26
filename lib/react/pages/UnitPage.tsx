@@ -99,6 +99,7 @@ const UnitPage = ({
       holderOf(role) === null
         ? `${term(`role.${role}`)} ekle`
         : `${term(`role.${role}`)} değiştir`,
+    isNew: holderOf(role) === null,
     isWrite: true,
     onSelect: () => setDialog({ kind: "holder", role }),
   });
@@ -141,6 +142,7 @@ const UnitPage = ({
           ? {
               nextStep: {
                 label: first.label,
+                isNew: first.isNew,
                 isWrite: true,
                 onClick: first.onSelect,
               },

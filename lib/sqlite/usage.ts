@@ -321,7 +321,7 @@ const createUsage = (
         `SELECT e.id, e.account_id AS account, COALESCE(r.refund_on, e.ends_on) AS last, r.kept, r.absences,
            s.billing_period = 'monthly' AS isMonthly
          FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
-           LEFT JOIN membership_refund r ON r.enrollment_id = e.id AND r.reversed_by IS NULL
+           LEFT JOIN membership_refund r ON r.enrollment_id = e.id AND r.deleted_at IS NULL AND r.reversed_by IS NULL
          WHERE e.contact_id = ?1 AND e.deleted_at IS NULL AND e.starts_on <= ?2
            AND ((e.status = 'cancelled' AND r.refund_on >= ?2) OR (e.status = 'active' AND e.ends_on >= ?2 AND e.ends_on < ?3))
          ORDER BY e.id`

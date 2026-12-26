@@ -120,6 +120,7 @@ const StaffPage = ({
                   emptyHint: `İzin yazınca o günlerin ${lower("lesson.plural")} listelenir, başkasına verirsiniz.`,
                   add: {
                     label: "İzin yaz",
+                    isNew: true,
                     onClick: () =>
                       setDialog({ kind: "absence", absence: null }),
                   },

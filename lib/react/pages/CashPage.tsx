@@ -147,9 +147,10 @@ const CashPage = ({
             label: term("expense.plural"),
             source: "treasury.expense",
             record: "expense",
+            initial: { date: today() },
             empty: `Henüz ${lower("expense")} yok.`,
             placeholder: "Kime, kalem ya da açıklama",
-            add: { label: "Gider ekle" },
+            add: { label: "Gider ekle", isNew: true },
             // What is written in the till does not change; it is taken back.
             closed: "final",
             isAct: true,
@@ -265,6 +266,7 @@ const CashPage = ({
             hint: "Teminat borçtan düşülmez",
             add: {
               label: "Teminat al",
+              isNew: true,
               onClick: () => setAct({ kind: "receive" }),
             },
             columns: [
@@ -409,7 +411,7 @@ const CashPage = ({
             source: "treasury.account",
             record: "money_account",
             empty: "Henüz kasa ya da banka yok.",
-            add: { label: "Kasa ya da banka ekle" },
+            add: { label: "Kasa ya da banka ekle", isNew: true },
             columns: [
               name(),
               {

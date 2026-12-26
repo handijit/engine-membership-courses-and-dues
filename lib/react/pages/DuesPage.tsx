@@ -221,7 +221,11 @@ const DuesPage = ({
             listTab({
               ...accounts,
               ...state,
-              add: { label: "Tahsil et", onClick: () => setCollecting("ask") },
+              add: {
+                label: "Tahsil et",
+                isNew: true,
+                onClick: () => setCollecting("ask"),
+              },
             })
           ),
           listTab({

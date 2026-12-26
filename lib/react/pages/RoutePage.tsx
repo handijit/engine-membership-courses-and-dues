@@ -340,6 +340,7 @@ const RoutePage = ({
           row !== null && passengers.length === 0
             ? {
                 label: "Yolcu ekle",
+                isNew: true,
                 isWrite: true,
                 onClick: () =>
                   setDialog({ kind: "passenger", passenger: null }),

@@ -142,6 +142,7 @@ const PersonExams = ({ person }: { readonly person: string }): ReactElement => {
   });
   const button = (label: string, onClick: () => void): ReactElement => (
     <WriteButton
+      isNew
       type="button"
       variant={UIVariant.SECONDARY}
       size={UISize.SMALL}

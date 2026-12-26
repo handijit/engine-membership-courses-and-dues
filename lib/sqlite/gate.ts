@@ -452,7 +452,7 @@ const createGate = (
         .prepare(
           `SELECT t.id, t.passed_at AS at, t.direction, t.decision, t.message, json_extract(t.warnings, '$[0].message') AS warning,
              c.id AS contact, c.name, t.reversed_by AS reversedBy,
-             (SELECT o.reason FROM entrycontrol_override o WHERE o.granted_pass_id = t.id) AS override
+             (SELECT o.reason FROM entrycontrol_override o WHERE o.granted_pass_id = t.id AND o.deleted_at IS NULL) AS override
            FROM entrycontrol_pass t LEFT JOIN party_contact c ON c.id = t.subject_id
            WHERE ${where} ORDER BY t.passed_at DESC, t.id DESC LIMIT ?6 OFFSET ?7`
         )

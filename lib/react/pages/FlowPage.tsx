@@ -169,7 +169,11 @@ const FlowPage = ({
       empty,
       placeholder: `Ad ya da ${lower("group")}`,
       source: { channel: "handover.day", input: { view: id } },
-      add: { label: "Varış al", onClick: () => setDialog({ kind: "arrive" }) },
+      add: {
+        label: "Varış al",
+        isNew: true,
+        onClick: () => setDialog({ kind: "arrive" }),
+      },
       columns: [
         {
           key: "name",

@@ -151,7 +151,7 @@ const membersOf = (data: DataContext) =>
     .prepare(
       `SELECT NULL AS unit, NULL AS unitCode, c.id AS contact, NULL AS landShare,
          COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b JOIN party_account a ON a.id = b.account_id
-           WHERE a.contact_id = c.id), 0) > 0 AS owes
+           WHERE a.contact_id = c.id AND a.deleted_at IS NULL), 0) > 0 AS owes
        FROM party_contact c
        WHERE c.deleted_at IS NULL AND c.status = 'active'
          AND EXISTS (SELECT 1 FROM json_each(c.roles) r WHERE r.value = 'member')

@@ -3,7 +3,13 @@ import type { ReactElement } from "react";
 
 import { contractStatus } from "../contracts";
 import { day, money, name } from "../columns";
-import { formFields, numberOf, useEngine, useScreenNavigation } from "../kit";
+import {
+  formFields,
+  numberOf,
+  today,
+  useEngine,
+  useScreenNavigation,
+} from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { PartnersTab } from "../routes";
 
@@ -33,6 +39,7 @@ const PartnersPage = ({
       empty,
       source: "contracts.contract",
       record: "partner_contract",
+      initial: { starts_on: today() },
       fields: formFields(recordOf("partner_contract")),
       ...(states === null ? {} : { filters: { state: [...states] } }),
       placeholder: `${term("partner")} ya da konu`,

@@ -38,7 +38,11 @@ const EquipmentPage = ({
       ...(emptyHint === undefined ? {} : { emptyHint }),
       source: { channel: "equipment.issues", input: { view: id } },
       placeholder: `${term("person")} ya da malzeme`,
-      add: { label: "Malzeme ver", onClick: () => setDialog("one") },
+      add: {
+        label: "Malzeme ver",
+        isNew: true,
+        onClick: () => setDialog("one"),
+      },
       columns: [
         {
           key: "name",

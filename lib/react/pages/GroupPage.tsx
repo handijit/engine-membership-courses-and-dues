@@ -119,7 +119,9 @@ const GroupPage = ({
           label: term("group.plural"),
           onClick: () => navigation.navigate({ view: "groups" }),
         }}
-        {...(isClosed ? {} : { nextStep: { ...add, isWrite: true } })}
+        {...(isClosed
+          ? {}
+          : { nextStep: { ...add, isNew: true, isWrite: true } })}
         actions={[
           {
             id: "edit",

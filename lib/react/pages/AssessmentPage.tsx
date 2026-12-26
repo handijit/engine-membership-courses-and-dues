@@ -64,6 +64,7 @@ const AssessmentPage = ({
                   empty: "Henüz belge verilmemiş.",
                   add: {
                     label: `${term("certificate")} ver`,
+                    isNew: true,
                     onClick: () => setGiving(true),
                   },
                   columns: [person, ...certificates.columns],

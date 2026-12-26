@@ -69,6 +69,8 @@ type ListTab<Item extends { readonly id: string } = Row> = Pick<
   /** The page's one primary: opens the record's form, or what `onClick` does. */
   readonly add?: {
     readonly label: string;
+    /** Whether Ctrl+N presses it, when its name does not begin with "Yeni" ("Gider ekle"). */
+    readonly isNew?: boolean;
     readonly onClick?: () => void;
     /** After a new one is saved (its page opens); otherwise the list is read again. */
     readonly onSaved?: (id: string) => void;
@@ -194,6 +196,7 @@ const ListScreen = ({
       ? undefined
       : {
           label: add.label,
+          ...(add.isNew === undefined ? {} : { isNew: add.isNew }),
           isWrite: true,
           onClick: add.onClick ?? (() => setDialog({ row: null })),
         };

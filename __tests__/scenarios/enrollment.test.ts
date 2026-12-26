@@ -147,6 +147,40 @@ describe("the wizard", () => {
     expect(family?.["learners"]).toContain("Can Kaya");
     expect(family?.["learners"]).not.toContain("Ayşe");
   });
+  it("counts late only the instalment whose day has passed, wherever the debt is said", () => {
+    let now = Date.parse("2026-12-01T09:00:00Z");
+    const club = openClub({ now: () => now });
+    const { account, contact } = enrol(club, {
+      service: service(club, { price: 1_150_000 }).id,
+      startsOn: "2026-12-01",
+      installments: 4,
+      firstDueOn: "2026-12-20",
+    });
+    now = Date.parse(`${TODAY}T09:00:00Z`);
+    const late = { balance: 1_150_000, overdue: 287_500 };
+    // Bugün, the account's page, the list of people and the report.
+    const today = () =>
+      club.call<{ rows: Row[] }>("party.account.debtors", { overdue: true })
+        .rows;
+    expect(today()).toMatchObject([
+      { balance: 1_150_000, overdueAmount: 287_500, overdueDays: 2 },
+    ]);
+    expect(club.call("party.account.state", { account })).toMatchObject(late);
+    expect(
+      club.page("party.contact", { filters: { debtor: true } }).rows
+    ).toMatchObject([late]);
+    expect(club.get("party.contact", contact)).toMatchObject(late);
+    expect(
+      club.call("dashboard.report.page", {
+        id: "debtors",
+        request: { limit: 50, filters: {} },
+      })
+    ).toMatchObject({
+      rows: [{ values: { not_due: 862_500, late_1: 287_500 } }],
+    });
+    club.pay(account, 287_500, TODAY);
+    expect(today()).toEqual([]);
+  });
   it("writes a child on the family's account, and one without a guardian on their own", () => {
     const club = openClub();
     const { id } = service(club);

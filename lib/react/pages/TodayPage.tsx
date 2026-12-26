@@ -1,4 +1,4 @@
-import { formatDay } from "@handijitcom/app-kit";
+import { formatDay, formatDebt } from "@handijitcom/app-kit";
 import {
   loadTiles,
   useLoad,
@@ -8,7 +8,6 @@ import { HomePage, StartChecklist } from "@handijitcom/app-kit/react";
 import type { HomeListItem } from "@handijitcom/app-kit/react";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
 import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
-import { formatMoney } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -59,6 +58,7 @@ type Debtor = {
   readonly name: string;
   readonly balance: number;
   readonly overdueDays: number;
+  readonly overdueAmount: number;
 };
 type Lacking = {
   readonly contact: string;
@@ -244,7 +244,7 @@ const TodayPage = (): ReactElement => {
     ...(data?.late?.rows ?? []).map((row): HomeListItem => ({
       id: row.accountId,
       title: row.name,
-      meta: `${formatMoney(row.balance)} borç · ${String(row.overdueDays)} gün gecikti`,
+      meta: formatDebt(row),
       status: { label: "Gecikmiş", tone: "danger" },
       onOpen: toPerson(row.contactId, "account"),
     })),

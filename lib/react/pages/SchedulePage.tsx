@@ -138,6 +138,7 @@ const SchedulePage = (): ReactElement => {
               Haftalık programı yazdır
             </Button>
             <WriteButton
+              isNew
               type="button"
               variant={UIVariant.SECONDARY}
               onClick={() => setDialog({})}

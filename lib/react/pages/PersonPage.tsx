@@ -218,6 +218,7 @@ const PersonPage = ({
   const accounts = data?.accounts ?? [];
   const balance = {
     balance: accounts.reduce((sum, each) => sum + each.balance, 0),
+    overdueAmount: accounts.reduce((sum, each) => sum + each.overdue, 0),
     dueDate:
       accounts
         .flatMap(({ dueDate }) => (dueDate === null ? [] : [dueDate]))
@@ -743,6 +744,7 @@ const Bonds = ({
       title="Yakınları"
       toolbar={
         <WriteButton
+          isNew
           type="button"
           variant={UIVariant.SECONDARY}
           onClick={onAdd}

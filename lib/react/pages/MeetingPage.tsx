@@ -137,8 +137,13 @@ const MeetingPage = ({
       await call("board.called", { meeting: id, contacts });
       changed(text);
     });
-  const small = (label: string, onClick: () => void): ReactElement => (
+  const small = (
+    label: string,
+    onClick: () => void,
+    isNew = false
+  ): ReactElement => (
     <WriteButton
+      isNew={isNew}
       type="button"
       variant={UIVariant.SECONDARY}
       size={UISize.SMALL}
@@ -196,6 +201,7 @@ const MeetingPage = ({
         : status === "held"
           ? {
               label: "Karar ekle",
+              isNew: true,
               isWrite: true,
               onClick: () => setAct({ kind: "resolution" }),
             }
@@ -411,7 +417,7 @@ const MeetingPage = ({
                   <>
                     {isPlanned &&
                       isBoard &&
-                      small("Üye ekle", () => setAct({ kind: "member" }))}
+                      small("Üye ekle", () => setAct({ kind: "member" }), true)}
                     {isShare && paper("Vekâletname yazdır", "proxy-form")}
                     {rows.length > 0 &&
                       paper("Hazirun cetveli yazdır", "attendance-roll")}

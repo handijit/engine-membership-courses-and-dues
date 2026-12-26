@@ -156,6 +156,7 @@ const PersonEquipment = ({
             </WriteButton>
           )}
           <WriteButton
+            isNew
             type="button"
             variant={UIVariant.SECONDARY}
             size={UISize.SMALL}

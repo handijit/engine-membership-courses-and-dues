@@ -72,9 +72,10 @@ const timeReports = (
 
 describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
   it("answers in time", { timeout: 60 * 60_000 }, () => {
-    // The journal is as old as the lessons are: marks are made on their day.
-    let now = Date.parse(`${TODAY}T09:00:00Z`);
-    const end = now;
+    // The journal is as old as the lessons are: marks are made on their day. It starts with the course,
+    // for the journal's clock never goes back.
+    const end = Date.parse(`${TODAY}T09:00:00Z`);
+    let now = Date.UTC(2026, 2, 1, 9);
     const club = openClub({ now: () => now });
     const SIZE = 20;
     const income = club.page("catalog.revenue-item").rows[0]?.id;
@@ -171,8 +172,17 @@ describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
 
 describe.skipIf(COUNT === 0)("a business with many people", () => {
   it("answers in time", { timeout: 60 * 60_000 }, () => {
-    const club = openClub();
-    const { transaction } = club.engine().context;
+    // The journal is as old as the dues are: each month's are written over its days.
+    const end = Date.parse(`${TODAY}T09:00:00Z`);
+    let now = Date.UTC(2025, 11, 1, 9);
+    const club = openClub({ now: () => now });
+    const inBatches = (each: (at: number) => void): void => {
+      for (let from = 0; from < COUNT; from += 500)
+        club.engine().context.transaction(() => {
+          for (let at = from; at < Math.min(COUNT, from + 500); at += 1)
+            each(at);
+        });
+    };
     const groups = Array.from(
       { length: Math.ceil(COUNT / 20) },
       (_, at) =>
@@ -180,29 +190,29 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
           .id
     );
     const people: string[] = [];
-    for (let from = 0; from < COUNT; from += 500)
-      transaction(() => {
-        for (let at = from; at < Math.min(COUNT, from + 500); at += 1) {
-          const { id } = club.person(
-            `${FIRST[at % FIRST.length] as string} ${LAST[at % LAST.length] as string} ${String(at)}`,
-            { phone: `0532${String(at).padStart(7, "0")}` }
-          );
-          people.push(id);
-          club.call("program.member.move", {
-            contact: id,
-            to: groups[at % groups.length],
-            on: "2026-09-01",
-          });
-          const account = club.accountOf(id);
-          for (let month = 0; month < MONTHS; month += 1) {
-            const on = new Date(Date.UTC(2025, 11 + month, 1))
-              .toISOString()
-              .slice(0, 10);
-            club.owe(account, 120_000, on, on);
-            if (month < MONTHS - 1) club.pay(account, 120_000, on);
-          }
-        }
+    inBatches((at) => {
+      const { id } = club.person(
+        `${FIRST[at % FIRST.length] as string} ${LAST[at % LAST.length] as string} ${String(at)}`,
+        { phone: `0532${String(at).padStart(7, "0")}` }
+      );
+      people.push(id);
+      club.call("program.member.move", {
+        contact: id,
+        to: groups[at % groups.length],
+        on: "2025-12-01",
       });
+    });
+    for (let month = 0; month < MONTHS; month += 1) {
+      const first = Date.UTC(2025, 11 + month, 1, 9);
+      const on = new Date(first).toISOString().slice(0, 10);
+      inBatches((at) => {
+        now = Math.min(end, first + Math.floor((at * 28) / COUNT) * 86_400_000);
+        const account = club.accountOf(people[at] as string);
+        club.owe(account, 120_000, on, on);
+        if (month < MONTHS - 1) club.pay(account, 120_000, on);
+      });
+    }
+    now = end;
     club.restart();
     const { slow, time } = stopwatch();
     const someone = people[COUNT >> 1] as string;

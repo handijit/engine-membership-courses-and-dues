@@ -65,6 +65,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
   const balance = {
     balance: state?.balance ?? 0,
     dueDate: state?.dueDate ?? null,
+    overdueAmount: state?.overdue ?? 0,
     today: today(),
   };
   const status = useAccountStatus(balance);

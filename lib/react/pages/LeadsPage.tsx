@@ -359,7 +359,7 @@ const LeadsPage = ({
             empty: "Sırada kimse yok.",
             emptyHint: `Dolu bir ${lower("group")} için bekleyenleri buraya yazın; yer açılınca program sıradakini söyler.`,
             placeholder: "Ad ya da telefon",
-            add: { label: "Sıraya ekle" },
+            add: { label: "Sıraya ekle", isNew: true },
             columns: [
               reference("contact", term("person"), (id) => open("person", id)),
               reference("group", term("group"), (id) => open("group", id)),

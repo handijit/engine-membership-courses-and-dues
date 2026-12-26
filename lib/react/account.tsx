@@ -109,6 +109,7 @@ const AccountPanel = ({
           title="Açık borçlar"
           toolbar={
             <WriteButton
+              isNew
               type="button"
               variant={UIVariant.SECONDARY}
               size={UISize.SMALL}

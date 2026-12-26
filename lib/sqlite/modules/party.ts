@@ -46,14 +46,25 @@ const memberSql = (today: string): string =>
   `m.deleted_at IS NULL AND (m.starts_on IS NULL OR m.starts_on <= '${today}')
    AND (m.ends_on IS NULL OR m.ends_on >= '${today}')`;
 
-/** What a person owes: their own accounts and the family accounts they are in. */
-const owedSql = (today: string): string =>
-  `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b WHERE b.account_id IN (
+/** The balances (`b`) of a person's own accounts and of the family accounts they are in. */
+const balancesSql = (today: string): string =>
+  `FROM party_balance b WHERE b.account_id IN (
      SELECT pa.id FROM party_account pa WHERE pa.contact_id = c.id AND pa.deleted_at IS NULL
      UNION SELECT m.account_id FROM party_account_member m JOIN party_account pa ON pa.id = m.account_id
-       AND pa.deleted_at IS NULL WHERE m.contact_id = c.id AND ${memberSql(today)})), 0)`;
+       AND pa.deleted_at IS NULL WHERE m.contact_id = c.id AND ${memberSql(today)})`;
 
-/** Whether one of those accounts owes: read from the accounts that do, not person by person. */
+/** What a person owes. */
+const owedSql = (today: string): string =>
+  `COALESCE((SELECT SUM(b.debit - b.credit) ${balancesSql(today)}), 0)`;
+
+/** Whether one of those accounts owes, for the rows of a page. */
+const owesSql = (today: string): string =>
+  `EXISTS (SELECT 1 ${balancesSql(today)} AND b.debit > b.credit)`;
+
+/**
+ * The same for the filter, which asks it of everybody: read from the accounts that owe, not person
+ * by person. Beside a page's rows it read every account of the business.
+ */
 const debtorSql = (today: string): string =>
   `c.id IN (SELECT pa.contact_id FROM party_balance b JOIN party_account pa ON pa.id = b.account_id
       AND pa.deleted_at IS NULL WHERE b.debit > b.credit
@@ -108,7 +119,7 @@ const contactRecord = ({
             .join(" ")} ELSE ${roles.length} END LIMIT 1) AS role,
           ${groupSql(today)} AS "group", ${nameOf("membership_group", groupSql(today))} AS group_name,
           ${unitsSql(today)} AS units,
-          ${owedSql(today)} AS owed, ${debtorSql(today)} AS is_debtor,
+          ${owedSql(today)} AS owed, ${owesSql(today)} AS is_debtor,
           ${missingClause(lists.items("document_kind"), today)} AS is_missing_document`;
       },
       read: ({ fields_json: stored, ...row }) => {

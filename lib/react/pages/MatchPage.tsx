@@ -154,8 +154,13 @@ const MatchPage = ({
       await call("match.invited", { match: id, contacts: [contact] });
       load.reload();
     });
-  const small = (label: string, onClick: () => void): ReactElement => (
+  const small = (
+    label: string,
+    onClick: () => void,
+    isNew = false
+  ): ReactElement => (
     <WriteButton
+      isNew={isNew}
       type="button"
       variant={UIVariant.SECONDARY}
       size={UISize.SMALL}
@@ -255,8 +260,10 @@ const MatchPage = ({
                       textOf(row, "group") !== null &&
                       squad.length > 0 &&
                       small("Takımdan ekle", () => setAct({ kind: "squad" }))}
-                    {small("Başka birini ekle", () =>
-                      setAct({ kind: "player" })
+                    {small(
+                      "Başka birini ekle",
+                      () => setAct({ kind: "player" }),
+                      true
                     )}
                   </>
                 }
@@ -398,7 +405,11 @@ const MatchPage = ({
                             : `kalan ${formatMoney(budget - spent)}`
                         }`
                   }
-                  toolbar={small("Masraf ekle", () => setAct({ kind: "cost" }))}
+                  toolbar={small(
+                    "Masraf ekle",
+                    () => setAct({ kind: "cost" }),
+                    true
+                  )}
                 >
                   <DataTable<Cost>
                     label="Masraflar"
