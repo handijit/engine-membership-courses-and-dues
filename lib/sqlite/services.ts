@@ -294,7 +294,8 @@ const createServices = (
   });
   const commissions = createCommissionService(data, {
     texts: EARNING_TEXTS,
-    staff: employee.staff,
+    // One removed after they taught is still paid for it, by name.
+    staff: { get: (id) => employee.staff.get(id, { deleted: true }) },
     onEvent,
   });
   const contracts = createContractService(data);

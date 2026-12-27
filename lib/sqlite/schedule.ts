@@ -117,7 +117,7 @@ const createSchedule = (
     data,
     hooks,
     program,
-    services: { scheduling },
+    services: { employee, scheduling },
   } = world;
   for (const [kind, subject] of Object.entries(RESOURCE_KINDS))
     scheduling.resources.register(kind, { subjectTypes: [subject] });
@@ -157,8 +157,14 @@ const createSchedule = (
       );
     return row["name"] as string;
   };
+  /** One removed who still stands before a group keeps their name on its lessons. */
   const instructorOf = (staff: string): ResourceId =>
-    resourceOf("instructor", staff, nameIn("employee", staff));
+    resourceOf(
+      "instructor",
+      staff,
+      employee.staff.get(staff, { deleted: true })?.name ??
+        nameIn("employee", staff)
+    );
   /** A group's lesson as the package keeps it: who and where from the group unless said. */
   const fieldsOf = (groupId: string, place: LessonPlace, duration: number) => {
     const group = world.record(GROUP.id).get(groupId);

@@ -20,6 +20,7 @@ import type { Accounts } from "./account";
 import { METER_TYPE } from "./meters";
 import type { People } from "./people";
 import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
+import { refuseUsed, UNIT_TYPE } from "./hooks";
 import type { MembershipWorld } from "./world";
 
 /** What stands between the places of a unit's code: "A Blok / 3. Kat / 12". */
@@ -202,10 +203,7 @@ const createUnits = (
       return saved;
     },
     remove: ({ id, version }) => {
-      const why = hooks.inUse
-        .map((check) => check("units.unit", id))
-        .find((text) => text !== null);
-      if (why !== undefined) throw membershipError("CONFLICT", why as string);
+      refuseUsed(hooks, UNIT_TYPE, id);
       if (assets.ownership.history(id as ObjectId).length > 0)
         throw membershipError(
           "CONFLICT",

@@ -16,6 +16,7 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE, PROGRAM_ACTOR } from "./services";
+import { UNIT_TYPE } from "./hooks";
 import type { MembershipWorld } from "./world";
 
 /** The one kind of work order the engine opens: a fault, seen to on the spot. */
@@ -282,7 +283,7 @@ const createFacility = ({
       return store.count({ where: "contact_id = ?", params: [id] }) > 0
         ? "Arıza bildirmiş kişi silinmez; durumunu Pasif yapın."
         : null;
-    // A contact or a place: nothing else is asked of.
+    if (type !== UNIT_TYPE) return null;
     return workOrders.listWorkOrders({
       objectType: OBJECT_TYPE,
       objectId: id,

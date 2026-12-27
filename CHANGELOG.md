@@ -6,6 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-27
+
+### Fixed
+
+- "Sil" and an import's "Geri al" ask the same: who names the record. One of the staff with a group, a lesson, an
+  absence, earnings, an entry of their account, a school service, a fault or a lead stays, and is told to be marked
+  as left; so do a group with lessons, enrolments, people in line, matches or marks, a person with a lesson, a lead,
+  a place in line, a log or a flat, and a place with lessons, meter readings or a seat in a meeting. What a removed
+  record left behind holds nobody.
+- The person's card behind one of the staff is not removed from the people's list.
+- An enrolment removed, or taken back with its import, takes the place in the group and the rights it brought, and
+  leaves the place the person had before it. One with an event, a refund, a level move or a certificate stays.
+- In a file where one of the staff was removed before: the month's earnings are worked out and name them, lessons
+  are planned for their group, and a card whose person was removed gets the name and phone back when it is saved.
+
 ## [1.0.2] - 2026-12-27
 
 ### Fixed

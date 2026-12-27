@@ -461,6 +461,22 @@ const createEnrollments = (
           "CONFLICT",
           "Borcu ya da kullanılmış hakkı olan kayıt silinmez; geri alın ya da iptal edin."
         );
+      const isNamed = data.db
+        .prepare(
+          `SELECT 1 FROM membership_member_event WHERE enrollment_id = ?1 AND reversed_by IS NULL
+           UNION ALL SELECT 1 FROM membership_refund WHERE enrollment_id = ?1 AND reversed_by IS NULL
+           UNION ALL SELECT 1 FROM membership_level_move WHERE enrollment_id = ?1 AND reversed_by IS NULL
+           UNION ALL SELECT 1 FROM membership_certificate WHERE enrollment_id = ?1 AND deleted_at IS NULL LIMIT 1`
+        )
+        .get(id);
+      if (isNamed !== undefined)
+        throw membershipError(
+          "CONFLICT",
+          "Üzerine işlem yazılmış ya da belge verilmiş kayıt silinmez; iptal edin."
+        );
+    },
+    removed: ({ id, created_at: since }) => {
+      undone(id, since as string, "Kayıt silindi");
     },
   });
   const need: Enrollments["need"] = (id) => {
@@ -483,6 +499,20 @@ const createEnrollments = (
       ...columns,
       ...keeping(id, columns),
     });
+  };
+  /** What an enrolment brought goes with it: its rights, and its places but for those held before it. */
+  const undone = (enrollment: string, since: string, reason: string): void => {
+    for (const { id, version } of packages(enrollment))
+      entitlements.packages.cancel(id, { reason, version });
+    for (const stay of stays.list({
+      where: "enrollment_id = ?",
+      params: [enrollment],
+    })) {
+      const [id, version] = [stay["id"] as string, stay["version"] as number];
+      if ((stay["created_at"] as string) < since)
+        stays.update(id, version, { enrollment_id: null });
+      else stays.remove(id, version);
+    }
   };
   /** Puts the person in the group from a day on; one who is there already stays, by this enrolment now. */
   const join = (
@@ -1214,16 +1244,10 @@ const createEnrollments = (
         for (const { id, planId } of lines)
           if (planId === null)
             billingSchedule.reverseAccrual(id, reason, clock.today());
-        for (const { id, version } of packages(enrollment))
-          entitlements.packages.cancel(id, { reason, version });
         promotions.revoke({ type: ENROLLMENT_TYPE, id: enrollment }, reason);
         for (const { id } of history(enrollment))
           takeBackRow(data, "member_event", id);
-        for (const stay of stays.list({
-          where: "enrollment_id = ?",
-          params: [enrollment],
-        }))
-          stays.remove(stay["id"] as string, stay["version"] as number);
+        undone(enrollment, row["created_at"] as string, reason);
         rows.remove(enrollment, row.version as number);
       }
     },

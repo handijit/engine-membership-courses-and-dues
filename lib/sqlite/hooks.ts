@@ -1,5 +1,10 @@
 import type { EventBus } from "@handijitcom/engine-kit";
 import type { OwnershipRole } from "@handijitcom/domain-asset";
+import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
+
+/** The records asked about before they go, as `hooks.inUse` is told them. */
+const STAFF_TYPE = "employee.staff";
+const UNIT_TYPE = "units.unit";
 
 /** What the engine tells its later modules, inside the write's transaction. */
 type MembershipEvent =
@@ -102,7 +107,7 @@ type Waiting = {
  */
 type MembershipHooks = {
   readonly events: EventBus<MembershipEvent>;
-  /** Why a person's card, a group or a unit may not go; null when it may. */
+  /** Why a person's card, one of the staff, a group or a unit may not go; null when it may. */
   readonly inUse: ((type: string, id: string) => string | null)[];
   readonly waiting: (() => readonly Waiting[])[];
   /** Why a thing may not be written in the day's log (a dose without its instruction); null when it may. */
@@ -141,5 +146,13 @@ const createHooks = (events: EventBus): MembershipHooks => ({
   seating: { contact: null },
 });
 
+/** Refuses a record that others name, with what they say of it. */
+const refuseUsed = (hooks: MembershipHooks, type: string, id: string): void => {
+  for (const check of hooks.inUse) {
+    const why = check(type, id);
+    if (why !== null) throw membershipError("CONFLICT", why);
+  }
+};
+
 export type { LogLine, MembershipEvent, MembershipHooks, Waiting };
-export { createHooks };
+export { createHooks, refuseUsed, STAFF_TYPE, UNIT_TYPE };

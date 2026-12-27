@@ -99,6 +99,7 @@ import { createStatements } from "./statement";
 import { createTill } from "./till";
 import { createUsage } from "./usage";
 import { createUnits } from "./units";
+import { registerUses } from "./uses";
 import { createWorld } from "./world";
 import type { MembershipWorld } from "./world";
 
@@ -264,6 +265,7 @@ const createMembershipDataHost = ({
         ...sampleModule(world, sector),
         ...sector.operations?.(world),
       };
+      registerUses(world, sector.modules ?? []);
       world.outputs.install();
       return operations;
     },

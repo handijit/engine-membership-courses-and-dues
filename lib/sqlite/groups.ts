@@ -12,8 +12,10 @@ import { sortKeyTr } from "@handijitcom/tr";
 import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { tableRecord } from "@handijitcom/engine-kit/sqlite";
+import { GROUP_TYPE } from "./roster";
 import { nameOf } from "./rows";
 import { codeOf, holderOf } from "./taken";
+import { refuseUsed } from "./hooks";
 import type { MembershipWorld } from "./world";
 
 const LAST_DAY = "9999-12-31";
@@ -176,11 +178,7 @@ const createGroups = (
       };
     },
     canRemove: ({ id }) => {
-      if (members.count({ where: "group_id = ?", params: [id] }) > 0)
-        throw membershipError(
-          "CONFLICT",
-          "Üyesi olmuş grup silinmez; durumunu “Kapandı” yapın."
-        );
+      refuseUsed(hooks, GROUP_TYPE, id);
     },
   });
 
