@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import { RowButton } from "./buttons";
 import {
+  emptyText,
   numberOf,
   textOf,
   useEngine,
@@ -93,9 +94,10 @@ const LegalDialog = ({
       }
       submitLabel={`${formatMoney(total)} borcu takibe al`}
       isSubmitting={save.isSaving}
+      reads={[load]}
       isSubmitDisabled={chosen.length === 0}
       isDirty={reference !== "" || note !== "" || left.size > 0}
-      error={save.error ?? load.error}
+      error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(() =>
           call("billing.legal.open", {
@@ -120,13 +122,12 @@ const LegalDialog = ({
           nameOf={({ label }) => label}
           left={left}
           onChange={setLeft}
-          emptyMessage={
-            load.isLoading
-              ? "Yükleniyor…"
-              : isOpen
-                ? "Gecikmiş borçların hepsi zaten takipte."
-                : "Gecikmiş borç yok."
-          }
+          emptyMessage={emptyText(
+            load,
+            isOpen
+              ? "Gecikmiş borçların hepsi zaten takipte."
+              : "Gecikmiş borç yok."
+          )}
           columns={[
             {
               key: "label",

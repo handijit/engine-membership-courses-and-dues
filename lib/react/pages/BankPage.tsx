@@ -24,7 +24,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
-import { attempt, LIST_LIMIT, RecordChoice, useEngine, useSave } from "../kit";
+import {
+  attempt,
+  LIST_LIMIT,
+  RecordChoice,
+  useEngine,
+  useFresh,
+  useSave,
+} from "../kit";
 import type { Named, Page } from "../kit";
 import { ListScreen, listTab } from "../list";
 import { PickTable } from "../pick";
@@ -558,18 +565,27 @@ const BankFileWizard = ({
   const [only] = banks.length === 1 ? banks : [];
   const [bank, setBank] = useState<string | null>(only?.id ?? null);
   const [own, setRead] = useState<Read | null>(null);
+  /** The columns as the user said them; null while they are as the program found them. */
+  const [mapping, setMapping] = useState<Mapping | null>(null);
   const [step, setStep] = useState(only === undefined ? 0 : 1);
-  const readAs = (account: string, mapping?: Mapping): Promise<Read> =>
+  const readAs = (account: string, columns?: Mapping): Promise<Read> =>
     call<Read>("treasury.statement.read", {
       account,
       rows: file.rows,
-      ...(mapping === undefined ? {} : { mapping }),
+      ...(columns === undefined ? {} : { mapping: columns }),
     });
   const first = useLoad(
     () => (only === undefined ? Promise.resolve(null) : readAs(only.id)),
     []
   );
-  const read = own ?? first.data;
+  const again = useFresh(
+    () =>
+      mapping === null ? Promise.resolve(null) : readAs(String(bank), mapping),
+    [bank, mapping]
+  );
+  const found = own ?? first.data;
+  const read = mapping === null ? found : (again.last ?? found);
+  const columns = mapping ?? read?.mapping ?? {};
   return (
     <Wizard
       title="Ekstre yükle"
@@ -605,11 +621,13 @@ const BankFileWizard = ({
           validate: async () => {
             if (bank === null) return "Bankayı seçin.";
             setRead(await readAs(bank));
+            setMapping(null);
             return null;
           },
         },
         {
           id: "columns",
+          reads: [first, again],
           label: "Sütunlar",
           description:
             "Bir kez eşleştirilir; aynı bankanın sonraki dosyasında hatırlanır.",
@@ -636,18 +654,14 @@ const BankFileWizard = ({
                               })),
                             ]}
                             value={
-                              typeof read.mapping[key] === "number"
-                                ? String(read.mapping[key])
+                              typeof columns[key] === "number"
+                                ? String(columns[key])
                                 : ""
                             }
                             onChange={(value) =>
-                              void attempt(async () => {
-                                setRead(
-                                  await readAs(String(bank), {
-                                    ...read.mapping,
-                                    [key]: value === "" ? null : Number(value),
-                                  })
-                                );
+                              setMapping({
+                                ...columns,
+                                [key]: value === "" ? null : Number(value),
                               })
                             }
                           />

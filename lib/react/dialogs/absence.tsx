@@ -1,10 +1,17 @@
-import { sayError, useLoad } from "@handijitcom/app-kit/program-react";
+import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { Alert, Field, FormGrid, FormGridItem, Input } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, RecordChoice, today, useEngine, useSave } from "../kit";
+import {
+  DayField,
+  emptyText,
+  RecordChoice,
+  today,
+  useEngine,
+  useSave,
+} from "../kit";
 import type { Named } from "../kit";
 import { lessonTime } from "../lesson";
 import type { BoardLesson } from "../lesson";
@@ -184,8 +191,9 @@ const CoverDialog = ({
       title={`Yerine ver · ${absence.name}`}
       submitLabel="Yerine ver"
       isSubmitting={save.isSaving}
+      reads={[load]}
       isDirty={instructor !== null || left.size > 0}
-      error={save.error ?? (load.error === null ? null : sayError(load.error))}
+      error={save.error}
       footerNote={`${String(chosen.length)} ${lower("lesson")}`}
       onSubmit={async () => {
         const isDone = await save.run(
@@ -256,11 +264,10 @@ const CoverDialog = ({
                 render: ({ roomName }) => roomName ?? "–",
               },
             ]}
-            emptyMessage={
-              load.isLoading
-                ? "Yükleniyor…"
-                : `Verilecek ${lower("lesson")} kalmadı.`
-            }
+            emptyMessage={emptyText(
+              load,
+              `Verilecek ${lower("lesson")} kalmadı.`
+            )}
             searchLabel={`${term("group")} ya da gün`}
           />
         </FormGridItem>

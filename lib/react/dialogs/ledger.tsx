@@ -16,7 +16,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, DayField, useEngine, useSave } from "../kit";
+import { attempt, DayField, emptyText, useEngine, useSave } from "../kit";
 import type { Named, Row } from "../kit";
 import { PickTable } from "../pick";
 import { ReasonDialog } from "./reason";
@@ -44,12 +44,13 @@ const PaymentDialog = ({
   const { call, print } = useEngine();
   const [isReversing, setReversing] = useState(false);
   const printing = useSave();
-  const { data } = useLoad(
+  const load = useLoad(
     () => call<Payment>("billing.payment.detail", { movement }),
     [movement]
   );
-  if (data === null) return null;
-  if (isReversing)
+  const { data } = load;
+  if (data === null && load.error === null) return null;
+  if (isReversing && data !== null)
     return (
       <ReasonDialog
         title={`${formatMoney(data.amount)} tahsilatı geri al`}
@@ -63,17 +64,21 @@ const PaymentDialog = ({
         }}
       />
     );
-  const facts: readonly (readonly [string, string])[] = [
-    ["Tutar", formatMoney(data.amount)],
-    ["Tarih", formatDay(data.date)],
-    [
-      "Ödeme türü",
-      PAY_METHODS.find(({ value }) => value === data.method)?.label ?? "–",
-    ],
-    ["Girdiği yer", data.accountName],
-    ["Makbuz no", data.number ?? "–"],
-    ["Durum", data.isTakenBack ? "Geri alındı" : "Geçerli"],
-  ];
+  const facts: readonly (readonly [string, string])[] =
+    data === null
+      ? []
+      : [
+          ["Tutar", formatMoney(data.amount)],
+          ["Tarih", formatDay(data.date)],
+          [
+            "Ödeme türü",
+            PAY_METHODS.find(({ value }) => value === data.method)?.label ??
+              "–",
+          ],
+          ["Girdiği yer", data.accountName],
+          ["Makbuz no", data.number ?? "–"],
+          ["Durum", data.isTakenBack ? "Geri alındı" : "Geçerli"],
+        ];
   return (
     <WriteFormDialog
       isWrite={false}
@@ -83,13 +88,14 @@ const PaymentDialog = ({
       cancelLabel="Kapat"
       submitLabel="Makbuzu yazdır"
       isSubmitting={printing.isSaving}
+      reads={[load]}
       error={printing.error}
       onSubmit={async () => {
         await printing.run(() =>
           print({ output: "payment", record: movement })
         );
       }}
-      {...(data.isTakenBack
+      {...(data === null || data.isTakenBack
         ? {}
         : {
             footerNote: (
@@ -249,14 +255,14 @@ const InvoiceDialog = ({
   const { call } = useEngine();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const save = useSave(["lines"]);
-  const { data } = useLoad(
+  const load = useLoad(
     () =>
       call<readonly Invoiceable[]>("billing.invoice.lines", {
         account: account.id,
       }),
     [account.id]
   );
-  const lines = data ?? [];
+  const lines = load.data ?? [];
   const taken = lines.filter(({ accrual }) => !left.has(accrual));
   return (
     <WriteFormDialog
@@ -266,6 +272,7 @@ const InvoiceDialog = ({
       description="Faturası kesilmemiş borç satırları."
       submitLabel="Faturayı kes"
       isSubmitting={save.isSaving}
+      reads={[load]}
       isSubmitDisabled={taken.length === 0}
       submitDisabledReason={
         lines.length === 0
@@ -307,7 +314,7 @@ const InvoiceDialog = ({
             nameOf={(row) => row.label}
             left={left}
             onChange={setLeft}
-            emptyMessage="Faturası kesilmemiş satır yok."
+            emptyMessage={emptyText(load, "Faturası kesilmemiş satır yok.")}
             columns={[
               {
                 key: "label",

@@ -131,6 +131,7 @@ const DuesRunPage = (): ReactElement => {
         steps={[
           {
             id: "month",
+            reads: [posted],
             label: "Ay",
             render: () => (
               <div className="hd-membership-stack">
@@ -235,6 +236,7 @@ const DuesRunPage = (): ReactElement => {
           },
           {
             id: "lines",
+            reads: [first],
             label: "Kontrol",
             render: () => (
               <div className="hd-membership-stack">

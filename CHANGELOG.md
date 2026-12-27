@@ -6,6 +6,20 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-27
+
+### Fixed
+
+- No form writes what it has not read (app-kit 8.27.0, `reads`): saving waits for the reading the form is drawn
+  from, and a reading that failed is said with "Yeniden dene" instead of looking like an empty list.
+- What was read for the last choice is gone as soon as another is made: sizes in "Malzeme ver", the refund in "Kaydı
+  iptal et", the price and the free places in "Yeni kayıt", stops, meters, lessons, invoices to collect, marks, the
+  day's log and the columns of a bank or exam file. A confirmation given for one person or day is not another's.
+- The person is found in "Malzeme ver", "Yolcu ekle", "Varış al", "Kurul üyesi ekle" and the squad's "Başka birini
+  ekle": the lists were asked with a filter the record does not have, and always said "Bulunamadı.".
+- "Yeni kayıt" asks whether the child is a staff member's only where the discount rule for it exists
+  (`catalog.price.preview` answers `isTight`).
+
 ## [1.0.1] - 2026-12-27
 
 ### Fixed

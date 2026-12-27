@@ -13,7 +13,7 @@ import {
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Row } from "../kit";
+import type { Filters, Row } from "../kit";
 import { dayAfter } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
@@ -74,7 +74,7 @@ const EnrollmentsPage = ({
   const list = (
     id: EnrollmentsTab,
     label: string,
-    filters: Readonly<Record<string, unknown>>,
+    filters: Filters,
     empty: string,
     canRenew = false
   ) =>

@@ -12,7 +12,7 @@ import {
   useMoreList,
   useTakenBack,
 } from "@handijitcom/app-kit/program-react";
-import type { Engine } from "@handijitcom/app-kit/program-react";
+import type { Engine, Load } from "@handijitcom/app-kit/program-react";
 import {
   useNavigation,
   useOnScreen,
@@ -40,6 +40,15 @@ type Page<Item = Row> = {
   readonly nextCursor?: string | null;
 };
 type Named = { readonly id: string; readonly name: string };
+/** What a record's list is narrowed by; the engine refuses a choice said as a bare text. */
+type Filters = Readonly<
+  Record<
+    string,
+    | boolean
+    | readonly string[]
+    | { readonly from?: string | number; readonly to?: string | number }
+  >
+>;
 
 /** The rows of a choice's or a rule's list, and of a page read behind the screen. */
 const LIST_LIMIT = 200;
@@ -321,6 +330,37 @@ const useFieldSave = (
     });
 };
 
+/** `useLoad`'s answer that knows what it was asked for. */
+type Fresh<T> = Load<T> & {
+  /** What was read last, though something else is asked for now: for the pickers of a page alone. */
+  readonly last: T | null;
+};
+
+/**
+ * `useLoad` where the answer is written from: `useLoad` keeps the last choice's rows on the screen
+ * while the next ones are on their way, and those are nobody's to tick or fill in. `data` is null
+ * until the answer to `keys` as they are now is here; a reading again of the same keeps it.
+ */
+const useFresh = <T,>(
+  read: () => Promise<T>,
+  keys: readonly unknown[]
+): Fresh<T> => {
+  const of = JSON.stringify(keys);
+  const load = useLoad(async () => ({ of, value: await read() }), keys);
+  return {
+    ...load,
+    data: load.data?.of === of ? load.data.value : null,
+    last: load.data?.value ?? null,
+  };
+};
+
+/** What the empty table of a form says: nothing is said to be missing before it was read. */
+const emptyText = (
+  { data, error }: Pick<Load<unknown>, "data" | "error">,
+  text: string
+): string =>
+  error !== null ? "Okunamadı." : data === null ? "Yükleniyor…" : text;
+
 /** A record picked by searching its list. */
 const RecordChoice = ({
   channel,
@@ -340,7 +380,7 @@ const RecordChoice = ({
   readonly label: string;
   readonly value: Named | null;
   readonly onChange: (row: Named | null) => void;
-  readonly filters?: Readonly<Record<string, unknown>>;
+  readonly filters?: Filters;
   readonly nameOf?: (row: Row) => string;
   readonly placeholder?: string;
   /** A record that is not offered (the one already open). */
@@ -379,7 +419,7 @@ const RecordChoice = ({
     <Field
       label={label}
       isRequired={isRequired}
-      error={error}
+      error={error ?? page.error ?? undefined}
       {...(hint === undefined ? {} : { hint })}
     >
       {({ id, ...aria }) => (
@@ -520,12 +560,13 @@ const useHistory = <Item,>(
   };
 };
 
-export type { AccountRow, Call, Named, Page, Part, Row, Stay };
+export type { AccountRow, Call, Filters, Named, Page, Part, Row, Stay };
 export {
   formFields,
   attempt,
   capital,
   DayField,
+  emptyText,
   GROUP_TONES,
   LIST_LIMIT,
   NumberField,
@@ -538,6 +579,7 @@ export {
   useEngine,
   useKnownFields,
   useFieldSave,
+  useFresh,
   useHistory,
   useOpen,
   useOption,

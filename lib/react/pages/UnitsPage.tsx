@@ -4,14 +4,14 @@ import type { ReactElement } from "react";
 
 import { badge, balance, count, name, text } from "../columns";
 import { useEngine, useOption, useScreenNavigation } from "../kit";
-import type { Row } from "../kit";
+import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { UnitsTab } from "../routes";
 
 const STATES: readonly {
   readonly id: UnitsTab;
   readonly label: string;
-  readonly filters: Readonly<Record<string, unknown>>;
+  readonly filters: Filters;
   readonly empty?: string;
 }[] = [
   {

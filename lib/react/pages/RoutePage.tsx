@@ -2,8 +2,8 @@ import { formatDay } from "@handijitcom/app-kit";
 import {
   MessageDialog,
   ProgramRecordDialog,
-  useLoad,
 } from "@handijitcom/app-kit/program-react";
+import type { Load } from "@handijitcom/app-kit/program-react";
 import {
   RecordPage,
   Reference,
@@ -46,6 +46,7 @@ import {
   today,
   useEngine,
   useFieldSave,
+  useFresh,
   useOpen,
   useSaid,
   useScreenNavigation,
@@ -112,20 +113,21 @@ const RunCard = ({
   route,
   day,
   sheet,
-  onChanged,
+  load,
   onOff,
   onBack,
 }: {
   readonly route: string;
   readonly day: string;
   readonly sheet: RunDay;
-  readonly onChanged: () => void;
+  /** What the sheet came with. */
+  readonly load: Load<unknown>;
   readonly onOff: (person: Named) => void;
   readonly onBack: (change: string) => Promise<void>;
 }): ReactElement => {
   const { call, term } = useEngine();
   const open = useOpen();
-  const cardCell = useCardCells("contact", onChanged);
+  const cardCell = useCardCells("contact", load.reload);
   const { isEntered, label, off, run, stops } = sheet;
   const riders = stops.flatMap(({ riders: all }) => all);
   // Before the sheet is entered everyone who waits is taken to have boarded.
@@ -159,6 +161,7 @@ const RunCard = ({
           <WriteButton
             type="button"
             variant={UIVariant.SECONDARY}
+            reads={[load]}
             onClick={() =>
               attempt(async () => {
                 await call("routes.boarding.enter", {
@@ -168,7 +171,7 @@ const RunCard = ({
                   boarded: [...ticked],
                 });
                 toast.success(`${label} föyü kaydedildi.`);
-                onChanged();
+                load.reload();
               })
             }
           >
@@ -255,7 +258,7 @@ const RoutePage = ({
   const said = useSaid();
   const [day, setDay] = useState(today);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const load = useLoad(async () => {
+  const load = useFresh(async () => {
     const [row, passengers, sheet, stops] = await Promise.all([
       call<Row>("routes.route:get", id),
       call<readonly Passenger[]>("routes.passengers", { route: id }),
@@ -264,12 +267,9 @@ const RoutePage = ({
     ]);
     return { row, passengers, sheet, stops };
   }, [id, day]);
-  const {
-    passengers = [],
-    row = null,
-    sheet = null,
-    stops = [],
-  } = load.data ?? {};
+  const { passengers = [], row = null, stops = [] } = load.last ?? {};
+  // A sheet is ticked and changed for its own day: the last day's is gone at once.
+  const sheet = load.data?.sheet ?? null;
   const name = row === null ? term("route") : String(row["name"]);
   const close = (): void => setDialog(null);
   const changed = (): void => {
@@ -419,7 +419,7 @@ const RoutePage = ({
                     route={id}
                     day={day}
                     sheet={run}
-                    onChanged={load.reload}
+                    load={load}
                     onOff={(person) =>
                       setDialog({ kind: "change", person, run: run.run })
                     }

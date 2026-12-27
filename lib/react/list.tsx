@@ -19,7 +19,7 @@ import {
   useEngine,
   useScreenNavigation,
 } from "./kit";
-import type { Call, Page, Row } from "./kit";
+import type { Call, Filters, Page, Row } from "./kit";
 import type { Route } from "./routes";
 
 type ListPageProps = ComponentProps<typeof ListPage>;
@@ -64,7 +64,7 @@ type ListTab<Item extends { readonly id: string } = Row> = Pick<
           readonly whole: string;
           readonly textOf: (row: Item) => string;
         };
-    readonly filters?: Readonly<Record<string, unknown>>;
+    readonly filters?: Filters;
     readonly columns: readonly DataTableColumn<Item>[];
     readonly empty: string;
     readonly emptyHint?: string;

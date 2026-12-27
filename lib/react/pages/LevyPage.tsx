@@ -79,6 +79,7 @@ const LevyPage = ({
       steps={[
         {
           id: "amount",
+          reads: [load],
           label: "Fon ve tutar",
           render: () => (
             <FormGrid>

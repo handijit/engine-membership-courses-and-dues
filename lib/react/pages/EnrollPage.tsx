@@ -2,7 +2,6 @@ import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { DuplicateNotice, NewRecordPage } from "@handijitcom/app-kit/react";
 import {
-  Alert,
   Checkbox,
   Combobox,
   DataTable,
@@ -64,6 +63,8 @@ type Preview = {
     readonly amount: number;
   }[];
   readonly plan: readonly { readonly dueOn: string; readonly amount: number }[];
+  /** More is taken off than MEB lets, but for the child of who works there (md. 54). */
+  readonly isTight: boolean;
 };
 
 const NOBODY: Person = {
@@ -298,7 +299,9 @@ const EnrollPage = ({
   const [firstDueOn, setFirstDueOn] = useState(today);
   const [hasContract, setContract] = useState(true);
   const [hasCard, setCard] = useState(false);
-  const [isSure, setSure] = useState(false);
+  // Each is said yes to by its own tick; another person or group is asked about anew.
+  const [isFitSure, setFitSure] = useState(false);
+  const [isStaffChild, setStaffChild] = useState(false);
   // What is missing is marked once saving was tried.
   const [isTried, setTried] = useState(false);
   const opened = useLoad(async () => {
@@ -378,8 +381,7 @@ const EnrollPage = ({
     [JSON.stringify(ask)]
   );
   const seen = price.data;
-  // MEB lets more than half off only for the child of who works there (md. 54).
-  const isTight = seen !== null && (seen.list - seen.net) * 2 > seen.list;
+  const isTight = seen?.isTight === true;
   const missingPerson = isGiven(person)
     ? undefined
     : person.isNew
@@ -414,7 +416,7 @@ const EnrollPage = ({
         installments: count,
         firstDueOn,
         hasContract,
-        isSure,
+        isSure: (isUnfit && isFitSure) || (isTight && isStaffChild),
       }
     );
     navigation.replace({ view: "enrollment", id: done.enrollment });
@@ -445,6 +447,8 @@ const EnrollPage = ({
       isLoading={opened.isLoading && opened.data === null}
       error={opened.error}
       onRetry={opened.reload}
+      // The price and the group's warnings are those of what is saved, never the last choice's.
+      reads={[opened, groups, price]}
       onCancel={() => navigation.navigate({ view: "enrollments" })}
       onSave={finish}
       validate={() => {
@@ -453,9 +457,11 @@ const EnrollPage = ({
           missingPerson ??
           (taken === null
             ? `${term("service")} seçin.`
-            : isUnfit && !isSure
+            : isUnfit && !isFitSure
               ? "Grup uymuyor. Başka bir grup seçin ya da Uymasa da ekle'yi işaretleyin."
-              : (idProblem ?? endProblem ?? price.error))
+              : isTight && !isStaffChild
+                ? "İndirim ücretin yarısını aşıyor. İndirimi azaltın ya da kurum personelinin çocuğu olduğunu işaretleyin."
+                : (idProblem ?? endProblem ?? null))
         );
       }}
       hasMoreProblem={isTried && (idProblem ?? endProblem) !== undefined}
@@ -528,7 +534,17 @@ const EnrollPage = ({
         <PersonFields
           label={term("person")}
           value={person}
-          onChange={setPerson}
+          onChange={(next) => {
+            if (
+              next.isNew !== person.isNew ||
+              next.picked?.id !== person.picked?.id ||
+              next.birthDate !== person.birthDate
+            ) {
+              setFitSure(false);
+              setStaffChild(false);
+            }
+            setPerson(next);
+          }}
           error={isTried ? missingPerson : undefined}
           isChild
         />
@@ -565,7 +581,7 @@ const EnrollPage = ({
                     value={group}
                     onChange={(next) => {
                       setGroup(next);
-                      setSure(false);
+                      setFitSure(false);
                       const now = groups.data?.find((each) => each.id === next);
                       if (now?.service != null)
                         setService({
@@ -600,8 +616,8 @@ const EnrollPage = ({
             <FormGridItem span={12}>
               <Checkbox
                 label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}`}
-                checked={isSure}
-                onChange={(event) => setSure(event.target.checked)}
+                checked={isFitSure}
+                onChange={(event) => setFitSure(event.target.checked)}
               />
             </FormGridItem>
           )}
@@ -646,8 +662,8 @@ const EnrollPage = ({
             <FormGridItem span={12}>
               <Checkbox
                 label="Kurum personelinin çocuğu: indirim ücretin yarısını aşabilir (MEB, md. 54)"
-                checked={isSure}
-                onChange={(event) => setSure(event.target.checked)}
+                checked={isStaffChild}
+                onChange={(event) => setStaffChild(event.target.checked)}
               />
             </FormGridItem>
           )}
@@ -660,11 +676,7 @@ const EnrollPage = ({
             />
           </FormGridItem>
         </FormGrid>
-        {price.error !== null ? (
-          <Alert tone="warning">{price.error}</Alert>
-        ) : (
-          seen !== null && <PlanTable price={seen} />
-        )}
+        {seen !== null && <PlanTable price={seen} />}
       </div>
     </NewRecordPage>
   );

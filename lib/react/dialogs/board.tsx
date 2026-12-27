@@ -225,7 +225,7 @@ const BoardMemberDialog = ({
             channel="party.contact"
             label="Kişi"
             isRequired
-            filters={{ status: "active" }}
+            filters={{ status: ["active"] }}
             value={person}
             onChange={setPerson}
             error={save.fieldError("contact")}

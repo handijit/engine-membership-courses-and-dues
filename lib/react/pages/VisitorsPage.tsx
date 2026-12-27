@@ -5,7 +5,7 @@ import { useState } from "react";
 import { RowButton } from "../buttons";
 import { name, reference, text } from "../columns";
 import { attempt, textOf, today, useEngine, useOpen, useSaid } from "../kit";
-import type { Row } from "../kit";
+import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { VisitorsTab } from "../routes";
 
@@ -35,7 +35,7 @@ const VisitorsPage = ({
     id: VisitorsTab,
     label: string,
     empty: string,
-    filters: Readonly<Record<string, unknown>>
+    filters: Filters
   ) =>
     listTab({
       id,

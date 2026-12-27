@@ -20,14 +20,14 @@ import {
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Row } from "../kit";
+import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { PeopleTab } from "../routes";
 
 const STATES: readonly {
   readonly id: PeopleTab;
   readonly label: string;
-  readonly filters: Readonly<Record<string, unknown>>;
+  readonly filters: Filters;
   readonly empty: string;
 }[] = [
   // Read with `activePeople`, as the tile of Bugün counts them.

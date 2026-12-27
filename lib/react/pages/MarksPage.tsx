@@ -1,4 +1,3 @@
-import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
   LeaveQuestion,
@@ -16,7 +15,13 @@ import { useState } from "react";
 import { ResultBadge } from "../cards";
 import type { Result } from "../cards";
 import { LevelsDialog } from "../dialogs/assessment";
-import { attempt, useEngine, useSaid, useScreenNavigation } from "../kit";
+import {
+  attempt,
+  useEngine,
+  useFresh,
+  useSaid,
+  useScreenNavigation,
+} from "../kit";
 import type { Named } from "../kit";
 import type { Route } from "../routes";
 
@@ -80,16 +85,18 @@ const MarksPage = (asked: {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
   const [isSaving, setSaving] = useState(false);
   const [isMoving, setMoving] = useState(false);
-  const load = useLoad(
+  const load = useFresh(
     () => call<Sheet>("assessment.sheet", asked),
     [asked.template, asked.group, asked.period]
   );
   const isTyped = drafts.size > 0;
   const sheet = load.data;
+  // Until its sheet is here the place is what was asked for; the lists to pick from are the last ones.
+  const lists = load.last;
   const place = {
-    template: sheet?.template ?? "",
-    group: sheet?.group ?? "",
-    period: sheet?.period ?? "",
+    template: (sheet ?? asked).template ?? "",
+    group: (sheet ?? asked).group ?? "",
+    period: (sheet ?? asked).period ?? "",
   };
   const goTo = (label: string, route: Route): ReactElement => (
     <Button
@@ -211,11 +218,11 @@ const MarksPage = (asked: {
       testId="marks"
       layout="scroll"
       toolbar={
-        sheet !== null && (
+        lists !== null && (
           <div className="hd-membership-pickers">
-            {pick("group", term("group"), sheet.groups)}
-            {pick("period", term("period"), sheet.periods)}
-            {pick("template", term("reportTemplate"), sheet.templates)}
+            {pick("group", term("group"), lists.groups)}
+            {pick("period", term("period"), lists.periods)}
+            {pick("template", term("reportTemplate"), lists.templates)}
           </div>
         )
       }
@@ -255,6 +262,7 @@ const MarksPage = (asked: {
             variant={UIVariant.PRIMARY}
             disabled={!isTyped}
             isLoading={isSaving}
+            reads={[load]}
             onClick={() => save()}
           >
             Kaydet

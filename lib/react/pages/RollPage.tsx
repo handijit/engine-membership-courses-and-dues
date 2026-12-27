@@ -93,6 +93,9 @@ const RollPage = ({ id }: { readonly id: string }): ReactElement => {
       steps={[
         {
           id: "people",
+          reads: [load],
+          // Its button keeps the marks at once.
+          isWrite: true,
           label: "Katılanlar",
           render: () => (
             <div className="hd-membership-stack">

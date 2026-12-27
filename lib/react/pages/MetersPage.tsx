@@ -1,5 +1,4 @@
 import { formatDay, parseDecimal } from "@handijitcom/app-kit";
-import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
   LeaveQuestion,
@@ -21,7 +20,15 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, DayField, today, useEngine, useSaid, useSave } from "../kit";
+import {
+  attempt,
+  DayField,
+  today,
+  useEngine,
+  useFresh,
+  useSaid,
+  useSave,
+} from "../kit";
 
 /** A flat's meter (`allocation.meter.sheet`); a value is in thousandths. */
 type MeterRow = {
@@ -144,7 +151,7 @@ const MetersPage = (): ReactElement => {
   const [drafts, setDrafts] = useState<ReadonlyMap<string, number>>(new Map());
   const [isSaving, setSaving] = useState(false);
   const [isReplacing, setReplacing] = useState(false);
-  const load = useLoad(
+  const load = useFresh(
     () => call<readonly MeterRow[]>("allocation.meter.sheet", { kind }),
     [kind]
   );
@@ -201,6 +208,7 @@ const MetersPage = (): ReactElement => {
               type="button"
               variant={UIVariant.SECONDARY}
               disabled={isTyped || rows.every(({ last }) => last === null)}
+              reads={[load]}
               onClick={() => setReplacing(true)}
             >
               Sayaç değişti
@@ -210,6 +218,7 @@ const MetersPage = (): ReactElement => {
               variant={UIVariant.PRIMARY}
               disabled={!isTyped}
               isLoading={isSaving}
+              reads={[load]}
               onClick={() => save()}
             >
               Kaydet

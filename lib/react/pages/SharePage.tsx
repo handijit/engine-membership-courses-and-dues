@@ -91,7 +91,8 @@ const SharePage = ({
     picked ?? taken.find((row) => row.key !== null)?.key ?? firstKey(keys);
   const meter = meterOf(keys, key);
   const read = meter === null ? [] : (rounds?.get(meter) ?? []);
-  const day = round ?? read[0]?.to ?? null;
+  // The reading picked is one of this meter's: other expenses may be shared by another.
+  const day = (read.find(({ to }) => to === round) ?? read[0])?.to ?? null;
   const asked = {
     expenses: taken.map(({ id }) => id),
     key,
@@ -116,6 +117,7 @@ const SharePage = ({
       steps={[
         {
           id: "expenses",
+          reads: [load],
           label: "Giderler",
           render: () => (
             <PickTable<OpenExpense>

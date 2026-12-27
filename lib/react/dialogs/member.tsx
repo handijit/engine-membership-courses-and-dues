@@ -1,4 +1,3 @@
-import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import {
   Checkbox,
@@ -16,6 +15,7 @@ import {
   RecordChoice,
   today,
   useEngine,
+  useFresh,
   useSaid,
   useSave,
 } from "../kit";
@@ -65,13 +65,17 @@ const GroupChoice = ({
   readonly error: string | undefined;
 }): ReactElement => {
   const { call, lower, term } = useEngine();
-  const groups = useLoad(
+  const groups = useFresh(
     () =>
       call<readonly Suggestion[]>("program.group.suggest", { contact: person }),
     [person]
   );
   return (
-    <Field label={term("group")} isRequired error={error}>
+    <Field
+      label={term("group")}
+      isRequired
+      error={error ?? groups.error ?? undefined}
+    >
       {({ id, ...aria }) => (
         <Combobox<string>
           {...aria}
@@ -177,7 +181,11 @@ const MemberDialog = ({
               channel="party.contact"
               label={term("person")}
               value={person}
-              onChange={setPerson}
+              onChange={(next) => {
+                setPerson(next);
+                // It was said yes to for the one before.
+                setSure(false);
+              }}
               filters={{ status: ["active"] }}
               error={save.fieldError("contact") ?? save.fieldError("to")}
               isRequired
@@ -189,7 +197,10 @@ const MemberDialog = ({
             <GroupChoice
               person={person.id}
               value={group}
-              onChange={setGroup}
+              onChange={(next) => {
+                setGroup(next);
+                setSure(false);
+              }}
               exclude={from?.id ?? null}
               error={save.fieldError("to")}
             />

@@ -57,7 +57,7 @@ const LessonChoice = ({
     [group]
   );
   return (
-    <Field label={label} isRequired error={error}>
+    <Field label={label} isRequired error={error ?? lessons.error ?? undefined}>
       {({ id, ...aria }) => (
         <Combobox<string>
           {...aria}
@@ -422,6 +422,7 @@ const SeriesDialog = ({
       title="Seri oluştur"
       submitLabel="Programa yaz"
       isSubmitting={save.isSaving}
+      reads={[seen]}
       isDirty={group !== null || days.length > 0}
       error={save.error}
       footerNote={

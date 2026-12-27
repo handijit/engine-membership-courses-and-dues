@@ -15,7 +15,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
-import { DayField, RecordChoice, today, useEngine, useSave } from "../kit";
+import {
+  DayField,
+  emptyText,
+  RecordChoice,
+  today,
+  useEngine,
+  useSave,
+} from "../kit";
 import type { Named } from "../kit";
 import { ReasonDialog } from "./reason";
 
@@ -270,7 +277,7 @@ const PlanHistoryDialog = ({
         rows={load.data ?? []}
         getRowKey={({ id }) => id}
         emptyMessage={
-          load.isLoading ? "Yükleniyor…" : "Henüz yapılmış bakım yok."
+          load.error ?? emptyText(load, "Henüz yapılmış bakım yok.")
         }
         columns={[
           {

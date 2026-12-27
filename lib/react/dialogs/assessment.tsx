@@ -13,7 +13,15 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { LIST_LIMIT, RecordChoice, textOf, useEngine, useSave } from "../kit";
+import {
+  emptyText,
+  LIST_LIMIT,
+  RecordChoice,
+  textOf,
+  useEngine,
+  useFresh,
+  useSave,
+} from "../kit";
 import type { Named, Page } from "../kit";
 import { PickTable } from "../pick";
 
@@ -48,7 +56,7 @@ const CertificateDialog = ({
   const [chosen, setChosen] = useState<string | null>(null);
   const [kind, setKind] = useState(profile.certificateKinds[0]?.value ?? "");
   const save = useSave(["contact", "enrollment", "kind"]);
-  const load = useLoad(
+  const load = useFresh(
     async () =>
       person === null
         ? []
@@ -74,6 +82,7 @@ const CertificateDialog = ({
       }
       submitLabel="Ver ve yazdır"
       isSubmitting={save.isSaving}
+      reads={[load]}
       error={save.error}
       onSubmit={async () => {
         let id = "";
@@ -196,8 +205,9 @@ const LevelsDialog = ({
       title={`${term("level")} geçişi${next === null ? "" : ` · ${level} → ${next}`}`}
       submitLabel={`${String(chosen.length)} kişiyi geçir`}
       isSubmitting={save.isSaving}
+      reads={[load]}
       isSubmitDisabled={chosen.length === 0 || next === null}
-      error={save.error ?? load.error}
+      error={save.error}
       onSubmit={async () => {
         let moves: readonly string[] = [];
         const isDone = await save.run(async () => {
@@ -228,9 +238,7 @@ const LevelsDialog = ({
           emptyMessage={
             people.length > 0
               ? "Bu dönemde herkes geçirildi."
-              : load.isLoading
-                ? "Yükleniyor…"
-                : "Bu grupta kimse yok."
+              : emptyText(load, "Bu grupta kimse yok.")
           }
           columns={[
             {

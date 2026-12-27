@@ -458,7 +458,7 @@ const catalogModule = (
           firstDueOn: day.optional(),
         }),
         run: ({ on = clock.today(), firstDueOn = on, ...ask }) => {
-          const { list, net, evaluation, plan } = pricing.price({
+          const { list, net, evaluation, isTight, plan } = pricing.price({
             ...ask,
             on,
             firstDueOn,
@@ -472,6 +472,7 @@ const catalogModule = (
             })),
             net,
             plan,
+            isTight,
           };
         },
       }),

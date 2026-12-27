@@ -30,6 +30,8 @@ type Price = {
   readonly net: number;
   readonly evaluation: Evaluation;
   readonly plan: readonly Instalment[];
+  /** More is taken off than MEB lets, but for the child of who works there (md. 54). */
+  readonly isTight: boolean;
 };
 
 type Pricing = {
@@ -124,6 +126,9 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
         list,
         net: evaluation.total,
         evaluation,
+        isTight:
+          service["refund_regime"] === "meb" &&
+          (list - evaluation.total) * 2 > list,
         plan: isPeriodic(service)
           ? []
           : paymentPlan(evaluation.total, installments, firstDueOn),

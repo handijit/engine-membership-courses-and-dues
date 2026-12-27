@@ -121,7 +121,7 @@ const PassengerDialog = ({
               channel="party.contact"
               label={term("person")}
               isRequired
-              filters={{ status: "active" }}
+              filters={{ status: ["active"] }}
               value={person}
               onChange={setPerson}
               error={save.fieldError("contact")}

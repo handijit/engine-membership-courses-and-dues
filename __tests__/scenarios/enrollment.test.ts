@@ -322,6 +322,14 @@ describe("the wizard", () => {
       startsOn: TODAY,
       discounts: [half.id],
     };
+    // The screen asks about it only where the rule stands.
+    const isTight = (of: string): boolean =>
+      club.call<{ isTight: boolean }>("catalog.price.preview", {
+        service: of,
+        discounts: [half.id],
+      }).isTight;
+    expect(isTight(course.id)).toBe(true);
+    expect(isTight(service(club, { name: "Kulüp" }).id)).toBe(false);
     expect(club.refusal("enrollment.wizard.submit", given)).toBe("BLOCKED");
     expect(
       enrol(club, { ...given, isSure: true, hasContract: false })

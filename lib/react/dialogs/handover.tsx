@@ -59,8 +59,9 @@ const PickupDialog = ({
       title={`Teslim et · ${person.name}`}
       submitLabel="Teslim et"
       isSubmitting={save.isSaving}
+      reads={[takers]}
       isDirty={name !== "" || approval !== ""}
-      error={save.error ?? takers.error}
+      error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(
           () =>
@@ -206,8 +207,8 @@ const ArrivalDialog = ({
               value={person}
               onChange={setPerson}
               filters={{
-                status: "active",
-                [`role_${profile.roles[0] as string}`]: true,
+                status: ["active"],
+                role: profile.roles.slice(0, 1),
               }}
               error={save.fieldError("contact")}
             />

@@ -11,7 +11,6 @@ import type {
   RefundRegime,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import {
-  Alert,
   Checkbox,
   ChipGroup,
   DataTable,
@@ -130,7 +129,10 @@ const FreezeDialog = ({
           <DayField
             label="İlk gün"
             value={startsOn}
-            onChange={setStartsOn}
+            onChange={(day) => {
+              setStartsOn(day);
+              setSure(false);
+            }}
             error={save.fieldError("startsOn")}
           />
         </FormGridItem>
@@ -138,7 +140,11 @@ const FreezeDialog = ({
           <DayField
             label="Son gün"
             value={endsOn}
-            onChange={setEndsOn}
+            onChange={(day) => {
+              setEndsOn(day);
+              // Other days are other days over the limit: it is said yes to anew.
+              setSure(false);
+            }}
             error={save.fieldError("endsOn")}
           />
         </FormGridItem>
@@ -389,8 +395,7 @@ const CancelDialog = ({
         sum !== null && sum.refund > 0 ? "İptal et ve iade yaz" : "İptal et"
       }
       isSubmitting={save.isSaving}
-      isSubmitDisabled={sum === null}
-      submitDisabledReason="Tutarlar çıkmadan iptal edilmez."
+      reads={[seen]}
       isDirty={reason !== ""}
       error={save.error}
       onSubmit={async () => {
@@ -433,11 +438,6 @@ const CancelDialog = ({
             error={save.fieldError("reason")}
           />
         </FormGridItem>
-        {seen.error !== null && (
-          <FormGridItem span={12}>
-            <Alert tone="warning">{seen.error}</Alert>
-          </FormGridItem>
-        )}
         {sum !== null && (
           <>
             <FormGridItem span={12}>
@@ -732,6 +732,7 @@ const UnitsDialog = ({
       description="Bu aidatı olmayan bütün dairelere, o gün oturan kiracı ya da malik adına yazılır. Az ödeyen ya da muaf daireye indirimini yazın; ötekileri boş bırakın."
       submitLabel="Aidatı başlat"
       isSubmitting={save.isSaving}
+      reads={[flats]}
       error={save.error}
       onSubmit={async () => {
         let added: readonly string[] = [];
@@ -788,16 +789,13 @@ const UnitsDialog = ({
             error={save.fieldError("startsOn")}
           />
         </FormGridItem>
-        {service !== null && (
+        {service !== null && flats.data !== null && (
           <FormGridItem span={12}>
-            {flats.error !== null && <Alert tone="danger">{flats.error}</Alert>}
-            {flats.data !== null && (
-              <FlatDiscounts
-                flats={flats.data}
-                discounts={discounts}
-                onChange={setDiscounts}
-              />
-            )}
+            <FlatDiscounts
+              flats={flats.data}
+              discounts={discounts}
+              onChange={setDiscounts}
+            />
           </FormGridItem>
         )}
       </FormGrid>

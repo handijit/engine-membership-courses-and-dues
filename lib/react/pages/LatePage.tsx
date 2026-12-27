@@ -83,6 +83,7 @@ const LatePage = (): ReactElement => {
         },
         {
           id: "lines",
+          reads: [first],
           label: "Kontrol",
           render: () => (
             <div className="hd-membership-stack">

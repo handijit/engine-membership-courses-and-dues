@@ -12,7 +12,14 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { DayField, RecordChoice, today, useEngine, useSave } from "../kit";
+import {
+  DayField,
+  emptyText,
+  RecordChoice,
+  today,
+  useEngine,
+  useSave,
+} from "../kit";
 import type { Named, Page } from "../kit";
 import { PickTable } from "../pick";
 import { MoneyField } from "./collect";
@@ -86,6 +93,7 @@ const SquadDialog = ({
           : `${String(picked.length)} kişiyi kadroya al`
       }
       isSubmitting={save.isSaving}
+      reads={[load]}
       isSubmitDisabled={picked.length === 0}
       submitDisabledReason="En az bir kişi seçin."
       error={save.error}
@@ -110,7 +118,7 @@ const SquadDialog = ({
         nameOf={({ name }) => name}
         left={left}
         onChange={setLeft}
-        emptyMessage={load.error ?? "Takımda kadroda olmayan kimse yok."}
+        emptyMessage={emptyText(load, "Takımda kadroda olmayan kimse yok.")}
         columns={[
           {
             key: "name",
@@ -175,7 +183,7 @@ const PlayerDialog = ({
             channel="party.contact"
             label="Kişi"
             isRequired
-            filters={{ status: "active" }}
+            filters={{ status: ["active"] }}
             value={person}
             onChange={setPerson}
             error={save.fieldError("contact")}
@@ -220,6 +228,7 @@ const CostDialog = ({
       title="Masraf ekle"
       submitLabel="Masrafı yaz"
       isSubmitting={save.isSaving}
+      reads={[accounts]}
       error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(

@@ -581,7 +581,7 @@ const createEnrollments = (
     isFirstCharged,
     source,
   }: EnrollmentStart): Enrolled => {
-    const { service, list, net, plan, evaluation } = price;
+    const { service, list, net, plan, evaluation, isTight } = price;
     const endsOn = given ?? lastDay(service, group, startsOn);
     if (endsOn !== null && endsOn < startsOn)
       throw membershipError(
@@ -589,11 +589,7 @@ const createEnrollments = (
         "Bitiş başlangıçtan önce olamaz.",
         "endsOn"
       );
-    if (
-      service["refund_regime"] === "meb" &&
-      (list - net) * 2 > list &&
-      !isSure
-    )
+    if (isTight && !isSure)
       throw membershipError(
         "BLOCKED",
         "İndirim ilan edilen ücretin yarısını aşıyor. MEB yalnız kurum personelinin çocuğunda buna izin verir (md. 54).",

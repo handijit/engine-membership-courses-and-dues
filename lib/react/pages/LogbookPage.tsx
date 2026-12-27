@@ -27,7 +27,14 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, today, useEngine, useScreenNavigation } from "../kit";
+import {
+  attempt,
+  emptyText,
+  today,
+  useEngine,
+  useFresh,
+  useScreenNavigation,
+} from "../kit";
 import { useSlots } from "../slots";
 
 type LogRow = {
@@ -117,7 +124,9 @@ const SummaryDialog = ({
           label="Veli özetleri"
           rows={[...rows]}
           getRowKey={(row) => row.contact}
-          emptyMessage={load.error ?? "Bu gün için yazılmış bir şey yok."}
+          emptyMessage={
+            load.error ?? emptyText(load, "Bu gün için yazılmış bir şey yok.")
+          }
           columns={[
             {
               key: "name",
@@ -171,7 +180,7 @@ const LogbookPage = ({
   const [typed, setTyped] = useState<ReadonlyMap<string, string>>(new Map());
   const [isSaving, setSaving] = useState(false);
   const [isTelling, setTelling] = useState(false);
-  const load = useLoad(async () => {
+  const load = useFresh(async () => {
     const groups = await call<readonly Group[]>("logbook.groups", { day });
     const group = groups.find(({ id }) => id === asked) ?? groups[0];
     return {
@@ -182,12 +191,14 @@ const LogbookPage = ({
           : await call<Sheet>("logbook.sheet", { group: group.id, day }),
     };
   }, [asked, day]);
-  const { groups = [], sheet = null } = load.data ?? {};
+  const groups = load.last?.groups ?? [];
+  const sheet = load.data?.sheet ?? null;
+  const chosen = sheet?.group ?? asked;
   const go = (next: { group?: string; day?: string }): void =>
     navigation.replace({
       view: "logbook",
       day,
-      ...(sheet === null ? {} : { group: sheet.group }),
+      ...(chosen === undefined ? {} : { group: chosen }),
       ...next,
     });
   const keyOf = (row: LogRow, kind: string): string => `${row.contact} ${kind}`;
@@ -234,7 +245,7 @@ const LogbookPage = ({
                   value: id,
                   label: `${name} (${String(written)}/${String(people)})`,
                 }))}
-                value={sheet?.group ?? ""}
+                value={chosen ?? ""}
                 onChange={(group) => go({ group })}
               />
             )}
@@ -270,6 +281,7 @@ const LogbookPage = ({
             variant={UIVariant.PRIMARY}
             disabled={typed.size === 0}
             isLoading={isSaving}
+            reads={[load]}
             onClick={() => save()}
           >
             Kaydet

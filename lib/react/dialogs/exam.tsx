@@ -13,7 +13,13 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
-import { attempt, NumberField, RecordChoice, useEngine, useSave } from "../kit";
+import {
+  NumberField,
+  RecordChoice,
+  useEngine,
+  useFresh,
+  useSave,
+} from "../kit";
 import type { Named } from "../kit";
 
 type Target = {
@@ -267,7 +273,7 @@ const RowDialog = ({
   readonly row: OpenRow;
   readonly booklets: readonly string[];
   readonly onClose: () => void;
-  readonly onDecided: (decision: Decision) => Promise<void>;
+  readonly onDecided: (decision: Decision) => void;
 }): ReactElement => {
   const { term } = useEngine();
   const [person, setPerson] = useState<Named | null>(null);
@@ -290,7 +296,7 @@ const RowDialog = ({
             row.isBookletMissing && booklet === null && "Kitapçığı seçin.",
         });
         if (isDone)
-          await onDecided({
+          onDecided({
             index: row.index,
             ...(person === null ? {} : { contact: person.id }),
             ...(booklet === null ? {} : { booklet }),
@@ -386,24 +392,25 @@ const ExamFileWizard = ({
   readonly onImported: (done: Imported) => void;
 }): ReactElement => {
   const { call } = useEngine();
-  const [read, setRead] = useState(seen);
-  const [decisions, setDecisions] = useState<readonly Decision[]>([]);
+  /** What the user said of the file; null while it is as it was first read. */
+  const [said, setSaid] = useState<{
+    readonly mapping: Mapping;
+    readonly decisions: readonly Decision[];
+  } | null>(null);
+  const load = useFresh(
+    () =>
+      said === null
+        ? Promise.resolve(seen)
+        : call<Read>("exams.read", { exam, rows: file.rows, ...said }),
+    [exam, said]
+  );
+  const read = load.last ?? seen;
+  const { decisions, mapping } = said ?? {
+    decisions: [],
+    mapping: seen.mapping,
+  };
   const [step, setStep] = useState(seen.isRemembered && seen.count > 0 ? 1 : 0);
   const [row, setRow] = useState<OpenRow | null>(null);
-  const readAs = async (
-    mapping: Mapping,
-    decided: readonly Decision[]
-  ): Promise<void> => {
-    setRead(
-      await call<Read>("exams.read", {
-        exam,
-        rows: file.rows,
-        mapping,
-        decisions: decided,
-      })
-    );
-    setDecisions(decided);
-  };
   const isUndecidable = ({ isBookletMissing, status }: OpenRow): boolean =>
     status === "invalid" && !isBookletMissing;
   return (
@@ -419,6 +426,7 @@ const ExamFileWizard = ({
         steps={[
           {
             id: "columns",
+            reads: [load],
             label: "Sütunlar",
             description: `${file.name}. Bir kez eşleştirilir; aynı yayının sonraki dosyasında hatırlanır.`,
             render: () => (
@@ -443,20 +451,18 @@ const ExamFileWizard = ({
                               })),
                             ]}
                             value={
-                              typeof read.mapping[key] === "number"
-                                ? String(read.mapping[key])
+                              typeof mapping[key] === "number"
+                                ? String(mapping[key])
                                 : ""
                             }
                             onChange={(value) =>
-                              void attempt(() =>
-                                readAs(
-                                  {
-                                    ...read.mapping,
-                                    [key]: value === "" ? null : Number(value),
-                                  },
-                                  decisions
-                                )
-                              )
+                              setSaid({
+                                mapping: {
+                                  ...mapping,
+                                  [key]: value === "" ? null : Number(value),
+                                },
+                                decisions,
+                              })
                             }
                           />
                         )}
@@ -571,18 +577,19 @@ const ExamFileWizard = ({
           row={row}
           booklets={read.booklets}
           onClose={() => setRow(null)}
-          onDecided={(decision) =>
-            attempt(async () => {
-              await readAs(read.mapping, [
+          onDecided={(decision) => {
+            setSaid({
+              mapping,
+              decisions: [
                 ...decisions.filter(({ index }) => index !== decision.index),
                 {
                   ...decisions.find(({ index }) => index === decision.index),
                   ...decision,
                 },
-              ]);
-              setRow(null);
-            })
-          }
+              ],
+            });
+            setRow(null);
+          }}
         />
       )}
     </>

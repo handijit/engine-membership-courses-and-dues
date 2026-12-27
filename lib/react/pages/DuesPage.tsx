@@ -28,7 +28,7 @@ import {
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Named, Row } from "../kit";
+import type { Filters, Named, Row } from "../kit";
 import { LEGAL_TONES } from "../legal";
 import { ListScreen, listTab } from "../list";
 import { useHasFlats } from "./UnitsPage";
@@ -37,7 +37,7 @@ import type { DuesTab, Route } from "../routes";
 const STATES: readonly {
   readonly id: DuesTab;
   readonly label: string;
-  readonly filters: Readonly<Record<string, unknown>>;
+  readonly filters: Filters;
   readonly empty: string;
 }[] = [
   {

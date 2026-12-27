@@ -1,4 +1,3 @@
-import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import {
   DataTable,
@@ -13,10 +12,12 @@ import { useState } from "react";
 
 import {
   DayField,
+  emptyText,
   NumberField,
   RecordChoice,
   today,
   useEngine,
+  useFresh,
   useSave,
 } from "../kit";
 import type { Named, Stay } from "../kit";
@@ -43,17 +44,17 @@ const NOBODY = "none";
 const sizeText = ({ size, stock }: Size): string =>
   `${size} (depoda ${String(stock)})`;
 
-/** The sizes of the item picked; one size alone is picked by itself. */
-const useSizes = (item: Named | null): readonly Size[] => {
+/** The sizes of the item picked, never the last one's; one size alone is picked by itself. */
+const useSizes = (item: Named | null) => {
   const { call } = useEngine();
-  const load = useLoad(
+  const load = useFresh(
     async () =>
       item === null
         ? []
         : call<readonly Size[]>("equipment.sizes", { item: item.id }),
     [item?.id]
   );
-  return load.data ?? [];
+  return { load, sizes: load.data ?? [] };
 };
 
 /** Malzeme ver: one thing to one person. */
@@ -73,7 +74,7 @@ const IssueDialog = ({
   const [picked, setPicked] = useState<string | null>(null);
   const [qty, setQty] = useState("1");
   const [day, setDay] = useState(today());
-  const sizes = useSizes(item);
+  const { load, sizes } = useSizes(item);
   const variant = picked ?? (sizes.length === 1 ? (sizes[0] as Size).id : null);
   const save = useSave(["contact", "item", "variant", "qty", "day"]);
   return (
@@ -85,6 +86,7 @@ const IssueDialog = ({
       }
       submitLabel="Malzeme ver"
       isSubmitting={save.isSaving}
+      reads={[load]}
       error={save.error}
       onSubmit={async () => {
         let issues: readonly string[] = [];
@@ -119,7 +121,7 @@ const IssueDialog = ({
               channel="party.contact"
               label={term("person")}
               isRequired
-              filters={{ status: "active" }}
+              filters={{ status: ["active"] }}
               value={person}
               onChange={setPerson}
               error={save.fieldError("contact")}
@@ -192,8 +194,8 @@ const BulkIssueDialog = ({
   const [group, setGroup] = useState<Named | null>(null);
   const [item, setItem] = useState<Named | null>(null);
   const [picked, setPicked] = useState<Readonly<Record<string, string>>>({});
-  const sizes = useSizes(item);
-  const members = useLoad(
+  const { load, sizes } = useSizes(item);
+  const members = useFresh(
     async () =>
       group === null
         ? []
@@ -219,6 +221,7 @@ const BulkIssueDialog = ({
         rows.length === 0 ? "Dağıt" : `${String(rows.length)} kişiye dağıt`
       }
       isSubmitting={save.isSaving}
+      reads={[load, members]}
       error={save.error}
       onSubmit={async () => {
         let issues: readonly string[] = [];
@@ -281,7 +284,7 @@ const BulkIssueDialog = ({
               label="Kime hangi beden"
               rows={[...(members.data ?? [])]}
               getRowKey={({ contact }) => contact}
-              emptyMessage={members.error ?? "Bu grupta kimse yok."}
+              emptyMessage={emptyText(members, "Bu grupta kimse yok.")}
               columns={[
                 {
                   key: "name",

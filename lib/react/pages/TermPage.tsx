@@ -206,6 +206,7 @@ const TermPage = ({
       steps={[
         {
           id: "period",
+          reads: [load],
           label: term("period"),
           render: () =>
             period === undefined ? (

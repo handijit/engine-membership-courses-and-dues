@@ -21,6 +21,7 @@ import {
   textOf,
   today,
   useEngine,
+  useFresh,
   useSaid,
   useSave,
 } from "../kit";
@@ -85,7 +86,21 @@ const CollectFor = ({
     () => call<State>("party.account.state", { account: account.id }),
     [account.id]
   );
-  if (state.data === null) return null;
+  if (state.data === null)
+    return state.error === null ? null : (
+      <WriteFormDialog
+        isOpen
+        onClose={onClose}
+        title={`Tahsil et · ${account.name}`}
+        submitLabel="Tahsil et"
+        reads={[state]}
+        onSubmit={() => undefined}
+        size="compact"
+        testId="collect-dialog"
+      >
+        {null}
+      </WriteFormDialog>
+    );
   const { isBankOnly, offered } = state.data;
   return (
     <CollectDialog<PayMethod>
@@ -126,7 +141,7 @@ const CollectFrom = ({
   const [typed, setTyped] = useState<number | null | undefined>(undefined);
   const [picked, setPicked] = useState<PayMethod | null>(null);
   const save = useSave(["account", "amount"]);
-  const load = useLoad(async () => {
+  const load = useFresh(async () => {
     if (account === null) return null;
     const stateOf = (id: string) =>
       call<State>("party.account.state", { account: id });
@@ -134,10 +149,10 @@ const CollectFrom = ({
     const [other, ...rest] = own.owedOn;
     // Owed on one account alone, another's: the window goes to it, and says so by its name.
     return other !== undefined && rest.length === 0 && own.balance <= 0
-      ? { of: account.id, payer: other, ...(await stateOf(other.id)) }
-      : { of: account.id, payer: account, ...own };
+      ? { payer: other, ...(await stateOf(other.id)) }
+      : { payer: account, ...own };
   }, [account?.id]);
-  const state = load.data?.of === account?.id ? load.data : null;
+  const state = load.data;
   const payer = state?.payer ?? account;
   const isMoved = payer?.id !== account?.id;
   const elsewhere = (state?.owedOn ?? [])
@@ -154,10 +169,9 @@ const CollectFrom = ({
       title="Tahsil et"
       submitLabel="Tahsil et"
       isSubmitting={save.isSaving}
-      isSubmitDisabled={account !== null && state === null}
-      submitDisabledReason={load.error ?? "Borcu okunuyor."}
+      reads={[load]}
       isDirty={typed !== undefined}
-      error={save.error ?? load.error}
+      error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(
           () =>
