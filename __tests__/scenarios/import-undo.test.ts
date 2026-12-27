@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
+import { FACES } from "../support/programs";
 
 type Imported = {
   readonly batchId: number;
@@ -680,5 +681,49 @@ it("finds what names a record by an index", () => {
     ],
     "units.unit": ["membership_group", "membership_meeting_attendee"],
     "membership.group": ["membership_queue_entry", "membership_match"],
+  });
+});
+
+describe("what stays is told in the program's own words", () => {
+  const openOwn = (): Club => openClub({ spec: { terms: FACES.club.terms } });
+
+  it("of a group, a person, a place and one of the staff", () => {
+    const club = openOwn();
+    const why = (record: string, id: string): string => {
+      const { version } = club.get(record, id);
+      return club.why(`${record}:remove`, { id, version });
+    };
+    const room = club.add("units.unit", { name: "Salon 1", kind: "hall" });
+    const coach = club.add("staff.employee", { name: "Hoca", title: "Koç" });
+    const taught = group(club, { name: "Yıldızlar", instructor: coach.id });
+    expect(why("staff.employee", coach.id)).toContain(
+      "Bu antrenör silinmez: bir takımın başında."
+    );
+
+    const played = group(club);
+    const session = lesson(club, played.id, { room: room.id });
+    expect(why("program.group", played.id)).toContain(
+      "Takviminde antrenman olan takım silinmez"
+    );
+    expect(why("units.unit", room.id)).toContain(
+      "Takviminde antrenman olan tesis silinmez"
+    );
+    const ada = club.person("Ada");
+    club.call("schedule.book", { session, contact: ada.id });
+    expect(why("party.contact", ada.id)).toContain(
+      "Adına antrenman yazılmış kişi"
+    );
+
+    club.call("program.member.move", {
+      contact: ada.id,
+      from: null,
+      to: taught.id,
+      on: TODAY,
+      reason: "",
+      isSure: true,
+    });
+    expect(why("program.group", taught.id)).toContain(
+      "Birinin eklendiği takım silinmez"
+    );
   });
 });

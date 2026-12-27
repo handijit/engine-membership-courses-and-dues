@@ -71,6 +71,7 @@ const NURSERY = define({
     "reports",
   ],
   logKinds: LOG_KINDS.filter(({ value }) => value !== "homework"),
+  certificateKinds: [],
   terms: {
     person: "Çocuk",
     "person.plural": "Çocuklar",
@@ -339,4 +340,4 @@ const FACES = {
   gym: SPORT.forKind("gym"),
 } as const satisfies Readonly<Record<string, ProgramFace>>;
 
-export { FACES, SITE, WHOLE };
+export { COURSES, FACES, NURSERY, SITE, SPORT, WHOLE };

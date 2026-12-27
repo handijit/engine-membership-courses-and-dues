@@ -9,12 +9,19 @@ import type { Route } from "./routes";
 const helpOf = (
   face: Pick<
     ProgramFace,
-    "hasRights" | "isModuleOn" | "menu" | "records" | "term"
+    | "certificateKinds"
+    | "hasCards"
+    | "hasRights"
+    | "isModuleOn"
+    | "menu"
+    | "records"
+    | "term"
   >
 ): readonly HelpArticle<Route>[] => {
   const { isModuleOn, menu, term } = face;
   const lower = (key: string): string => term(key).toLocaleLowerCase("tr-TR");
   const isHeld = hasFlats(face);
+  const hasCertificates = face.certificateKinds.length > 0;
   const people = term("person.plural");
   const person = lower("person");
   const group = lower("group");
@@ -44,9 +51,13 @@ const helpOf = (
       body: (
         <p>
           Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti belirleyin; hepsi tek
-          ekrandadır. Bitiş, ilk ödeme günü ve kart basma Diğer
-          bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son ödeme günleri
-          kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi yazdırabilirsiniz.
+          ekrandadır.{" "}
+          {face.hasCards
+            ? "Bitiş, ilk ödeme günü ve kart basma"
+            : "Bitiş ve ilk ödeme günü"}{" "}
+          Diğer bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son ödeme
+          günleri kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi
+          yazdırabilirsiniz.
         </p>
       ),
       keywords: ["kayıt", "taksit", "indirim", "sözleşme", "kardeş"],
@@ -332,7 +343,9 @@ const helpOf = (
       ? [
           {
             id: "assessment",
-            title: "Not girmek, karne ve belge vermek",
+            title: hasCertificates
+              ? "Not girmek, karne ve belge vermek"
+              : "Not girmek ve karne vermek",
             summary: `${term("assessment")} > Not gir: puanları yazın, Kaydet; sonra Hepsini yazdır.`,
             body: (
               <p>
@@ -340,11 +353,18 @@ const helpOf = (
                 gir&apos;de her satır bir {person}, her sütun bir ölçüt;
                 ortalama ve sonuç kendiliğinden çıkar. {term("level")} yazılmış{" "}
                 {group} için {term("level")} geçişi kimin geçebileceğini
-                gösterir. Verdiğiniz belgeyi doğrulama kodunu arayarak
-                bulursunuz.
+                gösterir.
+                {hasCertificates &&
+                  " Verdiğiniz belgeyi doğrulama kodunu arayarak bulursunuz."}
               </p>
             ),
-            keywords: ["not", "karne", "sertifika", "seviye", "puan"],
+            keywords: [
+              "not",
+              "karne",
+              "seviye",
+              "puan",
+              ...(hasCertificates ? ["sertifika"] : []),
+            ],
             screens: ["assessment", "marks"],
             route: { view: "assessment" as const },
           },

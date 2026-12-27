@@ -160,6 +160,8 @@ type ProgramFace = {
   readonly presets: FullPresets;
   readonly logKinds: readonly LogKind[];
   readonly assembly: QuorumBasis;
+  /** The certificates it gives; none: no button, tab or report of them. */
+  readonly certificateKinds: readonly CertificateKind[];
   /** Every record with the program's own fields and kinds. */
   readonly records: readonly RecordDefinition[];
   readonly isModuleOn: (module: string) => boolean;
@@ -168,6 +170,11 @@ type ProgramFace = {
    * have rights left or an enrolment stand still.
    */
   readonly hasRights: boolean;
+  /**
+   * Whether a person carries a card: people are marked at a desk, by a roll or at the door. Where nobody
+   * is, nothing prints one.
+   */
+  readonly hasCards: boolean;
   /** A word of the program; the key itself when it has none. */
   readonly term: (key: string) => string;
   /** The same for the screens: undefined when the program has none. */
@@ -183,7 +190,6 @@ type MembershipProgramDefinition = ProgramFace & {
   readonly glyph: string;
   readonly roles: readonly PersonRole[];
   readonly personMark: string;
-  readonly certificateKinds: readonly CertificateKind[];
   readonly vatPct2: number;
   readonly setup: MembershipProgramSpec["setup"] | null;
   readonly channels: Readonly<Record<string, ChannelAccess>>;
@@ -318,8 +324,12 @@ const defineMembershipProgram = (
       presets: lists,
       logKinds: logs,
       assembly: kind.assembly ?? assembly,
+      certificateKinds: CERTIFICATE_KINDS.filter(({ value }) =>
+        certificateKinds.includes(value)
+      ),
       records: ALL_RECORDS.map((record) => ownRecords.get(record.id) ?? record),
       hasRights,
+      hasCards: own.menu.includes("attendance") || own.menu.includes("gate"),
       isModuleOn,
       term,
       lookup: ENGINE_TERMS.lookup(words),
@@ -340,9 +350,6 @@ const defineMembershipProgram = (
     roles,
     personMark,
     vatPct2,
-    certificateKinds: CERTIFICATE_KINDS.filter(({ value }) =>
-      certificateKinds.includes(value)
-    ),
     setup: setup ?? null,
     channels,
     outputNames,

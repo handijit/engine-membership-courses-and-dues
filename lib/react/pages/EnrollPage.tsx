@@ -520,13 +520,15 @@ const EnrollPage = ({
             />
           </FormGridItem>
 
-          <FormGridItem span={12}>
-            <Checkbox
-              label="Kaydedince kartını bas"
-              checked={hasCard}
-              onChange={(event) => setCard(event.target.checked)}
-            />
-          </FormGridItem>
+          {profile.hasCards && (
+            <FormGridItem span={12}>
+              <Checkbox
+                label="Kaydedince kartını bas"
+                checked={hasCard}
+                onChange={(event) => setCard(event.target.checked)}
+              />
+            </FormGridItem>
+          )}
         </FormGrid>
       }
     >

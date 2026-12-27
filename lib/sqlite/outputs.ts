@@ -248,6 +248,8 @@ const registerOutputs = (
     },
     title: (record) => titled("card", people.need(record).name),
     data: (record, company) => {
+      if (!program.face().hasCards)
+        throw membershipError("BLOCKED", "Bu programda kart basılmaz.");
       const person = party.contacts.get(record as ContactId);
       if (person === null)
         throw membershipError(

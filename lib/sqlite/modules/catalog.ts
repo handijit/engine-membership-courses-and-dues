@@ -79,7 +79,11 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
       entitlements.kinds.save({
         code: unit,
         name: program.text(
-          ENTITLEMENT_UNITS.find(({ value }) => value === unit)?.label ?? unit
+          (
+            ENTITLEMENT_UNITS.find(
+              ({ value }) => value === unit
+            ) as (typeof ENTITLEMENT_UNITS)[number]
+          ).label
         ),
         unit: unit as never,
       })

@@ -224,6 +224,7 @@ const NEEDS: Readonly<Record<string, (face: ReportWords["face"]) => boolean>> =
     funds: hasFlats,
     "rights-left": ({ hasRights }) => hasRights,
     frozen: ({ hasRights }) => hasRights,
+    certificates: ({ certificateKinds }) => certificateKinds.length > 0,
     // The module keeps the visitors too; the entries are counted at the door.
     "gate-entries": ({ menu }) => menu.includes("gate"),
   });

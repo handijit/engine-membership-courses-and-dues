@@ -8,7 +8,7 @@ type ReportWords = {
   /** Whose reports they are: what it has decides which of them it shows. */
   readonly face: Pick<
     ProgramFace,
-    "hasRights" | "isModuleOn" | "menu" | "records"
+    "certificateKinds" | "hasRights" | "isModuleOn" | "menu" | "records"
   >;
   readonly term: (key: string) => string;
   readonly today: () => string;

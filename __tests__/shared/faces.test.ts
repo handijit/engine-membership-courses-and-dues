@@ -68,7 +68,6 @@ const REPORTS: Readonly<Record<FaceId, readonly string[]>> = {
     ...LAST,
     "handover-arrivals",
     "evaluations",
-    "certificates",
   ],
   course: [...COURSE, "evaluations", "certificates"],
   crammer: [...COURSE, "exam-results", "exam-topics"],
@@ -91,7 +90,8 @@ const REPORTS: Readonly<Record<FaceId, readonly string[]>> = {
 
 /** Words that are of another business, by whose they are not. */
 const FOREIGN: Readonly<Record<FaceId, RegExp>> = {
-  nursery: /\bdaire|malik|kiracı|sayaç|antrenman|deneme|turnike/iu,
+  nursery:
+    /\bdaire|malik|kiracı|sayaç|antrenman|deneme|turnike|sertifika|belge vermek|doğrulama kod/iu,
   course: /\bdaire|malik|kiracı|sayaç|antrenman|yemek|öğün|turnike/iu,
   crammer: /\bdaire|malik|kiracı|sayaç|antrenman|yemek|öğün|turnike/iu,
   study: /\bdaire|malik|kiracı|sayaç|antrenman|yemek|öğün|turnike/iu,
@@ -239,6 +239,12 @@ describe.each(Object.entries(FACES) as [FaceId, ProgramFace][])(
     });
   }
 );
+
+it("speaks of certificates where they are given", () => {
+  expect(said(FACES.course).join(" ")).toMatch(
+    /karne ve belge vermek.*sertifika.*doğrulama kodunu arayarak/isu
+  );
+});
 
 describe("what a program can count", () => {
   it("has rights and freezes only where a roll is taken or a door stands", () => {

@@ -17,6 +17,10 @@ All notable changes to this package are documented here. The format follows
   said before the kind of business is chosen (an undone step's name, a ready message, a printed heading) names none.
 - The letter of who is enrolled is "Kayıt belgesi"; the ready texts of a cancelled lesson and of an enrolment that
   ends are "İptal bildirimi" and "Süre bitişi". A text the user wrote stays as it is.
+- A person's card is printed only where people are marked at a desk or at the door (`hasCards`: the menu has the roll or
+  the gate): "Kart bas", "Kaydedince kartını bas", the help and the output itself. A nursery and a building print none.
+- A program that gives no certificates (`certificateKinds: []`) has no report of them and no word of them in its help
+  either.
 
 ### Changed
 

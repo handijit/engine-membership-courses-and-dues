@@ -1,3 +1,4 @@
+import { CERTIFICATE_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
@@ -629,6 +630,32 @@ describe("certificates", () => {
     expect(paper(club, "certificate", draft)).toContain("2 saat ders");
     club.call("assessment.certificate.cancel", { id: draft, reason: "Fazla" });
     expect(() => paper(club, "certificate", draft)).toThrow("basılmaz");
+  });
+
+  it("gives no certificate in a program that has none", () => {
+    const club = openClub({ spec: { certificateKinds: [] } });
+    const { ada } = course(club);
+    const service = club.add("catalog.service", {
+      name: "Kurs",
+      kind: "term_course",
+      price: 0,
+      revenue_item: club.page("catalog.revenue-item").rows[0]?.id,
+      billing_period: "installments",
+    });
+    const { enrollment } = club.call<{ enrollment: string }>(
+      "enrollment.wizard.submit",
+      {
+        person: { id: ada.id },
+        service: service.id,
+        startsOn: "2026-12-01",
+        endsOn: "2026-12-20",
+        isSure: true,
+      }
+    );
+    for (const { value: kind } of CERTIFICATE_KINDS)
+      expect(
+        club.why("assessment.certificate.issue", { enrollment, kind })
+      ).toContain("türünü seçin");
   });
 
   it("says no score where the result was given by hand, and none where none is given", () => {

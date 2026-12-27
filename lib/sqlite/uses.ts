@@ -1,3 +1,4 @@
+import { localizeTexts } from "@handijitcom/engine-kit";
 import type { EngineModule } from "@handijitcom/engine-kit/sqlite";
 
 import { STAFF_TYPE, UNIT_TYPE } from "./hooks";
@@ -7,10 +8,11 @@ import { RESOURCE_KINDS } from "./schedule";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
-/** A term of the program inside a sentence, read when it is said. */
-type Lower = (key: string) => string;
-/** Rows that name the record (`?1`), after FROM, and what is said of it then. */
-type Use = readonly [rows: string, why: (lower: Lower) => string];
+/**
+ * Rows that name the record (`?1`), after FROM, and what is said of it then: a term in it
+ * (`{lower:group}`) is the program's word when it is said.
+ */
+type Use = readonly [rows: string, why: string];
 
 /**
  * A row that outlives the record above it says nothing: a lesson stands with its group (one held
@@ -33,15 +35,12 @@ const inPeriod = (table: string): string =>
   `${named(table, "staff_id")} AND period_id IN (SELECT id FROM commission_period WHERE deleted_at IS NULL)`;
 
 const STAFF_USES: readonly Use[] = [
-  [
-    named("membership_group", "instructor_id"),
-    (lower) => `bir ${lower("group.gen")} başında`,
-  ],
-  [held("instructor"), (lower) => `adına yazılmış ${lower("lesson")} var`],
+  [named("membership_group", "instructor_id"), "bir {lower:group.gen} başında"],
+  [held("instructor"), "adına yazılmış {lower:lesson} var"],
   [
     `scheduling_availability a JOIN scheduling_resource r ON r.id = a.resource_id AND r.deleted_at IS NULL
        WHERE r.subject_type = '${STAFF_TYPE}' AND r.subject_id = ?1 AND a.deleted_at IS NULL`,
-    () => "yazılmış izni var",
+    "yazılmış izni var",
   ],
   ...[
     named("commission_rule", "staff_id"),
@@ -50,60 +49,54 @@ const STAFF_USES: readonly Use[] = [
     `${inPeriod("commission_dispute")}
       AND EXISTS (SELECT 1 FROM commission_line l WHERE l.id = line_id AND l.deleted_at IS NULL)`,
     inPeriod("commission_extra_payment"),
-  ].map((rows): Use => [rows, () => "hakedişi var"]),
+  ].map((rows): Use => [rows, "hakedişi var"]),
   ...["employee_salary", "employee_ledger_entry"].map((table): Use => [
     named(table, "staff_id"),
-    () => "hesabında maaş ya da hareket var",
+    "hesabında maaş ya da hareket var",
   ]),
   [
     `${named("route_route", "driver_id")} AND driver_type = '${STAFF_TYPE}'`,
-    () => "bir servisin şoförü",
+    "bir servisin şoförü",
   ],
-  [named("membership_fault", "staff_id"), () => "adına yazılmış arıza var"],
-  [
-    named("casefile_file", "owner_user_id"),
-    (lower) => `ilgilendiği ${lower("lead")} var`,
-  ],
+  [named("membership_fault", "staff_id"), "adına yazılmış arıza var"],
+  [named("casefile_file", "owner_user_id"), "ilgilendiği {lower:lead} var"],
 ];
 
 const PASSIVE = "silinmez; durumunu Pasif yapın.";
 const CONTACT_USES: readonly Use[] = [
   [
     `${named("casefile_file", "party_id")} AND party_type = '${CONTACT_TYPE}'`,
-    (lower) => `Adına ${lower("lead")} kaydı olan kişi ${PASSIVE}`,
+    `Adına {lower:lead} kaydı olan kişi ${PASSIVE}`,
   ],
   [
     `scheduling_attendance a JOIN scheduling_session s ON s.id = a.session_id
        WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND ${LESSON}`,
-    (lower) => `Adına ${lower("lesson")} yazılmış kişi ${PASSIVE}`,
+    `Adına {lower:lesson} yazılmış kişi ${PASSIVE}`,
   ],
   [
     `${named("membership_queue_entry", "contact_id")} AND status IN ('waiting', 'offered')`,
-    () => "Sırada bekleyen kişi silinmez; önce sıradan çıkarın.",
+    "Sırada bekleyen kişi silinmez; önce sıradan çıkarın.",
   ],
   [
     `${named("membership_log_entry", "contact_id")} AND reversed_by IS NULL`,
-    () => `Günlüğü yazılmış kişi ${PASSIVE}`,
+    `Günlüğü yazılmış kişi ${PASSIVE}`,
   ],
   ...["party_id", "second_id"].map((holder): Use => [
     `party_account a JOIN asset_ownership o ON o.${holder} = a.id
        WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND o.deleted_at IS NULL`,
-    () => `Malik ya da kiracı olan kişi ${PASSIVE}`,
+    `Malik ya da kiracı olan kişi ${PASSIVE}`,
   ]),
 ];
 
 const UNIT_USES: readonly Use[] = [
-  [
-    held("place"),
-    (lower) => `Takviminde ${lower("lesson")} olan ${lower("unit")} silinmez.`,
-  ],
+  [held("place"), "Takviminde {lower:lesson} olan {lower:unit} silinmez."],
   [
     `${named("asset_meter_reading", "object_id")} AND kind = 'reading'`,
-    (lower) => `Sayacı okunmuş ${lower("unit")} silinmez.`,
+    "Sayacı okunmuş {lower:unit} silinmez.",
   ],
   [
     named("membership_meeting_attendee", "unit_object_id"),
-    (lower) => `Toplantı hazirununda olan ${lower("unit")} silinmez.`,
+    "Toplantı hazirununda olan {lower:unit} silinmez.",
   ],
 ];
 
@@ -111,37 +104,34 @@ const CLOSE = "silinmez; durumunu “Kapandı” yapın.";
 const GROUP_USES: readonly Use[] = [
   [
     named("membership_group_member", "group_id"),
-    (lower) => `Birinin eklendiği ${lower("group")} ${CLOSE}`,
+    `Birinin eklendiği {lower:group} ${CLOSE}`,
   ],
   [
     `${named("scheduling_session", "group_id")} AND group_type = '${GROUP_TYPE}'`,
-    (lower) => `Takviminde ${lower("lesson")} olan ${lower("group")} ${CLOSE}`,
+    `Takviminde {lower:lesson} olan {lower:group} ${CLOSE}`,
   ],
   [
     named("membership_enrollment", "group_id"),
-    (lower) => `Kaydı olan ${lower("group")} ${CLOSE}`,
+    `Kaydı olan {lower:group} ${CLOSE}`,
   ],
   [
     `${named("membership_queue_entry", "group_id")} AND status IN ('waiting', 'offered')`,
-    (lower) => `Sırada bekleyeni olan ${lower("group")} ${CLOSE}`,
+    `Sırada bekleyeni olan {lower:group} ${CLOSE}`,
   ],
   [
     // Found by the people who were ever in the group: the log has no index of its groups.
     `membership_group_member m JOIN membership_log_entry e ON e.contact_id = m.contact_id AND e.group_id = m.group_id
        WHERE m.group_id = ?1 AND e.deleted_at IS NULL AND e.reversed_by IS NULL`,
-    (lower) => `Günlüğü olan ${lower("group")} ${CLOSE}`,
+    `Günlüğü olan {lower:group} ${CLOSE}`,
   ],
-  [
-    named("membership_match", "group_id"),
-    (lower) => `Maçı olan ${lower("group")} ${CLOSE}`,
-  ],
+  [named("membership_match", "group_id"), `Maçı olan {lower:group} ${CLOSE}`],
   [
     `${named("assessment_evaluation", "context_id")} AND context_type = '${GROUP_TYPE}'`,
-    (lower) => `Notu girilmiş ${lower("group")} ${CLOSE}`,
+    `Notu girilmiş {lower:group} ${CLOSE}`,
   ],
   [
     `${named("examanalysis_result", "group_id")} AND group_type = '${GROUP_TYPE}'`,
-    (lower) => `Deneme sonucu olan ${lower("group")} ${CLOSE}`,
+    `Deneme sonucu olan {lower:group} ${CLOSE}`,
   ],
 ];
 
@@ -165,11 +155,10 @@ const registerUses = (
       STAFF_TYPE,
       [
         ...STAFF_USES,
-        ...ofSector("employee_staff", () => "adına yazılmış kayıt var"),
+        ...ofSector("employee_staff", "adına yazılmış kayıt var"),
       ].map(([rows, why]): Use => [
         rows,
-        (lower) =>
-          `Bu ${lower("staff")} silinmez: ${why(lower)}. İşten ${LEFT}`,
+        `Bu {lower:staff} silinmez: ${why}. İşten ${LEFT}`,
       ]),
     ],
     [
@@ -177,8 +166,7 @@ const registerUses = (
       [
         [
           named("employee_staff", "contact_id"),
-          (lower) =>
-            `Bu kişi bir ${lower("staff")}; kartı buradan silinmez. İşten ${LEFT}`,
+          `Bu kişi bir {lower:staff}; kartı buradan silinmez. İşten ${LEFT}`,
         ],
         ...CONTACT_USES,
       ],
@@ -186,16 +174,15 @@ const registerUses = (
     [UNIT_TYPE, UNIT_USES],
     [GROUP_TYPE, GROUP_USES],
   ]);
-  hooks.inUse.push(
-    (type, id) =>
-      uses
-        .get(type)
-        ?.find(
-          ([rows]) =>
-            data.db.prepare(`SELECT 1 FROM ${rows} LIMIT 1`).get(id) !==
-            undefined
-        )?.[1](program.lower) ?? null
-  );
+  hooks.inUse.push((type, id) => {
+    const use = uses
+      .get(type)
+      ?.find(
+        ([rows]) =>
+          data.db.prepare(`SELECT 1 FROM ${rows} LIMIT 1`).get(id) !== undefined
+      );
+    return use === undefined ? null : localizeTexts(use[1], program.term);
+  });
 };
 
 export { registerUses };

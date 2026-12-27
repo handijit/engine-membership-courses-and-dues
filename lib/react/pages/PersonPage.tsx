@@ -362,11 +362,16 @@ const PersonPage = ({
                 },
               ]
             : []),
-          {
-            id: "card",
-            label: "Kart bas",
-            onSelect: () => print({ output: "card", record: id, layout: "A4" }),
-          },
+          ...(profile.hasCards
+            ? [
+                {
+                  id: "card",
+                  label: "Kart bas",
+                  onSelect: () =>
+                    print({ output: "card", record: id, layout: "A4" }),
+                },
+              ]
+            : []),
           ...(profile.menu.includes("assessment") &&
           profile.certificateKinds.length > 0
             ? [
