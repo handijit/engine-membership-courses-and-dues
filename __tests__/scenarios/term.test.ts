@@ -469,16 +469,16 @@ describe("what keeps a period open", () => {
     const close = (rows: unknown, next: unknown = null): string =>
       club.why("term.close.run", { period: period.id, next, rows });
     expect(close(choices(plan))).toContain("1 dersin yoklaması alınmadı");
-    expect(close([])).toContain("Grupların kişileri değişti");
+    expect(close([])).toContain("Gruplar ve kişileri değişti");
     expect(close([{ stay: "x", isUp: false, target: null }])).toContain(
-      "Grupların kişileri değişti"
+      "Gruplar ve kişileri değişti"
     );
     expect(
       close(
         choices(plan).map((row) => ({ ...row, target: "same:x" })),
         NEXT
       )
-    ).toContain("Yeni dönemin grupları değişti");
+    ).toContain("Yeni dönem için gruplar değişti");
     expect(close(choices(plan), { ...NEXT, startsOn: "2026-12-20" })).toContain(
       "Yeni dönem, Güz bittikten sonra başlar."
     );

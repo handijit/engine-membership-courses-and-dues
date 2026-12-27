@@ -86,13 +86,13 @@ const createLetters = (
     if (enrolment === undefined)
       throw membershipError(
         "BLOCKED",
-        `${name} adına süren bir kayıt yok; üyelik belgesi verilmez.`
+        `${name} adına süren bir kayıt yok; kayıt belgesi verilmez.`
       );
     return {
-      title: "ÜYELİK BELGESİ",
+      title: "KAYIT BELGESİ",
       dear: null,
       before: [
-        `${name}, ${written(enrolment.since)} tarihinden bu yana kurumumuzun ${enrolment.service} kayıtlı üyesidir. Bu belge ilgilinin isteği üzerine verilmiştir.`,
+        `${name}, ${written(enrolment.since)} tarihinden bu yana kurumumuzda ${enrolment.service} için kayıtlıdır. Bu belge ilgilinin isteği üzerine verilmiştir.`,
       ],
       debts: null,
       after: [],

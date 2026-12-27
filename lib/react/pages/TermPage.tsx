@@ -509,7 +509,7 @@ const TermPage = ({
                 tone="warning"
                 title={`Kapatılan ${lower("period")} yeniden açılmaz`}
               >
-                {`${term("group.plural")}, yoklama ve notlar olduğu gibi kalır, değiştirilemez. Borçlar ve tahsilat etkilenmez.${going.some((person) => choiceOf(person).target !== null) ? ` Yeni ${lower("group.plural")} için ders programını ayrıca girin.` : ""}`}
+                {`${term("group.plural")}, yoklama ve notlar olduğu gibi kalır, değiştirilemez. Borçlar ve tahsilat etkilenmez.${going.some((person) => choiceOf(person).target !== null) ? ` Yeni ${lower("group.plural")} için haftalık programı ayrıca girin.` : ""}`}
               </Alert>
             </div>
           ),

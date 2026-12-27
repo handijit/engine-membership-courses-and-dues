@@ -51,7 +51,7 @@ const percent = (pct2: number): string => `%${String(Math.round(pct2 / 100))}`;
 
 /** `assessment`: who goes on to the next level, by the marks and the attendance it asks. */
 const createLevels = (
-  { clock, data }: MembershipWorld,
+  { clock, data, program }: MembershipWorld,
   assessments: Assessments
 ): Levels => {
   const moves = createStore(data, MEMBERSHIP_TABLE.level_move);
@@ -67,7 +67,7 @@ const createLevels = (
     if (level === undefined)
       throw membershipError(
         "BLOCKED",
-        "Bu grubun seviyesi yok; grubun bilgilerinden seçin."
+        `Bu ${program.lower("group")} için ${program.lower("level")} seçilmemiş; bilgilerinden seçin.`
       );
     const next =
       one<LevelRow>(
@@ -138,7 +138,7 @@ const createLevels = (
       if (next === null)
         throw membershipError(
           "BLOCKED",
-          `${level.name} bu programın son seviyesi; sonraki seviyeyi önce ekleyin.`
+          `${level.name} son ${program.lower("level")}; önce sonrakini ekleyin.`
         );
       return people
         .filter(

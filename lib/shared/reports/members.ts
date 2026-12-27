@@ -60,7 +60,7 @@ const joinedAndLeft = (words: ReportWords): ReportDefinition => ({
   id: "joined-and-left",
   group: "enrollment",
   title: "Yeni kayıt ve ayrılan",
-  description: "Dönem içinde kaydolanlar ve kaydı bitenler.",
+  description: "Seçtiğiniz günler arasında kaydolanlar ve kaydı bitenler.",
   keywords: "yeni ayrılan biten",
   source: (values) => ({
     sql: `SELECT e.id || ':in' AS id, e.starts_on AS date, 'Kaydoldu' AS what, '' AS reason, ${WHO}, 1 AS joined, 0 AS gone

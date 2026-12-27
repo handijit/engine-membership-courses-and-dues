@@ -7,8 +7,10 @@ import { RESOURCE_KINDS } from "./schedule";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
+/** A term of the program inside a sentence, read when it is said. */
+type Lower = (key: string) => string;
 /** Rows that name the record (`?1`), after FROM, and what is said of it then. */
-type Use = readonly [rows: string, why: string];
+type Use = readonly [rows: string, why: (lower: Lower) => string];
 
 /**
  * A row that outlives the record above it says nothing: a lesson stands with its group (one held
@@ -31,12 +33,15 @@ const inPeriod = (table: string): string =>
   `${named(table, "staff_id")} AND period_id IN (SELECT id FROM commission_period WHERE deleted_at IS NULL)`;
 
 const STAFF_USES: readonly Use[] = [
-  [named("membership_group", "instructor_id"), "bir grubun başında"],
-  [held("instructor"), "adına yazılmış ders var"],
+  [
+    named("membership_group", "instructor_id"),
+    (lower) => `bir ${lower("group.gen")} başında`,
+  ],
+  [held("instructor"), (lower) => `adına yazılmış ${lower("lesson")} var`],
   [
     `scheduling_availability a JOIN scheduling_resource r ON r.id = a.resource_id AND r.deleted_at IS NULL
        WHERE r.subject_type = '${STAFF_TYPE}' AND r.subject_id = ?1 AND a.deleted_at IS NULL`,
-    "yazılmış izni var",
+    () => "yazılmış izni var",
   ],
   ...[
     named("commission_rule", "staff_id"),
@@ -45,83 +50,98 @@ const STAFF_USES: readonly Use[] = [
     `${inPeriod("commission_dispute")}
       AND EXISTS (SELECT 1 FROM commission_line l WHERE l.id = line_id AND l.deleted_at IS NULL)`,
     inPeriod("commission_extra_payment"),
-  ].map((rows): Use => [rows, "hakedişi var"]),
+  ].map((rows): Use => [rows, () => "hakedişi var"]),
   ...["employee_salary", "employee_ledger_entry"].map((table): Use => [
     named(table, "staff_id"),
-    "hesabında maaş ya da hareket var",
+    () => "hesabında maaş ya da hareket var",
   ]),
   [
     `${named("route_route", "driver_id")} AND driver_type = '${STAFF_TYPE}'`,
-    "bir servisin şoförü",
+    () => "bir servisin şoförü",
   ],
-  [named("membership_fault", "staff_id"), "adına yazılmış arıza var"],
-  [named("casefile_file", "owner_user_id"), "ilgilendiği aday var"],
+  [named("membership_fault", "staff_id"), () => "adına yazılmış arıza var"],
+  [
+    named("casefile_file", "owner_user_id"),
+    (lower) => `ilgilendiği ${lower("lead")} var`,
+  ],
 ];
 
 const PASSIVE = "silinmez; durumunu Pasif yapın.";
 const CONTACT_USES: readonly Use[] = [
   [
     `${named("casefile_file", "party_id")} AND party_type = '${CONTACT_TYPE}'`,
-    `Aday kaydı olan kişi ${PASSIVE}`,
+    (lower) => `Adına ${lower("lead")} kaydı olan kişi ${PASSIVE}`,
   ],
   [
     `scheduling_attendance a JOIN scheduling_session s ON s.id = a.session_id
        WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND ${LESSON}`,
-    `Derse yazılmış kişi ${PASSIVE}`,
+    (lower) => `Adına ${lower("lesson")} yazılmış kişi ${PASSIVE}`,
   ],
   [
     `${named("membership_queue_entry", "contact_id")} AND status IN ('waiting', 'offered')`,
-    "Sırada bekleyen kişi silinmez; önce sıradan çıkarın.",
+    () => "Sırada bekleyen kişi silinmez; önce sıradan çıkarın.",
   ],
   [
     `${named("membership_log_entry", "contact_id")} AND reversed_by IS NULL`,
-    `Günlüğü yazılmış kişi ${PASSIVE}`,
+    () => `Günlüğü yazılmış kişi ${PASSIVE}`,
   ],
   ...["party_id", "second_id"].map((holder): Use => [
     `party_account a JOIN asset_ownership o ON o.${holder} = a.id
        WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND o.deleted_at IS NULL`,
-    `Malik ya da kiracı olan kişi ${PASSIVE}`,
+    () => `Malik ya da kiracı olan kişi ${PASSIVE}`,
   ]),
 ];
 
 const UNIT_USES: readonly Use[] = [
-  [held("place"), "Dersi olan yer silinmez."],
+  [
+    held("place"),
+    (lower) => `Takviminde ${lower("lesson")} olan ${lower("unit")} silinmez.`,
+  ],
   [
     `${named("asset_meter_reading", "object_id")} AND kind = 'reading'`,
-    "Sayacı okunmuş yer silinmez.",
+    (lower) => `Sayacı okunmuş ${lower("unit")} silinmez.`,
   ],
   [
     named("membership_meeting_attendee", "unit_object_id"),
-    "Toplantı hazirununda olan yer silinmez.",
+    (lower) => `Toplantı hazirununda olan ${lower("unit")} silinmez.`,
   ],
 ];
 
 const CLOSE = "silinmez; durumunu “Kapandı” yapın.";
 const GROUP_USES: readonly Use[] = [
-  [named("membership_group_member", "group_id"), `Üyesi olmuş grup ${CLOSE}`],
+  [
+    named("membership_group_member", "group_id"),
+    (lower) => `Birinin eklendiği ${lower("group")} ${CLOSE}`,
+  ],
   [
     `${named("scheduling_session", "group_id")} AND group_type = '${GROUP_TYPE}'`,
-    `Dersi olan grup ${CLOSE}`,
+    (lower) => `Takviminde ${lower("lesson")} olan ${lower("group")} ${CLOSE}`,
   ],
-  [named("membership_enrollment", "group_id"), `Kaydı olan grup ${CLOSE}`],
+  [
+    named("membership_enrollment", "group_id"),
+    (lower) => `Kaydı olan ${lower("group")} ${CLOSE}`,
+  ],
   [
     `${named("membership_queue_entry", "group_id")} AND status IN ('waiting', 'offered')`,
-    `Sırada bekleyeni olan grup ${CLOSE}`,
+    (lower) => `Sırada bekleyeni olan ${lower("group")} ${CLOSE}`,
   ],
   [
     // Found by the people who were ever in the group: the log has no index of its groups.
     `membership_group_member m JOIN membership_log_entry e ON e.contact_id = m.contact_id AND e.group_id = m.group_id
        WHERE m.group_id = ?1 AND e.deleted_at IS NULL AND e.reversed_by IS NULL`,
-    `Günlüğü olan grup ${CLOSE}`,
+    (lower) => `Günlüğü olan ${lower("group")} ${CLOSE}`,
   ],
-  [named("membership_match", "group_id"), `Maçı olan grup ${CLOSE}`],
+  [
+    named("membership_match", "group_id"),
+    (lower) => `Maçı olan ${lower("group")} ${CLOSE}`,
+  ],
   [
     `${named("assessment_evaluation", "context_id")} AND context_type = '${GROUP_TYPE}'`,
-    `Notu girilmiş grup ${CLOSE}`,
+    (lower) => `Notu girilmiş ${lower("group")} ${CLOSE}`,
   ],
   [
     `${named("examanalysis_result", "group_id")} AND group_type = '${GROUP_TYPE}'`,
-    `Deneme sonucu olan grup ${CLOSE}`,
+    (lower) => `Deneme sonucu olan ${lower("group")} ${CLOSE}`,
   ],
 ];
 
@@ -134,22 +154,22 @@ const registerUses = (
   sector: readonly EngineModule[]
 ): void => {
   const tables = sector.flatMap((module) => module.tables);
-  const ofSector = (target: string, why: string): readonly Use[] =>
+  const ofSector = (target: string, why: Use[1]): readonly Use[] =>
     referencesTo(tables, target).map(({ table, column }) => [
       named(table, column),
       why,
     ]);
-  const staff = program.lower("staff");
   const LEFT = "ayrıldıysa kartında “Çalışıyor” işaretini kaldırın.";
   const uses = new Map<string, readonly Use[]>([
     [
       STAFF_TYPE,
       [
         ...STAFF_USES,
-        ...ofSector("employee_staff", "adına yazılmış kayıt var"),
-      ].map(([rows, why]) => [
+        ...ofSector("employee_staff", () => "adına yazılmış kayıt var"),
+      ].map(([rows, why]): Use => [
         rows,
-        `Bu ${staff} silinmez: ${why}. İşten ${LEFT}`,
+        (lower) =>
+          `Bu ${lower("staff")} silinmez: ${why(lower)}. İşten ${LEFT}`,
       ]),
     ],
     [
@@ -157,7 +177,8 @@ const registerUses = (
       [
         [
           named("employee_staff", "contact_id"),
-          `Bu kişi bir ${staff}; kartı buradan silinmez. İşten ${LEFT}`,
+          (lower) =>
+            `Bu kişi bir ${lower("staff")}; kartı buradan silinmez. İşten ${LEFT}`,
         ],
         ...CONTACT_USES,
       ],
@@ -173,7 +194,7 @@ const registerUses = (
           ([rows]) =>
             data.db.prepare(`SELECT 1 FROM ${rows} LIMIT 1`).get(id) !==
             undefined
-        )?.[1] ?? null
+        )?.[1](program.lower) ?? null
   );
 };
 

@@ -31,14 +31,14 @@ const text = (
  */
 const MESSAGE_TEXTS: readonly MessageText[] = Object.freeze([
   text("trial", "Deneme dersi", "leads", ["tarih", "saat"]),
-  text("sessionCancelled", "Ders iptali", "schedule", [
+  text("sessionCancelled", "İptal bildirimi", "schedule", [
     "grup",
     "tarih",
     "saat",
   ]),
   text("offer", "Boşalan yer", "leads", ["hizmet", "tarih"]),
   text("documentExpiry", "Belge bitişi", "attachments", ["belge", "tarih"]),
-  text("renewal", "Üyelik bitişi", "enrollment", ["hizmet", "tarih"]),
+  text("renewal", "Süre bitişi", "enrollment", ["hizmet", "tarih"]),
   text("daySummary", "Gün özeti", "logbook", ["tarih", "özet"]),
   text("late", "Geç varış", "handover", ["saat"]),
   text("routeChange", "Servis değişikliği", "routes", [
@@ -51,15 +51,15 @@ const MESSAGE_TEXTS: readonly MessageText[] = Object.freeze([
 
 const TEXTS: Readonly<Record<string, string>> = {
   trial:
-    "Merhaba {kişi}, deneme dersiniz {tarih} günü saat {saat}. Gelemeyecekseniz bize yazın. {firma} {telefon}",
+    "Merhaba {kişi}, tanışma için sizi {tarih} günü saat {saat} bekliyoruz. Gelemeyecekseniz bize yazın. {firma} {telefon}",
   sessionCancelled:
-    "Merhaba {kişi}, {grup} grubunun {tarih} günü saat {saat} dersi yapılmayacak. Telafi günü ayrıca bildirilecek. {firma}",
+    "Merhaba {kişi}, {grup} için {tarih} günü saat {saat} programı iptal edildi. Telafi günü ayrıca bildirilecek. {firma}",
   offer:
     "Merhaba {kişi}, beklediğiniz {hizmet} için yer açıldı. {tarih} gününe kadar yanıt verirseniz yeriniz ayrılır. {firma} {telefon}",
   documentExpiry:
     "Merhaba {kişi}, {belge} belgenizin süresi {tarih} günü bitiyor. Yenisini getirmenizi rica ederiz. {firma}",
   renewal:
-    "Merhaba {kişi}, {hizmet} üyeliğiniz {tarih} günü bitiyor. Yenilemek için bize yazabilirsiniz. {firma} {telefon}",
+    "Merhaba {kişi}, {hizmet} süreniz {tarih} günü bitiyor. Yenilemek için bize yazabilirsiniz. {firma} {telefon}",
   daySummary: "Merhaba {kişi}, {tarih} gününün özeti: {özet}. {firma}",
   late: "Merhaba {kişi}, saat {saat} oldu, çocuğunuz henüz gelmedi. Bilgi verir misiniz? {firma} {telefon}",
   routeChange:

@@ -227,7 +227,7 @@ const createAssessments = (
     if (period === undefined)
       throw membershipError(
         "NOT_FOUND",
-        "Dönem bulunamadı; silinmiş olabilir."
+        `${program.term("period")} bulunamadı; silinmiş olabilir.`
       );
     return period;
   };
@@ -509,7 +509,7 @@ const createAssessments = (
       if (rows.some(({ contact }) => !known.has(contact)))
         throw membershipError(
           "INVALID",
-          "Bu kişi bu grupta değil; sayfayı yenileyin."
+          `Bu kişi bu ${program.lower("group.gen")} listesinde değil; sayfayı yenileyin.`
         );
       const today = clock.today();
       const first = new Map(

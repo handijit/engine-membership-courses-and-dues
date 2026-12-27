@@ -8,10 +8,10 @@ import type { ReportWords } from "./common";
 const conversion = ({ term }: ReportWords): ReportDefinition => ({
   id: "lead-conversion",
   group: "leads",
-  title: "Aday dönüşümü ve kayıp nedenleri",
+  title: `${term("lead")} dönüşümü ve kayıp nedenleri`,
   description:
-    "Kaç aday kaydoldu, kaçı neden vazgeçti; nereden duyduğuna göre.",
-  keywords: "aday dönüşüm kayıp kaynak",
+    "Kaç kişi sordu, kaçı kaydoldu, kaçı neden vazgeçti; nereden duyduğuna göre.",
+  keywords: "dönüşüm kayıp kaynak",
   source: `SELECT o.id AS id, f.opened_on AS date, f.party_name AS name, ${labelled("o.source", LEAD_SOURCES)} AS source,
       ${labelled("f.stage", LEAD_STAGES)} AS stage,
       CASE WHEN f.state = 'cancelled' THEN COALESCE(l.label, 'Belirtilmedi') ELSE '' END AS reason,

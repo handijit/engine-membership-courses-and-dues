@@ -71,7 +71,7 @@ const scheduleModule = (
     }),
     "schedule.series.create": operation({
       input: plan.extend({ reason: override }),
-      undo: "Ders programı",
+      undo: "Haftalık program",
       run: ({ reason: why, ...given }) => schedule.create(given as never, why),
     }),
     "schedule.series.end": operation({
@@ -91,14 +91,14 @@ const scheduleModule = (
         ...place,
         reason: override,
       }),
-      undo: "Ders",
+      undo: "Takvim kaydı",
       run: ({ reason: why, ...given }) => ({
         id: schedule.saveLesson(given as never, why),
       }),
     }),
     "schedule.session.cancel": operation({
       input: z.object({ session: id, reason }),
-      undo: "Ders iptali",
+      undo: "Takvimden iptal",
       run: ({ session, reason: why }) => ({
         people: schedule.cancelLesson(session, why),
       }),

@@ -40,7 +40,7 @@ const enrollmentModule = (
     readonly refunds: Refunds;
   }
 ): OperationTable => {
-  const { bridge, clock, data, hooks, operations, services } = world;
+  const { bridge, clock, data, hooks, operations, program, services } = world;
   const enrolled = (where: string, target: string): boolean =>
     data.db
       .prepare(
@@ -56,7 +56,7 @@ const enrollmentModule = (
   hooks.inUse.push((type, target) =>
     type === UNIT_TYPE &&
     enrolled("unit_object_id = ? AND status IN ('active','frozen')", target)
-      ? "Aidat kaydı olan yer silinmez."
+      ? `Aidat kaydı olan ${program.lower("unit")} silinmez.`
       : null
   );
   // Who is to be asked whether they go on: one line each, the list behind it.

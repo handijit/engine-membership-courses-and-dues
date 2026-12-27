@@ -169,7 +169,10 @@ const createSchedule = (
   const fieldsOf = (groupId: string, place: LessonPlace, duration: number) => {
     const group = world.record(GROUP.id).get(groupId);
     if (group === null)
-      throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("group")} bulunamadı; silinmiş olabilir.`
+      );
     const name = group["name"] as string;
     const instructor =
       place.instructor === undefined ? group["instructor"] : place.instructor;

@@ -88,7 +88,7 @@ it("starts the dues with a flat let off, and changes its discount in place", asy
     fireEvent.change(input, { target: { value: typed } });
     fireEvent.keyDown(input, { key: "Enter" });
   };
-  go("Kayıtlar");
+  go("Aidat tanımları");
   fireEvent.click(
     await screen.findByRole("button", { name: "Diğer işlemler" }, LONG)
   );

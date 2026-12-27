@@ -123,7 +123,7 @@ const attendanceModule = (
     }),
     "attendance.makeup.assign": operation({
       input: z.object({ makeup: id, session: id }),
-      undo: "Telafi dersi",
+      undo: "Telafi",
       run: ({ makeup, session }) => {
         attendance.useMakeup(makeup, session);
         return {};

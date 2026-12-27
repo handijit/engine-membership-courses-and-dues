@@ -1,9 +1,11 @@
 import { journalEventSql } from "@handijitcom/data/sqlite";
 import {
+  ENGINE_TERMS,
   hasFlats,
   isExported,
   isImported,
   membershipReports,
+  reportGroups,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ProgramFace } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactNode } from "react";
@@ -102,7 +104,7 @@ const FOREIGN: Readonly<Record<FaceId, RegExp>> = {
 /** Every text of a definition, whatever it is kept under. */
 const textsIn = (face: ProgramFace, value: unknown): readonly string[] =>
   typeof value === "string"
-    ? [value]
+    ? [face.text(value)]
     : Array.isArray(value)
       ? value.flatMap((each) => textsIn(face, each))
       : typeof value === "object" && value !== null
@@ -160,6 +162,80 @@ describe.each(Object.entries(FACES) as [FaceId, ProgramFace][])(
 
     it("says no word of another business", () => {
       expect(said(face).filter((text) => FOREIGN[id].test(text))).toEqual([]);
+    });
+  }
+);
+
+/** The engine's own words a sector may say its own way, by the start they show in any form. */
+const ENGINE_WORDS: Readonly<Record<string, RegExp>> = {
+  person: /(?<!\p{L})üye/iu,
+  group: /(?<!\p{L})gru[pb]/iu,
+  lesson: /(?<!\p{L}|deneme )ders(?!lik|hane)/iu,
+  period: /(?<!\p{L})dönem/iu,
+  level: /(?<!\p{L})seviye/iu,
+  staff: /(?<!\p{L})eğitmen/iu,
+  lead: /(?<!\p{L})aday/iu,
+  partner: /(?<!\p{L})sponsor/iu,
+};
+/** Those the program calls otherwise, unless another word of its own holds them ("Grup dersi"). */
+const notItsOwn = (face: ProgramFace): readonly RegExp[] => {
+  const own = Object.entries(face.terms)
+    .filter(([key, text]) => ENGINE_TERMS.words[key] !== text)
+    .map(([, text]) => text);
+  return Object.entries(ENGINE_WORDS)
+    .filter(
+      ([key, word]) =>
+        face.term(key) !== ENGINE_TERMS.words[key] &&
+        !own.some((text) => word.test(text))
+    )
+    .map(([, word]) => word);
+};
+/** Right in every program: a way of selling, its law's contract, a kind of period, a billed one. */
+const EVERYWHERE: readonly string[] = [
+  "Üyelik",
+  "Üyelik sözleşmesi",
+  "Dönem",
+  "Aidatta bir dönemin ücreti. Boşsa hizmetin fiyatıdır.",
+];
+/** The headings of the reports, and every label, hint and choice of the records the program opens. */
+const written = (face: ProgramFace): readonly string[] => [
+  ...reportGroups(face.term)
+    .filter(({ id }) => face.isModuleOn(id))
+    .map(({ label }) => label),
+  ...reportsOf(face).flatMap(({ title, description, columns }) =>
+    textsIn(face, [title, description, columns.map(({ label }) => label)])
+  ),
+  ...face.records
+    .filter(({ module }) => face.isModuleOn(module))
+    .flatMap(({ fields }) =>
+      Object.values(fields).flatMap((field) =>
+        textsIn(face, [
+          field.label,
+          field.help,
+          "options" in field
+            ? (field.options as readonly { label: unknown }[]).map(
+                ({ label }) => label
+              )
+            : [],
+        ])
+      )
+    ),
+];
+
+describe.each(Object.entries(FACES) as [FaceId, ProgramFace][])(
+  "the words of a %s",
+  (_id, face) => {
+    it("are never the engine's where it has its own", () => {
+      const others = notItsOwn(face);
+      const texts = written(face).filter((text) => !EVERYWHERE.includes(text));
+      expect(
+        texts.filter((text) => others.some((word) => word.test(text)))
+      ).toEqual([]);
+      expect(
+        texts.filter(
+          (text) => text.includes("{term:") || text.includes("{lower:")
+        )
+      ).toEqual([]);
     });
   }
 );

@@ -9,7 +9,7 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   payment: "Makbuz",
   "cash-close": "Gün sonu",
   invoice: "Fatura",
-  timetable: "Ders programı",
+  timetable: "Haftalık program",
   "attendance-sheet": "Yoklama föyü",
   "day-summary": "Gün özeti",
   "boarding-sheet": "Servis biniş föyü",
@@ -32,7 +32,7 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
 
 /** The letters made from the records (`attachments.letter`). */
 const LETTER_KINDS = Object.freeze([
-  { value: "membership", label: "Üyelik belgesi" },
+  { value: "membership", label: "Kayıt belgesi" },
   { value: "no-debt", label: "Borcu yoktur yazısı" },
   { value: "dues-notice", label: "Aidat ihtarı" },
   { value: "payment-reminder", label: "Ödeme hatırlatması" },

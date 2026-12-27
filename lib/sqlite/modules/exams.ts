@@ -85,7 +85,9 @@ const examsModule = (
           .array(
             z.object({
               topic: z.string().trim().min(1).max(500),
-              contacts: z.array(id).min(1, "Grupta en az bir kişi olmalı."),
+              contacts: z
+                .array(id)
+                .min(1, "Her birinde en az bir kişi olmalı."),
             })
           )
           .min(1, "En az bir konu seçin.")

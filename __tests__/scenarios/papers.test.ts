@@ -379,7 +379,7 @@ describe("the letters", () => {
       )
       .run(ada.id, club.accountOf(ada.id), service.id);
     expect(letter(club, "membership", ada.id)).toContain(
-      "Ada Kaya, 01.09.2026 tarihinden bu yana kurumumuzun Yüzme kayıtlı üyesidir."
+      "Ada Kaya, 01.09.2026 tarihinden bu yana kurumumuzda Yüzme için kayıtlıdır."
     );
     expect(club.get("party.contact", ada.id)["name"]).toBe("Ada Kaya");
   });

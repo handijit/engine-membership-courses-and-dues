@@ -39,12 +39,12 @@ import { ListScreen, listTab, rulesTab } from "../list";
 import type { LeadsTab } from "../routes";
 import { NumberRules } from "../rules";
 
-const EMPTY: Readonly<Record<string, string>> = {
-  new: "Yeni aday yok.",
+const emptyOf = (lead: string): Readonly<Record<string, string>> => ({
+  new: `Yeni ${lead} yok.`,
   contacted: "Görüşülüp yanıt beklenen yok.",
   trial: "Deneme dersi bekleyen yok.",
-  lost: "Kayıp aday yok.",
-};
+  lost: `Kayıp ${lead} yok.`,
+});
 const STAGE_TONES: Readonly<Record<string, StatusTone>> = {
   new: "warning",
   contacted: "info",
@@ -349,7 +349,7 @@ const LeadsPage = ({
               id: value,
               label,
               filters: { stage: [value] },
-              empty: EMPTY[value] ?? "",
+              empty: emptyOf(lower("lead"))[value] ?? "",
             })
           ),
           listTab({
@@ -394,8 +394,8 @@ const LeadsPage = ({
               rules={[
                 {
                   key: "leads.stage_alert_days",
-                  label: "Kaç gün aranmayan aday hatırlatılsın",
-                  hint: "Bu kadar gün yerinde sayan aday Bugün'de görünür.",
+                  label: `Kaç gün aranmayan ${lower("lead")} hatırlatılsın`,
+                  hint: `Bu kadar gün yerinde sayan ${lower("lead")} Bugün'de görünür.`,
                   min: 1,
                   max: 365,
                 },

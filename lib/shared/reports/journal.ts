@@ -30,7 +30,7 @@ const KNOWN = ({
         ["membership_period", term("period"), "x.name"],
         [
           "membership_group_member",
-          `${term("group")} üyeliği`,
+          `${term("group")} değişikliği`,
           `(SELECT c.name || ' · ' || g.name FROM party_contact c, membership_group g WHERE c.id = x.contact_id AND g.id = x.group_id)`,
         ],
       ] as const)

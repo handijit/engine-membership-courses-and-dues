@@ -118,7 +118,7 @@ const SquadDialog = ({
         nameOf={({ name }) => name}
         left={left}
         onChange={setLeft}
-        emptyMessage={emptyText(load, "Takımda kadroda olmayan kimse yok.")}
+        emptyMessage={emptyText(load, "Kadroya eklenecek kimse kalmadı.")}
         columns={[
           {
             key: "name",

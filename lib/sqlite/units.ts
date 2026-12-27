@@ -97,13 +97,16 @@ const createUnits = (
   world: MembershipWorld,
   { accounts, people }: { readonly accounts: Accounts; readonly people: People }
 ): Units => {
-  const { clock, data, hooks, services } = world;
+  const { clock, data, hooks, program, services } = world;
   const { assets, party } = services;
 
   const need: Units["need"] = (unitId) => {
     const unit = assets.objects.get(unitId as ObjectId);
     if (unit === null)
-      throw membershipError("NOT_FOUND", "Yer bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("unit")} bulunamadı; silinmiş olabilir.`
+      );
     return unit;
   };
   const contactOf = (accountId: string): string =>
@@ -183,7 +186,7 @@ const createUnits = (
       if (id !== null && parentId === id)
         throw membershipError(
           "INVALID",
-          "Bir yer kendi içinde olamaz.",
+          `Bir ${program.lower("unit")} kendi içinde olamaz.`,
           "parent"
         );
       const saved = assets.objects.save({
@@ -207,7 +210,7 @@ const createUnits = (
       if (assets.ownership.history(id as ObjectId).length > 0)
         throw membershipError(
           "CONFLICT",
-          "Malik ya da kiracı kaydı olan yer silinmez."
+          `Malik ya da kiracı kaydı olan ${program.lower("unit")} silinmez.`
         );
       assets.objects.remove(id as ObjectId, version);
     },

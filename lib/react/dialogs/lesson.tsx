@@ -343,7 +343,9 @@ const SessionDialog = ({
             value={instructor}
             onChange={setInstructor}
             placeholder="Ad"
-            {...(lesson === null ? { hint: "Boşsa grubunki yazılır." } : {})}
+            {...(lesson === null
+              ? { hint: `Boşsa ${lower("group.gen")} bilgilerindeki yazılır.` }
+              : {})}
           />
         </FormGridItem>
         <FormGridItem span={6}>

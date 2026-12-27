@@ -25,11 +25,8 @@ import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
 const CONTRACT_TYPE = "contract.contract";
-/** What a sponsor's debt is entered as, made when the first is written. */
-const PARTNER_ITEM = Object.freeze({
-  code: "sponsorship",
-  name: "Sponsorluk geliri",
-});
+/** The item a partner's debt is entered as, made when the first is written. */
+const PARTNER_ITEM = "sponsorship";
 
 type Term = {
   readonly startsOn: string;
@@ -247,9 +244,10 @@ const createPartners = (
   const itemOf = (): RevenueItemId =>
     billingSchedule
       .listRevenueItems({ includeInactive: true })
-      .find(({ code }) => code === PARTNER_ITEM.code)?.id ??
+      .find(({ code }) => code === PARTNER_ITEM)?.id ??
     billingSchedule.saveRevenueItem({
-      ...PARTNER_ITEM,
+      code: PARTNER_ITEM,
+      name: `${program.term("partner")} geliri`,
       lateRuleId: duesRule(billingSchedule),
     }).id;
 

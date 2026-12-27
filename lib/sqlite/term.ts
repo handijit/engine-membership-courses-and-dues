@@ -174,9 +174,16 @@ const createTerm = (
 
   const periodOf = (id: string): PeriodRow => {
     const row = periods.get(id) as PeriodRow | undefined | null;
-    if (!row) throw membershipError("NOT_FOUND", "Dönem bulunamadı.");
+    if (!row)
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("period")} bulunamadı.`
+      );
     if (row.closed_at !== null)
-      throw membershipError("PERIOD_LOCKED", "Bu dönem zaten kapatılmış.");
+      throw membershipError(
+        "PERIOD_LOCKED",
+        `Bu ${program.lower("period")} zaten kapatılmış.`
+      );
     return row;
   };
   const oldGroups = (period: string): readonly OldGroup[] =>
@@ -275,7 +282,7 @@ const createTerm = (
     if (startsOn <= period.ends_on)
       throw membershipError(
         "INVALID",
-        `Yeni dönem, ${period.name} bittikten sonra başlar.`,
+        `Yeni ${program.lower("period")}, ${period.name} bittikten sonra başlar.`,
         "next"
       );
     return startsOn;
@@ -300,7 +307,7 @@ const createTerm = (
     if (isChanged())
       throw membershipError(
         "CONFLICT",
-        "Grupların kişileri değişti; listeyi yeniden açın."
+        `${program.term("group.plural")} ve kişileri değişti; listeyi yeniden açın.`
       );
     const planned = old.map((group) => {
       const proposal =
@@ -337,7 +344,7 @@ const createTerm = (
           if (target === undefined)
             throw membershipError(
               "CONFLICT",
-              "Yeni dönemin grupları değişti; listeyi yeniden açın."
+              `Yeni ${program.lower("period")} için ${program.lower("group.plural")} değişti; listeyi yeniden açın.`
             );
           const enrollment =
             stay.enrollment === null ? null : enrollments.need(stay.enrollment);
@@ -594,7 +601,7 @@ const createTerm = (
       if (clock.today() < period.ends_on)
         throw membershipError(
           "BLOCKED",
-          "Dönem henüz bitmedi; bittiği gün ya da sonrasında kapatılır."
+          `${program.term("period")} henüz bitmedi; bittiği gün ya da sonrasında kapatılır.`
         );
       const unrolled = unrolledOf(period.id);
       if (unrolled > 0)

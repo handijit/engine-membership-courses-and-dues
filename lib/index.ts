@@ -92,7 +92,7 @@ export {
   MONEY_ROWS,
 } from "./shared/reports/common";
 export { FUND_ASKED, FUND_COLLECTED, FUND_SPENT } from "./shared/reports/fund";
-export { membershipReports, REPORT_GROUPS } from "./shared/reports";
+export { membershipReports, reportGroups } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";
 export { ENGINE_TERMS } from "./shared/terms";
 export { PARTY_WORDS } from "./shared/party-texts";

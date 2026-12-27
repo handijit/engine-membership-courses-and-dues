@@ -357,14 +357,14 @@ describe("a group, brought in and used", () => {
           isSure: true,
         });
       },
-      "Üyesi olmuş grup",
+      "Birinin eklendiği grup",
     ],
     [
       "a lesson",
       (club, id) => {
         lesson(club, id);
       },
-      "Dersi olan grup",
+      "Takviminde ders olan grup",
     ],
     [
       "someone in its line",
@@ -406,7 +406,7 @@ describe("a person, brought in and used", () => {
           contact,
         });
       },
-      "Derse yazılmış kişi",
+      "Adına ders yazılmış kişi",
     ],
     [
       "a place in line",
@@ -464,7 +464,7 @@ describe("the other lists, brought in and used", () => {
         const session = lesson(club, group(club).id);
         club.call("leads.trial.book", { lead, session });
       },
-      "Derse yazılmış kişi"
+      "Adına ders yazılmış kişi"
     );
   });
 
@@ -480,7 +480,7 @@ describe("the other lists, brought in and used", () => {
       lead["contact"] as string
     );
     expect(club.why("party.contact:remove", { id, version })).toContain(
-      "Aday kaydı olan kişi"
+      "Adına aday kaydı olan kişi"
     );
     goes(club, "leads.opportunity", lead.id);
     expect(club.refusal("party.contact:get", id)).toBe("NOT_FOUND");
@@ -496,7 +496,7 @@ describe("the other lists, brought in and used", () => {
       (club, room) => {
         lesson(club, group(club).id, { room });
       },
-      "Dersi olan yer"
+      "Takviminde ders olan yer"
     );
   });
 

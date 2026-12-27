@@ -197,7 +197,10 @@ const createGroups = (
   const need = (groupId: string, on: string): GroupRow => {
     const [row] = rows("t.id = ?", on, groupId);
     if (row === undefined)
-      throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("group")} bulunamadı; silinmiş olabilir.`
+      );
     return row;
   };
   const misfitsOf = (
@@ -300,7 +303,7 @@ const createGroups = (
         if (stay === undefined || (stay["starts_on"] as string) > on)
           throw membershipError(
             "WRONG_STATUS",
-            "Bu kişi o gün bu grupta değil.",
+            `Bu kişi o gün bu ${program.lower("group.gen")} listesinde değil.`,
             "on"
           );
         // The enrolment that brought the person here goes on with them.
@@ -319,13 +322,13 @@ const createGroups = (
         if (group.status === "closed")
           throw membershipError(
             "WRONG_STATUS",
-            "Kapanmış gruba eklenmez.",
+            `Kapanmış ${program.lower("group.dat")} eklenmez.`,
             "to"
           );
         if (staysFrom(contact, to, on).length > 0)
           throw membershipError(
             "MEMBER_OVERLAP",
-            "Bu kişi o günlerde zaten bu grupta.",
+            `Bu kişi o günlerde zaten bu ${program.lower("group.gen")} listesinde.`,
             "to"
           );
         const misfits = misfitsOf(group, contact);

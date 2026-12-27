@@ -296,7 +296,7 @@ const GroupPage = ({
           isOpen
           variant="destructive"
           title={`${named.name} silinsin mi?`}
-          description="Yalnız hiç üyesi olmamış grup silinir; ötekinin durumunu Kapandı yapın."
+          description={`Yalnız hiç kimsenin eklenmediği ${lower("group")} silinir; ötekinin durumunu Kapandı yapın.`}
           confirmLabel="Sil"
           onClose={close}
           onConfirm={() =>

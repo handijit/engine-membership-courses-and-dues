@@ -87,6 +87,7 @@ const createCertificates = (
     definition,
     hooks,
     outputs,
+    program,
     services: { assessments },
   }: MembershipWorld,
   people: People
@@ -170,7 +171,7 @@ const createCertificates = (
     if (best === undefined)
       throw membershipError(
         "BLOCKED",
-        `${name} için bu kayıtta geçtiği bir seviye değerlendirmesi yok; seviye belgesi verilmez.`,
+        `${name} için bu kayıtta geçtiği bir ${program.lower("level")} yok; belgesi verilmez.`,
         "enrollment"
       );
     const { level, evaluation } = best;
@@ -182,7 +183,7 @@ const createCertificates = (
       contact,
       lines: [
         `${span} ${service} programına katılmış,`,
-        `${level} seviyesinin değerlendirmesini ${score}geçmiştir.`,
+        `${level} değerlendirmesini ${score}geçmiştir.`,
       ],
     };
   };

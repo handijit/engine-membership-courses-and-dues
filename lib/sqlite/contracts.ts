@@ -378,7 +378,7 @@ const registerContracts = (
       ],
       termsTitle: "Koşullar",
       terms: numbered([
-        "Hizmet. İşletme yukarıdaki hizmeti ders programına ve çalışma saatlerine göre sunar. Ders ya da eğitmen değişikliği önceden duyurulur.",
+        "Hizmet. İşletme yukarıdaki hizmeti programına ve çalışma saatlerine göre sunar. Programdaki ve çalışanlardaki değişiklik önceden duyurulur.",
         "Süre. Üyelik bitiş tarihinde sona erer; kendiliğinden uzamaz. Bedel üyelik süresince artırılmaz.",
         ...((freeze ?? 0) > 0
           ? [

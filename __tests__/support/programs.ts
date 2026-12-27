@@ -24,6 +24,21 @@ const WHOLE: ProgramFace = define({});
 const without = (...gone: readonly string[]): readonly string[] =>
   MODULE_LIST.filter((module) => !gone.includes(module));
 
+/** A class, as a nursery and a crammer say their group. */
+const CLASS = {
+  group: "Sınıf",
+  "group.plural": "Sınıflar",
+  "group.acc": "sınıfı",
+  "group.gen": "sınıfın",
+  "group.dat": "sınıfa",
+  "group.abl": "sınıftan",
+};
+const CLASSROOM = {
+  unit: "Derslik",
+  "unit.plural": "Derslikler",
+  "unit.acc": "dersliği",
+};
+
 /** The four programs of the engine, each with what decides its screens (their `*.sector.ts`). */
 const NURSERY = define({
   roles: ["child", "guardian"],
@@ -64,6 +79,13 @@ const NURSERY = define({
     staff: "Öğretmen",
     "staff.plural": "Öğretmenler",
     "staff.acc": "öğretmeni",
+    lead: "Ön kayıt",
+    "lead.plural": "Ön kayıtlar",
+    "lead.acc": "ön kaydı",
+    assessment: "Gelişim raporları",
+    dues: "Aidat ve tahsilat",
+    ...CLASS,
+    ...CLASSROOM,
   },
 });
 
@@ -101,6 +123,13 @@ const COURSES = define({
   modules: without(...COURSE_MODULES),
   menu: courseMenu("flow", "exams", "assessment"),
   logKinds: [{ value: "homework", label: "Ödev" }],
+  terms: {
+    person: "Öğrenci",
+    "person.plural": "Öğrenciler",
+    "person.acc": "öğrenciyi",
+    "person.gen": "öğrencinin",
+    ...CLASSROOM,
+  },
   setup: {
     label: "İşletmenin türü",
     kinds: [
@@ -127,6 +156,7 @@ const COURSES = define({
           "routes"
         ),
         menu: courseMenu("exams"),
+        terms: CLASS,
       },
       {
         value: "study",
@@ -180,6 +210,16 @@ const SITE = define({
     unit: "Daire",
     "unit.plural": "Daireler",
     "unit.acc": "daireyi",
+    company: "Site",
+    enrollment: "Aidat tanımı",
+    "enrollment.plural": "Aidat tanımları",
+    "enrollment.acc": "aidat tanımını",
+    "enrollment.gen": "aidat tanımının",
+    account: "Ödeyen",
+    "account.plural": "Ödeyenler",
+    "account.acc": "ödeyeni",
+    "account.gen": "ödeyenin",
+    notice: "İhtar",
     staff: "Görevli",
     "staff.plural": "Görevliler",
     "staff.acc": "görevliyi",
@@ -224,6 +264,15 @@ const SPORT = define({
     "reports",
   ],
   terms: {
+    company: "Kulüp",
+    enrollment: "Üyelik",
+    "enrollment.plural": "Üyelikler",
+    "enrollment.acc": "üyeliği",
+    "enrollment.gen": "üyeliğin",
+    unit: "Tesis",
+    "unit.plural": "Tesisler",
+    "unit.acc": "tesisi",
+    dues: "Aidat ve tahsilat",
     entitlement: "Giriş hakkı",
     staff: "Antrenör",
     "staff.plural": "Antrenörler",
@@ -240,6 +289,19 @@ const SPORT = define({
           "group.plural": "Takımlar",
           "group.acc": "takımı",
           "group.gen": "takımın",
+          "group.dat": "takıma",
+          "group.abl": "takımdan",
+          person: "Sporcu",
+          "person.plural": "Sporcular ve üyeler",
+          "person.acc": "sporcuyu",
+          "person.gen": "sporcunun",
+          period: "Sezon",
+          "period.plural": "Sezonlar",
+          "period.acc": "sezonu",
+          "period.gen": "sezonun",
+          level: "Kategori",
+          "level.plural": "Kategoriler",
+          "level.acc": "kategoriyi",
           lesson: "Antrenman",
           "lesson.plural": "Antrenmanlar",
           "lesson.acc": "antrenmanı",
@@ -247,7 +309,21 @@ const SPORT = define({
           schedule: "Antrenmanlar",
         },
       },
-      { value: "gym", label: "Spor salonu", start: "gate" },
+      {
+        value: "gym",
+        label: "Spor salonu",
+        start: "gate",
+        terms: {
+          company: "Salon",
+          group: "Grup dersi",
+          "group.plural": "Grup dersleri",
+          "group.acc": "grup dersini",
+          "group.gen": "grup dersinin",
+          "group.dat": "grup dersine",
+          "group.abl": "grup dersinden",
+          schedule: "Dersler",
+        },
+      },
     ],
   },
 });

@@ -23,6 +23,8 @@ const SETUP = {
           "group.plural": "Takımlar",
           "group.acc": "takımı",
           "group.gen": "takımın",
+          "group.dat": "takıma",
+          "group.abl": "takımdan",
         },
         presets: {
           lists: {

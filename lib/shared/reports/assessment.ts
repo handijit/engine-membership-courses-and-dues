@@ -9,7 +9,7 @@ const evaluations = ({ term }: ReportWords): ReportDefinition => ({
   id: "evaluations",
   group: "assessment",
   title: `${term("reportCard.plural")} (toplu)`,
-  description: `${term("person.plural")} hangi ölçütten kaç aldı, dönem dönem.`,
+  description: `${term("person.plural")} hangi ölçütten kaç aldı.`,
   keywords: "not puan karne gelişim değerlendirme ölçüt",
   source: `SELECT a.id AS id, v.evaluated_on AS date, c.name AS name, c.name_sort AS name_sort, c.search AS search,
       COALESCE(g.name, '') AS group_name, v.period_label AS period, t.name AS template,

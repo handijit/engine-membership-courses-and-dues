@@ -18,7 +18,7 @@ const ask = z.object({
       z.object({ id }),
       z
         .object({
-          name: z.string().trim().min(1, "Yeni dönemin adını yazın.").max(80),
+          name: z.string().trim().min(1, "Adını yazın.").max(80),
           startsOn: day,
           endsOn: day,
         })

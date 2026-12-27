@@ -66,6 +66,7 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
   const {
     data,
     hooks,
+    program,
     services: { billingSchedule, entitlements },
   } = world;
   const numbers = createSequences(data);
@@ -77,8 +78,9 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
       known ??
       entitlements.kinds.save({
         code: unit,
-        name: ENTITLEMENT_UNITS.find(({ value }) => value === unit)
-          ?.label as string,
+        name: program.text(
+          ENTITLEMENT_UNITS.find(({ value }) => value === unit)?.label ?? unit
+        ),
         unit: unit as never,
       })
     ).id;

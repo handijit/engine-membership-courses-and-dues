@@ -6,6 +6,7 @@ import type {
   ProgramFace,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { capital } from "./kit";
 import { MENU, SETTINGS_ITEM } from "./menu";
 import type { Route } from "./routes";
 import type { SectorPage } from "./slots";
@@ -542,7 +543,7 @@ const toursOf = (
           action(`Yeni ${lower("match")}`),
           [
             `Yeni ${lower("match")}`,
-            "Takımı, rakibi ve günü yazın. Maçın sayfasında Kadroyu kur, lisansı ya da raporu eksik olanı işaretler.",
+            `${capital(term("group.acc"))}, rakibi ve günü yazın. Maçın sayfasında Kadroyu kur, lisansı ya da raporu eksik olanı işaretler.`,
           ],
           { view: "matches" }
         ),
@@ -606,14 +607,14 @@ const toursOf = (
       id: "fault",
       needs: ["requests"],
       title: `${term("fault")} kaydını açıp kapatın`,
-      summary: "Görevliye verin, yapılan işi yazın.",
+      summary: "Bakacak kişiye verin, yapılan işi yazın.",
       steps: [
         step(
           "new",
           action(`Yeni ${lower("fault")}`),
           [
             `Yeni ${lower("fault")}`,
-            "Yeri ve sorunu yazın. Kaydı açınca görevliye ya da firmaya verebilir, iş bitince yapılanı yazıp kapatabilirsiniz.",
+            "Yeri ve sorunu yazın. Kaydı açınca birine ya da firmaya verebilir, iş bitince yapılanı yazıp kapatabilirsiniz.",
           ],
           { view: "facility" }
         ),

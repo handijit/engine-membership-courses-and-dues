@@ -137,7 +137,10 @@ const createLogbook = (
       )
       .get(group) as { name: string } | undefined;
     if (found === undefined)
-      throw membershipError("NOT_FOUND", "Grup bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("group")} bulunamadı; silinmiş olabilir.`
+      );
     const written = groupedBy(
       stored("on_date = ?", day),
       ({ contact }) => contact
@@ -240,7 +243,7 @@ const createLogbook = (
         if (member === undefined || !known.has(kind))
           throw membershipError(
             "INVALID",
-            "Bu kişi o gün bu grupta değil; sayfayı yenileyin."
+            `Bu kişi o gün bu ${program.lower("group.gen")} listesinde değil; sayfayı yenileyin.`
           );
         for (const rule of hooks.logRules) {
           const refusal = rule({ contact, day, kind, text });

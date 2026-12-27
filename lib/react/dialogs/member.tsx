@@ -11,6 +11,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import {
+  capital,
   DayField,
   RecordChoice,
   today,
@@ -93,7 +94,7 @@ const GroupChoice = ({
           labels={{
             placeholder: "Seçin",
             searchPlaceholder: "Ad",
-            emptyMessage: "Uygun açık grup yok.",
+            emptyMessage: `Uygun açık ${lower("group")} yok.`,
             clearLabel: "Seçimi kaldır",
           }}
         />
@@ -132,10 +133,10 @@ const MemberDialog = ({
   const said = useSaid();
   const save = useSave(["contact", "to", "on", "reason"]);
   const verb = isLeaving
-    ? "Gruptan çıkar"
+    ? `${capital(term("group.abl"))} çıkar`
     : from === null
-      ? "Gruba ekle"
-      : "Grubu değiştir";
+      ? `${capital(term("group.dat"))} ekle`
+      : `${capital(term("group.acc"))} değiştir`;
   return (
     <WriteFormDialog
       isOpen
@@ -164,10 +165,10 @@ const MemberDialog = ({
         onSaved();
         await said(
           isLeaving
-            ? "Gruptan çıkarıldı."
+            ? `${capital(term("group.abl"))} çıkarıldı.`
             : from === null
-              ? "Gruba eklendi."
-              : "Grubu değişti.",
+              ? `${capital(term("group.dat"))} eklendi.`
+              : `${term("group")} değişti.`,
           onSaved
         );
       }}

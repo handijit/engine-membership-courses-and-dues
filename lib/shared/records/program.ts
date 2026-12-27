@@ -206,7 +206,7 @@ const GROUP = defineRecord({
     },
     room: {
       kind: "ref",
-      label: { term: "classroom" },
+      label: { term: "unit" },
       record: "unit",
       display: "name",
       table: "asset_object",
@@ -214,7 +214,7 @@ const GROUP = defineRecord({
     capacity: { kind: "integer", label: "Kontenjan", min: 1, max: 10_000 },
     staff_ratio: {
       kind: "integer",
-      label: "Bir öğretmene düşen çocuk",
+      label: "{term:staff} başına düşen kişi",
       min: 1,
       max: 100,
     },
@@ -223,7 +223,7 @@ const GROUP = defineRecord({
     arrives_at: {
       kind: "time-of-day",
       label: "Varış saati",
-      help: "Ders programı olmayan grupta kişiler hafta içi bu saatte beklenir.",
+      help: "Haftalık programı yoksa kişiler hafta içi bu saatte beklenir.",
     },
     status: {
       kind: "choice",

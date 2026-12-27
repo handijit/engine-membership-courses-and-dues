@@ -21,7 +21,11 @@ import { tableRecord } from "@handijitcom/engine-kit/sqlite";
 import { holderOf } from "../taken";
 import type { MembershipWorld } from "../world";
 
-const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
+const periodRecord = ({
+  clock,
+  data,
+  program,
+}: MembershipWorld): RecordService => {
   const groups = createStore(data, MEMBERSHIP_TABLE.group);
   const state = (): string => {
     const today = clock.today();
@@ -47,11 +51,18 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
     },
     write: ({ value, previous }) => {
       if (previous?.["state"] === "closed")
-        throw membershipError("PERIOD_LOCKED", "Kapatılmış dönem değişmez.");
+        throw membershipError(
+          "PERIOD_LOCKED",
+          `Kapatılmış ${program.lower("period")} değişmez.`
+        );
       const name = value("name") as string;
       const held = { name_key: uniqueKey(name) };
       if (holderOf(data, "membership_period", held, previous?.id) !== null)
-        throw membershipError("CONFLICT", "Bu adda bir dönem var.", "name");
+        throw membershipError(
+          "CONFLICT",
+          `Bu adda bir ${program.lower("period")} var.`,
+          "name"
+        );
       return {
         name,
         name_key: uniqueKey(name),
@@ -63,14 +74,20 @@ const periodRecord = ({ clock, data }: MembershipWorld): RecordService => {
     },
     canRemove: ({ id: periodId }) => {
       if (groups.count({ where: "period_id = ?", params: [periodId] }) > 0)
-        throw membershipError("CONFLICT", "Grubu olan dönem silinmez.");
+        throw membershipError(
+          "CONFLICT",
+          `İçinde ${program.lower("group")} olan ${program.lower("period")} silinmez.`
+        );
       const evaluated = data.db
         .prepare(
           "SELECT 1 FROM assessment_evaluation WHERE period_id = ? AND deleted_at IS NULL LIMIT 1"
         )
         .get(periodId);
       if (evaluated !== undefined)
-        throw membershipError("CONFLICT", "Notu girilmiş dönem silinmez.");
+        throw membershipError(
+          "CONFLICT",
+          `Notu girilmiş ${program.lower("period")} silinmez.`
+        );
     },
   });
 };
@@ -130,7 +147,7 @@ const programModule = (
   world: MembershipWorld,
   { groups, people }: { readonly groups: Groups; readonly people: People }
 ): OperationTable => {
-  const { bridge, data, hooks, operations } = world;
+  const { bridge, data, hooks, operations, program } = world;
   hooks.inUse.push((type, target) =>
     type === CONTACT_TYPE &&
     data.db
@@ -138,14 +155,14 @@ const programModule = (
         "SELECT 1 FROM membership_group_member WHERE contact_id = ? AND deleted_at IS NULL"
       )
       .get(target) !== undefined
-      ? "Grup geçmişi olan kayıt silinmez; durumunu Pasif yapın."
+      ? `${program.term("group")} geçmişi olan kayıt silinmez; durumunu Pasif yapın.`
       : type === "units.unit" &&
           data.db
             .prepare(
               "SELECT 1 FROM membership_group WHERE room_object_id = ? AND deleted_at IS NULL"
             )
             .get(target) !== undefined
-        ? "Bu yeri kullanan grup var."
+        ? `Bu ${program.lower("unit.acc")} kullanan ${program.lower("group")} var.`
         : null
   );
   return {
@@ -183,9 +200,9 @@ const programModule = (
           })
           .refine(({ from, to }) => from !== to, {
             path: ["to"],
-            message: "Başka bir grup seçin.",
+            message: "Şimdikinden başka birini seçin.",
           }),
-        undo: "Grup değişikliği",
+        undo: "Kişinin yer değişikliği",
         run: (move) => {
           groups.move(move);
           return groups.stays({ contact: move.contact });

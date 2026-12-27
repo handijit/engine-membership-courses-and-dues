@@ -137,8 +137,10 @@ describe("the day log", () => {
       });
     expect(why({}, { day: "2026-12-23" })).toContain("Günü gelmeden");
     expect(why({}, { group: "yok" })).toContain("Grup bulunamadı");
-    expect(why({ contact: stranger.id })).toContain("bu grupta değil");
-    expect(why({ kind: "yok" })).toContain("bu grupta değil");
+    expect(why({ contact: stranger.id })).toContain(
+      "bu grubun listesinde değil"
+    );
+    expect(why({ kind: "yok" })).toContain("bu grubun listesinde değil");
     club
       .engine()
       .hooks.logRules.push(({ text }) =>

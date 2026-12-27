@@ -67,7 +67,7 @@ const createLeads = (
     readonly rosters: Rosters;
   }
 ): Leads => {
-  const { clock, data, hooks, settings } = world;
+  const { clock, data, hooks, program, settings } = world;
   const { caseFiles, opportunities, party, tasks } = world.services;
   const { opportunities: files } = opportunities;
 
@@ -113,7 +113,10 @@ const createLeads = (
   const need = (lead: string) => {
     const found = files.get(lead);
     if (found === null || found.party === null)
-      throw membershipError("NOT_FOUND", "Aday bulunamadı; silinmiş olabilir.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("lead")} bulunamadı; silinmiş olabilir.`
+      );
     return { ...found, contact: found.party.id };
   };
   const setLifecycle = (
@@ -236,7 +239,7 @@ const createLeads = (
       if (stage === "enrolled")
         throw membershipError(
           "WRONG_STATUS",
-          "Aday kaydı yapılınca bu aşamaya geçer; Kayda çevir'i kullanın."
+          "Kaydı yapılınca bu aşamaya geçer; Kayda çevir'i kullanın."
         );
       if (stage === "lost") {
         if (lostReason === null)

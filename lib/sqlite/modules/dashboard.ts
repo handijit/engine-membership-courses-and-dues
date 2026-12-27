@@ -4,7 +4,7 @@ import {
   activePeople,
   CONTACT,
   membershipReports,
-  REPORT_GROUPS,
+  reportGroups,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
@@ -66,7 +66,7 @@ const dashboardModule = ({
           return JSON.stringify(rows);
         },
       }),
-    groups: REPORT_GROUPS,
+    groups: reportGroups(program.term),
     isModuleOn: program.isModuleOn,
     today: clock.today,
     now: clock.now,

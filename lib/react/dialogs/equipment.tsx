@@ -190,7 +190,7 @@ const BulkIssueDialog = ({
   readonly onClose: () => void;
   readonly onSaved: (text: string, issues: readonly string[]) => void;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const [group, setGroup] = useState<Named | null>(null);
   const [item, setItem] = useState<Named | null>(null);
   const [picked, setPicked] = useState<Readonly<Record<string, string>>>({});
@@ -284,7 +284,7 @@ const BulkIssueDialog = ({
               label="Kime hangi beden"
               rows={[...(members.data ?? [])]}
               getRowKey={({ contact }) => contact}
-              emptyMessage={emptyText(members, "Bu grupta kimse yok.")}
+              emptyMessage={emptyText(members, `Bu ${lower("group")} boş.`)}
               columns={[
                 {
                   key: "name",

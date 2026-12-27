@@ -77,6 +77,7 @@ const createFacility = ({
   data,
   hooks,
   lists,
+  program,
   services,
 }: MembershipWorld): Facility => {
   const { assets, workflow, workOrders } = services;
@@ -152,7 +153,7 @@ const createFacility = ({
     if ((staff === null) === (vendor === null))
       throw membershipError(
         "INVALID",
-        "Bir görevli seçin ya da çağrılan firmayı yazın.",
+        `Bir ${program.lower("staff")} seçin ya da çağrılan firmayı yazın.`,
         "staff"
       );
     const row = rowOf(id);
@@ -289,7 +290,7 @@ const createFacility = ({
       objectId: id,
       limit: 1,
     }).total > 0 || assets.plans.list(id as ObjectId).length > 0
-      ? "Arıza kaydı ya da bakım planı olan yer silinmez."
+      ? `Arıza kaydı ya da bakım planı olan ${program.lower("unit")} silinmez.`
       : null;
   });
   hooks.waiting.push(() =>

@@ -196,7 +196,7 @@ describe("the marks", () => {
         ...place,
         rows: [{ contact: club.person("Ece").id, scores: { k1: 1 } }],
       })
-    ).toContain("bu grupta değil");
+    ).toContain("bu grubun listesinde değil");
     enter([{ contact: ada.id, version: 1, scores: { k1: 50 } }]);
     club.undo();
     expect(person(sheet(club, place), ada).scores["k1"]).toBe(90);
@@ -484,11 +484,11 @@ describe("the next level", () => {
         group: last.id,
         contacts: [ada.id],
       })
-    ).toContain("son seviyesi");
+    ).toContain("son seviye;");
     const plain = club.add("program.group", { name: "Kulüp" });
     expect(
       club.why("assessment.levels.propose", { ...place, group: plain.id })
-    ).toContain("seviyesi yok");
+    ).toContain("seviye seçilmemiş");
   });
 
   it("asks nothing where the level asks nothing", () => {
@@ -538,7 +538,7 @@ describe("certificates", () => {
     expect(why("diploma")).toContain("türünü seçin");
     expect(why("attendance", NOWHERE)).toContain("Kayıt bulunamadı");
     expect(why("attendance")).toContain("hiç gelmemiş");
-    expect(why("level")).toContain("seviye değerlendirmesi yok");
+    expect(why("level")).toContain("bir seviye yok");
     club.call("schedule.session.save", {
       group: group.id,
       startsAt: `${TODAY}T10:00`,
@@ -666,7 +666,7 @@ describe("certificates", () => {
     });
     expect(
       club.why("assessment.certificate.issue", { enrollment, kind: "level" })
-    ).toContain("seviye değerlendirmesi yok");
+    ).toContain("bir seviye yok");
     club.call("assessment.enter", {
       template: marks.id,
       group: group.id,

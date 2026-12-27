@@ -43,7 +43,10 @@ const PERIOD_OF: ReadonlyMap<
  * before every write of the file, so "Geri al" and an import taken back pass it too.
  */
 const closedPeriodGuard =
-  (db: Pick<DataContext["db"], "prepare">): WriteGuard =>
+  (
+    db: Pick<DataContext["db"], "prepare">,
+    { lower }: Pick<LiveProgram, "lower">
+  ): WriteGuard =>
   ({ table, row, previous }) => {
     const place = PERIOD_OF.get(table.name);
     if (place === undefined) return;
@@ -58,13 +61,15 @@ const closedPeriodGuard =
       if (closed !== undefined)
         throw membershipError(
           "PERIOD_LOCKED",
-          "Kapatılmış dönem değişmez.",
+          `Kapatılmış ${lower("period")} değişmez.`,
           undefined,
           // Which of the locks (the other is the day a till was closed on).
           { lock: "membership_period" }
         );
     }
   };
+
+import type { LiveProgram } from "./live-program";
 
 /**
  * The closed day's lock: a closing stays as it was counted, whoever writes. Its money needs no
@@ -81,13 +86,15 @@ const closedDayGuard: WriteGuard = ({ previous, table }) => {
 };
 
 /** What stands before every write of the file: a closed period's lock and a closed day's. */
-const writeGuard = (db: Pick<DataContext["db"], "prepare">): WriteGuard => {
-  const period = closedPeriodGuard(db);
-  return (event) => {
-    period(event);
-    closedDayGuard(event);
+const writeGuard =
+  (program: Pick<LiveProgram, "lower">) =>
+  (db: Pick<DataContext["db"], "prepare">): WriteGuard => {
+    const period = closedPeriodGuard(db, program);
+    return (event) => {
+      period(event);
+      closedDayGuard(event);
+    };
   };
-};
 
 /** For two cards made one: a closed period's rows then name the card that stays, nothing else. */
 const pastLocks = (data: DataContext): DataContext => ({

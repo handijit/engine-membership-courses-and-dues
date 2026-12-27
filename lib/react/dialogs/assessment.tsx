@@ -183,7 +183,7 @@ const LevelsDialog = ({
   readonly onClose: () => void;
   readonly onMoved: (moves: readonly string[], level: string) => void;
 }): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const [left, setLeft] = useState<ReadonlySet<string> | null>(null);
   const save = useSave();
   const load = useLoad(
@@ -223,8 +223,8 @@ const LevelsDialog = ({
       testId="levels-dialog"
     >
       {load.data !== null && next === null ? (
-        <Alert tone="info" title={`${level} bu programın son seviyesi`}>
-          Geçirmek için sonraki seviyeyi {term("group.plural")} ›{" "}
+        <Alert tone="info" title={`${level} son ${lower("level")}`}>
+          Geçirmek için sonrakini {term("group.plural")} ›{" "}
           {term("level.plural")} sekmesinden ekleyin.
         </Alert>
       ) : (
@@ -237,8 +237,8 @@ const LevelsDialog = ({
           onChange={setLeft}
           emptyMessage={
             people.length > 0
-              ? "Bu dönemde herkes geçirildi."
-              : emptyText(load, "Bu grupta kimse yok.")
+              ? `Bu ${lower("period")} için herkes geçirildi.`
+              : emptyText(load, `Bu ${lower("group")} boş.`)
           }
           columns={[
             {

@@ -128,7 +128,10 @@ const createAttendanceBook = (
       .prepare("SELECT name FROM membership_group WHERE id = ?")
       .get(group) as { name: string } | undefined;
     if (named === undefined)
-      throw membershipError("NOT_FOUND", "Grup bulunamadı.");
+      throw membershipError(
+        "NOT_FOUND",
+        `${program.term("group")} bulunamadı.`
+      );
     const ids = data.db
       .prepare(
         `SELECT id FROM scheduling_session WHERE group_type = '${GROUP_TYPE}' AND group_id = ? AND status <> 'cancelled'

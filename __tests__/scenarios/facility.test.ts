@@ -72,7 +72,7 @@ describe("faults", () => {
       "Arızanın türünü seçin"
     );
     expect(club.why("facility.assign", { fault: fault.id })).toContain(
-      "Bir görevli seçin"
+      "Bir eğitmen seçin"
     );
     club.call("facility.assign", { fault: fault.id, staff: hasan.id });
     expect(club.get("facility.request", fault.id)).toMatchObject({

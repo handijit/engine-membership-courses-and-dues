@@ -40,7 +40,9 @@ import {
 } from "./reports/money";
 
 /** Raporlar's headings: the modules that have reports, in order. */
-const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
+const reportGroups = (
+  term: (key: string) => string
+): readonly ReportGroup[] => [
   { id: "party", label: "Borçlar" },
   { id: "billing", label: "Tahsilat" },
   { id: "treasury", label: "Kasa" },
@@ -48,12 +50,12 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "fund", label: "Fonlar" },
   { id: "enrollment", label: "Kayıtlar" },
   { id: "attendance", label: "Devam" },
-  { id: "program", label: "Gruplar" },
-  { id: "leads", label: "Adaylar" },
+  { id: "program", label: term("group.plural") },
+  { id: "leads", label: term("lead.plural") },
   { id: "commission", label: "Hakediş" },
   { id: "gate", label: "Girişler" },
   { id: "handover", label: "Varış ve teslim" },
-  { id: "assessment", label: "Değerlendirme" },
+  { id: "assessment", label: term("assessment") },
   { id: "exams", label: "Deneme" },
   { id: "match", label: "Maçlar" },
   { id: "board", label: "Kararlar" },
@@ -61,7 +63,7 @@ const REPORT_GROUPS: readonly ReportGroup[] = Object.freeze([
   { id: "equipment", label: "Malzeme" },
   { id: "attachments", label: "Belgeler" },
   { id: "core", label: "Günlük" },
-]);
+];
 
 /** Who fills which group and how full it is. */
 const groupFill = ({ term, today }: ReportWords): ReportDefinition => ({
@@ -240,4 +242,4 @@ const membershipReports = ({
   );
 
 export type { ReportWords };
-export { membershipReports, REPORT_GROUPS };
+export { membershipReports, reportGroups };

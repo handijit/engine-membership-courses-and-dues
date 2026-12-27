@@ -136,6 +136,7 @@ const createGate = (
     clock,
     data,
     hooks,
+    program,
     settings,
     services: { attachments, entitlements, party },
   } = world;
@@ -299,7 +300,7 @@ const createGate = (
           "SELECT 1 FROM entrycontrol_visit WHERE visited_object_type = 'asset.object' AND visited_object_id = ? AND deleted_at IS NULL LIMIT 1"
         )
         .get(id) !== undefined
-      ? "Ziyaretçi kaydı olan yer silinmez."
+      ? `Ziyaretçi kaydı olan ${program.lower("unit")} silinmez.`
       : null;
   });
 

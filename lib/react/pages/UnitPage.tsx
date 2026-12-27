@@ -327,7 +327,7 @@ const UnitPage = ({
           isOpen
           variant="destructive"
           title={`${named.name} silinsin mi?`}
-          description="Listeden kalkar. Malik ya da kiracı kaydı olan yer silinmez."
+          description={`Listeden kalkar. Malik ya da kiracı kaydı olan ${lower("unit")} silinmez.`}
           confirmLabel="Sil"
           onClose={close}
           onConfirm={() =>

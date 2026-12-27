@@ -2,6 +2,7 @@ import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
 import type { HelpArticle } from "@handijitcom/app-kit/react";
 import type { ProgramFace } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { capital } from "./kit";
 import type { Route } from "./routes";
 
 /** The help panel's articles in the program's words (TASARIM section 11): one per main task. */
@@ -12,13 +13,14 @@ const helpOf = (
   >
 ): readonly HelpArticle<Route>[] => {
   const { isModuleOn, menu, term } = face;
+  const lower = (key: string): string => term(key).toLocaleLowerCase("tr-TR");
   const isHeld = hasFlats(face);
   const people = term("person.plural");
-  const person = term("person").toLocaleLowerCase("tr-TR");
-  const group = term("group").toLocaleLowerCase("tr-TR");
-  const level = term("level").toLocaleLowerCase("tr-TR");
-  const lesson = term("lesson").toLocaleLowerCase("tr-TR");
-  const lessons = term("lesson.plural").toLocaleLowerCase("tr-TR");
+  const person = lower("person");
+  const group = lower("group");
+  const level = lower("level");
+  const lesson = lower("lesson");
+  const lessons = lower("lesson.plural");
   return [
     {
       id: "person",
@@ -244,12 +246,12 @@ const helpOf = (
             body: (
               <p>
                 Arızanın yerini, türünü ve ne olduğunu yazın; bildireni
-                seçerseniz kimin söylediği de kalır. Ata ile bir görevli seçin
-                ya da çağırdığınız firmayı yazın. İş bitince Kapat deyip ne
-                yapıldığını yazın. Aynı yerde aynı tür arıza 90 günde yeniden
-                çıkarsa arızanın sayfasında görünür. Belli aralıkla bakılanları
-                Bakım planları sekmesine ekleyin; günü yaklaşınca Bugün&apos;de
-                çıkar.
+                seçerseniz kimin söylediği de kalır. Ata ile bir{" "}
+                {lower("staff")} seçin ya da çağırdığınız firmayı yazın. İş
+                bitince Kapat deyip ne yapıldığını yazın. Aynı yerde aynı tür
+                arıza 90 günde yeniden çıkarsa arızanın sayfasında görünür.
+                Belli aralıkla bakılanları Bakım planları sekmesine ekleyin;
+                günü yaklaşınca Bugün&apos;de çıkar.
               </p>
             ),
             keywords: ["arıza", "tamir", "bakım", "asansör", "firma"],
@@ -266,12 +268,13 @@ const helpOf = (
             summary: `${term("match.plural")} > maç > Kadroyu kur; sonra Kafile listesi yazdır.`,
             body: (
               <p>
-                Takımı seçili maçta Kadroyu kur, o gün takımda olanları getirir;
-                lisansı, vizesi ya da raporu eksik olan adının yanında yazar.
-                Antrenör gibi başkalarını Başka birini ekle ile alın. Davet
-                iletisini gönderdikten sonra gelen yanıtı satırdan seçin. Kafile
-                sekmesinde gitmeyenin işaretini kaldırın. Masraflar kasadan
-                düşer ve bütçeyle karşılaştırılır.
+                {capital(term("group.acc"))} seçili maçta Kadroyu kur, o günkü
+                kişileri getirir; lisansı, vizesi ya da raporu eksik olan adının
+                yanında yazar.
+                {term("staff")} gibi başkalarını Başka birini ekle ile alın.
+                Davet iletisini gönderdikten sonra gelen yanıtı satırdan seçin.
+                Kafile sekmesinde gitmeyenin işaretini kaldırın. Masraflar
+                kasadan düşer ve bütçeyle karşılaştırılır.
               </p>
             ),
             keywords: ["maç", "kadro", "kafile", "deplasman", "lisans"],
@@ -290,10 +293,10 @@ const helpOf = (
               <p>
                 Malzeme ve bedenler sekmesinde malzemeyi, bedenlerini ve depoda
                 kaç tane olduğunu yazın. Malzeme verdikçe depodaki sayı düşer,
-                teslim aldıkça artar; yeni mal gelince sayıyı elle düzeltin. Bir
-                gruba birden vermek için Diğer işlemler&apos;den Toplu malzeme
-                dağıt&apos;ı seçin. Ayrılanlarda kalan malzeme Geri alınacak
-                sekmesindedir.
+                teslim aldıkça artar; yeni mal gelince sayıyı elle düzeltin. Bir{" "}
+                {lower("group.dat")} birden vermek için Diğer işlemler&apos;den
+                Toplu malzeme dağıt&apos;ı seçin. Ayrılanlarda kalan malzeme
+                Geri alınacak sekmesindedir.
               </p>
             ),
             keywords: ["malzeme", "forma", "beden", "zimmet", "iade"],
@@ -504,13 +507,14 @@ const helpOf = (
           {
             id: "term",
             title: `Biten ${term("period.acc").toLocaleLowerCase("tr")} kapatmak`,
-            summary: `${term("group.plural")} > Diğer işlemler > ${term("period.acc")} kapat.`,
+            summary: `${term("group.plural")} > Diğer işlemler > ${capital(term("period.acc"))} kapat.`,
             body: (
               <p>
-                Program {level} geçecekleri ve yeni gruplarını önerir; her
-                satırı değiştirebilirsiniz. Süresi biten kayıtlar bugünkü
-                fiyatla yenilenir, süresi devam edenler olduğu gibi sürer. Önce
-                bütün yoklamaları alın: kapatılan dönem yeniden açılmaz.
+                Program {level} geçecekleri ve yeni {lower("group.plural")}{" "}
+                listesini önerir; her satırı değiştirebilirsiniz. Süresi biten
+                kayıtlar bugünkü fiyatla yenilenir, süresi devam edenler olduğu
+                gibi sürer. Önce bütün yoklamaları alın: kapatılan{" "}
+                {lower("period")} yeniden açılmaz.
               </p>
             ),
             keywords: ["dönem", "kapat", "seviye", "yeni dönem", "aktar"],

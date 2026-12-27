@@ -86,9 +86,7 @@ const GroupsPage = ({
               name(),
               choice("level", term("level")),
               choice("instructor", term("staff")),
-              reference("room", term("classroom"), (room) =>
-                open("unit", room)
-              ),
+              reference("room", term("unit"), (room) => open("unit", room)),
               text("fill", "Doluluk"),
               badge("status", "Durum", GROUP_TONES, (value) =>
                 optionOf("group", "status", value)

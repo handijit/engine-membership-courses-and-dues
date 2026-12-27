@@ -45,6 +45,7 @@ import type { Candidate } from "../dialogs/match";
 import { ReasonDialog } from "../dialogs/reason";
 import { Facts } from "../facts";
 import {
+  capital,
   attempt,
   formFields,
   numberOf,
@@ -259,7 +260,9 @@ const MatchPage = ({
                     {row !== null &&
                       textOf(row, "group") !== null &&
                       squad.length > 0 &&
-                      small("Takımdan ekle", () => setAct({ kind: "squad" }))}
+                      small(`${capital(term("group.abl"))} ekle`, () =>
+                        setAct({ kind: "squad" })
+                      )}
                     {small(
                       "Başka birini ekle",
                       () => setAct({ kind: "player" }),

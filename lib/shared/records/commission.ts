@@ -7,10 +7,10 @@ import { defineRecord } from "@handijitcom/engine-kit";
 
 /** What a lesson is paid by; the last is a part of what its people pay for it. */
 const EARNING_METHODS = Object.freeze([
-  { value: "per_session", label: "Ders başına" },
+  { value: "per_session", label: "{term:lesson} başına" },
   { value: "hourly", label: "Saat başına" },
   { value: "per_participant", label: "Gelen kişi başına" },
-  { value: "percent", label: "Dersin ücretinden yüzde" },
+  { value: "percent", label: "{term:lesson} ücretinden yüzde" },
 ] as const);
 
 type Texts = { readonly [key: string]: string | Texts };
@@ -27,22 +27,25 @@ const asEarnings = <T extends object>(texts: T): T =>
   ) as T;
 
 const worded = asEarnings(COMMISSION_TEXTS);
-/** The module's words in a course: a lesson is paid for, not a repair. */
+/**
+ * The module's words in a course: a lesson is paid for, not a repair. They are read once, before the
+ * kind of business is chosen, so none of them names the lesson.
+ */
 const EARNING_TEXTS: typeof COMMISSION_TEXTS = {
   ...worded,
   errors: {
     ...worded.errors,
     periodChanged:
-      "{label} hesaplandıktan sonra dersler ya da kurallar değişti; hakedişi yeniden hesaplayıp denetleyin.",
+      "{label} hesaplandıktan sonra yoklamalar ya da kurallar değişti; hakedişi yeniden hesaplayıp denetleyin.",
   },
   periods: { ...worded.periods, paymentCategory: "Maaş ve ücret" },
   statement: {
     ...worded.statement,
-    jobs: "Ders sayısı",
-    base: "Ders ücreti",
-    reference: "Ders",
+    jobs: "Yoklama sayısı",
+    base: "Toplam ücret",
+    reference: "Dayanağı",
   },
-  warnings: { ...worded.warnings, no_measure: "Dersin ücreti yok" },
+  warnings: { ...worded.warnings, no_measure: "Ücreti yok" },
 } as typeof COMMISSION_TEXTS;
 
 /** Ücret kuralı (`commission.rule`): what a teacher earns by a lesson. */
@@ -62,13 +65,13 @@ const PAY_RULE = defineRecord({
     },
     amount: {
       ...COMMISSION_RULE_FIELDS.amount,
-      help: "Ders, saat ya da kişi başına ödenen.",
+      help: "{term:lesson}, saat ya da kişi başına ödenen.",
     },
     rate: {
       ...COMMISSION_RULE_FIELDS.rate,
       label: "Oran (%)",
       max: 10_000,
-      help: "Yalnız yüzdede; KDV dahil ders ücretinden alınır.",
+      help: "Yalnız yüzdede; KDV dahil {lower:lesson} ücretinden alınır.",
     },
     min_participants: {
       ...COMMISSION_RULE_FIELDS.min_participants,

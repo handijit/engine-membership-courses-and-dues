@@ -248,7 +248,7 @@ describe("what a teacher earns", () => {
         output: "commission-statement",
         record: november.period?.id,
       })
-    ).toContain("Bu dönemde hakediş yok");
+    ).toContain("Bu ay hakediş yok");
     const { period } = compute(club) as {
       period: { id: string; version: number };
     };

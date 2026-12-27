@@ -54,7 +54,7 @@ const commissionModule = (
     data: (period, company) => {
       const statement = periods.statement(period);
       if (statement.entries.length === 0)
-        throw membershipError("NOT_FOUND", "Bu dönemde hakediş yok.");
+        throw membershipError("NOT_FOUND", "Bu ay hakediş yok.");
       return statementDocumentData({
         statement,
         company,

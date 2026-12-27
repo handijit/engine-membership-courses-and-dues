@@ -2,7 +2,8 @@ import { createTerms } from "@handijitcom/engine-kit";
 
 /**
  * The engine's words by key: a record names itself with them (`terms`) and a sector may say one
- * its own way with all its forms (`plural`, `acc`, `gen`).
+ * its own way with all its forms (`plural`, `acc`, `gen`, `dat`, `abl`). No ending is put together
+ * at run time: a sentence that needs a form names it, or is written around it.
  */
 const ENGINE_TERMS = createTerms({
   person: "Üye",
@@ -54,6 +55,8 @@ const ENGINE_TERMS = createTerms({
   "group.plural": "Gruplar",
   "group.acc": "grubu",
   "group.gen": "grubun",
+  "group.dat": "gruba",
+  "group.abl": "gruptan",
   period: "Dönem",
   "period.plural": "Dönemler",
   "period.acc": "dönemi",

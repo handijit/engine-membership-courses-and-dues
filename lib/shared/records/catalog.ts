@@ -8,7 +8,7 @@ import { recordWithout } from "./without";
 
 const SERVICE_KINDS = Object.freeze([
   { value: "membership", label: "Üyelik" },
-  { value: "term_course", label: "Dönem kaydı" },
+  { value: "term_course", label: "{term:period} kaydı" },
   { value: "entitlement_pack", label: { term: "entitlement" } },
   { value: "dues", label: "Aidat" },
   { value: "one_time", label: "Tek seferlik" },
@@ -23,7 +23,7 @@ const BILLING_PERIODS = Object.freeze([
 ] as const);
 
 const ENTITLEMENT_UNITS = Object.freeze([
-  { value: "session", label: "Ders" },
+  { value: "session", label: { term: "lesson" } },
   { value: "minute", label: "Dakika" },
   { value: "entry", label: "Giriş" },
 ] as const);

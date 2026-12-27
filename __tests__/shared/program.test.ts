@@ -12,7 +12,8 @@ import {
   messageDefaults,
   MODULE_LIST,
   OUTPUT_NAMES,
-  REPORT_GROUPS,
+  ENGINE_TERMS,
+  reportGroups,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramSpec } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
@@ -26,6 +27,8 @@ const TEAM = {
   "group.plural": "Takımlar",
   "group.acc": "takımı",
   "group.gen": "takımın",
+  "group.dat": "takıma",
+  "group.abl": "takımdan",
 };
 
 describe("a program on the engine", () => {
@@ -132,7 +135,7 @@ describe("the engine's lists", () => {
       journalEvent: journalEventSql(),
       journalPacked: () => "[]",
     });
-    const groups = REPORT_GROUPS.map(({ id }) => id);
+    const groups = reportGroups(ENGINE_TERMS.of()).map(({ id }) => id);
     for (const { group } of reports) {
       expect(groups).toContain(group);
       expect(MODULE_LIST).toContain(group);

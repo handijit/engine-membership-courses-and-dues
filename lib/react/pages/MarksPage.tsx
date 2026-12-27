@@ -79,7 +79,7 @@ const MarksPage = (asked: {
   readonly group?: string;
   readonly period?: string;
 }): ReactElement => {
-  const { call, printMerged, term } = useEngine();
+  const { call, lower, printMerged, term } = useEngine();
   const navigation = useScreenNavigation();
   const said = useSaid();
   const [drafts, setDrafts] = useState<ReadonlyMap<string, Draft>>(new Map());
@@ -123,15 +123,17 @@ const MarksPage = (asked: {
           ? { title: `Açık ${term("group").toLocaleLowerCase("tr")} yok.` }
           : sheet.period === null
             ? {
-                title: "Henüz dönem yok.",
-                description: "Notlar bir döneme girilir.",
-                action: goTo("Dönemlere git", {
+                title: `Henüz ${lower("period")} yok.`,
+                description: `Her not bir ${lower("period")} için girilir.`,
+                action: goTo(`${term("period.plural")} sekmesini aç`, {
                   view: "groups",
                   tab: "periods",
                 }),
               }
             : sheet.people.length === 0
-              ? { title: "Bu dönemde bu grupta kimse yok." }
+              ? {
+                  title: `Bu ${lower("period")} için bu ${lower("group")} boş.`,
+                }
               : null;
   const isClosed =
     sheet?.periods.find(({ id }) => id === sheet.period)?.isClosed === true;
@@ -279,7 +281,7 @@ const MarksPage = (asked: {
         empty={missing ?? { title: "" }}
       >
         {isClosed && (
-          <Alert tone="info" title="Bu dönem kapatıldı">
+          <Alert tone="info" title={`Bu ${lower("period")} kapatıldı`}>
             Notlar okunur ve yazdırılır; değişmez.
           </Alert>
         )}
@@ -396,7 +398,7 @@ const MarksPage = (asked: {
           onMoved={(moves, level) => {
             setMoving(false);
             void said(
-              `${String(moves.length)} kişi ${level} seviyesine geçti.`,
+              `${String(moves.length)} kişi geçti: ${level}.`,
               load.reload,
               () => call("assessment.levels.reverse", { moves })
             );

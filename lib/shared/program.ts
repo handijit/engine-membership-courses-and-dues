@@ -1,4 +1,4 @@
-import { checkProfile } from "@handijitcom/engine-kit";
+import { checkProfile, localizeTexts } from "@handijitcom/engine-kit";
 import type {
   ChannelAccess,
   FieldMap,
@@ -284,7 +284,7 @@ const defineMembershipProgram = (
         Object.entries(words).filter(([key]) =>
           Object.hasOwn(
             ENGINE_TERMS.words,
-            `${key.replace(/\.(?:plural|acc|gen)$/, "")}.plural`
+            `${key.replace(/\.(?:plural|acc|gen|dat|abl)$/, "")}.plural`
           )
         )
       )
@@ -323,7 +323,8 @@ const defineMembershipProgram = (
       isModuleOn,
       term,
       lookup: ENGINE_TERMS.lookup(words),
-      text: (ref: TextRef) => (typeof ref === "string" ? ref : term(ref.term)),
+      text: (ref: TextRef) =>
+        typeof ref === "string" ? localizeTexts(ref, term) : term(ref.term),
     });
   };
 

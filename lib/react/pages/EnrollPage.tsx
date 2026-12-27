@@ -458,7 +458,7 @@ const EnrollPage = ({
           (taken === null
             ? `${term("service")} seçin.`
             : isUnfit && !isFitSure
-              ? "Grup uymuyor. Başka bir grup seçin ya da Uymasa da ekle'yi işaretleyin."
+              ? `${term("group")} uymuyor. Başkasını seçin ya da Uymasa da ekle'yi işaretleyin.`
               : isTight && !isStaffChild
                 ? "İndirim ücretin yarısını aşıyor. İndirimi azaltın ya da kurum personelinin çocuğu olduğunu işaretleyin."
                 : (idProblem ?? endProblem ?? null))
@@ -500,7 +500,7 @@ const EnrollPage = ({
             <Field
               label="Bitiş"
               error={isTried ? endProblem : undefined}
-              hint="Boşsa hizmetin süresi ya da dönemin sonudur."
+              hint={`Boşsa hizmetin süresi ya da ${lower("period.gen")} sonudur.`}
             >
               {(props) => (
                 <DateField

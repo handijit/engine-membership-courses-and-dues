@@ -648,7 +648,7 @@ const PersonPage = ({
           <ConfirmDialog
             isOpen
             title="Birleştirme geri alınsın mı?"
-            description={`${merged.name} yeniden açılır; kendi borcu, belgeleri, grupları ve yakınları ona döner.`}
+            description={`${merged.name} yeniden açılır; kendi borcu, belgeleri, yakınları ve geçmişi ona döner.`}
             confirmLabel="Birleştirmeyi geri al"
             onClose={close}
             onConfirm={() =>

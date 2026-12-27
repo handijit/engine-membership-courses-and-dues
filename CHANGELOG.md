@@ -6,6 +6,27 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-28
+
+### Fixed
+
+- A group's place is called by the program's word for a place (`unit`) in the list, the form, the card and the files,
+  not by a kind of place ("Derslik" beside a club's "Tesisler").
+- Headings, notices, hints, refusals, reports and earnings texts that named a group, a lesson, a period, a level, one
+  of the staff, a lead or a place in the engine's words say the program's ("Takıma ekle", "Sınıfı değiştir"). What is
+  said before the kind of business is chosen (an undone step's name, a ready message, a printed heading) names none.
+- The letter of who is enrolled is "Kayıt belgesi"; the ready texts of a cancelled lesson and of an enrolment that
+  ends are "İptal bildirimi" and "Süre bitişi". A text the user wrote stays as it is.
+
+### Changed
+
+- A sector that renames `group` also gives `group.dat` and `group.abl` ("sınıfa", "sınıftan"); the start stops without
+  them.
+- A sector without a word of its own for `unit` reads "Yer" at a group's place: one whose groups have classrooms gives
+  `unit: 'Derslik'` with its forms (the nursery).
+- A record's labels, hints and choices may hold a term: `{term:lesson} başına`.
+- `REPORT_GROUPS` is `reportGroups(term)`: a heading of the reports is the program's word.
+
 ## [1.0.4] - 2026-12-27
 
 ### Fixed

@@ -139,7 +139,7 @@ const createMembershipDataHost = ({
     ...(sector.modules === undefined
       ? {}
       : { sector: { modules: sector.modules } }),
-    beforeWrite: writeGuard,
+    beforeWrite: writeGuard(program),
     operations: (engine) => {
       const world = createWorld(engine, {
         definition,
