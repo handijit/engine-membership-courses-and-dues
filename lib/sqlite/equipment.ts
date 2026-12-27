@@ -338,7 +338,11 @@ const createEquipment = (
 
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
-    issues({ view: "out", contact: id, limit: 1, offset: 0 }).total > 0
+    data.db
+      .prepare(
+        "SELECT 1 FROM membership_issue WHERE contact_id = ? AND returned_on IS NULL AND reversed_by IS NULL AND deleted_at IS NULL"
+      )
+      .get(id) !== undefined
       ? "Üzerinde malzeme olan kişi silinmez; önce malzemeyi geri alın."
       : null
   );

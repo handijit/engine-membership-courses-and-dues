@@ -2,7 +2,8 @@ import type { EngineModule } from "@handijitcom/engine-kit/sqlite";
 
 import { STAFF_TYPE, UNIT_TYPE } from "./hooks";
 import { referencesTo } from "./merge";
-import { GROUP_TYPE } from "./roster";
+import { GROUP_TYPE, SESSION_TYPE } from "./roster";
+import { RESOURCE_KINDS } from "./schedule";
 import { CONTACT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
@@ -15,10 +16,15 @@ type Use = readonly [rows: string, why: string];
  */
 const LESSON = `s.deleted_at IS NULL AND (s.attendance_closed_at IS NOT NULL OR s.group_type IS NOT '${GROUP_TYPE}'
   OR EXISTS (SELECT 1 FROM membership_group g WHERE g.id = s.group_id AND g.deleted_at IS NULL))`;
-/** A lesson holding a teacher or a place. A weekly plan is its lessons: it stays when they go. */
+/**
+ * A lesson holding a teacher or a place, found by the board's holdings: a cancelled one holds
+ * nobody. A weekly plan is its lessons: it stays when they go.
+ * The plus keeps SQLite from looking them up by their type, which every lesson has.
+ */
 const held = (kind: "instructor" | "place"): string =>
-  `scheduling_resource r CROSS JOIN scheduling_session s, json_each(s.resources) j WHERE r.kind = '${kind}'
-     AND r.subject_id = ?1 AND ${LESSON} AND json_extract(j.value, '$.resourceId') = r.id`;
+  `scheduling_resource r CROSS JOIN scheduling_allocation h ON h.resource_id = r.id AND +h.owner_type = '${SESSION_TYPE}'
+     CROSS JOIN scheduling_session s ON s.id = h.owner_id
+     WHERE r.subject_type = '${RESOURCE_KINDS[kind]}' AND r.subject_id = ?1 AND r.deleted_at IS NULL AND ${LESSON}`;
 const named = (table: string, column: string): string =>
   `${table} WHERE ${column} = ?1 AND deleted_at IS NULL`;
 const inPeriod = (table: string): string =>
@@ -29,14 +35,15 @@ const STAFF_USES: readonly Use[] = [
   [held("instructor"), "adına yazılmış ders var"],
   [
     `scheduling_availability a JOIN scheduling_resource r ON r.id = a.resource_id AND r.deleted_at IS NULL
-       WHERE r.kind = 'instructor' AND r.subject_id = ?1 AND a.deleted_at IS NULL`,
+       WHERE r.subject_type = '${STAFF_TYPE}' AND r.subject_id = ?1 AND a.deleted_at IS NULL`,
     "yazılmış izni var",
   ],
   ...[
     named("commission_rule", "staff_id"),
     named("commission_share", "staff_id"),
     inPeriod("commission_line"),
-    `${inPeriod("commission_dispute")} AND line_id IN (SELECT id FROM commission_line WHERE deleted_at IS NULL)`,
+    `${inPeriod("commission_dispute")}
+      AND EXISTS (SELECT 1 FROM commission_line l WHERE l.id = line_id AND l.deleted_at IS NULL)`,
     inPeriod("commission_extra_payment"),
   ].map((rows): Use => [rows, "hakedişi var"]),
   ...["employee_salary", "employee_ledger_entry"].map((table): Use => [
@@ -70,16 +77,19 @@ const CONTACT_USES: readonly Use[] = [
     `${named("membership_log_entry", "contact_id")} AND reversed_by IS NULL`,
     `Günlüğü yazılmış kişi ${PASSIVE}`,
   ],
-  [
-    `asset_ownership WHERE deleted_at IS NULL AND (party_id IN (SELECT id FROM party_account WHERE contact_id = ?1)
-       OR second_id IN (SELECT id FROM party_account WHERE contact_id = ?1))`,
+  ...["party_id", "second_id"].map((holder): Use => [
+    `party_account a JOIN asset_ownership o ON o.${holder} = a.id
+       WHERE a.contact_id = ?1 AND a.deleted_at IS NULL AND o.deleted_at IS NULL`,
     `Malik ya da kiracı olan kişi ${PASSIVE}`,
-  ],
+  ]),
 ];
 
 const UNIT_USES: readonly Use[] = [
   [held("place"), "Dersi olan yer silinmez."],
-  [named("asset_meter_reading", "object_id"), "Sayacı okunmuş yer silinmez."],
+  [
+    `${named("asset_meter_reading", "object_id")} AND kind = 'reading'`,
+    "Sayacı okunmuş yer silinmez.",
+  ],
   [
     named("membership_meeting_attendee", "unit_object_id"),
     "Toplantı hazirununda olan yer silinmez.",
@@ -99,7 +109,9 @@ const GROUP_USES: readonly Use[] = [
     `Sırada bekleyeni olan grup ${CLOSE}`,
   ],
   [
-    `${named("membership_log_entry", "group_id")} AND reversed_by IS NULL`,
+    // Found by the people who were ever in the group: the log has no index of its groups.
+    `membership_group_member m JOIN membership_log_entry e ON e.contact_id = m.contact_id AND e.group_id = m.group_id
+       WHERE m.group_id = ?1 AND e.deleted_at IS NULL AND e.reversed_by IS NULL`,
     `Günlüğü olan grup ${CLOSE}`,
   ],
   [named("membership_match", "group_id"), `Maçı olan grup ${CLOSE}`],

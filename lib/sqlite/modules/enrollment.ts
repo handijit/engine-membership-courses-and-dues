@@ -8,6 +8,7 @@ import type { Dues } from "../dues";
 import { ENROLLMENT_TYPE } from "../dues";
 import type { Enrollments } from "../enrollment";
 import { day, id, nothing, reason } from "../input";
+import { UNIT_TYPE } from "../hooks";
 import type { Refunds } from "../refunds";
 import { CONTACT_TYPE } from "../services";
 import type { MembershipWorld } from "../world";
@@ -40,16 +41,22 @@ const enrollmentModule = (
   }
 ): OperationTable => {
   const { bridge, clock, data, hooks, operations, services } = world;
-  hooks.inUse.push((type, target) =>
-    (type === CONTACT_TYPE || type === "units.unit") &&
+  const enrolled = (where: string, target: string): boolean =>
     data.db
       .prepare(
-        "SELECT 1 FROM membership_enrollment WHERE ? IN (contact_id, unit_object_id) AND deleted_at IS NULL"
+        `SELECT 1 FROM membership_enrollment WHERE ${where} AND deleted_at IS NULL`
       )
-      .get(target) !== undefined
-      ? type === CONTACT_TYPE
-        ? "Kaydı olan kişi silinmez; durumunu Pasif yapın."
-        : "Aidat kaydı olan yer silinmez."
+      .get(target) !== undefined;
+  hooks.inUse.push((type, target) =>
+    type === CONTACT_TYPE && enrolled("contact_id = ?", target)
+      ? "Kaydı olan kişi silinmez; durumunu Pasif yapın."
+      : null
+  );
+  // One that ended was of an owner or a tenant of the flat, whose own row keeps the flat.
+  hooks.inUse.push((type, target) =>
+    type === UNIT_TYPE &&
+    enrolled("unit_object_id = ? AND status IN ('active','frozen')", target)
+      ? "Aidat kaydı olan yer silinmez."
       : null
   );
   // Who is to be asked whether they go on: one line each, the list behind it.

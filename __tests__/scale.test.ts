@@ -1,7 +1,7 @@
 // How fast a business with 20.000 people and 500.000 account entries answers, and one with 5.000
 // enrolments and 200.000 marks in its lessons (engine doc S17). It takes minutes, so it runs only
-// when asked for: `SCALE=20000 ENROLLED=5000 FLATS=5000 YEARS=5 INVOICES=60000
-// npx vitest run __tests__/scale.test.ts --silent=false`.
+// when asked for: `SCALE=20000 ENROLLED=5000 FLATS=5000 LESSONS=60000 YEARS=5
+// INVOICES=60000 npx vitest run __tests__/scale.test.ts --silent=false`.
 import { journalEventSql } from "@handijitcom/data/sqlite";
 import { addDays } from "@handijitcom/date";
 import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
@@ -20,6 +20,7 @@ const LAST = ["Yılmaz", "Çelik", "Şahin", "Öztürk", "Işık", "Güneş"];
 
 const ENROLLED = Number(process.env["ENROLLED"] ?? 0);
 const FLATS = Number(process.env["FLATS"] ?? 0);
+const LESSONS = Number(process.env["LESSONS"] ?? 0);
 /** The years of a till with a hundred receipts a day. */
 const YEARS = Number(process.env["YEARS"] ?? 0);
 const INVOICES = Number(process.env["INVOICES"] ?? 0);
@@ -44,6 +45,27 @@ const stopwatch = () => {
       if (limit !== null && Math.max(first, median) > limit) slow.push(name);
     },
   };
+};
+
+/** What an import of five hundred rows asks when it is taken back and nothing names them. */
+const timeUses = (
+  club: Club,
+  time: ReturnType<typeof stopwatch>["time"]
+): void => {
+  const { inUse } = club.engine().hooks;
+  for (const type of [
+    "party.contact",
+    "employee.staff",
+    "units.unit",
+    "membership.group",
+  ])
+    time(`what names 500 of ${type}`, 1_000, () => {
+      for (let at = 0; at < 500; at += 1)
+        for (const check of inUse)
+          expect(
+            check(type, "0198f0a0-0000-7000-8000-000000000000")
+          ).toBeNull();
+    });
 };
 
 /** Every report as it opens, and with every filter taken off: the whole history in one answer. */
@@ -396,6 +418,7 @@ describe.skipIf(ENROLLED === 0)("a course with many lessons", () => {
     }
     timeReports(club, time);
     expect(count).toBeGreaterThanOrEqual(ENROLLED * 39);
+    timeUses(club, time);
     expect(slow).toEqual([]);
   });
 });
@@ -481,6 +504,7 @@ describe.skipIf(FLATS === 0)("an estate with many flats", () => {
     time("enrolments", 300, () =>
       club.page("enrollment.enrollment", { limit: 200 })
     );
+    timeUses(club, time);
     expect(slow).toEqual([]);
   });
 });
@@ -556,6 +580,89 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
     // stands there, and its first close makes the next read quick; an index for it would weigh on every
     // write of every program. Its time is written down only; "a till of many years" has the limit.
     timeDayEnd(club, time, null);
+    timeUses(club, time);
+    expect(slow).toEqual([]);
+  });
+});
+
+describe.skipIf(LESSONS === 0)("a school with years of lessons", () => {
+  it("removes and takes back in time", { timeout: 60 * 60_000 }, () => {
+    const club = openClub();
+    const bring = (record: string, names: readonly string[]) =>
+      club.call<{
+        batchId: number;
+        report: { rows: readonly { id: string }[] };
+      }>(`${record}:import-commit`, {
+        fileName: "liste.xlsx",
+        rows: names.map((name) => [name, "Eğitmen"]),
+        mapping:
+          record === "staff.employee" ? { name: 0, title: 1 } : { name: 0 },
+      });
+    const named = (word: string, count: number): string[] =>
+      Array.from({ length: count }, (_, at) => `${word} ${String(at)}`);
+    const teaching = bring("staff.employee", named("Eğitmen", 50));
+    // Seven lessons a week of each group, 210 weeks back from today.
+    const each = 7 * 210;
+    let count = 0;
+    for (let at = 0; count < LESSONS; at += 1) {
+      const { id: group } = club.add("program.group", {
+        name: `Grup ${String(at)}`,
+        instructor: teaching.report.rows[at % 50]?.id,
+      });
+      const half = String(at % 60).padStart(2, "0");
+      const hour = String(6 + (at % 14)).padStart(2, "0");
+      for (let from = 0; from < each && count < LESSONS; from += 350)
+        count += club.call<{ count: number }>("schedule.series.create", {
+          group,
+          slots: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+            weekday,
+            startsAt: `${hour}:${half}`,
+            duration: 45,
+          })),
+          from: addDays(TODAY, from - each),
+          until: addDays(TODAY, from - each + 349),
+          reason: "Hacim",
+        }).count;
+    }
+    const free = bring("staff.employee", named("Yeni", 51));
+    const people = bring("party.contact", named("Kişi", 300));
+    const { slow, time } = stopwatch();
+    const once = (name: string, limit: number, work: () => void): void => {
+      const start = performance.now();
+      work();
+      const took = performance.now() - start;
+      process.stdout.write(
+        `${name}: ${took.toFixed(0)} ms, sınır ${String(limit)}\n`
+      );
+      if (took > limit) slow.push(name);
+    };
+    const remove = (id: string): unknown => ({ id, version: 1 });
+    process.stdout.write(`${String(count)} ders\n`);
+    once("a teacher with lessons is kept", 300, () => {
+      expect(
+        club.why(
+          "staff.employee:remove",
+          remove(teaching.report.rows[0]?.id as string)
+        )
+      ).toContain("silinmez");
+    });
+    once("a teacher without lessons is removed", 300, () => {
+      club.call(
+        "staff.employee:remove",
+        remove(free.report.rows[50]?.id as string)
+      );
+    });
+    once("50 teachers taken back", 5_000, () => {
+      expect(
+        club.call("staff.employee:import-undo", free.batchId)
+      ).toMatchObject({ done: 50 });
+    });
+    once("300 people taken back", 5_000, () => {
+      expect(
+        club.call("party.contact:import-undo", people.batchId)
+      ).toMatchObject({ done: 300 });
+    });
+    timeUses(club, time);
     expect(slow).toEqual([]);
   });
 });

@@ -230,10 +230,14 @@ const createHandover = (
 
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
-    store.count({
-      where: "contact_id = ?1 OR picked_by_contact_id = ?1",
-      params: [id],
-    }) > 0
+    // Who picked a child up was linked to the child, then or still.
+    data.db
+      .prepare(
+        `SELECT 1 FROM membership_pickup WHERE contact_id = ?1 AND deleted_at IS NULL
+         UNION ALL SELECT 1 FROM party_contact_link l JOIN membership_pickup p ON p.contact_id = l.contact_id
+           WHERE l.related_id = ?1 AND p.picked_by_contact_id = ?1 AND p.deleted_at IS NULL LIMIT 1`
+      )
+      .get(id) !== undefined
       ? "Varış ya da teslim kaydı olan kişi silinmez; durumunu Ayrıldı yapın."
       : null
   );

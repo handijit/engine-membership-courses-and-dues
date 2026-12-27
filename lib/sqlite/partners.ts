@@ -279,7 +279,7 @@ const createPartners = (
     data.db
       .prepare(
         `SELECT 1 FROM contract_contract t JOIN party_account a ON a.id = t.account_id
-         WHERE a.contact_id = ? AND t.deleted_at IS NULL`
+         WHERE a.contact_id = ? AND a.deleted_at IS NULL AND t.deleted_at IS NULL`
       )
       .get(id) !== undefined
       ? "Sözleşmesi olan firma silinmez."

@@ -296,7 +296,7 @@ const createGate = (
     return type === "units.unit" &&
       data.db
         .prepare(
-          "SELECT 1 FROM entrycontrol_visit WHERE visited_object_id = ? AND deleted_at IS NULL LIMIT 1"
+          "SELECT 1 FROM entrycontrol_visit WHERE visited_object_type = 'asset.object' AND visited_object_id = ? AND deleted_at IS NULL LIMIT 1"
         )
         .get(id) !== undefined
       ? "Ziyaretçi kaydı olan yer silinmez."

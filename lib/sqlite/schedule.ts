@@ -341,4 +341,4 @@ const createSchedule = (
 };
 
 export type { BoardLesson, Clash, LessonInput, Schedule, SeriesPlan };
-export { createSchedule };
+export { createSchedule, RESOURCE_KINDS };

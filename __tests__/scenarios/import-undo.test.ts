@@ -4,7 +4,7 @@ import {
   defineSectorModule,
   defineSectorSchema,
 } from "@handijitcom/engine-kit/sqlite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
@@ -616,5 +616,69 @@ describe("the other lists, brought in and used", () => {
     });
     expect(club.get("treasury.account", till.id)["balance"]).toBe(-340_000);
     expect(club.get("treasury.expense", ids[0])["is_taken_back"]).toBe(false);
+  });
+});
+
+/** The table a step reads whole; a search by a kind or a status alone reads as good as all of it. */
+const readWhole = (step: string): string | null => {
+  const [, how, table, by] =
+    /^(SCAN|SEARCH) (\S+)(?:.*\((.+)\))?/u.exec(step) ?? [];
+  if (table === undefined) return null;
+  const columns = [...(by ?? "").matchAll(/(\w+)[=<>]/gu)].map(
+    ([, name]) => name
+  );
+  return how === "SCAN" ||
+    columns.every((name) =>
+      /(?:^|_)(?:type|kind|status|state)$/u.test(name as string)
+    )
+    ? table
+    : null;
+};
+
+// Taking an import back asks this for every row: a table that grows with the years is not read whole.
+it("finds what names a record by an index", () => {
+  const club = openClub();
+  const { db } = club.engine().data;
+  const prepare = vi.spyOn(db, "prepare");
+  const { inUse } = club.engine().hooks;
+  const read = Object.fromEntries(
+    ["party.contact", "employee.staff", "units.unit", "membership.group"].map(
+      (type) => {
+        prepare.mockClear();
+        for (const check of inUse) check(type, club.person("Ada").id);
+        const asked = new Set(
+          prepare.mock.calls
+            .map(([sql]) => sql)
+            .filter(
+              (sql) =>
+                /^SELECT (1|COUNT)/u.test(sql) && !sql.includes("sqlite_schema")
+            )
+        );
+        return [
+          type,
+          [...asked].flatMap((sql) =>
+            (
+              db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as {
+                detail: string;
+              }[]
+            ).flatMap(({ detail }) => readWhole(detail) ?? [])
+          ),
+        ];
+      }
+    )
+  );
+  prepare.mockRestore();
+  // Only what a business has a few of: its months, services, lines, matches, meetings and papers given.
+  expect(read).toEqual({
+    "party.contact": ["f", "membership_queue_entry"],
+    "employee.staff": [
+      "commission_share",
+      "commission_period",
+      "commission_period",
+      "commission_period",
+      "route_route",
+    ],
+    "units.unit": ["membership_group", "membership_meeting_attendee"],
+    "membership.group": ["membership_queue_entry", "membership_match"],
   });
 });
