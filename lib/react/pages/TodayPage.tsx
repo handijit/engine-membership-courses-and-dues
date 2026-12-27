@@ -7,7 +7,10 @@ import {
 import { HomePage, StartChecklist } from "@handijitcom/app-kit/react";
 import type { HomeListItem } from "@handijitcom/app-kit/react";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
-import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  activePeople,
+  peopleOf,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -148,7 +151,7 @@ const TodayPage = (): ReactElement => {
         // The tile counts what its list shows; a paper that is only ending waits below.
         missing: () =>
           call<Page>("party.contact:list", {
-            filters: { missing: true, status: ["active"] },
+            filters: peopleOf(profile.roles, "missing"),
             limit: 1,
           }),
         late: () =>

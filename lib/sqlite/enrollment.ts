@@ -625,6 +625,7 @@ const createEnrollments = (
         "İndirim ilan edilen ücretin yarısını aşıyor. MEB yalnız kurum personelinin çocuğunda buna izin verir (md. 54).",
         "discounts"
       );
+    if (unit === null) people.enter(contact);
     const today = clock.today();
     const enrollment = rows.insert({
       enrollment_no: numberOf(),

@@ -1,6 +1,9 @@
 import { uniqueKey } from "@handijitcom/data";
 import type { ContactId } from "@handijitcom/domain-party";
-import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  membershipError,
+  ownRoles,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import type {
   BondKind,
   PersonRole,
@@ -49,12 +52,15 @@ type People = {
   readonly recipient: (contactId: string) => Recipient;
   /** Marks a person with a role they did not have (a flat's new tenant). */
   readonly wear: (contactId: string, role: PersonRole) => void;
+  /** Makes a guardian or one of the staff who takes part one of the business's own people. */
+  readonly enter: (contactId: string) => void;
 };
 
 const createPeople = ({
   data,
+  definition: { roles },
   services: { party },
-}: Pick<MembershipWorld, "data" | "services">): People => {
+}: Pick<MembershipWorld, "data" | "definition" | "services">): People => {
   const need: People["need"] = (contactId) => {
     const contact = party.contacts.get(contactId as ContactId);
     if (contact === null)
@@ -86,6 +92,16 @@ const createPeople = ({
       isTheirs,
       isPrimary: link.isPrimary,
     }));
+  };
+  const wear: People["wear"] = (contactId, role) => {
+    const person = need(contactId);
+    if (person.roles.includes(role)) return;
+    party.contacts.save({
+      id: person.id,
+      version: person.version,
+      kind: person.kind as never,
+      roles: [...person.roles, role],
+    });
   };
   const byName = (kind: BondKind, isTheirs: boolean) => (bond: Bond) =>
     bond.kind === kind && bond.isTheirs === isTheirs;
@@ -136,15 +152,11 @@ const createPeople = ({
           }
         : { contact: first.contact, name: first.name, phone: first.phone };
     },
-    wear: (contactId, role) => {
-      const person = need(contactId);
-      if (person.roles.includes(role)) return;
-      party.contacts.save({
-        id: person.id,
-        version: person.version,
-        kind: person.kind as never,
-        roles: [...person.roles, role],
-      });
+    wear,
+    enter: (contactId) => {
+      const worn = need(contactId).roles;
+      if (!ownRoles(roles).some((role) => worn.includes(role)))
+        wear(contactId, roles[0] as PersonRole);
     },
   };
 };

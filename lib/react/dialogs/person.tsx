@@ -38,6 +38,7 @@ const NewPersonDialog = ({
           ? profile.roles.map((role) => `role_${role}`)
           : []),
       ]}
+      initial={{ [`role_${profile.roles[0] as string}`]: true }}
       title={`Yeni ${lower("person")}`}
       onClose={onClose}
       onSaved={(row) => {

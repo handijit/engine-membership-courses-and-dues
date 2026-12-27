@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-27
+
+### Fixed
+
+- Every tab of the people (Aktif, Borçlu, Belgesi eksik, Ayrılan, Tümü) counts the same people: the business's own.
+  Who is only a guardian and one of the staff are in none of them; the search and the page of whose they are open
+  their cards. The boxes of Bugün count with the tab they open (`peopleOf`, `ownRoles`).
+- A guardian or one of the staff who enrols or joins a group becomes one of the business's own people.
+- In an Excel file of people and their parents, a row marked only "Veli" is a parent only.
+- A person or an account that cannot be removed, and a number written on another card, are told in the program's own
+  words (`PARTY_WORDS`).
+
 ## [1.0.3] - 2026-12-27
 
 ### Fixed

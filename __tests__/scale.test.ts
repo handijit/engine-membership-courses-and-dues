@@ -4,7 +4,11 @@
 // INVOICES=60000 npx vitest run __tests__/scale.test.ts --silent=false`.
 import { journalEventSql } from "@handijitcom/data/sqlite";
 import { addDays } from "@handijitcom/date";
-import { membershipReports } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  membershipReports,
+  peopleOf,
+  ROLES,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { initialValues } from "@handijitcom/report";
 import { describe, expect, it } from "vitest";
 
@@ -563,10 +567,16 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
     time("people by phone", 150, () =>
       list("party.contact", { search: "0532 001" })
     );
-    time("people list", 300, () => list("party.contact", {}));
-    time("people in debt", 300, () =>
-      list("party.contact", { filters: { debtor: true } })
-    );
+    for (const tab of [
+      "active",
+      "debtors",
+      "missing",
+      "passive",
+      "all",
+    ] as const)
+      time(`people, ${tab}`, 300, () =>
+        list("party.contact", { filters: peopleOf(ROLES, tab) })
+      );
     time("accounts overdue", 300, () =>
       list("party.account", { filters: { overdue: true } })
     );

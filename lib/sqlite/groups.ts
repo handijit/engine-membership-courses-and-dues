@@ -335,6 +335,7 @@ const createGroups = (
             `${group.name}: ${misfits.map((each) => misfitText(each, program.term("level").toLocaleLowerCase("tr"))).join(", ")}.`,
             "to"
           );
+        people.enter(contact);
         members.insert({
           contact_id: contact,
           group_id: to,

@@ -103,10 +103,6 @@ const contactRecord = ({
         { value: "passive", label: "Ayrıldı" },
       ],
     } as FieldMap[string],
-    [`role_${roles[0] as string}`]: {
-      ...card[`role_${roles[0] as string}`],
-      default: true,
-    } as FieldMap[string],
     ...fields,
     ...(hasPhotoConsent ? ENGINE_FIELDS : omit(ENGINE_FIELDS, "photo_consent")),
     role: {
@@ -299,15 +295,44 @@ const BOND_KINDS = Object.freeze([
   { value: "emergency", label: "Acil durumda aranır" },
 ] as const);
 
-/** The filter of those the business counts as its own: here now, and more than another's guardian. */
+/** The roles of the business's own people: more than another's guardian. One of the staff has none. */
+const ownRoles = (roles: readonly PersonRole[]): readonly PersonRole[] =>
+  roles.filter((role) => role !== "guardian");
+
+/** What each tab of the people adds to whose own they are. */
+const PEOPLE_TABS = Object.freeze({
+  active: { status: ["active"] },
+  debtors: { debtor: true },
+  missing: { missing: true, status: ["active"] },
+  passive: { status: ["passive"] },
+  all: {},
+});
+type PeopleList = keyof typeof PEOPLE_TABS;
+
+/** The filter of a tab of the people. A box that opens the tab counts with it too. */
+const peopleOf = (
+  roles: readonly PersonRole[],
+  tab: PeopleList
+): Readonly<Record<string, boolean | string[]>> => ({
+  ...PEOPLE_TABS[tab],
+  role: [...ownRoles(roles)],
+});
+
+/** Those the business counts as its own and are here now. */
 const activePeople = (
   roles: readonly PersonRole[]
-): { status: string[]; role: string[] } => ({
-  status: ["active"],
-  role: roles.filter((role) => role !== "guardian"),
-});
+): Readonly<Record<string, boolean | string[]>> => peopleOf(roles, "active");
 
 type BondKind = (typeof BOND_KINDS)[number]["value"];
 
-export type { BondKind, ContactOptions, PersonRole };
-export { ACCOUNT, activePeople, BOND_KINDS, CONTACT, contactRecord, ROLES };
+export type { BondKind, ContactOptions, PeopleList, PersonRole };
+export {
+  ACCOUNT,
+  activePeople,
+  BOND_KINDS,
+  CONTACT,
+  contactRecord,
+  ownRoles,
+  peopleOf,
+  ROLES,
+};

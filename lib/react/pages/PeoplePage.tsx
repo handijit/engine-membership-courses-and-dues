@@ -1,4 +1,5 @@
-import { activePeople } from "@handijitcom/engine-membership-courses-and-dues";
+import { peopleOf } from "@handijitcom/engine-membership-courses-and-dues";
+import type { PeopleList } from "@handijitcom/engine-membership-courses-and-dues";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -20,40 +21,38 @@ import {
   useOption,
   useScreenNavigation,
 } from "../kit";
-import type { Filters, Row } from "../kit";
+import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { PeopleTab } from "../routes";
 
 const STATES: readonly {
-  readonly id: PeopleTab;
+  readonly id: PeopleList;
   readonly label: string;
-  readonly filters: Filters;
   readonly empty: string;
 }[] = [
-  // Read with `activePeople`, as the tile of Bugün counts them.
-  { id: "active", label: "Aktif", filters: {}, empty: "Aktif kayıt yok." },
+  { id: "active", label: "Aktif", empty: "Aktif kayıt yok." },
   {
     id: "debtors",
     label: "Borçlu",
-    filters: { debtor: true },
     empty: "Borçlu yok.",
   },
   {
     id: "missing",
     label: "Belgesi eksik",
-    filters: { missing: true, status: ["active"] },
     empty: "Belgesi eksik olan yok.",
   },
   {
     id: "passive",
     label: "Ayrılan",
-    filters: { status: ["passive"] },
     empty: "Ayrılan yok.",
   },
-  { id: "all", label: "Tümü", filters: {}, empty: "Henüz kayıt yok." },
+  { id: "all", label: "Tümü", empty: "Henüz kayıt yok." },
 ];
 
-/** Öğrenciler, üyeler, sakinler: everyone the business has a card of, and what is asked of them. */
+/**
+ * Öğrenciler, üyeler, sakinler, every tab of the business's own people (`peopleOf`). Who is only a
+ * guardian or one of the staff is found by the search and on the page of whose they are.
+ */
 const PeoplePage = ({
   tab = "active",
 }: {
@@ -72,14 +71,11 @@ const PeoplePage = ({
         routeOf={(id) => ({ view: "people", tab: id as PeopleTab })}
         testId="people"
         tabs={[
-          ...STATES.map(({ id, label, filters, empty }) =>
+          ...STATES.map(({ id, label, empty }) =>
             listTab({
               id,
               label,
-              filters:
-                id === "active"
-                  ? (activePeople(profile.roles) as typeof filters)
-                  : filters,
+              filters: peopleOf(profile.roles, id),
               source: "party.contact",
               empty,
               ...(id === "active" || id === "all"

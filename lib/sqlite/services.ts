@@ -64,6 +64,7 @@ import type {
 import {
   DISCOUNT_FACTS,
   EARNING_TEXTS,
+  PARTY_WORDS,
   TREASURY_WORDS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { createMatchingService } from "@handijitcom/matching/sqlite";
@@ -228,6 +229,7 @@ const createServices = (
     cash: treasury.cashBridge,
     kinds: BILLING_SCHEDULE_MOVEMENT_KINDS,
     onEvent,
+    texts: PARTY_WORDS,
     isContactInUse: (contactId) =>
       hooks.inUse
         .map((check) => check(CONTACT_TYPE, contactId))

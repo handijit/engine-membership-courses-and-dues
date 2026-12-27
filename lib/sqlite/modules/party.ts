@@ -192,6 +192,21 @@ const contactRecord = ({
         ...query,
         filters: { ...query.filters, candidate: false },
       }),
+    // Who is written down with no role said is what the program is about; a parent in a file of
+    // both is a parent only.
+    save: (input, previous) => {
+      const main = `role_${roles[0] as string}`;
+      const isUnsaid =
+        previous === null &&
+        input.values[main] == null &&
+        !roles.some((role) => input.values[`role_${role}`] === true);
+      return record.save(
+        isUnsaid
+          ? { ...input, values: { ...input.values, [main]: true } }
+          : input,
+        previous
+      );
+    },
   };
 };
 

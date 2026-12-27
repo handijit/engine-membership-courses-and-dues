@@ -95,5 +95,6 @@ export { FUND_ASKED, FUND_COLLECTED, FUND_SPENT } from "./shared/reports/fund";
 export { membershipReports, REPORT_GROUPS } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";
 export { ENGINE_TERMS } from "./shared/terms";
+export { PARTY_WORDS } from "./shared/party-texts";
 export { TREASURY_WORDS } from "./shared/treasury-texts";
 export * from "./shared/rules";
