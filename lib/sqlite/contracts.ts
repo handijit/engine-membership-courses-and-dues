@@ -7,6 +7,8 @@ import type { companyLetterhead } from "@handijitcom/engine-kit/sqlite";
 import {
   CONTACT,
   COURSE_TERMS,
+  hasFlatDues,
+  membershipError,
   OUTPUT_NAMES,
   SCHOOL_TERMS,
   SERVICE,
@@ -481,6 +483,8 @@ const registerContracts = (
     title: (id) =>
       `${OUTPUT_NAMES["enrollment-form"] as string} ${load(id).number}`,
     data: (id, company) => {
+      if (hasFlatDues(program.face()))
+        throw membershipError("BLOCKED", "Bu programda kayıt formu basılmaz.");
       const loaded = load(id);
       const { guardian, person, text } = loaded;
       const blocks: Block[] = [

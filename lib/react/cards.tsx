@@ -6,6 +6,7 @@ import type { DataTableColumn, StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { ONE_LINE } from "./columns";
 import { RowButton, RowButtons } from "./buttons";
 import { ReasonDialog } from "./dialogs/reason";
 import { useEngine } from "./kit";
@@ -149,6 +150,7 @@ const useCertificateColumns = (
         key: "issuedAt",
         readOnly: "final",
         label: "Verildi",
+        className: ONE_LINE,
         render: ({ issuedAt }) => formatDateTime(issuedAt),
       },
       {

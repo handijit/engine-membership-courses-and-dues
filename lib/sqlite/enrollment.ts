@@ -24,6 +24,7 @@ import type { Dues } from "./dues";
 import { ENROLLMENT_TYPE } from "./dues";
 import type { Groups } from "./groups";
 import type { People } from "./people";
+import { familyAccountName } from "./names";
 import { isPeriodic, mostInstalments } from "./pricing";
 import type { Price, Pricing } from "./pricing";
 import { MEMBERSHIP_TABLE } from "./schema";
@@ -141,6 +142,8 @@ type Enrollments = {
   }) => readonly {
     readonly unit: string;
     readonly name: string;
+    /** Who would pay: the person and their name. */
+    readonly contact: string;
     readonly payer: string;
   }[];
   /** Another discount of a flat, from its next dues on; null: none. */
@@ -581,7 +584,7 @@ const createEnrollments = (
         .find(({ kind }) => kind === "family") ??
       party.accounts.save({
         contactId: payer.id,
-        name: `${payer.name} ailesi`,
+        name: familyAccountName(payer.name),
         kind: "family",
       });
     if (
@@ -1041,20 +1044,29 @@ const createEnrollments = (
         data.db
           .prepare(
             `SELECT f.id AS unit, f.code AS name,
-               (SELECT c.name FROM asset_ownership w JOIN party_account a ON a.id = w.party_id
+               (SELECT json_object('contact', c.id, 'payer', c.name)
+                FROM asset_ownership w JOIN party_account a ON a.id = w.party_id
                   JOIN party_contact c ON c.id = a.contact_id
                 WHERE w.object_id = f.id AND w.role IN ('owner', 'tenant') AND w.deleted_at IS NULL
                   AND w.from_date <= ? AND (w.to_date IS NULL OR w.to_date >= ?)
-                ORDER BY w.role = 'tenant' DESC LIMIT 1) AS payer
+                ORDER BY w.role = 'tenant' DESC LIMIT 1) AS holder
              FROM (${EVERY_UNIT}) f`
           )
           .all(startsOn, startsOn) as {
           unit: string;
           name: string;
-          payer: string | null;
+          holder: string | null;
         }[]
-      ).flatMap(({ unit, name, payer }) =>
-        payer === null || taken.has(unit) ? [] : [{ unit, name, payer }]
+      ).flatMap(({ unit, name, holder }) =>
+        holder === null || taken.has(unit)
+          ? []
+          : [
+              {
+                unit,
+                name,
+                ...(JSON.parse(holder) as { contact: string; payer: string }),
+              },
+            ]
       );
     },
     discountUnit: ({ enrollment, pct2 }) => {

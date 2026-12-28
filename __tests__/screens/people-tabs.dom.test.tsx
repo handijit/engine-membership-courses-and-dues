@@ -31,7 +31,8 @@ const openSchool = async (): Promise<void> => {
     id: "test",
     name: "Test",
     glyph: "program-frame",
-    menu: MENU_ITEMS,
+    // The day's flow and the door bring boxes of their own in place of these.
+    menu: MENU_ITEMS.filter((item) => item !== "flow" && item !== "gate"),
     roles: ["student", "guardian"],
   });
   const world = createTestWorld({ program });

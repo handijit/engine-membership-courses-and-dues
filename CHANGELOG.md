@@ -6,6 +6,59 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-28
+
+### Added
+
+- "Dairelere aidat başlat" has a tick for every flat, all of them in at first: dues start in the ticked ones alone. The
+  same window opens from a flat's page and from a resident's ("Aidat başlat") with their own flat ticked.
+- `hasFlatDues`: whether dues are flats' alone (flats, and no group to enrol anyone in).
+- "Yaklaşan bakım", a tab of Arıza ve bakım: the plans whose reminder day has come (`due`).
+- The day's flow opens the day's log where the menu has no item for it (a study centre's homework), and prints today's
+  boarding sheet of every service route at once.
+- A flat's page has its people and its account as tabs ("Sakinler", "Hesap"): with an owner and a tenant one chooses whose
+  account; what is owed is collected from its next step. Its "Borcu yoktur yazısı" looks at everyone who holds the flat
+  and is refused with what each owes.
+- A choice above the list: a building's flats by block, a club's people by branch (a person is of every branch they have
+  a group in).
+- The term `lateFee`: what a program calls the compensation of a late debt.
+
+### Changed
+
+- The budget is a tab of Kasa ve giderler, no longer behind "Diğer işlemler".
+- A study centre's home page counts who did not come beside who is late; its missing papers stand in what waits. A
+  club's and a gym's counts who is inside, today's lessons, the memberships about to end, late debts and missing papers.
+- A phone, a day with its hour and an amount stay on one line in every table.
+- The home page's main action is the program's own: "Giriş ekranı" where the program starts at the door, "Tahsil et"
+  where dues are flats', "Varış al" where children come and no roll is taken, a new person where there is a door, else a
+  new enrolment.
+- A building's home page counts the month's collection, late debts, open faults and maintenance that is due. The month's
+  collection is what is paid of the debts written this month, rounded down; "–" when none was.
+- A nursery's home page counts who came, who did not, the classes whose log is not written and late debts; those who are
+  late and the papers that are missing stand in what waits.
+- `slots.homeTiles`: a sector's box gives how its count is read (`countOf`) and the screen it opens (`route`), and stands
+  before the box of late debts.
+- The box of faults counts the open ones, as the tab it opens does.
+
+### Fixed
+
+- A person renamed is called so wherever they live on: the staff's card (a trainer, a driver, who sees to a fault),
+  the account of their family and of their flat, the legal file, the leads' report and the handover report. A merge of
+  two cards and its taking back do the same, and so does a flat or a block renamed. Money still held is given back to
+  the name of today, and an invoice not cut yet takes the name, the address, the tax number and office, the phone and
+  the e-mail of the card that stays or of a card corrected; a value written on the draft by hand stays. An account
+  named by hand keeps its name; what was cut or printed keeps the name of its day.
+- An invoice at the rate 0 can be cut: it was refused for an exemption code no screen asked for. A service sold without
+  VAT keeps its code ("KDV istisna kodu", shown while its rate is 0) and gives it to its lines; the lines that have none
+  are asked for once, in the window that cuts the invoice or on the draft's page, where one line may also have a code of
+  its own (`billing.invoice.exemption`). A return keeps the codes of its invoice.
+- A flat or a room whose name is taken is refused at its name, and a block with flats in it says so in plain words.
+- The choices above the budget and a flat's account end where the page does.
+
+### Removed
+
+- A building opens no enrolment screen and prints no enrolment form: its dues start in flats.
+
 ## [1.0.5] - 2026-12-28
 
 ### Fixed

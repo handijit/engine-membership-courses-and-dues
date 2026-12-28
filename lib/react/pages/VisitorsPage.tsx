@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
-import { name, reference, text } from "../columns";
+import { ONE_LINE, name, reference, text } from "../columns";
 import { attempt, textOf, today, useEngine, useOpen, useSaid } from "../kit";
 import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
@@ -14,6 +14,7 @@ const FIELDS = ["name", "unit", "contact", "plate", "relation"] as const;
 const time = (key: string, label: string) => ({
   key,
   label,
+  className: ONE_LINE,
   render: (row: Row) => {
     const at = textOf(row, key);
     return at === null ? "–" : formatDateTime(at);

@@ -59,6 +59,14 @@ const ENGINE_FIELDS: FieldMap = {
     table: "membership_group",
     readOnly: true,
   },
+  skill: {
+    kind: "ref",
+    label: { term: "skill" },
+    record: "skill",
+    display: "name",
+    table: "employee_skill",
+    readOnly: true,
+  },
   units: { kind: "text", label: { term: "unit" }, readOnly: true },
   owed: { kind: "number", label: "Borç", scale: "kurus", readOnly: true },
   is_missing_document: {
@@ -140,6 +148,12 @@ const contactRecord = ({
                 id: "group",
                 label: { term: "group" },
                 field: "group",
+                kind: "ref",
+              } as const,
+              {
+                id: "skill",
+                label: { term: "skill" },
+                field: "skill",
                 kind: "ref",
               } as const,
             ]

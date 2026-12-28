@@ -93,6 +93,7 @@ const ENGINE_TERMS = createTerms({
   "discount.plural": "İndirimler",
   "discount.acc": "indirimi",
   notice: "Hatırlatma yazısı",
+  lateFee: "Gecikme bedeli",
   lateRule: "Gecikme kuralı",
   "lateRule.plural": "Gecikme kuralları",
   "lateRule.acc": "gecikme kuralını",

@@ -98,7 +98,11 @@ const KNOWN = ({
     term("invoice"),
     "COALESCE(x.number || ' · ', '') || COALESCE(x.party_name, '')",
   ],
-  ["casefile_file", "Dosya", "x.title"],
+  [
+    "casefile_file",
+    "Dosya",
+    "COALESCE((SELECT c.name FROM party_contact c WHERE c.id = x.party_id), (SELECT a.name FROM party_account a WHERE a.id = x.party_id), x.title)",
+  ],
   ["asset_object", term("unit"), "x.code"],
   ["employee_staff", term("staff"), "x.name"],
   ["attachment_document", term("document"), "x.title"],

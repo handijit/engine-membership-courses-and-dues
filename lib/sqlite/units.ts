@@ -1,4 +1,5 @@
 import { ASSET_TABLES } from "@handijitcom/domain-asset/sqlite";
+import { uniqueKey } from "@handijitcom/data";
 import { addDays } from "@handijitcom/date";
 import type {
   AssetTypeId,
@@ -18,9 +19,11 @@ import {
 
 import type { Accounts } from "./account";
 import { METER_TYPE } from "./meters";
+import { createAccountNames, unitAccountName } from "./names";
 import type { People } from "./people";
 import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import { refuseUsed, UNIT_TYPE } from "./hooks";
+import { holderOf } from "./taken";
 import type { MembershipWorld } from "./world";
 
 /** What stands between the places of a unit's code: "A Blok / 3. Kat / 12". */
@@ -99,6 +102,7 @@ const createUnits = (
 ): Units => {
   const { clock, data, hooks, program, services } = world;
   const { assets, party } = services;
+  const names = createAccountNames(data, party.accounts);
 
   const need: Units["need"] = (unitId) => {
     const unit = assets.objects.get(unitId as ObjectId);
@@ -165,7 +169,9 @@ const createUnits = (
         ...child,
         code: `${parent.code}${PATH}${child.name}`,
       });
-      renameChildren(need(child.id));
+      const moved = need(child.id);
+      names.followUnit(child.id, child.code, moved.code);
+      renameChildren(moved);
     }
   };
 
@@ -189,20 +195,38 @@ const createUnits = (
           `Bir ${program.lower("unit")} kendi içinde olamaz.`,
           "parent"
         );
+      const { id: typeId } = assets.objectTypes.getByCode(kind) as {
+        id: AssetTypeId;
+      };
+      const code =
+        parentId === null ? name : `${need(parentId).code}${PATH}${name}`;
+      if (
+        holderOf(
+          data,
+          "asset_object",
+          { type_id: typeId, code_key: uniqueKey(code) },
+          id
+        ) !== null
+      )
+        throw membershipError("INVALID", `“${code}” zaten var.`, "name");
       const saved = assets.objects.save({
         id: id as ObjectId | null,
         ...(version === null ? {} : { version }),
-        typeId: (assets.objectTypes.getByCode(kind) as { id: AssetTypeId }).id,
+        typeId,
         parentId,
         name,
-        code: parentId === null ? name : `${need(parentId).code}${PATH}${name}`,
+        code,
         capacity: value("capacity") as number | null,
         note: (value("note") as string | null) ?? "",
         custom: Object.fromEntries(
           FIELDS.map((field) => [field, value(field) as number | null])
         ),
       });
-      if (previous !== null) renameChildren(need(saved));
+      if (previous !== null) {
+        const unit = need(saved);
+        names.followUnit(saved, previous["path"] as string, unit.code);
+        renameChildren(unit);
+      }
       return saved;
     },
     remove: ({ id, version }) => {
@@ -226,7 +250,7 @@ const createUnits = (
       known ??
       party.accounts.save({
         contactId: contact as ContactId,
-        name: `${unit.code} · ${people.need(contact).name}`,
+        name: unitAccountName(unit.code, people.need(contact).name),
         kind: "unit",
       }).id
     );

@@ -1,9 +1,14 @@
-import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  hasFlatDues,
+  hasFlats,
+} from "@handijitcom/engine-membership-courses-and-dues";
+import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+import { useState } from "react";
 
 import { badge, balance, count, name, text } from "../columns";
-import { useEngine, useOption, useScreenNavigation } from "../kit";
+import { textOf, useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { UnitsTab } from "../routes";
@@ -52,6 +57,8 @@ const newFields = (isHeld: boolean): readonly string[] => [
 
 /** Whether the program has places someone owns or lives in. */
 const useHasFlats = (): boolean => hasFlats(useEngine().profile);
+/** Whether dues are flats' alone (`hasFlatDues`): they start in the one window for flats. */
+const useHasFlatDues = (): boolean => hasFlatDues(useEngine().profile);
 
 /** Daireler, derslikler, salonlar: the places, and of a flat who holds it and what it owes. */
 const UnitsPage = ({
@@ -59,10 +66,20 @@ const UnitsPage = ({
 }: {
   readonly tab?: UnitsTab;
 }): ReactElement => {
-  const { lower, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const isHeld = useHasFlats();
+  const [block, setBlock] = useState("");
+  const blocks = useLoad(
+    () =>
+      isHeld
+        ? readAll<Row>(call, "units.unit:list", {
+            filters: { kind: ["block"] },
+          })
+        : Promise.resolve([]),
+    []
+  );
   const states = isHeld ? STATES : STATES.slice(-1);
   return (
     <ListScreen
@@ -70,11 +87,21 @@ const UnitsPage = ({
       activeId={tab}
       routeOf={(id) => ({ view: "units", tab: id as UnitsTab })}
       testId="units"
+      narrow={{
+        label: optionOf("unit", "kind", "block"),
+        all: "Bütün bloklar",
+        options: (blocks.data ?? []).map((row) => ({
+          id: row.id,
+          name: textOf(row, "path") ?? "",
+        })),
+        value: block,
+        onChange: setBlock,
+      }}
       tabs={states.map(({ id, label, filters, empty }) =>
         listTab({
           id,
           label,
-          filters,
+          filters: { ...filters, ...(block === "" ? {} : { parent: [block] }) },
           source: "units.unit",
           record: "unit",
           fields: newFields(isHeld),
@@ -118,4 +145,4 @@ const UnitsPage = ({
   );
 };
 
-export { UnitsPage, useHasFlats };
+export { UnitsPage, useHasFlatDues, useHasFlats };

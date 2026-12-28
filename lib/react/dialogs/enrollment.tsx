@@ -1,9 +1,5 @@
 import { formatDay, formatPct } from "@handijitcom/app-kit";
-import {
-  LIST_ROWS,
-  ListCount,
-  useLoad,
-} from "@handijitcom/app-kit/program-react";
+import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { REFUND_PAYOUTS } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
@@ -11,15 +7,15 @@ import type {
   RefundRegime,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import {
+  Alert,
   Checkbox,
   ChipGroup,
-  DataTable,
   Field,
   FormGrid,
   FormGridItem,
   formatMoney,
+  formatNumber,
   Input,
-  SearchField,
   toast,
   TotalsList,
 } from "@handijitcom/ui";
@@ -33,13 +29,13 @@ import {
   NumberField,
   RecordChoice,
   today,
-  useDrawn,
   useEngine,
   useSaid,
   useSave,
 } from "../kit";
 import type { Named } from "../kit";
 import { dayAfter } from "../lesson";
+import { PickTable } from "../pick";
 import { MoneyField } from "./collect";
 
 type DialogProps = {
@@ -592,6 +588,8 @@ const RenewDialog = ({
 type FlatWithout = {
   readonly unit: string;
   readonly name: string;
+  /** Who would pay: the person and their name. */
+  readonly contact: string;
   readonly payer: string;
 };
 type Discounted = { readonly pct2: number | null };
@@ -616,92 +614,16 @@ const discountCell = <Item,>(options: {
     prefix: "%",
   });
 
-/** The flats that would start, each with the discount it is to have. */
-const FlatDiscounts = ({
-  flats,
-  discounts,
-  onChange,
-}: {
-  readonly flats: readonly FlatWithout[];
-  readonly discounts: ReadonlyMap<string, number>;
-  readonly onChange: (discounts: ReadonlyMap<string, number>) => void;
-}): ReactElement => {
-  const { term } = useEngine();
-  const [search, setSearch] = useState("");
-  const { drawn, more } = useDrawn(search);
-  const wanted = search.toLocaleLowerCase("tr");
-  const found = flats.filter(({ name, payer }) =>
-    `${name} ${payer}`.toLocaleLowerCase("tr").includes(wanted)
-  );
-  // A cell drops what was typed once its row carries it.
-  const seen = found
-    .slice(0, drawn)
-    .map((flat) => ({ ...flat, pct2: discounts.get(flat.unit) ?? null }));
-  return (
-    <div className="hd-membership-stack">
-      {flats.length > 20 && (
-        <SearchField
-          label={`${term("apartment")} ya da ad ara`}
-          placeholder={`${term("apartment")} ya da ad`}
-          query={search}
-          onQueryChange={setSearch}
-        />
-      )}
-      <DataTable<FlatWithout & Discounted>
-        label="Aidatı başlayacak daireler"
-        rows={seen}
-        getRowKey={({ unit }) => unit}
-        emptyMessage="Bu aidatı olmayan daire yok."
-        columns={[
-          {
-            key: "name",
-            readOnly: "computed",
-            label: term("apartment"),
-            isAlwaysVisible: true,
-            render: ({ name }) => name,
-          },
-          {
-            key: "payer",
-            readOnly: "computed",
-            label: "Ödeyen",
-            render: ({ payer }) => payer,
-          },
-          {
-            key: "discount",
-            label: "İndirim (%)",
-            isNumeric: true,
-            isAlwaysVisible: true,
-            edit: discountCell<FlatWithout & Discounted>({
-              value: ({ pct2 }) => pct2,
-              onSave: ({ unit }, pct2) => {
-                const next = new Map(discounts);
-                if (pct2 === null) next.delete(unit);
-                else next.set(unit, pct2);
-                onChange(next);
-                return null;
-              },
-            }),
-            render: ({ pct2 }) => discountText(pct2),
-          },
-        ]}
-      />
-      {found.length > LIST_ROWS && (
-        <ListCount
-          list={{
-            data: { rows: seen, total: found.length },
-            ...(seen.length < found.length ? { more } : {}),
-          }}
-        />
-      )}
-    </div>
-  );
-};
+/** Which flats the window opens with ticked: one, or those a person pays for; none given: every one. */
+type FlatsOf = { readonly unit: string } | { readonly payer: string };
 
-/** Dairelere aidat başlat: every flat that has none takes the dues from a day on. */
+/** Dairelere aidat başlat: the ticked ones of the flats that have none take the dues from a day on. */
 const UnitsDialog = ({
+  of,
   onClose,
   onSaved,
 }: {
+  readonly of?: FlatsOf;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
@@ -723,14 +645,36 @@ const UnitsDialog = ({
           }),
     [chosen, startsOn]
   );
+  // What was ticked or not by hand; it holds over a search, another day and another dues.
+  const [ticked, setTicked] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const listed = chosen === null ? [] : (flats.data ?? []);
+  const isAsked = ({ contact, unit }: FlatWithout): boolean =>
+    of === undefined ||
+    ("unit" in of ? of.unit === unit : of.payer === contact);
+  const taken = listed.filter((flat) => ticked.get(flat.unit) ?? isAsked(flat));
+  const isTaken = new Set(taken.map(({ unit }) => unit));
+  // Those asked for stand first: among hundreds they would be out of sight.
+  const rows = listed
+    .toSorted((one, other) => Number(isAsked(other)) - Number(isAsked(one)))
+    .map((flat) => ({ ...flat, pct2: discounts.get(flat.unit) ?? null }));
   const save = useSave(["service", "startsOn"]);
   return (
     <WriteFormDialog
       isOpen
       onClose={onClose}
       title="Dairelere aidat başlat"
-      description="Bu aidatı olmayan bütün dairelere, o gün oturan kiracı ya da malik adına yazılır. Az ödeyen ya da muaf daireye indirimini yazın; ötekileri boş bırakın."
-      submitLabel="Aidatı başlat"
+      description="Bu aidatı olmayan dairelerden seçtiklerinize, o gün oturan kiracı ya da malik adına yazılır. Az ödeyen ya da muaf daireye indirimini yazın; ötekileri boş bırakın."
+      submitLabel={
+        taken.length === 0
+          ? "Aidatı başlat"
+          : `${formatNumber(taken.length)} daireye başlat`
+      }
+      isSubmitDisabled={chosen !== null && taken.length === 0}
+      submitDisabledReason={
+        listed.length === 0
+          ? "Bu aidatı olmayan daire yok."
+          : "En az bir daire seçin."
+      }
       isSubmitting={save.isSaving}
       reads={[flats]}
       error={save.error}
@@ -742,9 +686,10 @@ const UnitsDialog = ({
               "enrollment.units.enroll",
               {
                 service: service?.id,
+                units: taken.map(({ unit }) => unit),
                 startsOn,
-                // One typed for a flat the day or the service has since left out is of no use.
-                discounts: (flats.data ?? []).flatMap(({ unit }) => {
+                // One typed for a flat since left out is of no use.
+                discounts: taken.flatMap(({ unit }) => {
                   const pct2 = discounts.get(unit);
                   return pct2 === undefined ? [] : [{ unit, pct2 }];
                 }),
@@ -764,7 +709,7 @@ const UnitsDialog = ({
             : [() => call("enrollment.takeBack", { enrollments: added })])
         );
       }}
-      isDirty={discounts.size > 0}
+      isDirty={discounts.size > 0 || ticked.size > 0}
       testId="units-dues-dialog"
     >
       <FormGrid>
@@ -791,11 +736,75 @@ const UnitsDialog = ({
         </FormGridItem>
         {service !== null && flats.data !== null && (
           <FormGridItem span={12}>
-            <FlatDiscounts
-              flats={flats.data}
-              discounts={discounts}
-              onChange={setDiscounts}
-            />
+            <div className="hd-membership-stack">
+              {of !== undefined &&
+                listed.length > 0 &&
+                !listed.some(isAsked) && (
+                  <Alert tone="info">
+                    {"unit" in of
+                      ? "Bu dairenin bu aidatı zaten var ya da o gün ödeyeni yok."
+                      : "Ödediği ve bu aidatı olmayan bir daire yok."}
+                  </Alert>
+                )}
+              <PickTable<FlatWithout & Discounted>
+                label="Aidatı başlayacak daireler"
+                rows={rows}
+                keyOf={({ unit }) => unit}
+                nameOf={({ name, payer }) => `${name} ${payer}`}
+                searchLabel={`${term("apartment")} ya da ad`}
+                left={
+                  new Set(
+                    listed
+                      .filter(({ unit }) => !isTaken.has(unit))
+                      .map(({ unit }) => unit)
+                  )
+                }
+                onChange={(left) =>
+                  setTicked(
+                    new Map([
+                      ...ticked,
+                      ...listed.map(
+                        ({ unit }) => [unit, !left.has(unit)] as const
+                      ),
+                    ])
+                  )
+                }
+                emptyMessage="Bu aidatı olmayan daire yok."
+                columns={[
+                  {
+                    key: "name",
+                    readOnly: "computed",
+                    label: term("apartment"),
+                    isAlwaysVisible: true,
+                    render: ({ name }) => name,
+                  },
+                  {
+                    key: "payer",
+                    readOnly: "computed",
+                    label: "Ödeyen",
+                    render: ({ payer }) => payer,
+                  },
+                  {
+                    key: "discount",
+                    label: "İndirim (%)",
+                    isNumeric: true,
+                    isAlwaysVisible: true,
+                    edit: discountCell<FlatWithout & Discounted>({
+                      canEdit: ({ unit }) => isTaken.has(unit),
+                      value: ({ pct2 }) => pct2,
+                      onSave: ({ unit }, pct2) => {
+                        const next = new Map(discounts);
+                        if (pct2 === null) next.delete(unit);
+                        else next.set(unit, pct2);
+                        setDiscounts(next);
+                        return null;
+                      },
+                    }),
+                    render: ({ pct2 }) => discountText(pct2),
+                  },
+                ]}
+              />
+            </div>
           </FormGridItem>
         )}
       </FormGrid>

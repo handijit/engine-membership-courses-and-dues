@@ -12,7 +12,7 @@ const conversion = ({ term }: ReportWords): ReportDefinition => ({
   description:
     "Kaç kişi sordu, kaçı kaydoldu, kaçı neden vazgeçti; nereden duyduğuna göre.",
   keywords: "dönüşüm kayıp kaynak",
-  source: `SELECT o.id AS id, f.opened_on AS date, f.party_name AS name, ${labelled("o.source", LEAD_SOURCES)} AS source,
+  source: `SELECT o.id AS id, f.opened_on AS date, (SELECT c.name FROM party_contact c WHERE c.id = f.party_id) AS name, ${labelled("o.source", LEAD_SOURCES)} AS source,
       ${labelled("f.stage", LEAD_STAGES)} AS stage,
       CASE WHEN f.state = 'cancelled' THEN COALESCE(l.label, 'Belirtilmedi') ELSE '' END AS reason,
       1 AS asked, f.state = 'done' AS enrolled, f.state = 'cancelled' AS lost

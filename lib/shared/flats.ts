@@ -11,4 +11,12 @@ const hasFlats = ({ records }: Pick<ProgramFace, "records">): boolean => {
   );
 };
 
-export { hasFlats };
+/**
+ * Whether what is taken is a flat's dues and nothing else: there are flats, and no group to enrol
+ * anyone in. Dues start in flats there, by one window; no screen enrols a person.
+ */
+const hasFlatDues = (
+  face: Pick<ProgramFace, "isModuleOn" | "records">
+): boolean => hasFlats(face) && !face.isModuleOn("program");
+
+export { hasFlatDues, hasFlats };

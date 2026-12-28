@@ -13,6 +13,7 @@ export type { Route } from "./react/routes";
 export { useSlots } from "./react/slots";
 export type {
   LogbookSheet,
+  HomeTileSlot,
   MembershipSlots,
   RecordTabSlot,
   SectorPage,

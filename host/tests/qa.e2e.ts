@@ -519,6 +519,7 @@ const BUILDING = [
   {
     name: "Site: Daire",
     open: opening("Daireler", /Nermin Aydın/),
+    tabs: ["Özet", "Sakinler", "Hesap", "Arızalar"],
     dialogs: [
       dialog("Kiracı değiştir"),
       more("Malik değiştir"),
@@ -547,12 +548,12 @@ const BUILDING = [
     open: { menu: "Kayıtlar" },
     tabs: ["Sürüyor", "Bitmek üzere", "Bitti", "Tümü"],
     dialogs: [
-      more("Dairelere aidat başlat"),
+      dialog("Dairelere aidat başlat"),
       {
         name: "Dairelere aidat başlat: daireler",
         open: async (qaPage: QaPage): Promise<void> => {
           const page = asPage(qaPage);
-          await under(page, "Dairelere aidat başlat");
+          await click(page, "Dairelere aidat başlat");
           const form = page.getByRole("dialog");
           await form.getByRole("combobox").first().click();
           await page.getByRole("option", { name: "Aylık aidat" }).click();
@@ -604,13 +605,14 @@ const BUILDING = [
     ...behind("Kasa ve giderler", "Sayaç okuma"),
     dialogs: [dialog("Sayaç değişti")],
   },
-  behind("Kasa ve giderler", "Bütçe"),
+  listTab("Kasa ve giderler", "Bütçe"),
   {
     name: "Arıza ve bakım",
     open: { menu: "Arıza ve bakım" },
     tabs: ["Açık", "Atandı", "Kapandı", "Tümü"],
     dialogs: [dialog("Yeni arıza")],
   },
+  listTab("Arıza ve bakım", "Yaklaşan bakım", "Yeni bakım planı"),
   {
     ...listTab("Arıza ve bakım", "Bakım planları", "Yeni bakım planı"),
     dialogs: [
@@ -698,6 +700,12 @@ const TARGETS = {
     ])
   ),
   ...Object.fromEntries(
+    Array.from({ length: 100 }, (_, count) => [
+      `Gelmeyen ${String(count)} Listeyi gör →`,
+      "Günün akışı",
+    ])
+  ),
+  ...Object.fromEntries(
     ["kaydın bitmesine bir haftadan az kaldı", "kaydın hakkı azaldı"].flatMap(
       (line) =>
         Array.from({ length: 100 }, (_, count) => [
@@ -719,9 +727,24 @@ const TARGETS = {
   "Asansör bakımı": "Arıza ve bakım",
   ...Object.fromEntries(
     Array.from({ length: 100 }, (_, count) => [
-      `Kapanmamış arıza ${String(count)} Listeyi gör →`,
+      `Açık arıza ${String(count)} Listeyi gör →`,
       "Arıza ve bakım",
     ])
+  ),
+  ...Object.fromEntries(
+    Array.from({ length: 100 }, (_, count) => [
+      `Yaklaşan bakım ${String(count)} Listeyi gör →`,
+      "Arıza ve bakım",
+    ])
+  ),
+  // A share of the month's debts, not the count of a list: it opens where the debts are.
+  ...Object.fromEntries(
+    ["–", ...Array.from({ length: 101 }, (_, pct) => `%${String(pct)}`)].map(
+      (share) => [
+        `Bu ayın tahsilatı ${share} Listeyi gör →`,
+        "Borçlar ve tahsilat",
+      ]
+    )
   ),
   // The decision's number carries the year the sample was made in.
   [`Yönetim kurulu kararı ${String(new Date().getFullYear())}/1: Yıllık bakım için üç firmadan teklif alınmasına karar verildi.`]:

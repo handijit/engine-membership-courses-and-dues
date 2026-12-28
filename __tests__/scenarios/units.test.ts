@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
 import type { Club, Row } from "../support/club";
+import { SITE } from "../support/programs";
 
 type Holding = {
   readonly role: string;
@@ -253,4 +254,30 @@ describe("the places", () => {
       { role: "owner", name: "Ali Er", to: null },
     ]);
   });
+});
+
+it("a flat's number is once in its block, and a refusal says so of the flat", () => {
+  const club = openClub({ program: SITE });
+  const block = club.add("units.unit", { name: "A Blok", kind: "block" });
+  const unit = club.add("units.unit", {
+    name: "16",
+    kind: "apartment",
+    parent: block.id,
+  });
+  const lale = club.add("units.unit", { name: "Lale", kind: "block" });
+  const again = { name: "16", kind: "apartment", id: null, version: null };
+  expect(club.why("units.unit:save", { ...again, parent: block.id })).toContain(
+    "“A Blok / 16” zaten var."
+  );
+  club.add("units.unit", { ...again, parent: lale.id });
+  // Saved as it is, it does not stand in its own way.
+  expect(club.change("units.unit", unit, { note: "Köşe" })["note"]).toBe(
+    "Köşe"
+  );
+  expect(
+    club.why("units.unit:remove", {
+      id: block.id,
+      version: club.get("units.unit", block.id).version,
+    })
+  ).toContain("İçinde başka yerler var");
 });

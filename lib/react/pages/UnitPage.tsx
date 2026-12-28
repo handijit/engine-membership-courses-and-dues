@@ -1,9 +1,12 @@
 import { formatDay } from "@handijitcom/app-kit";
+import type { ProgramOutputItem } from "@handijitcom/app-kit";
 import {
   ProgramRecordDialog,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import {
+  AccountState,
+  ContentCard,
   formatBalance,
   RecordPage,
   Reference,
@@ -13,14 +16,19 @@ import { HELD_KINDS } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   ConfirmDialog,
   DataTable,
+  Field,
   formatPhone,
+  Select,
   StatusBadge,
   toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { AccountPanel, useAccountActions } from "../account";
 import { useCardCells } from "../cells";
+import { ONE_LINE } from "../columns";
+import { UnitsDialog } from "../dialogs/enrollment";
 import { HolderDialog, UnitMoveDialog } from "../dialogs/holder";
 import type { HolderRole } from "../dialogs/holder";
 import { UnitFaults } from "../facility";
@@ -30,12 +38,14 @@ import {
   capital,
   numberOf,
   textOf,
+  today,
   useEngine,
   useOpen,
   useOption,
   useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
+import { LegalCard } from "../legal";
 import { useSlots } from "../slots";
 
 /** One who holds the flat or held it (`units.history`). */
@@ -53,8 +63,49 @@ type Holding = {
 };
 
 type Dialog =
-  | { readonly kind: "edit" | "move" | "remove" }
+  | { readonly kind: "dues" | "edit" | "move" | "remove" }
   | { readonly kind: "holder"; readonly role: HolderRole };
+
+/** What one who holds the flat owes for it: the debt now, what is followed at law, every movement. */
+const FlatAccount = ({
+  account,
+  onInvoice,
+  onChanged,
+}: {
+  readonly account: string;
+  readonly onInvoice: () => void;
+  readonly onChanged: () => void;
+}): ReactElement => {
+  const { call } = useEngine();
+  const load = useLoad(
+    () =>
+      call<{ balance: number; overdue: number; dueDate: string | null }>(
+        "party.account.state",
+        { account }
+      ),
+    [account]
+  );
+  return (
+    <>
+      <ContentCard title="Güncel borç" testId="unit-balance">
+        <AccountState
+          balance={{
+            balance: load.data?.balance ?? 0,
+            dueDate: load.data?.dueDate ?? null,
+            overdueAmount: load.data?.overdue ?? 0,
+            today: today(),
+          }}
+        />
+      </ContentCard>
+      <LegalCard account={account} />
+      <AccountPanel
+        account={account}
+        onInvoice={onInvoice}
+        onChanged={onChanged}
+      />
+    </>
+  );
+};
 
 /** Daire, derslik: the place, and of a flat who owned and lived in it since when. */
 const UnitPage = ({
@@ -64,18 +115,20 @@ const UnitPage = ({
   readonly id: string;
   readonly tab?: string;
 }): ReactElement => {
-  const { call, lower, profile, term } = useEngine();
+  const { call, lower, print, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const open = useOpen();
   const slots = useSlots();
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [round, setRound] = useState(0);
   const load = useLoad(
     async () => ({
       row: await call<Row>("units.unit:get", id),
       history: await call<readonly Holding[]>("units.history", { unit: id }),
     }),
-    [id]
+    [id, round]
   );
   const cardCell = useCardCells("contact", load.reload);
   const { row = null, history = [] } = load.data ?? {};
@@ -92,8 +145,31 @@ const UnitPage = ({
   const close = (): void => setDialog(null);
   const changed = (): void => {
     close();
-    load.reload();
+    setRound((value) => value + 1);
   };
+  /** Whose account the page shows and collects: the one picked, else one that owes, else who lives there. */
+  const payers = [...new Map(now.map((each) => [each.account, each])).values()];
+  const payer =
+    payers.find(({ account }) => account === picked) ??
+    payers.find(({ balance }) => balance > 0) ??
+    payers.find(({ role }) => role === "tenant") ??
+    payers[0];
+  const own = useAccountActions(
+    payer === undefined
+      ? null
+      : { id: payer.account, name: payer.name, isFlat: true },
+    changed
+  );
+  /** Of the flat, so of everyone who holds it; refused with what is owed. */
+  const printClear = (): Promise<void> =>
+    attempt(async () => {
+      await print(
+        await call<ProgramOutputItem>("attachments.letter", {
+          kind: "no-debt",
+          record: id,
+        })
+      );
+    });
   const changeOf = (role: HolderRole) => ({
     label:
       holderOf(role) === null
@@ -138,16 +214,24 @@ const UnitPage = ({
           label: term("unit.plural"),
           onClick: () => navigation.navigate({ view: "units" }),
         }}
-        {...(isFlat
+        {...(isFlat && payer !== undefined && payer.balance > 0
           ? {
               nextStep: {
-                label: first.label,
-                isNew: first.isNew,
+                label: "Tahsil et",
                 isWrite: true,
-                onClick: first.onSelect,
+                onClick: own.collect,
               },
             }
-          : {})}
+          : isFlat
+            ? {
+                nextStep: {
+                  label: first.label,
+                  isNew: first.isNew,
+                  isWrite: true,
+                  onClick: first.onSelect,
+                },
+              }
+            : {})}
         actions={[
           {
             id: "edit",
@@ -155,16 +239,31 @@ const UnitPage = ({
             isWrite: true,
             onSelect: () => setDialog({ kind: "edit" }),
           },
+          ...(isFlat && payer !== undefined && payer.balance > 0
+            ? [{ id: "tenant", ...first }]
+            : []),
           ...(isFlat && holderOf("owner") !== null
             ? [{ id: "owner", ...changeOf("owner") }]
             : []),
           ...(isFlat && now.length > 0
             ? [
                 {
+                  id: "dues",
+                  label: "Aidat başlat",
+                  isWrite: true,
+                  onSelect: () => setDialog({ kind: "dues" }),
+                },
+                {
                   id: "move",
                   label: `Başka ${lower("apartment")} için taşı`,
                   isWrite: true,
                   onSelect: () => setDialog({ kind: "move" }),
+                },
+                ...own.actions.filter(({ id: act }) => act !== "no-debt"),
+                {
+                  id: "no-debt",
+                  label: "Borcu yoktur yazısı",
+                  onSelect: printClear,
                 },
               ]
             : []),
@@ -199,7 +298,16 @@ const UnitPage = ({
                     fields={fields}
                     onEdit={() => setDialog({ kind: "edit" })}
                   />
-                  {isFlat && (
+                </>
+              ),
+          },
+          ...(isFlat
+            ? [
+                {
+                  id: "people",
+                  label: term("person.plural"),
+                  frame: "cards" as const,
+                  content: (
                     <TableCard title="Malik ve kiracılar">
                       <DataTable<Holding>
                         label="Malik ve kiracılar"
@@ -232,6 +340,7 @@ const UnitPage = ({
                               of: ({ contact }) => contact,
                               value: ({ phone }) => phone,
                             }),
+                            className: ONE_LINE,
                             render: (each) =>
                               each.phone === null
                                 ? "–"
@@ -273,10 +382,50 @@ const UnitPage = ({
                         ]}
                       />
                     </TableCard>
-                  )}
-                </>
-              ),
-          },
+                  ),
+                },
+                {
+                  id: "account",
+                  label: "Hesap",
+                  frame: "cards" as const,
+                  content:
+                    payer === undefined ? (
+                      <ContentCard title="Güncel borç">
+                        Bu dairenin hesabı, malik ya da kiracı eklenince açılır.
+                      </ContentCard>
+                    ) : (
+                      <>
+                        {payers.length > 1 && (
+                          <div className="hd-membership-pickers">
+                            <Field label="Kimin hesabı">
+                              {(props) => (
+                                <Select<string>
+                                  {...props}
+                                  label="Kimin hesabı"
+                                  options={payers.map(
+                                    ({ account, name, role }) => ({
+                                      value: account,
+                                      label: `${name} (${term(`role.${role}`).toLocaleLowerCase("tr")})`,
+                                    })
+                                  )}
+                                  value={payer.account}
+                                  onChange={setPicked}
+                                />
+                              )}
+                            </Field>
+                          </div>
+                        )}
+                        <FlatAccount
+                          key={`${payer.account} ${String(round)}`}
+                          account={payer.account}
+                          onInvoice={own.invoice}
+                          onChanged={changed}
+                        />
+                      </>
+                    ),
+                },
+              ]
+            : []),
           ...(profile.isModuleOn("facility")
             ? [
                 {
@@ -294,6 +443,7 @@ const UnitPage = ({
           })),
         ]}
       />
+      {own.dialog}
       {row === null || dialog === null ? null : dialog.kind === "edit" ? (
         <ProgramRecordDialog
           record="unit"
@@ -311,6 +461,8 @@ const UnitPage = ({
           onClose={close}
           onSaved={changed}
         />
+      ) : dialog.kind === "dues" ? (
+        <UnitsDialog of={{ unit: id }} onClose={close} onSaved={changed} />
       ) : dialog.kind === "move" ? (
         <UnitMoveDialog
           unit={named}

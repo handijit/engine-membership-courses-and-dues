@@ -155,6 +155,7 @@ const MAINTENANCE = defineRecord({
     active,
     last_on: { kind: "date", label: "Son yapılan", readOnly: true },
     due_on: { kind: "date", label: "Sıradaki", readOnly: true },
+    is_due: { kind: "boolean", label: "Yaklaşan", readOnly: true },
   },
   title: "name",
   list: {
@@ -170,6 +171,7 @@ const MAINTENANCE = defineRecord({
     filters: [
       activeFilter,
       { id: "unit", label: "Yer", field: "unit", kind: "ref" },
+      { id: "due", label: "Yaklaşan", field: "is_due", kind: "boolean" },
     ],
   },
   import: false,

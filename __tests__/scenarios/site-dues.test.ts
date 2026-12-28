@@ -69,6 +69,123 @@ describe("the dues of an estate", () => {
     ).toBeDefined();
   });
 
+  it("starts in the flats asked for alone, and never twice in one", () => {
+    const { club, dues, flats } = openSite();
+    const [one, two] = flats;
+    const without = (): readonly unknown[] =>
+      club
+        .call<readonly { unit: string; contact: string; payer: string }[]>(
+          "enrollment.units.without",
+          { service: dues.id, startsOn: TODAY }
+        )
+        .map(({ unit, contact, payer }) => [unit, contact, payer]);
+    const ada = club.page("party.contact", { search: "Ada" }).rows[0]?.id;
+    const ece = club.page("party.contact", { search: "Ece" }).rows[0]?.id;
+    expect(without()).toEqual([
+      [one.id, ada, "Ada"],
+      [two.id, ece, "Ece"],
+    ]);
+    const start = (...units: readonly string[]) =>
+      club.call<{ added: readonly string[]; skipped: number }>(
+        "enrollment.units.enroll",
+        { service: dues.id, startsOn: TODAY, units }
+      );
+    expect(start(two.id).added).toHaveLength(1);
+    expect(club.page("enrollment.enrollment").rows).toMatchObject([
+      { unit_name: "2" },
+    ]);
+    expect(without()).toEqual([[one.id, ada, "Ada"]]);
+    expect(start(two.id)).toEqual({ added: [], skipped: 1 });
+    expect(start(one.id, two.id)).toMatchObject({ skipped: 1 });
+    expect(club.page("enrollment.enrollment").total).toBe(2);
+    expect(preview(club).lines.map(({ unit }) => unit)).toEqual(["1", "2"]);
+  });
+
+  it("prints no enrolment form of a flat's dues", () => {
+    const { club, dues } = openSite();
+    const { added } = club.call<{ added: readonly string[] }>(
+      "enrollment.units.enroll",
+      { service: dues.id, startsOn: TODAY }
+    );
+    expect(
+      club.why("outputs.render", {
+        output: "enrollment-form",
+        record: added[0],
+      })
+    ).toContain("Bu programda kayıt formu basılmaz.");
+  });
+
+  describe("the month's collection", () => {
+    const openMonth = () => {
+      const site = openSite();
+      const { club } = site;
+      const ada = club.page("party.contact", { search: "Ada" }).rows[0]?.id;
+      const account = club.accountOf(ada as string);
+      const item = club.page("catalog.revenue-item").rows[0]?.id;
+      return {
+        ...site,
+        account,
+        charge: (amount: number): unknown =>
+          club.call("billing.charge", {
+            account,
+            item,
+            amount,
+            dueOn: TODAY,
+            description: "Aidat",
+          }),
+        pay: (amount: number): unknown =>
+          club.call("billing.collect", { account, amount, method: "cash" }),
+        collection: () =>
+          club.call<{ collection: unknown }>("dashboard.tiles").collection,
+      };
+    };
+
+    it("is what is paid of the month's own debts, not of an older one", () => {
+      const { account, charge, club, collection, pay } = openMonth();
+      expect(collection()).toEqual({ charged: 0, paid: 0 });
+      club.call("party.openingDebt", {
+        account,
+        amount: 20_000,
+        on: "2026-11-05",
+      });
+      charge(100_000);
+      expect(collection()).toEqual({ charged: 100_000, paid: 0 });
+      // The oldest is paid first: 200 lira of these are November's.
+      pay(80_000);
+      expect(collection()).toEqual({ charged: 100_000, paid: 60_000 });
+    });
+
+    it("counts no debt or payment that was taken back, nor what was let off", () => {
+      const { account, charge, club, collection, pay } = openMonth();
+      const wrong = charge(50_000) as { id: string };
+      charge(100_000);
+      const paid = pay(30_000) as { movement: string };
+      club.call("billing.collect.reverse", {
+        movement: paid.movement,
+        reason: "Yanlış",
+      });
+      club.call("billing.charge.reverse", {
+        accrual: wrong.id,
+        reason: "Yanlış",
+      });
+      expect(collection()).toEqual({ charged: 100_000, paid: 0 });
+      // Forty let off: sixty are left to collect.
+      club.engine().services.party.ledger.post({
+        accountId: account as never,
+        date: TODAY,
+        dueDate: null,
+        kind: "return",
+        side: "credit",
+        amount: 40_000 as never,
+        description: "Düşülen",
+      });
+      club.engine().services.party.ledger.autoAllocate(account as never);
+      expect(collection()).toEqual({ charged: 60_000, paid: 0 });
+      pay(60_000);
+      expect(collection()).toEqual({ charged: 60_000, paid: 60_000 });
+    });
+  });
+
   // No freeze is needed for it: the flat is left out of the month's dues.
   it("lets one flat off for a month", () => {
     const { club, dues, flats } = openSite();

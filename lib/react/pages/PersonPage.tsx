@@ -19,6 +19,7 @@ import {
   BOND_KINDS,
   CONTACT,
   DEFAULT_WARN_DAYS,
+  hasFlatDues,
   MESSAGE_TEXTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import {
@@ -37,6 +38,7 @@ import { ReportCards } from "../cards";
 import { PersonEquipment } from "../equipment";
 import { PersonExams } from "../exams";
 import { CertificateDialog } from "../dialogs/assessment";
+import { UnitsDialog } from "../dialogs/enrollment";
 import { useState } from "react";
 
 import { AccountPanel, useAccountActions } from "../account";
@@ -64,7 +66,7 @@ import {
 import type { AccountRow, Named, Page, Row, Stay } from "../kit";
 import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import { ENROLLMENT_TONES } from "./EnrollmentsPage";
-import { badge, count, day, money, name, text } from "../columns";
+import { ONE_LINE, badge, count, day, money, name, text } from "../columns";
 import { LogTable } from "../logs";
 import { PassTable } from "../passes";
 import { useSlots } from "../slots";
@@ -137,6 +139,7 @@ type Dialog =
         | "collect"
         | "message"
         | "certificate"
+        | "dues"
         | "remove";
     }
   | { readonly kind: "move" | "leave"; readonly stay: Stay };
@@ -264,11 +267,21 @@ const PersonPage = ({
     isWrite: true,
     onClick: () => setDialog({ kind: "join" }),
   };
-  const enroll = {
-    label: `Yeni ${lower("enrollment")}`,
-    isWrite: true,
-    onClick: () => navigation.navigate({ view: "enroll", contact: id }),
-  };
+  const isOfFlats = hasFlatDues(profile);
+  const enroll = isOfFlats
+    ? {
+        label: "Aidat başlat",
+        isWrite: true,
+        onClick: () => setDialog({ kind: "dues" }),
+      }
+    : {
+        label: `Yeni ${lower("enrollment")}`,
+        isWrite: true,
+        onClick: () => navigation.navigate({ view: "enroll", contact: id }),
+      };
+  // Dues start in a flat: one without any holds none to start them in.
+  const canEnroll =
+    !isOfFlats || (row !== null && textOf(row, "units") !== null);
   // Their own debt first; a child's is on the family's account, whoever pays it.
   const owing =
     [ownAccount, ...accounts].find(
@@ -307,7 +320,7 @@ const PersonPage = ({
           ? { nextStep: collect }
           : needsGroup
             ? { nextStep: join }
-            : isMain
+            : isMain && canEnroll
               ? { nextStep: enroll }
               : {})}
         actions={[
@@ -321,7 +334,7 @@ const PersonPage = ({
                 },
               ]
             : []),
-          ...(isOwing || needsGroup || !isMain
+          ...(canEnroll && (isOwing || needsGroup || !isMain)
             ? [
                 {
                   id: "enroll",
@@ -677,6 +690,8 @@ const PersonPage = ({
             onCollected={changed}
           />
         )
+      ) : dialog.kind === "dues" ? (
+        <UnitsDialog of={{ payer: id }} onClose={close} onSaved={changed} />
       ) : dialog.kind === "certificate" ? (
         <CertificateDialog person={named} onClose={close} onSaved={changed} />
       ) : dialog.kind === "message" ? (
@@ -788,6 +803,7 @@ const Bonds = ({
               of: ({ contact }) => contact,
               value: ({ phone }) => phone,
             }),
+            className: ONE_LINE,
             render: (bond) =>
               bond.phone === null ? "–" : formatPhone(bond.phone),
           },
@@ -880,6 +896,7 @@ const Attendance = ({ person }: { readonly person: string }): ReactElement => {
             readOnly: "log",
             label: "Gün ve saat",
             isAlwaysVisible: true,
+            className: ONE_LINE,
             render: (row) => lessonTime(row.startsAt),
           },
           {

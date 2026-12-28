@@ -27,7 +27,7 @@ export {
   RECEIPT_ROLL,
   SETUP_KIND,
 } from "./shared/messages";
-export { hasFlats } from "./shared/flats";
+export { hasFlatDues, hasFlats } from "./shared/flats";
 export { LOG_KINDS } from "./shared/logbook";
 export type { LogKind } from "./shared/logbook";
 export type { MessageText } from "./shared/messages";
@@ -95,6 +95,7 @@ export { FUND_ASKED, FUND_COLLECTED, FUND_SPENT } from "./shared/reports/fund";
 export { membershipReports, reportGroups } from "./shared/reports";
 export type { ReportWords } from "./shared/reports";
 export { ENGINE_TERMS } from "./shared/terms";
+export { ASSET_WORDS } from "./shared/asset-texts";
 export { PARTY_WORDS } from "./shared/party-texts";
 export { TREASURY_WORDS } from "./shared/treasury-texts";
 export * from "./shared/rules";

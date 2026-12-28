@@ -5,15 +5,18 @@ import {
   useSeen,
 } from "@handijitcom/app-kit/program-react";
 import { HomePage, StartChecklist } from "@handijitcom/app-kit/react";
-import type { HomeListItem } from "@handijitcom/app-kit/react";
+import type { HomeAction, HomeListItem } from "@handijitcom/app-kit/react";
 import { COMPANY_CHANNELS } from "@handijitcom/engine-kit";
 import {
   activePeople,
+  hasFlatDues,
   peopleOf,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { CollectFrom } from "../dialogs/collect";
+import { ArrivalDialog } from "../dialogs/handover";
 import { NewPersonDialog } from "../dialogs/person";
 import {
   attempt,
@@ -31,6 +34,11 @@ type Tiles = {
   readonly day: string;
   readonly people: number;
   readonly groups: number;
+  /** What the month's own debts come to and how much of it is paid; null where dues are not flats'. */
+  readonly collection: {
+    readonly charged: number;
+    readonly paid: number;
+  } | null;
   readonly receivables: {
     readonly amount: number;
     readonly count: number;
@@ -97,7 +105,7 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
             : row.isResolution === true
               ? { view: "meetings", tab: "resolutions" }
               : row.isMaintenance === true
-                ? { view: "facility", tab: "plans" }
+                ? { view: "facility", tab: "due" }
                 : row.contract !== undefined
                   ? { view: "contract", id: row.contract }
                   : row.period !== undefined
@@ -112,6 +120,13 @@ const routeOf = (row: Tiles["waiting"][number]): Route =>
 
 /** How many of each kind stand in the waiting list. */
 const WAITING = 4;
+
+/** How much of the month's debts is paid, rounded down: the whole of it only when all of it is. */
+const collectedText = ({
+  charged,
+  paid,
+}: NonNullable<Tiles["collection"]>): string =>
+  charged <= 0 ? "–" : `%${String(Math.floor((paid * 100) / charged))}`;
 
 const lackText = ({ missing, ending }: Lacking): string =>
   [
@@ -135,8 +150,12 @@ const TodayPage = (): ReactElement => {
   const hasLog = profile.menu.includes("logbook") && !hasRoll;
   const hasFaults = profile.menu.includes("requests");
   const hasGate = profile.menu.includes("gate") && !hasFlow;
+  const isOfFlats = hasFlatDues(profile);
+  // Where children are brought and no roll is taken, the day is who came and who did not.
+  const isOfArrivals = hasFlow && !hasRoll;
   const checklistSeen = useSeen("checklist");
   const [isAdding, setAdding] = useState(false);
+  const [act, setAct] = useState<"arrive" | "collect" | null>(null);
   const load = useLoad(
     () =>
       loadTiles({
@@ -164,7 +183,7 @@ const TodayPage = (): ReactElement => {
             ? call<Page>("attendance.sessions", { view: "today", limit: 1 })
             : Promise.resolve(null),
         unclosed: () =>
-          hasRoll
+          hasRoll && !hasGate
             ? call<Page>("attendance.sessions", { view: "unclosed", limit: 1 })
             : Promise.resolve(null),
         logs: () =>
@@ -175,11 +194,18 @@ const TodayPage = (): ReactElement => {
               )
             : Promise.resolve(null),
         arrived: () =>
-          hasFlow
+          isOfArrivals
             ? call<Page>("handover.day", { view: "arrived", limit: 1 })
             : Promise.resolve(null),
+        ending: () =>
+          hasGate
+            ? call<Page>("enrollment.enrollment:list", {
+                filters: { ending: true },
+                limit: 1,
+              })
+            : Promise.resolve(null),
         delayed: () =>
-          hasFlow
+          hasFlow && !isOfArrivals
             ? call<Page>("handover.day", { view: "late", limit: 1 })
             : Promise.resolve(null),
         inside: () =>
@@ -189,10 +215,25 @@ const TodayPage = (): ReactElement => {
         faults: () =>
           hasFaults
             ? call<Page>("facility.request:list", {
-                filters: { status: ["open", "assigned"] },
+                filters: { status: ["open"] },
                 limit: 1,
               })
             : Promise.resolve(null),
+        maintenance: () =>
+          hasFaults
+            ? call<Page>("facility.plan:list", {
+                filters: { due: true },
+                limit: 1,
+              })
+            : Promise.resolve(null),
+        absent: () =>
+          hasFlow
+            ? call<Page>("handover.day", { view: "absent", limit: 1 })
+            : Promise.resolve(null),
+        sector: () =>
+          Promise.all(
+            (slots.homeTiles ?? []).map(({ countOf }) => countOf(call))
+          ),
         services: () => call<Page>("catalog.service:list", { limit: 1 }),
         staff: () => call<Page>("staff.employee:list", { limit: 1 }),
         everyone: () =>
@@ -300,24 +341,77 @@ const TodayPage = (): ReactElement => {
     data !== null &&
     checklistSeen.isSeen === false &&
     checklist.some((item) => !item.isDone);
+  // What the day begins with: the door, the flats' dues, the children who come, a new member, or a
+  // new enrolment (ux sections 1 to 4).
+  const primary: HomeAction =
+    profile.start === "gate"
+      ? {
+          label: "Giriş ekranı",
+          isWrite: false,
+          onClick: () => navigation.navigate({ view: "gate" }),
+        }
+      : isOfFlats
+        ? {
+            label: "Tahsil et",
+            isWrite: true,
+            onClick: () => setAct("collect"),
+          }
+        : isOfArrivals
+          ? {
+              label: "Varış al",
+              isNew: true,
+              isWrite: true,
+              onClick: () => setAct("arrive"),
+            }
+          : hasGate
+            ? {
+                label: `Yeni ${lower("person")}`,
+                isWrite: true,
+                onClick: () => setAdding(true),
+              }
+            : {
+                label: `Yeni ${lower("enrollment")}`,
+                isWrite: true,
+                onClick: () => navigation.navigate({ view: "enroll" }),
+              };
+  const absent = {
+    id: "absent",
+    label: "Gelmeyen",
+    count: data?.absent?.total ?? 0,
+    tone: "neutral" as const,
+    onOpen: () => navigation.navigate({ view: "flow", tab: "absent" }),
+  };
   return (
     <>
       <HomePage
         {...(tiles === null ? {} : { subtitle: formatDay(tiles.day) })}
-        primaryAction={{
-          label: `Yeni ${lower("enrollment")}`,
-          isWrite: true,
-          onClick: () => navigation.navigate({ view: "enroll" }),
-        }}
+        primaryAction={primary}
         tiles={[
-          {
-            id: "people",
-            label: `Aktif ${lower("person")}`,
-            count: tiles?.people ?? 0,
-            tone: "info",
-            onOpen: () =>
-              navigation.navigate({ view: "people", tab: "active" }),
-          },
+          ...(isOfFlats
+            ? [
+                {
+                  id: "collection",
+                  label: "Bu ayın tahsilatı",
+                  count:
+                    tiles === null || tiles.collection === null
+                      ? "–"
+                      : collectedText(tiles.collection),
+                  tone: "info" as const,
+                  onOpen: () => navigation.navigate({ view: "dues" }),
+                },
+              ]
+            : isOfArrivals || hasGate
+              ? []
+              : [
+                  {
+                    id: "people",
+                    label: `Aktif ${lower("person")}`,
+                    count: tiles?.people ?? 0,
+                    tone: "info" as const,
+                    onOpen: () =>
+                      navigation.navigate({ view: "people", tab: "active" }),
+                  },
+                ]),
           ...(hasGate
             ? [
                 {
@@ -329,30 +423,31 @@ const TodayPage = (): ReactElement => {
                 },
               ]
             : []),
-          ...(hasFlow
+          ...(isOfArrivals
             ? [
-                ...(hasRoll
-                  ? []
-                  : [
-                      {
-                        id: "arrived",
-                        label: "Gelen",
-                        count: data?.arrived?.total ?? 0,
-                        tone: "info" as const,
-                        onOpen: () =>
-                          navigation.navigate({ view: "flow", tab: "arrived" }),
-                      },
-                    ]),
                 {
-                  id: "delayed",
-                  label: "Geç kalan",
-                  count: data?.delayed?.total ?? 0,
-                  tone: "danger" as const,
+                  id: "arrived",
+                  label: "Gelen",
+                  count: data?.arrived?.total ?? 0,
+                  tone: "info" as const,
                   onOpen: () =>
-                    navigation.navigate({ view: "flow", tab: "late" }),
+                    navigation.navigate({ view: "flow", tab: "arrived" }),
                 },
+                absent,
               ]
-            : []),
+            : hasFlow
+              ? [
+                  absent,
+                  {
+                    id: "delayed",
+                    label: "Geç kalan",
+                    count: data?.delayed?.total ?? 0,
+                    tone: "danger" as const,
+                    onOpen: () =>
+                      navigation.navigate({ view: "flow", tab: "late" }),
+                  },
+                ]
+              : []),
           ...(hasRoll
             ? [
                 {
@@ -362,16 +457,32 @@ const TodayPage = (): ReactElement => {
                   tone: "info" as const,
                   onOpen: () => navigation.navigate({ view: "attendance" }),
                 },
+                ...(hasGate
+                  ? []
+                  : [
+                      {
+                        id: "unclosed",
+                        label: "Kapanmamış yoklama",
+                        count: data?.unclosed?.total ?? 0,
+                        tone: "warning" as const,
+                        onOpen: () =>
+                          navigation.navigate({
+                            view: "attendance",
+                            tab: "unclosed",
+                          }),
+                      },
+                    ]),
+              ]
+            : []),
+          ...(hasGate
+            ? [
                 {
-                  id: "unclosed",
-                  label: "Kapanmamış yoklama",
-                  count: data?.unclosed?.total ?? 0,
+                  id: "ending",
+                  label: "Bitmek üzere",
+                  count: data?.ending?.total ?? 0,
                   tone: "warning" as const,
                   onOpen: () =>
-                    navigation.navigate({
-                      view: "attendance",
-                      tab: "unclosed",
-                    }),
+                    navigation.navigate({ view: "enrollments", tab: "ending" }),
                 },
               ]
             : []),
@@ -388,6 +499,13 @@ const TodayPage = (): ReactElement => {
                 },
               ]
             : []),
+          ...(slots.homeTiles ?? []).map(({ id, label, route, tone }, at) => ({
+            id,
+            label,
+            ...(tone === undefined ? {} : { tone }),
+            count: data?.sector?.[at] ?? 0,
+            onOpen: () => navigation.navigate(route),
+          })),
           {
             id: "late",
             label: "Gecikmiş borç",
@@ -395,26 +513,37 @@ const TodayPage = (): ReactElement => {
             tone: "danger",
             onOpen: () => navigation.navigate({ view: "dues", tab: "overdue" }),
           },
-          {
-            id: "missing",
-            label: "Belgesi eksik",
-            count: data?.missing?.total ?? 0,
-            tone: "warning",
-            onOpen: () =>
-              navigation.navigate({ view: "people", tab: "missing" }),
-          },
+          ...(isOfFlats || hasFlow
+            ? []
+            : [
+                {
+                  id: "missing",
+                  label: "Belgesi eksik",
+                  count: data?.missing?.total ?? 0,
+                  tone: "warning" as const,
+                  onOpen: () =>
+                    navigation.navigate({ view: "people", tab: "missing" }),
+                },
+              ]),
           ...(hasFaults
             ? [
                 {
                   id: "faults",
-                  label: `Kapanmamış ${lower("fault")}`,
+                  label: `Açık ${lower("fault")}`,
                   count: data?.faults?.total ?? 0,
                   tone: "warning" as const,
                   onOpen: () => navigation.navigate({ view: "facility" }),
                 },
+                {
+                  id: "maintenance",
+                  label: "Yaklaşan bakım",
+                  count: data?.maintenance?.total ?? 0,
+                  tone: "warning" as const,
+                  onOpen: () =>
+                    navigation.navigate({ view: "facility", tab: "due" }),
+                },
               ]
             : []),
-          ...(slots.homeTiles ?? []),
         ]}
         nextUp={waiting}
         nextUpTitle="Bekleyenler"
@@ -438,6 +567,26 @@ const TodayPage = (): ReactElement => {
         testId="today"
       />
       {isAdding && <NewPersonDialog onClose={() => setAdding(false)} />}
+      {act === "collect" && (
+        <CollectFrom
+          onClose={() => setAct(null)}
+          onCollected={() => {
+            setAct(null);
+            load.reload();
+          }}
+        />
+      )}
+      {act === "arrive" && (
+        <ArrivalDialog
+          onClose={() => setAct(null)}
+          onSaved={({ id: contact, name }) => {
+            load.reload();
+            void said(`${name} geldi.`, load.reload, () =>
+              call("handover.takeBack", { contact })
+            );
+          }}
+        />
+      )}
     </>
   );
 };

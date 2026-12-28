@@ -288,9 +288,10 @@ describe("the smaller cases of a card", () => {
       photo_consent: false,
     });
     club.person("Boş");
-    expect(club.page("party.contact", { filters: { group: [] } }).total).toBe(
-      2
-    );
+    for (const filter of ["group", "skill"])
+      expect(
+        club.page("party.contact", { filters: { [filter]: [] } }).total
+      ).toBe(2);
   });
 
   it("binds people in a program without guardians, and finds a twin by any mark", () => {

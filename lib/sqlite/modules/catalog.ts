@@ -105,6 +105,7 @@ const serviceRecord = (world: MembershipWorld): RecordService => {
     "kind",
     "price",
     "vat_pct2",
+    "exemption_code",
     "billing_period",
     "max_installments",
     "duration_days",

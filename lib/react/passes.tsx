@@ -3,6 +3,7 @@ import { DataTable, formatDateTime, StatusBadge } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 
+import { ONE_LINE } from "./columns";
 import { useHistory } from "./kit";
 
 /** A pass of the door (`gate.passes`). */
@@ -25,6 +26,7 @@ const PASS_COLUMNS: readonly DataTableColumn<Pass>[] = [
     readOnly: "log",
     label: "Gün ve saat",
     isAlwaysVisible: true,
+    className: ONE_LINE,
     render: ({ at }) => formatDateTime(at),
   },
   {

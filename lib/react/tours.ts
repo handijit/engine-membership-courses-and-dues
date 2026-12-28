@@ -1,4 +1,7 @@
-import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  hasFlatDues,
+  hasFlats,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { tourTargets } from "@handijitcom/app-kit/react";
 import type { GuidedTour, GuidedTourStep } from "@handijitcom/app-kit/react";
 import type {
@@ -94,6 +97,7 @@ const toursOf = (
   };
   const person = lower("person");
   const enrollment = lower("enrollment");
+  const isOfFlats = hasFlatDues(face);
   const step = (
     id: string,
     target: Step["target"],
@@ -150,18 +154,35 @@ const toursOf = (
     {
       id: "enroll",
       needs: ["enrollments", "people"],
-      title: `Yeni ${enrollment} yapın`,
-      summary: "Kişi, hizmet, indirim ve taksitler tek ekranda.",
+      ...(isOfFlats
+        ? {
+            title: "Dairelere aidat başlatın",
+            summary: "Bütün dairelere birden ya da yalnız seçtiklerinize.",
+          }
+        : {
+            title: `Yeni ${enrollment} yapın`,
+            summary: "Kişi, hizmet, indirim ve taksitler tek ekranda.",
+          }),
       steps: [
-        step(
-          "new",
-          action(`Yeni ${enrollment}`),
-          [
-            `Yeni ${enrollment}`,
-            `Yeni ${person} için de kayıtlı olan için de buradan başlayın. Kişi, hizmet, indirim ve taksitler tek ekrandadır; ücret yanında görünür.`,
-          ],
-          { view: "enrollments" }
-        ),
+        isOfFlats
+          ? step(
+              "new",
+              action("Dairelere aidat başlat"),
+              [
+                "Dairelere aidat başlat",
+                "Aidatı seçince, o aidatı olmayan daireler seçili gelir. Başlamayacak dairenin işaretini kaldırın, az ödeyenin indirimini yazın.",
+              ],
+              { view: "enrollments" }
+            )
+          : step(
+              "new",
+              action(`Yeni ${enrollment}`),
+              [
+                `Yeni ${enrollment}`,
+                `Yeni ${person} için de kayıtlı olan için de buradan başlayın. Kişi, hizmet, indirim ve taksitler tek ekrandadır; ücret yanında görünür.`,
+              ],
+              { view: "enrollments" }
+            ),
         step(
           "list",
           tab("Bitmek üzere"),
@@ -280,14 +301,14 @@ const toursOf = (
     {
       id: "late",
       needs: ["dues"],
-      title: "Gecikme bedeli uygulayın",
+      title: `${term("lateFee")} uygulayın`,
       summary: `Geciken borçlar, bedelleri ve ${lower("notice")}.`,
       steps: [
         step(
           "apply",
           '[data-testid="late"]',
           [
-            "Gecikme bedeli",
+            term("lateFee"),
             "Her borcun kaç gün geciktiği ve bedeli listelenir; istemediğinizin işaretini kaldırın. Onaylayınca bedel borca eklenir.",
           ],
           { view: "late" }

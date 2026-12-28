@@ -2,7 +2,6 @@ import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   EditableGrid,
   LeaveQuestion,
-  Page as Screen,
   PatternState,
   WriteButton,
 } from "@handijitcom/app-kit/react";
@@ -48,7 +47,7 @@ type Draft = { readonly amount?: number | null; readonly key?: string | null };
 const lower = (text: string): string => text.toLocaleLowerCase("tr");
 
 /** Bütçe: what the year is expected to cost, and with flats how each item is shared. */
-const BudgetPage = ({
+const BudgetPanel = ({
   year: asked,
 }: {
   readonly year?: string;
@@ -121,74 +120,64 @@ const BudgetPage = ({
     .sort((a, b) => a - b)
     .map(String);
   return (
-    <Screen
-      title="Bütçe"
-      testId="budget"
-      layout="scroll"
-      toolbar={
-        <div className="hd-membership-pickers">
-          <Field label="Yıl">
+    <div className="hd-membership-stack" data-testid="budget">
+      <div className="hd-membership-pickers">
+        <Field label="Yıl">
+          {(props) => (
+            <Select<string>
+              {...props}
+              label="Yıl"
+              isDisabled={isTyped}
+              options={years.map((value) => ({ value, label: value }))}
+              value={year}
+              onChange={(next) =>
+                navigation.replace({ view: "budget", year: next })
+              }
+            />
+          )}
+        </Field>
+        {hasFlats && (
+          <Field label="Genel kurul karar no">
             {(props) => (
-              <Select<string>
+              <Input
                 {...props}
-                label="Yıl"
-                isDisabled={isTyped}
-                options={years.map((value) => ({ value, label: value }))}
-                value={year}
-                onChange={(next) =>
-                  navigation.replace({ view: "budget", year: next })
-                }
+                maxLength={100}
+                value={typedNo ?? budget?.decisionNo ?? ""}
+                onChange={(event) => setNo(event.target.value)}
               />
             )}
           </Field>
-          {hasFlats && (
-            <Field label="Genel kurul karar no">
-              {(props) => (
-                <Input
-                  {...props}
-                  maxLength={100}
-                  value={typedNo ?? budget?.decisionNo ?? ""}
-                  onChange={(event) => setNo(event.target.value)}
-                />
-              )}
-            </Field>
-          )}
-        </div>
-      }
-      actions={
-        <>
-          <Button
+        )}
+      </div>
+      <div className="hd-membership-actions">
+        <Button
+          type="button"
+          variant={UIVariant.SECONDARY}
+          onClick={() => navigation.navigate({ view: "report", id: "budget" })}
+        >
+          Gerçekleşenle karşılaştır
+        </Button>
+        {hasFlats && (
+          <WriteButton
+            isWrite={false}
             type="button"
             variant={UIVariant.SECONDARY}
-            onClick={() =>
-              navigation.navigate({ view: "report", id: "budget" })
-            }
+            disabled={isTyped || budget?.isWritten !== true}
+            onClick={() => print({ output: "operating-plan", record: year })}
           >
-            Gerçekleşenle karşılaştır
-          </Button>
-          {hasFlats && (
-            <WriteButton
-              isWrite={false}
-              type="button"
-              variant={UIVariant.SECONDARY}
-              disabled={isTyped || budget?.isWritten !== true}
-              onClick={() => print({ output: "operating-plan", record: year })}
-            >
-              İşletme projesini yazdır
-            </WriteButton>
-          )}
-          <WriteButton
-            type="button"
-            variant={UIVariant.PRIMARY}
-            disabled={!isTyped}
-            isLoading={isSaving}
-            onClick={() => save()}
-          >
-            Kaydet
+            İşletme projesini yazdır
           </WriteButton>
-        </>
-      }
-    >
+        )}
+        <WriteButton
+          type="button"
+          variant={UIVariant.PRIMARY}
+          disabled={!isTyped}
+          isLoading={isSaving}
+          onClick={() => save()}
+        >
+          Kaydet
+        </WriteButton>
+      </div>
       <LeaveQuestion isDirty={isTyped} />
       <PatternState
         isLoading={load.isLoading && budget === null}
@@ -315,8 +304,8 @@ const BudgetPage = ({
             : ""}
         </p>
       </PatternState>
-    </Screen>
+    </div>
   );
 };
 
-export { BudgetPage };
+export { BudgetPanel };

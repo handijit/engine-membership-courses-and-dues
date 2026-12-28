@@ -236,7 +236,12 @@ describe("a form never writes what the last choice read", () => {
       {
         "catalog.service:list": list(named("Aidat"), named("Yakıt")),
         "enrollment.units.without": ({ service }: { service: string }) => [
-          { unit: `${service}-1`, name: `${service} 1`, payer: "Ada" },
+          {
+            unit: `${service}-1`,
+            name: `${service} 1`,
+            contact: "ada",
+            payer: "Ada",
+          },
         ],
       }
     );
@@ -244,9 +249,9 @@ describe("a form never writes what the last choice read", () => {
     await screen.findByText("Aidat 1");
     bench.hold("enrollment.units.without");
     await pick(/Hizmet/, "Yakıt");
-    expect(closedBy("Aidatı başlat")).toBe(READING);
+    expect(closedBy("1 daireye başlat")).toBe(READING);
     await bench.release("enrollment.units.without");
-    expect(closedBy("Aidatı başlat")).toBeNull();
+    expect(closedBy("1 daireye başlat")).toBeNull();
   });
 
   it("Seri oluştur: a changed plan is written only after its clashes are read", async () => {

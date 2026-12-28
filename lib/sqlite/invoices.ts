@@ -24,6 +24,8 @@ type InvoiceableLine = {
   /** What is asked for it now: less what a freeze, an absence or a cancellation took off. */
   readonly amount: number;
   readonly vatPct2: number;
+  /** Why its service is sold without VAT, as the service's card says; the card has it at the rate 0 alone. */
+  readonly exemptionCode: string | null;
   /** The VAT inside the amount, as its invoice will have it. */
   readonly vat: number;
 };
@@ -40,7 +42,9 @@ type Invoices = {
   readonly invoiceable: (account: string) => readonly InvoiceableLine[];
   readonly draft: (
     account: string,
-    accruals: readonly string[]
+    accruals: readonly string[],
+    /** Why the lines at the rate 0 whose service does not say it have no VAT. */
+    exemption: string | null
   ) => { readonly id: string; readonly version: number };
   /** The lines of an invoice whose charge asks for less now: what its return gives back. */
   readonly returnable: (id: string) => readonly {
@@ -54,7 +58,8 @@ type Invoices = {
   };
   readonly issue: (
     id: string,
-    version: number
+    version: number,
+    exemption: string | null
   ) => { readonly id: string; readonly number: string };
   /**
    * Takes back an invoice given by mistake: it stays listed with its number, the debts and the
@@ -72,9 +77,13 @@ const NET_SQL = `r.amount - COALESCE((SELECT SUM(x.amount) FROM party_allocation
   WHERE x.debit_id = r.party_movement_id AND k.reversal_of IS NULL AND k.reversed_by IS NULL
     AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL), 0)`;
 
+/** What the card of the service a charge is of says. */
+const ofService = (column: string): string =>
+  `(SELECT s.${column} FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
+    WHERE e.id = r.source_id OR (r.plan_id IS NOT NULL AND e.billing_plan_id = r.plan_id) LIMIT 1)`;
+
 /** VAT of a charge: its service's, else its revenue item's, else the company's. 0 is a rate, not a blank. */
-const VAT_SQL = `COALESCE((SELECT s.vat_pct2 FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
-    WHERE e.id = r.source_id OR (r.plan_id IS NOT NULL AND e.billing_plan_id = r.plan_id) LIMIT 1),
+const VAT_SQL = `COALESCE(${ofService("vat_pct2")},
   (SELECT i.vat_pct FROM billingschedule_revenue_item i WHERE i.id = r.revenue_item_id), ?)`;
 
 /** One piece (UBL "C62") at the amount: an e-invoice asks for each line's unit. */
@@ -97,7 +106,8 @@ const createInvoices = (world: MembershipWorld): Invoices => {
     data.db
       .prepare(
         `SELECT * FROM (SELECT r.id AS accrual, COALESCE(NULLIF(r.description, ''), i.name, 'Borç') AS label, r.date,
-           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount, ${VAT_SQL} AS vatPct2
+           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount, ${VAT_SQL} AS vatPct2,
+           ${ofService("exemption_code")} AS exemptionCode
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
          WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
       )
@@ -216,7 +226,7 @@ const createInvoices = (world: MembershipWorld): Invoices => {
       }),
       "restore"
     ) as unknown as RecordService,
-    draft: (account, accruals) => {
+    draft: (account, accruals, exemption) => {
       const lines = new Map(
         invoiceable(account).map((line) => [line.accrual, line])
       );
@@ -236,6 +246,8 @@ const createInvoices = (world: MembershipWorld): Invoices => {
             description: line.label,
             ...priceOf(line.amount),
             vatRate: line.vatPct2 as never,
+            exemptionCode:
+              line.exemptionCode ?? (line.vatPct2 === 0 ? exemption : null),
             origin: { type: ACCRUAL_SOURCE_TYPE, id: accrual as AccrualId },
           };
         }),
@@ -260,15 +272,16 @@ const createInvoices = (world: MembershipWorld): Invoices => {
           description: line.description,
           ...priceOf(amounts.get(line.sourceLineId as string) as number),
           vatRate: line.vatRate,
+          exemptionCode: line.exemptionCode,
           sourceLineId: line.sourceLineId,
           origin: line.origin,
         })),
       } as never);
       return { id: written.id, version: written.version };
     },
-    issue: (id, version) => {
+    issue: (id, version, exemption) => {
       need(id);
-      const issued = invoices.issue(id, version);
+      const issued = invoices.issue(id, version, { exemption });
       return { id: issued.id, number: issued.number as string };
     },
     cancel: (id) => {

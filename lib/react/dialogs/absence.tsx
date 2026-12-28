@@ -2,6 +2,7 @@ import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { Alert, Field, FormGrid, FormGridItem, Input } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+import { ONE_LINE } from "../columns";
 import { useState } from "react";
 
 import {
@@ -249,6 +250,7 @@ const CoverDialog = ({
                 key: "startsAt",
                 label: "Gün ve saat",
                 readOnly: "computed",
+                className: ONE_LINE,
                 render: ({ startsAt }) => lessonTime(startsAt),
               },
               {

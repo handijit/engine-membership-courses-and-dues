@@ -1,4 +1,5 @@
 import type { FieldIssue } from "@handijitcom/data";
+import { EXEMPTION_FIELD } from "@handijitcom/domain-commercial-document";
 import { defineRecord } from "@handijitcom/engine-kit";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 
@@ -123,6 +124,10 @@ const SERVICE = defineRecord({
       min: 0,
       max: 10_000,
       help: "Boşsa ücret kaleminin, o da boşsa Firma ayarındaki oran geçerlidir. KDV’siz satılıyorsa 0 yazın.",
+    },
+    exemption_code: {
+      ...EXEMPTION_FIELD,
+      visibleWhen: { field: "vat_pct2", is: [0] },
     },
     revenue_item: { ...revenueItem, required: true },
     billing_period: {

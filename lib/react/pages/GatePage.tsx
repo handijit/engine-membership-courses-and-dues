@@ -18,6 +18,7 @@ import {
 import type { ReactElement, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { ONE_LINE } from "../columns";
 import { RowButton } from "../buttons";
 import { useDocuments } from "../documents";
 import { ReasonDialog } from "../dialogs/reason";
@@ -297,6 +298,7 @@ const Desk = ({
               key: "since",
               readOnly: "log",
               label: "Girişi",
+              className: ONE_LINE,
               render: (row) => formatDateTime(row.since),
             },
           ]}

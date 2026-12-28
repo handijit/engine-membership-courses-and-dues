@@ -192,6 +192,7 @@ const TABLES = {
       price: kurus,
       currency,
       vat_pct2: optionalPct2,
+      exemption_code: optionalText,
       revenue_item_id: ref("billingschedule_revenue_item"),
       billing_period: required,
       duration_days: optionalWhole("$ > 0"),

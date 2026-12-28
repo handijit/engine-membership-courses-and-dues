@@ -22,9 +22,11 @@ const NEW_FIELDS = [
   "entitlement_unit",
   "entitlement_amount",
   "vat_pct2",
+  "exemption_code",
 ] as const;
 
-const VAT_FIELDS = ["vat_pct2"] as const;
+/** What the forms keep in their closed "Diğer bilgiler". */
+const VAT_FIELDS = ["vat_pct2", "exemption_code"] as const;
 
 /** Hizmetler: what is sold and for how much, the discounts and the items income is counted by. */
 const ServicesPage = ({
@@ -117,7 +119,7 @@ const ServicesPage = ({
           label: term("revenueItem.plural"),
           source: "catalog.revenue-item",
           record: "revenue_item",
-          more: VAT_FIELDS,
+          more: ["vat_pct2"],
           ...(vatHint === undefined ? {} : { hints: { vat_pct2: vatHint } }),
           empty: `Henüz ${lower("revenueItem")} yok.`,
           hint: "Gelir raporda bu kalemlere göre toplanır",

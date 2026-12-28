@@ -23,7 +23,7 @@ type LateLine = {
 
 /** Gecikme bedeli: what the late rules ask for the days passed, seen before it is written. */
 const LatePage = (): ReactElement => {
-  const { call } = useEngine();
+  const { call, term } = useEngine();
   const navigation = useScreenNavigation();
   const [on, setOn] = useState(today);
   const [read, setRead] = useState<readonly LateLine[] | null>(null);
@@ -42,7 +42,7 @@ const LatePage = (): ReactElement => {
     navigation.navigate({ view: "dues", tab: "overdue" });
   return (
     <Wizard
-      title="Gecikme bedeli uygula"
+      title={`${term("lateFee")} uygula`}
       finishLabel={`${String(taken.length)} borca uygula`}
       onCancel={leave}
       isDirty={read !== null || left.size > 0}
@@ -135,7 +135,7 @@ const LatePage = (): ReactElement => {
                   {
                     key: "amount",
                     readOnly: "computed",
-                    label: "Gecikme bedeli",
+                    label: term("lateFee"),
                     isMoney: true,
                     render: (row) => formatMoney(row.amount),
                   },

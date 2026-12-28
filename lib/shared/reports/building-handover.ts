@@ -52,7 +52,7 @@ const buildingHandover = ({
       SELECT 'd-' || i.account_id, 2, i.account_id, '', NULL, SUM(i.open_amount)
       FROM party_open_item i WHERE i.side = 'debit' GROUP BY i.account_id
       UNION ALL
-      SELECT 'l-' || t.id, 3, t.party_name, t.note, t.opened_on,
+      SELECT 'l-' || t.id, 3, (SELECT a.name FROM party_account a WHERE a.id = t.party_id), t.note, t.opened_on,
         (SELECT COALESCE(SUM(i.open_amount), 0) FROM membership_legal_debt g
           JOIN party_open_item i ON i.movement_id = g.movement_id WHERE g.file_id = t.id)
       FROM casefile_file t JOIN casefile_type y ON y.id = t.type_id AND y.code = '${LEGAL_FILE}'

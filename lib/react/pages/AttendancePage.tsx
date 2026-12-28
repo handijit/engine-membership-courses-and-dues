@@ -2,6 +2,7 @@ import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { ONE_LINE } from "../columns";
 import { RowButton } from "../buttons";
 import { LessonDialog, SheetDialog } from "../dialogs/lesson";
 import { useEngine, useOpen, useSaid, useScreenNavigation } from "../kit";
@@ -57,6 +58,7 @@ const AttendancePage = ({
       key: "time",
       label: "Gün ve saat",
       isAlwaysVisible: true,
+      className: ONE_LINE,
       render: (row) => lessonTime(row.startsAt),
     },
     { key: "name", label: term("lesson"), render: (row) => row.name },
@@ -142,6 +144,7 @@ const AttendancePage = ({
               {
                 key: "time",
                 label: "Gün ve saat",
+                className: ONE_LINE,
                 render: (row) => lessonTime(row.startsAt),
               },
               {

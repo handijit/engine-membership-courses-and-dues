@@ -71,13 +71,38 @@ const debtorSql = (today: string): string =>
     UNION SELECT m.contact_id FROM party_balance b JOIN party_account_member m ON m.account_id = b.account_id
       AND ${memberSql(today)} WHERE b.debit > b.credit)`;
 
-/** A person's group today (`c`: the contact), the one joined last. */
-const groupSql = (today: string): string =>
-  `(SELECT m.group_id FROM membership_group_member m JOIN membership_group g ON g.id = m.group_id
+/** A value of a person's group (`g`) today (`c`: the contact), the one joined last. */
+const groupSql = (today: string, value = "g.id"): string =>
+  `(SELECT ${value} FROM membership_group_member m JOIN membership_group g ON g.id = m.group_id
       AND g.deleted_at IS NULL
     WHERE m.contact_id = c.id AND m.deleted_at IS NULL AND m.makeup = 0
       AND m.starts_on <= '${today}' AND (m.ends_on IS NULL OR m.ends_on >= '${today}')
     ORDER BY m.starts_on DESC, m.id DESC LIMIT 1)`;
+
+/** That group and its branch with their names, looked up once for a row. */
+const groupRowSql = (today: string): string =>
+  groupSql(
+    today,
+    `json_object('group', g.id, 'group_name', g.name, 'skill', g.scope_value, 'skill_name', ${nameOf("employee_skill", "g.scope_value")})`
+  );
+/** Someone in no group. */
+const NO_GROUP =
+  '{"group":null,"group_name":null,"skill":null,"skill_name":null}';
+
+/** Whether a person is today in a group of one of these branches, the last group they joined or not. */
+const branchClause = (today: string, value: unknown): Clause => {
+  const { params, sql } = inClause("g.scope_value", value);
+  return {
+    sql:
+      sql === ""
+        ? ""
+        : `EXISTS (SELECT 1 FROM membership_group_member m JOIN membership_group g ON g.id = m.group_id
+             AND g.deleted_at IS NULL
+           WHERE m.contact_id = c.id AND m.deleted_at IS NULL AND m.makeup = 0
+             AND m.starts_on <= '${today}' AND (m.ends_on IS NULL OR m.ends_on >= '${today}') AND ${sql})`,
+    params,
+  };
+};
 
 /** The places a person owns or lives in today. */
 const unitsSql = (today: string): string =>
@@ -117,18 +142,20 @@ const contactRecord = ({
           (SELECT r.value FROM json_each(c.roles) r ORDER BY CASE r.value ${roles
             .map((role, index) => `WHEN '${role}' THEN ${index}`)
             .join(" ")} ELSE ${roles.length} END LIMIT 1) AS role,
-          ${groupSql(today)} AS "group", ${nameOf("membership_group", groupSql(today))} AS group_name,
+          COALESCE(${groupRowSql(today)}, '${NO_GROUP}') AS group_json,
           ${unitsSql(today)} AS units,
           ${owedSql(today)} AS owed, ${owesSql(today)} AS is_debtor,
           ${missingClause(lists.items("document_kind"), today)} AS is_missing_document`;
       },
-      read: ({ fields_json: stored, ...row }) => {
+      read: ({ fields_json: stored, group_json: group, ...row }) => {
         const fields = JSON.parse((stored as string | null) ?? "{}") as Record<
           string,
           unknown
         >;
         return {
           fields_json: undefined,
+          group_json: undefined,
+          ...(JSON.parse(group as string) as object),
           photo_consent: row["photo_consent"] === 1,
           is_missing_document: row["is_missing_document"] === 1,
           ...Object.fromEntries(
@@ -180,6 +207,10 @@ const contactRecord = ({
           ),
         group: (value) => {
           const inner = inClause(groupSql(clock.today()), value);
+          return inner.sql === "" ? null : inner;
+        },
+        skill: (value) => {
+          const inner = branchClause(clock.today(), value);
           return inner.sql === "" ? null : inner;
         },
       },

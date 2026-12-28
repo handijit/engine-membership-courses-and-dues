@@ -27,10 +27,11 @@ import {
   useScreenNavigation,
 } from "../kit";
 import type { Page, Row } from "../kit";
-import { ListScreen, listTab } from "../list";
+import { ListScreen, listTab, rulesTab } from "../list";
 import type { CashTab } from "../routes";
 import { postedColumns } from "../shares";
 import type { PostedShare } from "../shares";
+import { BudgetPanel } from "./BudgetPage";
 import { TakeBackShareDialog } from "./FundPage";
 import type { OpenExpense } from "./SharePage";
 import { useHasFlats } from "./UnitsPage";
@@ -59,8 +60,11 @@ type Act =
 /** Kasa ve giderler: what was spent, what is held, the closed days, the tills and banks. */
 const CashPage = ({
   tab = "expenses",
+  year,
 }: {
   readonly tab?: CashTab;
+  /** The budget's year; default this one. */
+  readonly year?: string;
 }): ReactElement => {
   const { call, lower, print, profile, recordOf, term } = useEngine();
   const navigation = useScreenNavigation();
@@ -94,7 +98,11 @@ const CashPage = ({
       <ListScreen
         title={term("cash")}
         activeId={tab}
-        routeOf={(id) => ({ view: "cash", tab: id as CashTab })}
+        routeOf={(id) =>
+          id === "budget"
+            ? { view: "budget" }
+            : { view: "cash", tab: id as CashTab }
+        }
         revision={revision}
         testId="cash"
         moreActions={[
@@ -111,15 +119,6 @@ const CashPage = ({
                   label: "Sayaç okuma",
                   isWrite: true,
                   onSelect: () => navigation.navigate({ view: "meters" }),
-                },
-              ]
-            : []),
-          ...(profile.isModuleOn("allocation")
-            ? [
-                {
-                  id: "budget",
-                  label: "Bütçe",
-                  onSelect: () => navigation.navigate({ view: "budget" }),
                 },
               ]
             : []),
@@ -252,6 +251,17 @@ const CashPage = ({
                     onTakeBack: (share) => setAct({ kind: "share", share }),
                   }),
                 }),
+              ]
+            : []),
+          ...(profile.isModuleOn("allocation")
+            ? [
+                {
+                  ...rulesTab(
+                    <BudgetPanel {...(year === undefined ? {} : { year })} />
+                  ),
+                  id: "budget",
+                  label: "Bütçe",
+                },
               ]
             : []),
           listTab<Held>({

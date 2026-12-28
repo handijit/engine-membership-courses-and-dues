@@ -14,6 +14,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { ONE_LINE } from "../columns";
 import { useCardCells } from "../cells";
 import { MemberDialog } from "../dialogs/member";
 import { Facts } from "../facts";
@@ -188,6 +189,7 @@ const GroupPage = ({
                         of: ({ contact }) => contact,
                         value: ({ phone }) => phone,
                       }),
+                      className: ONE_LINE,
                       render: (stay) =>
                         stay.phone === null ? "–" : formatPhone(stay.phone),
                     },

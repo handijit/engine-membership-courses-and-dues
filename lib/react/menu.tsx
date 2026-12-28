@@ -174,7 +174,7 @@ const MENU: Readonly<Record<MenuItemId, MenuItem>> = {
     label: "Kasa ve giderler",
     term: "cash",
     route: { view: "cash" },
-    matches: ["day-end", "bank"],
+    matches: ["day-end", "bank", "budget"],
     icon: <Wallet2 />,
   },
   services: {

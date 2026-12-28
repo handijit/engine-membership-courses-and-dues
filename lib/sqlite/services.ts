@@ -19,6 +19,7 @@ import {
 import { createCaseFileService } from "@handijitcom/domain-case-file/sqlite";
 import { SALES_INVOICE_TYPES } from "@handijitcom/domain-commercial-document";
 import {
+  COMMERCIAL_DOCUMENT_TABLES,
   createCommercialDocumentService,
   createSalesInvoices,
 } from "@handijitcom/domain-commercial-document/sqlite";
@@ -47,7 +48,10 @@ import {
 import { createRouteService } from "@handijitcom/domain-route/sqlite";
 import { createSchedulingService } from "@handijitcom/domain-scheduling/sqlite";
 import { createStockService } from "@handijitcom/domain-stock/sqlite";
-import { createTreasuryService } from "@handijitcom/domain-treasury/sqlite";
+import {
+  createTreasuryService,
+  TREASURY_TABLES,
+} from "@handijitcom/domain-treasury/sqlite";
 import type { TreasuryService } from "@handijitcom/domain-treasury/sqlite";
 import { holidaysOn } from "@handijitcom/tr-codes";
 import {
@@ -62,6 +66,7 @@ import type {
   SettingStore,
 } from "@handijitcom/engine-kit/sqlite";
 import {
+  ASSET_WORDS,
   DISCOUNT_FACTS,
   EARNING_TEXTS,
   PARTY_WORDS,
@@ -79,6 +84,7 @@ import {
   moveReferences,
   referencesTo,
 } from "./merge";
+import { withLivingNames } from "./names";
 import { MEMBERSHIP_TABLES } from "./schema";
 
 /** Who a file's steps are written by: a program has no users, and the flow's ledger wants a name. */
@@ -225,11 +231,18 @@ const createServices = (
     requireReversalReason: true,
     texts: TREASURY_WORDS,
   });
-  const party = createPartyStore(data, {
+  const store = createPartyStore(data, {
     cash: treasury.cashBridge,
     kinds: BILLING_SCHEDULE_MOVEMENT_KINDS,
     onEvent,
     texts: PARTY_WORDS,
+    // Rows a merge writes: taken back, they are searched by what they say again.
+    tables: [
+      ...MEMBERSHIP_TABLES,
+      ...sectorTables,
+      ...Object.values(COMMERCIAL_DOCUMENT_TABLES),
+      ...Object.values(TREASURY_TABLES),
+    ],
     isContactInUse: (contactId) =>
       hooks.inUse
         .map((check) => check(CONTACT_TYPE, contactId))
@@ -250,6 +263,8 @@ const createServices = (
       moveReferences(data, ACCOUNT_REFERENCES, from, to);
     },
   });
+  // The staff's cards stand on the contacts: they are made below and read on a rename.
+  const party = withLivingNames(data, store, () => employee.staff);
   /** Whom an account is of: an account has its contact as long as it lives. */
   const contactOf = (accountId: string): Contact =>
     party.contacts.get(
@@ -279,7 +294,7 @@ const createServices = (
     companyRate: () => companyVatRate(settings) as Pct2 | null,
     onEvent,
   });
-  const assets = createAssetService(data, { onEvent });
+  const assets = createAssetService(data, { onEvent, texts: ASSET_WORDS });
   const attachments = createAttachmentStore(data);
   const stock = createStockService(data, { onEvent });
   const entitlements = createEntitlementService(data, { onEvent });

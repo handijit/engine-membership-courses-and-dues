@@ -439,12 +439,18 @@ describe.skipIf(FLATS === 0)("an estate with many flats", () => {
       billing_period: "monthly",
     });
     const units: string[] = [];
+    const blocks = Array.from(
+      { length: Math.ceil(FLATS / 100) },
+      (_, at) =>
+        club.add("units.unit", { name: `Blok ${String(at)}`, kind: "block" }).id
+    );
     for (let from = 0; from < FLATS; from += 500)
       club.engine().context.transaction(() => {
         for (let at = from; at < Math.min(FLATS, from + 500); at += 1) {
           const { id } = club.add("units.unit", {
             name: String(at + 1),
             kind: "apartment",
+            parent: blocks[Math.floor(at / 100)],
           });
           units.push(id);
           club.call("units.owner.change", {
@@ -509,6 +515,72 @@ describe.skipIf(FLATS === 0)("an estate with many flats", () => {
       club.page("enrollment.enrollment", { limit: 200 })
     );
     timeUses(club, time);
+    // Sixty thousand debts when there are 5.000 flats, each but the last month's paid; the last
+    // month is this one, paid by half of the flats.
+    const accounts = club
+      .read<{ id: string }>("SELECT id FROM party_account WHERE kind = 'unit'")
+      .map(({ id }) => id);
+    for (let back = 11; back >= 0; back -= 1) {
+      const on =
+        back === 0 ? TODAY : `${addDays(TODAY, -30 * back).slice(0, 7)}-05`;
+      for (let from = 0; from < accounts.length; from += 500)
+        club.engine().context.transaction(() => {
+          accounts.slice(from, from + 500).forEach((account, at) => {
+            club.owe(account, 120_000, on);
+            if (back > 0 || at % 2 === 0) club.pay(account, 120_000, on);
+          });
+        });
+    }
+    const kind = club.page("facility.kind").rows[0]?.id;
+    club.engine().context.transaction(() => {
+      for (let at = 0; at < FLATS; at += 1)
+        club.add("facility.request", {
+          unit: units[at],
+          fault_kind: kind,
+          detail: `Arıza ${String(at)}`,
+        });
+      for (let at = 0; at < FLATS / 10; at += 1)
+        club.add("facility.plan", {
+          name: `Bakım ${String(at)}`,
+          unit: units[at],
+          months: 12,
+          starts_on: at % 2 === 0 ? "2025-01-01" : TODAY,
+          remind_days: 15,
+          active: true,
+        });
+    });
+    club.restart();
+    time("the flats of a block", 300, () =>
+      club.page("units.unit", { filters: { parent: [blocks[1]] } })
+    );
+    let turn = 0;
+    const [holder] = club.page("party.contact", { limit: 1 }).rows;
+    time("a person renamed", 300, () =>
+      club.change(
+        "party.contact",
+        club.get("party.contact", (holder as Row).id),
+        { name: `Yeni Ad ${String((turn += 1))}` }
+      )
+    );
+    time("a block renamed, its flats with it", 3_000, () =>
+      club.change("units.unit", club.get("units.unit", blocks[1] as string), {
+        name: `Yeni Blok ${String((turn += 1))}`,
+      })
+    );
+    time("Bugün: the figures", 300, () => club.call("dashboard.tiles"));
+    time("Bugün: late flats", 300, () =>
+      club.page("party.account", { filters: { overdue: true }, limit: 1 })
+    );
+    time("Bugün: open faults", 300, () =>
+      club.page("facility.request", { filters: { status: ["open"] }, limit: 1 })
+    );
+    time("Bugün: maintenance that is due", 300, () =>
+      club.page("facility.plan", { filters: { due: true }, limit: 1 })
+    );
+    expect(
+      club.call<{ collection: { paid: number } }>("dashboard.tiles").collection
+        .paid
+    ).toBe(Math.ceil(accounts.length / 2) * 120_000);
     expect(slow).toEqual([]);
   });
 });
@@ -526,11 +598,17 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
             each(at);
         });
     };
+    const branches = ["Yüzme", "Basketbol", "Voleybol", "Tenis"].map(
+      (name) => club.add("staff.skill", { name }).id
+    );
     const groups = Array.from(
       { length: Math.ceil(COUNT / 20) },
       (_, at) =>
-        club.add("program.group", { name: `Grup ${String(at)}`, capacity: 25 })
-          .id
+        club.add("program.group", {
+          name: `Grup ${String(at)}`,
+          capacity: 25,
+          skill: branches[at % branches.length],
+        }).id
     );
     const people: string[] = [];
     inBatches((at) => {
@@ -581,6 +659,11 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
       list("party.account", { filters: { overdue: true } })
     );
     time("groups", 300, () => list("program.group", {}));
+    time("a branch's people", 300, () =>
+      list("party.contact", {
+        filters: { ...peopleOf(ROLES, "active"), skill: [branches[1]] },
+      })
+    );
     time("a person", 150, () => club.get("party.contact", someone));
     time("a person's statement", 300, () =>
       club.call("party.account.statement", { account: club.accountOf(someone) })

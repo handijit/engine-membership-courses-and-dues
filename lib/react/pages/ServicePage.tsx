@@ -33,6 +33,7 @@ const PARTS = {
     "billing_period",
     "max_installments",
     "vat_pct2",
+    "exemption_code",
   ],
   right: [
     "duration_days",
@@ -55,7 +56,7 @@ const PARTS = {
 } as const;
 
 /** What the form keeps in its closed "Diğer bilgiler". */
-const VAT_FIELDS = ["vat_pct2"] as const;
+const VAT_FIELDS = ["vat_pct2", "exemption_code"] as const;
 
 type Part = keyof typeof PARTS;
 type Window = {

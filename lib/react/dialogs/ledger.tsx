@@ -1,6 +1,8 @@
 import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { untaxedLines } from "@handijitcom/domain-commercial-document";
+import { ExemptionField } from "@handijitcom/domain-commercial-document/react";
 import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Button,
@@ -217,6 +219,7 @@ type Invoiceable = {
   /** The VAT inside the amount, as the invoice works it out, and its rate. */
   readonly vat: number;
   readonly vatPct2: number;
+  readonly exemptionCode: string | null;
 };
 
 /** What the chosen lines come to: the VAT is said here and on no line, by its rate when there are several. */
@@ -254,7 +257,8 @@ const InvoiceDialog = ({
 }): ReactElement => {
   const { call } = useEngine();
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
-  const save = useSave(["lines"]);
+  const [exemption, setExemption] = useState<string | null>(null);
+  const save = useSave(["lines", "exemption"]);
   const load = useLoad(
     () =>
       call<readonly Invoiceable[]>("billing.invoice.lines", {
@@ -264,6 +268,13 @@ const InvoiceDialog = ({
   );
   const lines = load.data ?? [];
   const taken = lines.filter(({ accrual }) => !left.has(accrual));
+  // Asked in this window: the invoice is cut as the draft is made, so no second one opens.
+  const untaxed = untaxedLines(
+    taken.map(({ exemptionCode, vatPct2 }) => ({
+      exemptionCode,
+      vatRate: vatPct2 as never,
+    }))
+  );
   return (
     <WriteFormDialog
       isOpen
@@ -283,12 +294,24 @@ const InvoiceDialog = ({
       error={save.error}
       onSubmit={async () => {
         let invoice = "";
-        const isDone = await save.run(async () => {
-          ({ id: invoice } = await call<{ id: string }>(
-            "billing.invoice.draft",
-            { account: account.id, accruals: taken.map((line) => line.accrual) }
-          ));
-        });
+        const isDone = await save.run(
+          async () => {
+            ({ id: invoice } = await call<{ id: string }>(
+              "billing.invoice.draft",
+              {
+                account: account.id,
+                accruals: taken.map((line) => line.accrual),
+                exemption: untaxed.unsaid > 0 ? exemption : null,
+              }
+            ));
+          },
+          {
+            exemption:
+              untaxed.unsaid > 0 &&
+              exemption === null &&
+              "KDV istisna kodunu seçin.",
+          }
+        );
         if (!isDone) return;
         // What the invoice still lacks (the buyer's address) is said over its draft, where it is put right.
         await attempt(async () => {
@@ -340,6 +363,12 @@ const InvoiceDialog = ({
           />
         )}
       </Field>
+      <ExemptionField
+        untaxed={untaxed}
+        value={exemption}
+        onChange={setExemption}
+        error={save.fieldError("exemption")}
+      />
     </WriteFormDialog>
   );
 };

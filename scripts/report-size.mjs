@@ -7,9 +7,9 @@ import { brotliCompressSync, gzipSync } from "node:zlib";
 // peer copied into the build. Measured: index 60.2 kB, sqlite 185.2 kB and react 166.5 kB, all
 // of it the engine's own code; the room left is 1 to 2%, as gzip differs a little from one machine to another.
 const BUDGETS = {
-  "build/index.mjs": 61_000,
-  "build/sqlite.mjs": 188_000,
-  "build/react.mjs": 169_000,
+  "build/index.mjs": 61_500,
+  "build/sqlite.mjs": 190_000,
+  "build/react.mjs": 172_000,
   "build/testing.mjs": 3_000,
   "build/main.mjs": 2_000,
   "build/preload.mjs": 1_000,

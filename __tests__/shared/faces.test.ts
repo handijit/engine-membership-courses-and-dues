@@ -1,6 +1,8 @@
+import { EXEMPTION_OPTIONS } from "@handijitcom/domain-commercial-document";
 import { journalEventSql } from "@handijitcom/data/sqlite";
 import {
   ENGINE_TERMS,
+  hasFlatDues,
   hasFlats,
   isExported,
   isImported,
@@ -14,7 +16,7 @@ import { describe, expect, it } from "vitest";
 
 import { helpOf } from "../../lib/react/help";
 import { toursOf } from "../../lib/react/tours";
-import { FACES } from "../support/programs";
+import { FACES, WHOLE } from "../support/programs";
 
 type FaceId = keyof typeof FACES;
 
@@ -196,6 +198,8 @@ const EVERYWHERE: readonly string[] = [
   "Üyelik sözleşmesi",
   "Dönem",
   "Aidatta bir dönemin ücreti. Boşsa hizmetin fiyatıdır.",
+  // GİB's own names of the exemptions, word for word.
+  ...EXEMPTION_OPTIONS.map(({ label }) => label),
 ];
 /** The headings of the reports, and every label, hint and choice of the records the program opens. */
 const written = (face: ProgramFace): readonly string[] => [
@@ -239,6 +243,21 @@ describe.each(Object.entries(FACES) as [FaceId, ProgramFace][])(
     });
   }
 );
+
+it("starts dues in flats only where nobody is enrolled in a group", () => {
+  const ofFlats = Object.entries(FACES).filter(([, face]) => hasFlatDues(face));
+  expect(ofFlats.map(([id]) => id)).toEqual(["site"]);
+  expect(hasFlatDues(WHOLE)).toBe(false);
+  // Neither the help nor a tour sends anyone to a screen the program does not open.
+  for (const [id, face] of Object.entries(FACES)) {
+    const words = [
+      ...helpOf(face).map(({ title }) => title),
+      ...toursOf(face).map(({ title }) => title),
+    ].join(" ");
+    expect(/Yeni [^ ]+( tanımı)? yap/u.test(words), id).toBe(id !== "site");
+    expect(words.includes("Dairelere aidat başlat"), id).toBe(id === "site");
+  }
+});
 
 it("speaks of certificates where they are given", () => {
   expect(said(FACES.course).join(" ")).toMatch(

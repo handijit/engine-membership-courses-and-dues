@@ -16,6 +16,7 @@ import {
 } from "../kit";
 import type { Named } from "../kit";
 import { ListScreen, listTab } from "../list";
+import type { ListTab } from "../list";
 import type { FacilityTab } from "../routes";
 
 /** How often: "Ayda bir", "6 ayda bir", "Yılda bir". */
@@ -60,6 +61,66 @@ const FacilityPage = ({
       isOpen: isOpenFault,
       columns: faultColumns({ hasStatus: id === "all" }),
     });
+  const plans = (
+    id: "due" | "plans",
+    label: string,
+    empty: Pick<ListTab, "empty" | "emptyHint" | "filters">
+  ) =>
+    listTab({
+      id,
+      label,
+      ...empty,
+      source: "facility.plan",
+      record: "maintenance",
+      add: { label: `Yeni ${lower("maintenance")}` },
+      columns: [
+        name(),
+        choice("unit", "Yer"),
+        {
+          key: "months",
+          label: "Aralık",
+          render: (row) => everyMonths(numberOf(row, "months") ?? 1),
+        },
+        day("last_on", "Son yapılan"),
+        {
+          key: "due_on",
+          label: "Sıradaki",
+          render: (row) => {
+            const due = textOf(row, "due_on");
+            if (due === null) return "Kullanılmıyor";
+            const text = due.split("-").reverse().join(".");
+            return due < today() ? (
+              <StatusBadge tone="danger">{`${text}, gecikti`}</StatusBadge>
+            ) : (
+              text
+            );
+          },
+        },
+        {
+          key: "act",
+          srLabel: "İşlemler",
+          align: "end",
+          render: (row) => {
+            const of = { id: row.id, name: String(row["name"]) };
+            return (
+              <RowButtons>
+                <RowButton
+                  label="Geçmiş"
+                  isWrite={false}
+                  onClick={() => setPlan({ of, at: "history" })}
+                />
+                {row["active"] === true && (
+                  <RowButton
+                    label="Yapıldı"
+                    onClick={() => setPlan({ of, at: "done" })}
+                  />
+                )}
+              </RowButtons>
+            );
+          },
+        },
+      ],
+    });
   return (
     <>
       <ListScreen
@@ -73,62 +134,14 @@ const FacilityPage = ({
           faults("assigned", "Atandı", "Birine atanmış arıza yok."),
           faults("closed", "Kapandı", "Kapanmış arıza yok."),
           faults("all", "Tümü", "Henüz arıza yazılmamış."),
-          listTab({
-            id: "plans",
-            label: term("maintenance.plural"),
-            source: "facility.plan",
-            record: "maintenance",
+          plans("due", "Yaklaşan bakım", {
+            filters: { due: true },
+            empty: "Günü yaklaşan bakım yok.",
+          }),
+          plans("plans", term("maintenance.plural"), {
             empty: `Henüz ${lower("maintenance")} yok.`,
             emptyHint:
               "Asansör, hidrofor ya da jeneratör gibi belli aralıkla bakılanlar; günü yaklaşınca Bugün'de görünür.",
-            add: { label: `Yeni ${lower("maintenance")}` },
-            columns: [
-              name(),
-              choice("unit", "Yer"),
-              {
-                key: "months",
-                label: "Aralık",
-                render: (row) => everyMonths(numberOf(row, "months") ?? 1),
-              },
-              day("last_on", "Son yapılan"),
-              {
-                key: "due_on",
-                label: "Sıradaki",
-                render: (row) => {
-                  const due = textOf(row, "due_on");
-                  if (due === null) return "Kullanılmıyor";
-                  const text = due.split("-").reverse().join(".");
-                  return due < today() ? (
-                    <StatusBadge tone="danger">{`${text}, gecikti`}</StatusBadge>
-                  ) : (
-                    text
-                  );
-                },
-              },
-              {
-                key: "act",
-                srLabel: "İşlemler",
-                align: "end",
-                render: (row) => {
-                  const of = { id: row.id, name: String(row["name"]) };
-                  return (
-                    <RowButtons>
-                      <RowButton
-                        label="Geçmiş"
-                        isWrite={false}
-                        onClick={() => setPlan({ of, at: "history" })}
-                      />
-                      {row["active"] === true && (
-                        <RowButton
-                          label="Yapıldı"
-                          onClick={() => setPlan({ of, at: "done" })}
-                        />
-                      )}
-                    </RowButtons>
-                  );
-                },
-              },
-            ],
           }),
           listTab({
             id: "kinds",

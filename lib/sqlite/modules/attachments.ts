@@ -179,7 +179,7 @@ const attachmentsModule = (
       "attachments.letter": operation({
         input: z.object({
           kind: z.enum(LETTER_KINDS.map(({ value }) => value)),
-          /** The person of a membership letter, the account of the others. */
+          /** The person of a membership letter, the account of the others; "no debt" may be a flat's. */
           record: id,
           dueBy: day.optional(),
           signer: z.string().trim().min(1).max(200).optional(),

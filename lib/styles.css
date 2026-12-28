@@ -9,6 +9,17 @@
 @import "@handijitcom/domain-commercial-document/styles.css";
 @import "@handijitcom/domain-treasury/styles.css";
 
+/* A phone, a day with its hour and an amount are read whole: the texts beside them wrap instead. */
+.hd-membership-line,
+[data-qa-kind="money"] {
+  white-space: nowrap;
+}
+
+/* The choice that narrows a list, beside the page's buttons. */
+.hd-membership-narrow {
+  min-width: 180px;
+}
+
 /* Buttons side by side in a row of a table. */
 .hd-membership-actions {
   display: inline-flex;
@@ -95,6 +106,7 @@
 /* The pickers over a grid: the group and the day side by side. */
 .hd-membership-pickers {
   display: grid;
+  box-sizing: border-box;
   width: 100%;
   grid-template-columns: repeat(3, minmax(160px, 260px));
   gap: var(--hd-space-3);

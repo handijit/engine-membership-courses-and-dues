@@ -25,6 +25,7 @@ import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { ONE_LINE } from "../columns";
 import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import { ExamFileWizard, ResultDialog } from "../dialogs/exam";
@@ -576,6 +577,7 @@ const ExamPage = ({
                         of: ({ phoneOf }) => phoneOf,
                         value: ({ phone }) => phone,
                       }),
+                      className: ONE_LINE,
                       render: ({ phone }) =>
                         phone === null ? "–" : formatPhone(phone),
                     },

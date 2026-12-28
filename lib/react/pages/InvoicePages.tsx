@@ -115,6 +115,22 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
             return { ...row, related: detail.related ?? [] };
           },
           print: (record) => print({ output: "invoice", record }),
+          // The page asks once why the lines without VAT have none, when a card does not say it.
+          issue: async ({ version }, exemption) => {
+            await call("billing.invoice.issue", {
+              invoice: id,
+              version,
+              exemption,
+            });
+            more.reload();
+          },
+          exempt: ({ version }, exemption, lines) =>
+            call("billing.invoice.exemption", {
+              invoice: id,
+              version,
+              exemption,
+              lines,
+            }),
           check: (invoice) =>
             call<SalesInvoiceCheck>("billing.invoice.eInvoice.check", {
               invoice,
@@ -140,23 +156,6 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
         }}
         onOpenInvoice={(invoice) =>
           navigation.navigate({ view: "invoice", id: invoice })
-        }
-        nextStep={(invoice) =>
-          invoice.status === "draft"
-            ? {
-                label: "Faturayı kes",
-                isWrite: true,
-                onClick: () =>
-                  attempt(async () => {
-                    const { number } = await call<{ number: string }>(
-                      "billing.invoice.issue",
-                      { invoice: id, version: invoice.version }
-                    );
-                    toast.success(`${number} numaralı fatura kesildi.`);
-                    setRound(round + 1);
-                  }),
-              }
-            : null
         }
         actions={(invoice) =>
           invoice.status === "draft"

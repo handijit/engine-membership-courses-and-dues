@@ -435,6 +435,43 @@ describe("the letters", () => {
     expect(letter(club, "no-debt", owner)).toContain("Ali Er (5) adına");
   });
 
+  it("gives a flat's letter of no debt only when none of who holds it owes anything", () => {
+    const club = openClub(CHILD);
+    const flat = club.add("units.unit", { name: "5", kind: "apartment" });
+    const ask = { kind: "no-debt", record: flat.id };
+    const why = (): string => club.why("attachments.letter", ask);
+    expect(why()).toContain("5 için malik ya da kiracı yazılmamış");
+    const holder = (role: string, name: string): string =>
+      club
+        .call<{ role: string; account: string }[]>("units.owner.change", {
+          unit: flat.id,
+          role,
+          contact: club.person(name).id,
+          on: "2026-01-01",
+        })
+        .find((row) => row.role === role)?.account as string;
+    const [owner, tenant] = [
+      holder("owner", "Ali Er"),
+      holder("tenant", "Can Su"),
+    ];
+    club.owe(tenant, 50_000, "2026-10-01", "2026-12-01");
+    expect(why()).toContain(
+      "5 için 500,00 TL borç var (kiracı Can Su: 500,00 TL); vadesi gelmemiş borç da sayılır, borcu yoktur yazısı verilmez."
+    );
+    club.owe(owner, 100_000, "2026-10-01", "2026-12-01");
+    expect(why()).toContain(
+      "1.500,00 TL borç var (malik Ali Er: 1.000,00 TL, kiracı Can Su: 500,00 TL)"
+    );
+    club.pay(owner, 100_000, TODAY);
+    club.pay(tenant, 50_000, TODAY);
+    expect(letter(club, "no-debt", flat.id)).toContain(
+      "5 (malik Ali Er, kiracı Can Su) adına 22.12.2026 günü itibarıyla borç yoktur."
+    );
+    // What is not due yet is owed as well.
+    club.owe(owner, 20_000, TODAY, "2027-03-15");
+    expect(why()).toContain("200,00 TL borç var (malik Ali Er: 200,00 TL)");
+  });
+
   it("reminds of what is overdue", () => {
     const club = openClub();
     const ada = club.accountOf(club.person("Ada Kaya").id);

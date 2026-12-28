@@ -8,6 +8,9 @@ import type { Row } from "./kit";
 
 type Column = DataTableColumn<Row>;
 
+/** The class of a column whose cells are read whole on one line: a phone, a day with its hour. */
+const ONE_LINE = "hd-membership-line";
+
 /** A text of the row, a dash when it has none. */
 const text = (key: string, label: string): Column => ({
   key,
@@ -32,6 +35,7 @@ const day = (key: string, label: string): Column => ({
 const phone = (key = "phone"): Column => ({
   key,
   label: "Telefon",
+  className: ONE_LINE,
   render: (row) => {
     const value = textOf(row, key);
     return value === null ? "–" : formatPhone(value);
@@ -124,6 +128,7 @@ const badge = (
 });
 
 export {
+  ONE_LINE,
   badge,
   balance,
   choice,

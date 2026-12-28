@@ -161,7 +161,7 @@ const DuesPage = ({
           },
           {
             id: "late",
-            label: "Gecikme bedeli uygula",
+            label: `${term("lateFee")} uygula`,
             isWrite: true,
             onSelect: () => navigation.navigate({ view: "late" }),
           },

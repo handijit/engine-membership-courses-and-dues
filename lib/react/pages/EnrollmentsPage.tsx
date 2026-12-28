@@ -16,7 +16,7 @@ import {
 import type { Filters, Row } from "../kit";
 import { dayAfter } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
-import { useHasFlats } from "./UnitsPage";
+import { useHasFlatDues } from "./UnitsPage";
 import type { EnrollmentsTab } from "../routes";
 import { NumberRules } from "../rules";
 import type { StatusTone } from "@handijitcom/ui";
@@ -56,7 +56,7 @@ const EnrollmentsPage = ({
   const [renewing, setRenewing] = useState<Renewing | null>(null);
   const [isStarting, setStarting] = useState(false);
   const again = (): void => setRevision((round) => round + 1);
-  const hasFlats = useHasFlats();
+  const isOfFlats = useHasFlatDues();
   const renewAll = (): Promise<void> =>
     attempt(async () => {
       const rows = await readAll<Row>(call, "enrollment.enrollment:list", {
@@ -89,10 +89,12 @@ const EnrollmentsPage = ({
       placeholder: "Ad, telefon ya da kayıt no",
       onOpen: (row: Row) =>
         navigation.navigate({ view: "enrollment", id: row.id }),
-      add: {
-        label: `Yeni ${lower("enrollment")}`,
-        onClick: () => navigation.navigate({ view: "enroll" }),
-      },
+      add: isOfFlats
+        ? { label: "Dairelere aidat başlat", onClick: () => setStarting(true) }
+        : {
+            label: `Yeni ${lower("enrollment")}`,
+            onClick: () => navigation.navigate({ view: "enroll" }),
+          },
       ...(id === "ending"
         ? {
             moreActions: [
@@ -148,18 +150,6 @@ const EnrollmentsPage = ({
         routeOf={(id) => ({ view: "enrollments", tab: id as EnrollmentsTab })}
         revision={revision}
         testId="enrollments"
-        moreActions={
-          hasFlats
-            ? [
-                {
-                  id: "units",
-                  label: "Dairelere aidat başlat",
-                  isWrite: true,
-                  onSelect: () => setStarting(true),
-                },
-              ]
-            : []
-        }
         tabs={[
           list(
             "active",

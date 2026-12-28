@@ -5,6 +5,7 @@ import {
   LEGAL,
   PAY_METHODS,
 } from "@handijitcom/engine-membership-courses-and-dues";
+import { isExemption } from "@handijitcom/domain-commercial-document";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
@@ -21,6 +22,11 @@ const method = z.enum(
 );
 const query = { month, services: z.array(id).optional() };
 const invoice = z.object({ invoice: id });
+/** A draft at the version it was read at. */
+const draftOf = invoice.extend({ version: z.number().int().min(1) });
+/** Why the lines without VAT that say nothing have none; the screen sends what the user chose. */
+const code = z.string().refine(isExemption, "KDV istisna kodunu seçin.");
+const exemption = code.nullable().default(null);
 
 /** `billing`: the month's dues, late charges, payments with their receipts, and invoices. */
 const billingModule = (
@@ -149,9 +155,11 @@ const billingModule = (
       input: z.object({
         account: id,
         accruals: z.array(id).min(1, "En az bir satır seçin."),
+        exemption,
       }),
       write: true,
-      run: ({ account, accruals }) => invoices.draft(account, accruals),
+      run: ({ account, accruals, exemption: chosen }) =>
+        invoices.draft(account, accruals, chosen),
     }),
     "billing.invoice.return": operation({
       input: invoice,
@@ -159,12 +167,23 @@ const billingModule = (
       run: ({ invoice: document }) => invoices.returnDraft(document),
     }),
     "billing.invoice.issue": operation({
-      input: z.object({ invoice: id, version: z.number().int().min(1) }),
+      input: draftOf.extend({ exemption }),
       write: true,
-      run: ({ invoice: document, version }) => {
-        const issued = invoices.issue(document, version);
+      run: ({ invoice: document, version, exemption: chosen }) => {
+        const issued = invoices.issue(document, version, chosen);
         outputs.render({ output: "invoice", record: issued.id });
         return issued;
+      },
+    }),
+    "billing.invoice.exemption": operation({
+      input: draftOf.extend({
+        exemption: code,
+        lines: z.array(id).optional(),
+      }),
+      write: true,
+      run: ({ invoice: document, version, exemption: chosen, lines }) => {
+        invoices.need(document);
+        services.invoices.exempt(document, version, chosen, lines);
       },
     }),
     // The invoice alone: the charges it was made of stay, and can be invoiced again.

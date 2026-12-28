@@ -9,6 +9,7 @@ import {
   toast,
 } from "@handijitcom/ui";
 import { dateCell } from "@handijitcom/ui/table-cells";
+import { hasFlatDues } from "@handijitcom/engine-membership-courses-and-dues";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -133,6 +134,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
   const owes = (data?.lines ?? []).some((line) => line.open > 0);
   const close = (): void => setDialog(null);
   const hasRights = (data?.rights ?? []).length > 0;
+  const isOfFlats = hasFlatDues(profile);
   const act = (kind: Dialog & string, label: string, isDanger = false) => ({
     id: kind,
     label,
@@ -205,12 +207,16 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           print({ output: "contract", record: id }),
                       },
                     ]),
-                {
-                  id: "form",
-                  label: "Kayıt formunu yazdır",
-                  onSelect: () =>
-                    print({ output: "enrollment-form", record: id }),
-                },
+                ...(isOfFlats
+                  ? []
+                  : [
+                      {
+                        id: "form",
+                        label: "Kayıt formunu yazdır",
+                        onSelect: () =>
+                          print({ output: "enrollment-form", record: id }),
+                      },
+                    ]),
                 ...(isOpen
                   ? [
                       ...(profile.hasRights ? [act("freeze", "Dondur")] : []),

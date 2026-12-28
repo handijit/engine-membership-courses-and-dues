@@ -9,6 +9,7 @@ type CashTab =
   | "expenses"
   | "unshared"
   | "shared"
+  | "budget"
   | "deposits"
   | "funds"
   | "days"
@@ -26,7 +27,8 @@ type FlowTab =
 type EquipmentTab = "out" | "collect" | "all" | "items";
 type MatchesTab = "planned" | "played" | "all";
 type MeetingsTab = "planned" | "done" | "resolutions" | "rules";
-type FacilityTab = "open" | "assigned" | "closed" | "all" | "plans" | "kinds";
+type FacilityTab =
+  "open" | "assigned" | "closed" | "all" | "due" | "plans" | "kinds";
 type PartnersTab = "active" | "ending" | "ended" | "all";
 type ExamsTab = "current" | "all" | "rules";
 type AssessmentTab = "cards" | "certificates" | "templates";

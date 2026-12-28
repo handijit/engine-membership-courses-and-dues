@@ -189,7 +189,7 @@ const createLeads = (
     const days = settings.read("leads.stage_alert_days") as number;
     return data.db
       .prepare(
-        `SELECT t.id, f.party_name AS name, f.stage, report_day(f.stage_entered_at) AS since
+        `SELECT t.id, (SELECT c.name FROM party_contact c WHERE c.id = f.party_id) AS name, f.stage, report_day(f.stage_entered_at) AS since
          FROM opportunity_opportunity t JOIN casefile_file f ON f.id = t.file_id
          WHERE t.deleted_at IS NULL AND f.state = 'open' AND report_day(f.stage_entered_at) <= ?
          ORDER BY f.stage_entered_at LIMIT 20`

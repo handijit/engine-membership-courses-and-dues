@@ -10,7 +10,12 @@ import type {
 import { ASSET_TABLES } from "@handijitcom/domain-asset/sqlite";
 import { createStore } from "@handijitcom/data/sqlite";
 import type { RecordService } from "@handijitcom/engine-kit";
-import { fieldOf, inClause, tableView } from "@handijitcom/engine-kit/sqlite";
+import {
+  fieldOf,
+  flagClause,
+  inClause,
+  tableView,
+} from "@handijitcom/engine-kit/sqlite";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { dayText, nameOf } from "./rows";
@@ -222,20 +227,25 @@ const createFacility = ({
       );
     return found;
   };
+  /** Whether a plan's reminder day has come, as `due` asks the package. */
+  const dueSql = (day: string): string =>
+    `(t.active = 1 AND COALESCE(s.remind_on <= '${day}', 0))`;
   const planView = tableView(data, {
     table: ASSET_TABLES.planRule,
     joins: `JOIN asset_object o ON o.id = t.object_id AND o.deleted_at IS NULL
       LEFT JOIN asset_plan_state s ON s.rule_id = t.id`,
-    select: `t.name AS name, t.object_id AS unit, o.code AS unit_name, t.interval_every AS months, t.start_on AS starts_on,
+    select: () =>
+      `t.name AS name, t.object_id AS unit, o.code AS unit_name, t.interval_every AS months, t.start_on AS starts_on,
       t.reminder_days AS remind_days, NULLIF(t.note, '') AS note, t.active AS active, s.last_done_on AS last_on,
-      CASE t.active WHEN 1 THEN s.due_on END AS due_on`,
+      CASE t.active WHEN 1 THEN s.due_on END AS due_on, ${dueSql(clock.today())} AS is_due`,
     search: "t.name_sort",
     name: "t.name_sort",
-    booleans: ["active"],
+    booleans: ["active", "is_due"],
     sorts: { due_on: "t.active = 0, s.due_on" },
     filters: {
       active: "t.active",
       unit: (value) => inClause("t.object_id", value),
+      due: (value) => flagClause(dueSql(clock.today()), value),
     },
   });
   // A plan written or brought back since has no next day until the package works it out.

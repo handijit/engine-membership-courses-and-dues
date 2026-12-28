@@ -90,17 +90,22 @@ it("starts the dues with a flat let off, and changes its discount in place", asy
   };
   go("Aidat tanımları");
   fireEvent.click(
-    await screen.findByRole("button", { name: "Diğer işlemler" }, LONG)
-  );
-  fireEvent.click(
-    await screen.findByRole("menuitem", { name: "Dairelere aidat başlat" })
+    (
+      await screen.findAllByRole(
+        "button",
+        { name: "Dairelere aidat başlat" },
+        LONG
+      )
+    )[0] as HTMLElement
   );
   const form = await screen.findByTestId("units-dues-dialog");
   fireEvent.click(within(form).getAllByRole("combobox")[0] as HTMLElement);
   fireEvent.click(await screen.findByRole("option", { name: "Aylık aidat" }));
-  await type(await cellOf(/Ada Ak/, 2), "100");
+  await type(await cellOf(/Ada Ak/, 3), "100");
   await waitFor(() => expect(within(form).getByText("Muaf")).toBeTruthy());
-  fireEvent.click(within(form).getByRole("button", { name: "Aidatı başlat" }));
+  fireEvent.click(
+    within(form).getByRole("button", { name: "1 daireye başlat" })
+  );
   await waitFor(() =>
     expect(screen.queryByTestId("units-dues-dialog")).toBeNull()
   );

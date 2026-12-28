@@ -39,11 +39,11 @@ type Letters = {
 };
 
 const written = (day: string): string => day.split("-").reverse().join(".");
-const totalOf = (debts: readonly OpenDebt[]): number =>
+const totalOf = (debts: readonly Pick<OpenDebt, "open">[]): number =>
   debts.reduce((sum, { open }) => sum + open, 0);
 
 const createLetters = (
-  { clock, data, services: { party } }: MembershipWorld,
+  { clock, data, program, services: { party } }: MembershipWorld,
   { accounts, people }: { readonly accounts: Accounts; readonly people: People }
 ): Letters => {
   const one = <Row>(sql: string, ...params: string[]): Row | undefined =>
@@ -99,24 +99,75 @@ const createLetters = (
     };
   };
 
-  const noDebt = (accountId: string): Letter => {
-    const { name, flat } = holderOf(accountId);
-    const due = accounts.openDebts(accountId).filter(({ isDue }) => isDue);
-    if (due.length > 0)
+  const clearOf = (whose: string, what: string): Letter => ({
+    title: "BORCU YOKTUR YAZISI",
+    dear: null,
+    before: [
+      `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla ${what} yoktur. Sonradan belirlenecek gider payları saklıdır.`,
+    ],
+    debts: null,
+    after: [],
+  });
+
+  /**
+   * A flat is clear when none of who owns it and who lives in it owes for it, due or not: who buys
+   * it or moves in asks for what is still to be paid as well.
+   */
+  const flatClear = (code: string, unitId: string): Letter => {
+    const today = clock.today();
+    const holders = (
+      data.db
+        .prepare(
+          `SELECT DISTINCT w.party_id AS account, w.role FROM asset_ownership w
+           WHERE w.object_id = ?1 AND w.deleted_at IS NULL AND w.from_date <= ?2
+             AND (w.to_date IS NULL OR w.to_date >= ?2) ORDER BY w.role, w.party_id`
+        )
+        .all(unitId, today) as { account: string; role: string }[]
+    ).map(({ account, role }) => ({
+      said: `${program.term(`role.${role}`).toLocaleLowerCase("tr")} ${holderOf(account).name}`,
+      open: totalOf(accounts.openDebts(account)),
+    }));
+    if (holders.length === 0)
       throw membershipError(
         "BLOCKED",
-        `${name} adına vadesi gelmiş ${moneyText(totalOf(due))} borç var; borcu yoktur yazısı verilmez.`
+        `${code} için malik ya da kiracı yazılmamış; borcu yoktur yazısı verilmez.`
       );
-    const whose = flat === undefined ? name : `${name} (${flat.code})`;
-    return {
-      title: "BORCU YOKTUR YAZISI",
-      dear: null,
-      before: [
-        `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla vadesi gelmiş borç yoktur. Sonradan belirlenecek gider payları saklıdır.`,
-      ],
-      debts: null,
-      after: [],
-    };
+    const owing = holders.filter(({ open }) => open > 0);
+    if (owing.length > 0)
+      throw membershipError(
+        "BLOCKED",
+        `${code} için ${moneyText(totalOf(owing))} borç var (${owing
+          .map(({ open, said }) => `${said}: ${moneyText(open)}`)
+          .join(
+            ", "
+          )}); vadesi gelmemiş borç da sayılır, borcu yoktur yazısı verilmez.`
+      );
+    return clearOf(
+      `${code} (${holders.map(({ said }) => said).join(", ")})`,
+      "borç"
+    );
+  };
+
+  /** Of an account, or of a flat with everyone who holds it. */
+  const noDebt = (record: string): Letter => {
+    const unit = one<{ code: string }>(
+      "SELECT code FROM asset_object WHERE id = ? AND deleted_at IS NULL",
+      record
+    );
+    if (unit !== undefined) return flatClear(unit.code, record);
+    const { name, flat } = holderOf(record);
+    const due = totalOf(
+      accounts.openDebts(record).filter(({ isDue }) => isDue)
+    );
+    if (due > 0)
+      throw membershipError(
+        "BLOCKED",
+        `${name} adına vadesi gelmiş ${moneyText(due)} borç var; borcu yoktur yazısı verilmez.`
+      );
+    return clearOf(
+      flat === undefined ? name : `${name} (${flat.code})`,
+      "vadesi gelmiş borç"
+    );
   };
 
   const overdueOf = (accountId: string, name: string): readonly OpenDebt[] => {

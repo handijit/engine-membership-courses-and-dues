@@ -103,7 +103,7 @@ const TABS: Readonly<Record<string, readonly string[]>> = {
   ],
   equipment: ["out", "collect", "all", "items"],
   matches: ["planned", "played", "all"],
-  facility: ["open", "assigned", "closed", "all", "plans", "kinds"],
+  facility: ["open", "assigned", "closed", "all", "due", "plans", "kinds"],
   contracts: ["active", "ending", "ended", "all"],
   meetings: ["planned", "done", "resolutions", "rules"],
   exams: ["current", "all", "rules"],

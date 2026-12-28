@@ -5,7 +5,7 @@ import {
   useMoreList,
 } from "@handijitcom/app-kit/program-react";
 import { ListPage } from "@handijitcom/app-kit/react";
-import { DataTable } from "@handijitcom/ui";
+import { DataTable, Select } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { useState } from "react";
@@ -19,7 +19,7 @@ import {
   useEngine,
   useScreenNavigation,
 } from "./kit";
-import type { Call, Filters, Page, Row } from "./kit";
+import type { Call, Filters, Named, Page, Row } from "./kit";
 import type { Route } from "./routes";
 
 type ListPageProps = ComponentProps<typeof ListPage>;
@@ -149,7 +149,20 @@ const useWhole = ({ id, source }: ListTab, search: string, round: number) => {
   };
 };
 
+/** One choice that narrows every tab of the page's own records (a flat's block, a member's branch). */
+type Narrow = {
+  readonly label: string;
+  /** What is said while nothing is chosen ("Bütün bloklar"). */
+  readonly all: string;
+  readonly options: readonly Named[];
+  /** The one chosen; empty for all. */
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+};
+
 type ListScreenProps = {
+  /** Drawn on the tabs that have filters, once there is something to choose. */
+  readonly narrow?: Narrow;
   readonly title: string;
   readonly subtitle?: ReactNode;
   /** Status tabs first, "Tümü" their last, then the small lists, "Kurallar" at the end. */
@@ -168,6 +181,7 @@ type ListScreenProps = {
  * rules that belong to them as tabs of the same page, each searched, counted and added to alike.
  */
 const ListScreen = ({
+  narrow,
   title,
   subtitle,
   tabs,
@@ -192,7 +206,7 @@ const ListScreen = ({
       Promise.all(
         all.map(async (each) => (hasCount(each) ? countOf(call, each) : null))
       ),
-    [revision, changes, all.length]
+    [revision, changes, all.length, narrow?.value]
   );
   const { channel, input } = askOf(tab);
   const asked = useMoreList<Row>(
@@ -204,6 +218,10 @@ const ListScreen = ({
   const list = channel === null ? whole : asked;
   const page = list.data;
   const { add, record } = tab;
+  const isNarrow =
+    narrow !== undefined &&
+    narrow.options.length > 0 &&
+    tab.filters !== undefined;
   const primary =
     add === undefined
       ? undefined
@@ -235,7 +253,31 @@ const ListScreen = ({
         title={title}
         {...(subtitle === undefined ? {} : { subtitle })}
         {...(primary === undefined ? {} : { primaryAction: primary })}
-        {...(actions === undefined ? {} : { actions })}
+        {...(actions === undefined && !isNarrow
+          ? {}
+          : {
+              actions: (
+                <>
+                  {isNarrow && (
+                    <div className="hd-membership-narrow">
+                      <Select<string>
+                        label={narrow.label}
+                        options={[
+                          { value: "", label: narrow.all },
+                          ...narrow.options.map(({ id, name }) => ({
+                            value: id,
+                            label: name,
+                          })),
+                        ]}
+                        value={narrow.value}
+                        onChange={narrow.onChange}
+                      />
+                    </div>
+                  )}
+                  {actions}
+                </>
+              ),
+            })}
         {...(all.length === 1
           ? {}
           : {
@@ -268,8 +310,11 @@ const ListScreen = ({
         error={list.error}
         onRetry={list.reload}
         isEmpty={page?.rows.length === 0}
-        isFiltered={search !== ""}
-        onClearFilter={() => setSearch("")}
+        isFiltered={search !== "" || (isNarrow && narrow.value !== "")}
+        onClearFilter={() => {
+          setSearch("");
+          narrow?.onChange("");
+        }}
         empty={{
           title: tab.empty,
           ...(tab.emptyHint === undefined

@@ -1,5 +1,6 @@
 import { peopleOf } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PeopleList } from "@handijitcom/engine-membership-courses-and-dues";
+import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -16,6 +17,7 @@ import {
 import { NewPersonDialog } from "../dialogs/person";
 import {
   numberOf,
+  textOf,
   useEngine,
   useOpen,
   useOption,
@@ -58,11 +60,21 @@ const PeoplePage = ({
 }: {
   readonly tab?: PeopleTab;
 }): ReactElement => {
-  const { has, lower, profile, term } = useEngine();
+  const { call, has, lower, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const optionOf = useOption();
   const [isAdding, setAdding] = useState(false);
+  // A club's people are of its branches; elsewhere the search is enough.
+  const isOfBranches = profile.menu.includes("matches");
+  const [branch, setBranch] = useState("");
+  const branches = useLoad(
+    () =>
+      isOfBranches
+        ? readAll<Row>(call, "staff.skill:list")
+        : Promise.resolve([]),
+    []
+  );
   return (
     <>
       <ListScreen
@@ -70,12 +82,25 @@ const PeoplePage = ({
         activeId={tab}
         routeOf={(id) => ({ view: "people", tab: id as PeopleTab })}
         testId="people"
+        narrow={{
+          label: term("skill"),
+          all: "Bütün branşlar",
+          options: (branches.data ?? []).map((row) => ({
+            id: row.id,
+            name: textOf(row, "name") ?? "",
+          })),
+          value: branch,
+          onChange: setBranch,
+        }}
         tabs={[
           ...STATES.map(({ id, label, empty }) =>
             listTab({
               id,
               label,
-              filters: peopleOf(profile.roles, id),
+              filters: {
+                ...peopleOf(profile.roles, id),
+                ...(branch === "" ? {} : { skill: [branch] }),
+              },
               source: "party.contact",
               empty,
               ...(id === "active" || id === "all"

@@ -1,4 +1,7 @@
-import { hasFlats } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  hasFlatDues,
+  hasFlats,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import type { HelpArticle } from "@handijitcom/app-kit/react";
 import type { ProgramFace } from "@handijitcom/engine-membership-courses-and-dues";
 
@@ -21,6 +24,7 @@ const helpOf = (
   const { isModuleOn, menu, term } = face;
   const lower = (key: string): string => term(key).toLocaleLowerCase("tr-TR");
   const isHeld = hasFlats(face);
+  const isOfFlats = hasFlatDues(face);
   const hasCertificates = face.certificateKinds.length > 0;
   const people = term("person.plural");
   const person = lower("person");
@@ -44,26 +48,30 @@ const helpOf = (
       screens: ["people"],
       route: { view: "people" },
     },
-    {
-      id: "enroll",
-      title: `Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")} yapmak`,
-      summary: `Bugün > Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")}: kişi, hizmet, ödeme planı, sözleşme.`,
-      body: (
-        <p>
-          Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti belirleyin; hepsi tek
-          ekrandadır.{" "}
-          {face.hasCards
-            ? "Bitiş, ilk ödeme günü ve kart basma"
-            : "Bitiş ve ilk ödeme günü"}{" "}
-          Diğer bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son ödeme
-          günleri kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi
-          yazdırabilirsiniz.
-        </p>
-      ),
-      keywords: ["kayıt", "taksit", "indirim", "sözleşme", "kardeş"],
-      screens: ["today", "enrollments"],
-      route: { view: "enroll" },
-    },
+    ...(isOfFlats
+      ? []
+      : [
+          {
+            id: "enroll",
+            title: `Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")} yapmak`,
+            summary: `${term("enrollment.plural")} > Yeni ${term("enrollment").toLocaleLowerCase("tr-TR")}: kişi, hizmet, ödeme planı, sözleşme.`,
+            body: (
+              <p>
+                Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti belirleyin;
+                hepsi tek ekrandadır.{" "}
+                {face.hasCards
+                  ? "Bitiş, ilk ödeme günü ve kart basma"
+                  : "Bitiş ve ilk ödeme günü"}{" "}
+                Diğer bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son
+                ödeme günleri kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi
+                yazdırabilirsiniz.
+              </p>
+            ),
+            keywords: ["kayıt", "taksit", "indirim", "sözleşme", "kardeş"],
+            screens: ["today", "enrollments"],
+            route: { view: "enroll" as const },
+          },
+        ]),
     {
       id: "freeze",
       title: face.hasRights
@@ -197,12 +205,12 @@ const helpOf = (
           },
         ]
       : []),
-    ...(menu.includes("logbook")
+    ...(isModuleOn("logbook")
       ? [
           {
             id: "logbook",
             title: "Günlük yazmak, veliye özet vermek",
-            summary: `${term("logbook")} > ${group} seçin, satırlara yazın, Kaydet; sonra Veli özeti.`,
+            summary: `${menu.includes("logbook") ? "" : `${term("flow")} > `}${term("logbook")} > ${group} seçin, satırlara yazın, Kaydet; sonra Veli özeti.`,
             body: (
               <p>
                 Her satır bir {person}, her sütun günün bir işi. Enter alt
@@ -211,7 +219,13 @@ const helpOf = (
                 gönderirsiniz.
               </p>
             ),
-            keywords: ["günlük", "öğün", "uyku", "ödev", "özet", "veli"],
+            keywords: [
+              "günlük",
+              ...(menu.includes("logbook") ? ["öğün", "uyku"] : []),
+              "ödev",
+              "özet",
+              "veli",
+            ],
             screens: ["logbook"],
             route: { view: "logbook" as const },
           },
@@ -426,22 +440,23 @@ const helpOf = (
       screens: ["dues"],
       route: { view: "dues-run" },
     },
-    ...(isHeld
+    ...(isOfFlats
       ? [
           {
             id: "flat-dues",
             title: "Dairelere aidat başlatmak, muaf ve az ödeyen daire",
-            summary: `${term("enrollment.plural")} > Diğer işlemler > Dairelere aidat başlat.`,
+            summary: `${term("enrollment.plural")} > Dairelere aidat başlat; tek daire için dairenin ya da ${lower("person.gen")} sayfasında Aidat başlat.`,
             body: (
               <p>
-                Aidatı ve ilk günü seçin; aidatı olmayan daireler listelenir. Az
-                ödeyen dairenin “İndirim (%)” hücresine indirimini, yönetici
-                gibi hiç ödemeyenin hücresine 100 yazın; ötekileri boş bırakın.
-                Muaf daireye borç yazılmaz, Toplu aidat’ta “Muaf” diye görünür.
-                İndirimi sonradan dairenin aidat kaydında değiştirirsiniz.
-                Aidatın fiyatını değiştirince yeni tutar ve indirimi bundan
-                sonra yazılacak aidatta geçerlidir; yazılmış borç değişmez.
-                Dağıtılan giderlerde muafiyet yoktur, o pay ayrıca yazılır.
+                Aidatı ve ilk günü seçin; aidatı olmayan daireler seçili gelir,
+                başlamayacak olanın işaretini kaldırın. Az ödeyen dairenin
+                “İndirim (%)” hücresine indirimini, yönetici gibi hiç ödemeyenin
+                hücresine 100 yazın; ötekileri boş bırakın. Muaf daireye borç
+                yazılmaz, Toplu aidat’ta “Muaf” diye görünür. İndirimi sonradan
+                dairenin aidat kaydında değiştirirsiniz. Aidatın fiyatını
+                değiştirince yeni tutar ve indirimi bundan sonra yazılacak
+                aidatta geçerlidir; yazılmış borç değişmez. Dağıtılan giderlerde
+                muafiyet yoktur, o pay ayrıca yazılır.
               </p>
             ),
             keywords: ["muaf", "yönetici", "indirim", "daire", "zam"],
@@ -623,7 +638,7 @@ const helpOf = (
           {
             id: "budget",
             title: "Yılın bütçesini yapmak",
-            summary: `${term("cash")} > Diğer işlemler > Bütçe.`,
+            summary: `${term("cash")} > Bütçe.`,
             body: (
               <p>
                 Yılı seçin, her kalemin yıllık tutarını yazıp kaydedin.

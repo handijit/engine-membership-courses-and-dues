@@ -164,6 +164,7 @@ const COURSES = define({
         label: "Etüt merkezi",
         modules: without(...COURSE_MODULES, "assessment"),
         menu: courseMenu("flow", "exams"),
+        terms: { logbook: "Ödev girişi" },
       },
     ],
   },

@@ -33,6 +33,7 @@ import { checkCell, selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { ONE_LINE } from "../columns";
 import { useCardCells } from "../cells";
 import { RowButton, RowButtons } from "../buttons";
 import {
@@ -385,6 +386,7 @@ const MatchPage = ({
                       of: ({ recipient }) => recipient.contact,
                       value: ({ recipient }) => recipient.phone,
                     }),
+                    className: ONE_LINE,
                     render: ({ recipient: { phone } }) =>
                       phone === null ? "–" : formatPhone(phone),
                   },

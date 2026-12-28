@@ -1,7 +1,7 @@
-import { MessageDialog } from "@handijitcom/app-kit/program-react";
-import { Reference } from "@handijitcom/app-kit/react";
+import { MessageDialog, readAll } from "@handijitcom/app-kit/program-react";
+import { Reference, WriteButton } from "@handijitcom/app-kit/react";
 import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
-import { StatusBadge, toast } from "@handijitcom/ui";
+import { StatusBadge, toast, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -10,12 +10,13 @@ import { choice, count, name, text } from "../columns";
 import { ArrivalDialog, nowTime, PickupDialog } from "../dialogs/handover";
 import {
   attempt,
+  today,
   useEngine,
   useOpen,
   useSaid,
   useScreenNavigation,
 } from "../kit";
-import type { Named } from "../kit";
+import type { Named, Row } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import type { FlowTab } from "../routes";
 import { NumberRules } from "../rules";
@@ -55,7 +56,7 @@ const FlowPage = ({
 }: {
   readonly tab?: FlowTab;
 }): ReactElement => {
-  const { call, has, lower, profile, term } = useEngine();
+  const { call, has, lower, printMerged, profile, term } = useEngine();
   const navigation = useScreenNavigation();
   const open = useOpen();
   const said = useSaid();
@@ -63,6 +64,24 @@ const FlowPage = ({
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const again = (): void => setRevision((round) => round + 1);
   const close = (): void => setDialog(null);
+  /** The day's log has no item of its own where the day is this screen's (a study centre's homework). */
+  const hasLog = has("logbook") && !profile.menu.includes("logbook");
+  /** Today's boarding sheet of every route, as one print. */
+  const printSheets = (): Promise<void> =>
+    attempt(async () => {
+      const routes = await readAll<Row>(call, "routes.route:list");
+      if (routes.length === 0) {
+        toast.info(`Henüz ${lower("route")} yok.`);
+        return;
+      }
+      await printMerged(
+        routes.map(({ id }) => ({
+          output: "boarding-sheet",
+          record: id,
+          params: { day: today() },
+        }))
+      );
+    });
   const done = (text: string, person: Named): Promise<void> => {
     again();
     return said(text, again, () =>
@@ -252,6 +271,30 @@ const FlowPage = ({
         routeOf={(id) => ({ view: "flow", tab: id as FlowTab })}
         revision={revision}
         testId="flow"
+        actions={
+          <>
+            {hasLog && (
+              <WriteButton
+                isWrite={false}
+                type="button"
+                variant={UIVariant.SECONDARY}
+                onClick={() => navigation.navigate({ view: "logbook" })}
+              >
+                {term("logbook")}
+              </WriteButton>
+            )}
+            {has("routes") && (
+              <WriteButton
+                isWrite={false}
+                type="button"
+                variant={UIVariant.SECONDARY}
+                onClick={printSheets}
+              >
+                Servis föyünü yazdır
+              </WriteButton>
+            )}
+          </>
+        }
         tabs={[
           flow("expected", "Bekleniyor", "Beklenen kimse yok."),
           flow("late", "Geç kaldı", "Geç kalan yok."),
