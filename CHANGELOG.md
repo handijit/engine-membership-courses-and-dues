@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-28
+
+### Fixed
+
+- The books of resolutions are printed for every year that has a resolution, not this year's alone: on 1 January last
+  year's could not be printed any more. With more than one year the press asks which, the newest first; with one it
+  prints at once as before.
+
+### Added
+
+- `board.books`: the years each organ's book has a resolution of.
+
 ## [1.0.7] - 2026-12-28
 
 ### Fixed

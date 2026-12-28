@@ -17,7 +17,8 @@ import type { QaPage } from "@handijitcom/qa";
 import { test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { formatMoney } from "@handijitcom/app-kit";
+import { formatMoney, todayIso } from "@handijitcom/app-kit";
+import { addDays } from "@handijitcom/date";
 
 import { PROGRAM } from "../program";
 import {
@@ -747,8 +748,8 @@ const TARGETS = {
       ]
     )
   ),
-  // The decision's number carries the year the sample was made in.
-  [`Yönetim kurulu kararı ${String(new Date().getFullYear())}/1: Yıllık bakım için üç firmadan teklif alınmasına karar verildi.`]:
+  // The decision's number carries the year of its meeting, thirty days before the sample's day.
+  [`Yönetim kurulu kararı ${addDays(todayIso(), -30).slice(0, 4)}/1: Yıllık bakım için üç firmadan teklif alınmasına karar verildi.`]:
     "Toplantılar ve kararlar",
 };
 

@@ -4,7 +4,7 @@ import { MEETING } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
 import type { Board } from "../board";
-import { day, id, reason } from "../input";
+import { day, id, nothing, reason } from "../input";
 import type { MembershipWorld } from "../world";
 
 const meeting = z.object({ meeting: id });
@@ -84,6 +84,7 @@ const boardModule = (
       }),
       run: (given) => board.resolutions(given),
     }),
+    "board.books": operation({ input: nothing, run: board.books }),
     // Numbered as it is written; one written wrong is cancelled, its number stays.
     "board.resolution.add": operation({
       input: meeting.extend({

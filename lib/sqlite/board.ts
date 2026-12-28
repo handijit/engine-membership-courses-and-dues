@@ -114,6 +114,8 @@ type Board = {
     readonly limit: number;
     readonly offset: number;
   }) => { readonly rows: readonly Resolution[]; readonly total: number };
+  /** The years each organ's book has a resolution of, the newest first. */
+  readonly books: () => Readonly<Record<MeetingBody, readonly string[]>>;
   readonly resolve: (given: {
     readonly meeting: string;
     readonly text: string;
@@ -560,6 +562,21 @@ const createBoard = (
         .all(...asked, limit, offset) as Resolution[],
     };
   };
+  const books: Board["books"] = () => {
+    const kept = data.db
+      .prepare(
+        `SELECT DISTINCT r.body, substr(m.starts_at_local, 1, 4) AS year
+         FROM membership_resolution r JOIN membership_meeting m ON m.id = r.meeting_id
+         WHERE r.deleted_at IS NULL ORDER BY year DESC`
+      )
+      .all() as { body: string; year: string }[];
+    const yearsOf = (body: MeetingBody): readonly string[] =>
+      kept.filter((each) => each.body === body).map(({ year }) => year);
+    return {
+      general_assembly: yearsOf("general_assembly"),
+      board: yearsOf("board"),
+    };
+  };
   const decision = (id: string) => {
     const row = decisions.get(id);
     if (row === undefined)
@@ -672,6 +689,7 @@ const createBoard = (
       seats.remove(seat.id, seat.version);
     },
     resolutions,
+    books,
     resolve: ({
       meeting: id,
       text,

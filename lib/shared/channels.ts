@@ -142,6 +142,7 @@ const MEMBERSHIP_OPERATIONS: Readonly<Record<string, ChannelAccess>> =
     "board.member.add": "write",
     "board.member.remove": "write",
     "board.resolutions": "read",
+    "board.books": "read",
     "board.resolution.add": "write",
     "board.resolution.follow": "write",
     "board.resolution.cancel": "write",

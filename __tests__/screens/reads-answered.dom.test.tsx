@@ -8,7 +8,7 @@ import { createTestWorld } from "@handijitcom/engine-membership-courses-and-dues
 import type { TestWorld } from "@handijitcom/engine-membership-courses-and-dues/testing";
 import { act } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 
 import { PROGRAM } from "../../host/program";
 import { SAMPLE } from "../../host/sample";
@@ -477,6 +477,14 @@ it.each(["course", "site"])(
   "every screen and form of a %s is answered by the engine",
   { timeout: 170_000 },
   async (kind) => {
+    // A working day: on an official holiday the sample's school service does not run.
+    vi.useFakeTimers({
+      toFake: ["Date"],
+      now: Date.parse("2026-12-22T09:00:00Z"),
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const world = createTestWorld({
       program: PROGRAM,
       sector: { sample: SAMPLE },

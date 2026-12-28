@@ -1,7 +1,13 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import type { QuorumBasis } from "@handijitcom/engine-membership-courses-and-dues";
-import { Field, FormGrid, FormGridItem, Textarea } from "@handijitcom/ui";
+import {
+  Field,
+  FormGrid,
+  FormGridItem,
+  Select,
+  Textarea,
+} from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -236,5 +242,58 @@ const BoardMemberDialog = ({
   );
 };
 
+/** Which year's book is printed, asked once there is more than one. */
+const BookDialog = ({
+  title,
+  years,
+  first,
+  onClose,
+  onPrint,
+}: {
+  readonly title: string;
+  /** The newest first. */
+  readonly years: readonly string[];
+  /** The year picked until another is. */
+  readonly first: string;
+  readonly onClose: () => void;
+  readonly onPrint: (year: string) => Promise<void>;
+}): ReactElement => {
+  const [year, setYear] = useState(first);
+  // A book only reads the records: a read-only program prints it too.
+  return (
+    <WriteFormDialog
+      isWrite={false}
+      isOpen
+      onClose={onClose}
+      title={title}
+      submitLabel="Yazdır"
+      onSubmit={async () => {
+        onClose();
+        await onPrint(year);
+      }}
+      size="compact"
+      testId="resolution-book-dialog"
+    >
+      <Field label="Yıl">
+        {(props) => (
+          <Select<string>
+            {...props}
+            label="Yıl"
+            options={years.map((value) => ({ value, label: value }))}
+            value={year}
+            onChange={setYear}
+          />
+        )}
+      </Field>
+    </WriteFormDialog>
+  );
+};
+
 export type { Decision, Quorum };
-export { BoardMemberDialog, followText, quorumText, ResolutionDialog };
+export {
+  BoardMemberDialog,
+  BookDialog,
+  followText,
+  quorumText,
+  ResolutionDialog,
+};
