@@ -153,14 +153,16 @@ describe("the people", () => {
     club.owe(family.id, 120_000, "2026-12-01", "2026-12-10");
     club.owe(club.accountOf(ece.id), 30_000, TODAY);
     club.pay(family.id, 20_000, "2026-12-15");
-    expect(club.get("party.contact", ada.id)["owed"]).toBe(100_000);
-    expect(club.get("party.contact", ece.id)["owed"]).toBe(130_000);
+    // What is the family's own is the payer's alone: said for each child it would count twice.
+    expect(club.get("party.contact", elif.id)["owed"]).toBe(100_000);
+    expect(club.get("party.contact", ada.id)["owed"]).toBe(0);
+    expect(club.get("party.contact", ece.id)["owed"]).toBe(30_000);
     expect(
       club.page("party.contact", { filters: { debtor: true } }).total
-    ).toBe(3);
+    ).toBe(2);
     expect(
       club.page("party.contact", { filters: { debtor: false } }).total
-    ).toBe(0);
+    ).toBe(1);
     // Tahsil et on Ada's own account says whose account owes for her.
     expect(
       club.call("party.account.state", { account: club.accountOf(ada.id) })

@@ -104,9 +104,14 @@ describe("what is sold", () => {
       );
       return found.map(({ field }) => field);
     };
+    // Ten lessons given once are not asked for again every month.
     expect(fields({ kind: "entitlement_pack" })).toEqual([
       "entitlement_amount",
+      "billing_period",
     ]);
+    expect(
+      fields({ kind: "entitlement_pack", billing_period: "installments" })
+    ).toEqual(["entitlement_amount"]);
     expect(fields({ entitlement_amount: 4 })).toEqual(["entitlement_unit"]);
     expect(
       fields({ valid_from: "2026-05-01", valid_to: "2026-04-01" })
@@ -285,7 +290,11 @@ describe("what is sold", () => {
       name: "Bir kez",
       revenue_item: itemOf(club).id,
     });
-    expect(code({ service: once.id, installments: 2 })).toBe("INVALID");
+    // One that takes no instalments is shown as it is paid, whatever was typed for another.
+    expect(preview({ service: once.id, installments: 2 })).toMatchObject({
+      most: 1,
+      plan: once["billing_period"] === "once" ? [{}] : [],
+    });
     expect(
       club.page("catalog.discount", {
         search: "peş",

@@ -101,6 +101,44 @@ describe("the dues of an estate", () => {
     expect(preview(club).lines.map(({ unit }) => unit)).toEqual(["1", "2"]);
   });
 
+  it("takes back a wrong start though the month was written, taken back and written again", () => {
+    const { club, dues } = openSite();
+    const rule = club.add("catalog.late-rule", {
+      name: "KMK 20",
+      rate_pct2: 500,
+      grace_days: 0,
+    });
+    club.change(
+      "catalog.revenue-item",
+      club.page("catalog.revenue-item").rows[0] as Row,
+      { late_rule: rule.id }
+    );
+    const { added } = club.call<{ added: readonly string[] }>(
+      "enrollment.units.enroll",
+      { service: dues.id, startsOn: "2026-12-01" }
+    );
+    const write = (of: string): unknown =>
+      club.call("billing.run.post", {
+        month: of,
+        token: club.call<Run>("billing.run.preview", { month: of }).token,
+        dueOn: of === month ? "2027-01-05" : "2026-12-05",
+      });
+    for (const of of ["2026-12", month]) write(of);
+    for (const of of ["2026-12", month])
+      club.call("billing.run.reverse", { month: of, on: TODAY, reason: "" });
+    for (const of of ["2026-12", month]) write(of);
+    club.call("billing.late.apply", {
+      on: TODAY,
+      bases: club
+        .call<readonly { base: string }[]>("billing.late.preview", {
+          on: TODAY,
+        })
+        .map(({ base }) => base),
+    });
+    expect(club.why("enrollment.takeBack", { enrollments: added })).toBe("");
+    expect(club.page("enrollment.enrollment").total).toBe(0);
+  });
+
   it("prints no enrolment form of a flat's dues", () => {
     const { club, dues } = openSite();
     const { added } = club.call<{ added: readonly string[] }>(

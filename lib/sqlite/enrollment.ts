@@ -76,6 +76,9 @@ type WizardSubmit = {
   readonly startsOn: string;
   readonly endsOn: string | null;
   readonly discounts: readonly string[];
+  /** The price agreed by word; null: the list's, less the discounts. */
+  readonly agreed: number | null;
+  readonly downPayment: number;
   readonly installments: number;
   readonly firstDueOn: string;
   readonly hasContract: boolean;
@@ -303,23 +306,6 @@ const createEnrollments = (
 
   const lowLimit = (): number =>
     world.settings.read("entitlement.low_threshold") as number;
-
-  /** The last day an enrolment runs to when nobody says one: the service's length, else the group's period. */
-  const lastDay = (
-    service: RecordServiceRow,
-    group: string | null,
-    startsOn: string
-  ): string | null => {
-    const days = service["duration_days"] as number | null;
-    if (days !== null) return addDays(startsOn, days - 1);
-    if (group === null || isPeriodic(service)) return null;
-    const period = data.db
-      .prepare(
-        `SELECT p.ends_on AS day FROM membership_group g JOIN membership_period p ON p.id = g.period_id WHERE g.id = ?`
-      )
-      .get(group) as { day: string } | undefined;
-    return period === undefined || period.day < startsOn ? null : period.day;
-  };
 
   /** Gives rights to an enrolment, usable from its first day to the day they expire. */
   const grant = (
@@ -615,7 +601,7 @@ const createEnrollments = (
     source,
   }: EnrollmentStart): Enrolled => {
     const { service, list, net, plan, evaluation, isTight } = price;
-    const endsOn = given ?? lastDay(service, group, startsOn);
+    const endsOn = given ?? pricing.lastDay(service, group, startsOn);
     if (endsOn !== null && endsOn < startsOn)
       throw membershipError(
         "INVALID",
@@ -955,6 +941,8 @@ const createEnrollments = (
       guardian,
       startsOn,
       discounts,
+      agreed,
+      downPayment,
       installments,
       firstDueOn,
       ...given
@@ -994,6 +982,8 @@ const createEnrollments = (
           guardian: parent,
           on: clock.today(),
           discounts,
+          agreed,
+          downPayment,
           installments,
           firstDueOn,
         }),
@@ -1254,8 +1244,12 @@ const createEnrollments = (
             reason,
             clock.today()
           );
+        // A late charge goes with the debt it is of: it may be back already when its turn comes.
         for (const { id, planId } of lines)
-          if (planId === null)
+          if (
+            planId === null &&
+            billingSchedule.getAccrual(id).reversedBy === null
+          )
             billingSchedule.reverseAccrual(id, reason, clock.today());
         promotions.revoke({ type: ENROLLMENT_TYPE, id: enrollment }, reason);
         for (const { id } of history(enrollment))

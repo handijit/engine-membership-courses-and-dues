@@ -600,7 +600,6 @@ describe("certificates", () => {
     expect(list(found.code).map(({ id }) => id)).toEqual([came]);
     const cancel = (reason: string): string =>
       club.why("assessment.certificate.cancel", { id: came, reason });
-    expect(cancel("")).toContain("Nedenini yazın");
     expect(cancel("Ad yanlış yazılmış")).toBe("");
     expect(cancel("Yine")).toContain("zaten iptal");
     expect(list("KB00001")[0]?.cancelReason).toBe("Ad yanlış yazılmış");

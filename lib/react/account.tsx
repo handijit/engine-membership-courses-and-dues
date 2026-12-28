@@ -230,7 +230,13 @@ const AccountPanel = ({
  * before the program and the letters its records allow. A letter they do not allow says why.
  */
 const useAccountActions = (
-  account: (Named & { readonly isFlat: boolean }) | null,
+  account:
+    | (Named & {
+        readonly isFlat: boolean;
+        /** One of a family, on whose page it is done: what is written and paid is theirs. */
+        readonly contact?: string;
+      })
+    | null,
   onChanged: () => void
 ): {
   readonly actions: readonly RecordAction[];
@@ -272,12 +278,24 @@ const useAccountActions = (
     close();
     onChanged();
   };
+  const whose =
+    account.contact === undefined ? {} : { contact: account.contact };
   const dialogs = {
     collect: (
-      <CollectFor account={account} onClose={close} onCollected={changed} />
+      <CollectFor
+        account={account}
+        {...whose}
+        onClose={close}
+        onCollected={changed}
+      />
     ),
     charge: (
-      <ChargeDialog account={account} onClose={close} onSaved={changed} />
+      <ChargeDialog
+        account={account}
+        {...whose}
+        onClose={close}
+        onSaved={changed}
+      />
     ),
     deposit: (
       <DepositDialog account={account} onClose={close} onSaved={changed} />

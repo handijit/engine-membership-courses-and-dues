@@ -36,8 +36,6 @@ type Invoices = {
   readonly isReturn: (document: CommercialDocument) => boolean;
   /** A sale's invoice that was given and stands: what a return may be made of. */
   readonly isIssued: (document: CommercialDocument) => boolean;
-  /** The rows of the account's ledger these charges are, as its statement names them. */
-  readonly movementsOf: (accruals: readonly string[]) => readonly string[];
   /** The account's charges no invoice stands for. */
   readonly invoiceable: (account: string) => readonly InvoiceableLine[];
   readonly draft: (
@@ -194,16 +192,6 @@ const createInvoices = (world: MembershipWorld): Invoices => {
     need,
     isIssued,
     isReturn: ({ type }) => type === SALES_RETURN,
-    movementsOf: (accruals) => [
-      ...accruals,
-      ...(
-        data.db
-          .prepare(
-            "SELECT party_movement_id AS id FROM billingschedule_accrual WHERE id IN (SELECT value FROM json_each(?))"
-          )
-          .all(JSON.stringify(accruals)) as { id: string }[]
-      ).map(({ id }) => id),
-    ],
     invoiceable,
     returnable,
     // Without a restore: a removed draft is prepared again from charges another invoice may have by then.

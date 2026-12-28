@@ -66,6 +66,8 @@ const cancel = (club: Club, enrollment: string, values = {}): Preview =>
     on: TODAY,
     reason: "Taşındı",
     payout: "cash",
+    // Asked for only where nothing says when it ends.
+    usedAmount: 0,
     ...values,
   });
 const preview = (club: Club, enrollment: string, on = TODAY): Preview =>
@@ -1016,7 +1018,7 @@ describe("leaving", () => {
     });
     expect(cancel(club, enrollment)).toMatchObject({
       contract: 0,
-      used: 1,
+      used: 0,
       total: 1,
       refund: 0,
       owed: 0,

@@ -17,6 +17,7 @@ import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues"
 
 import type { Accounts } from "./account";
 import { RUN_TYPE } from "./allocation";
+import { PERSON_TYPE } from "./whose";
 import type { MembershipWorld } from "./world";
 
 type LateLine = {
@@ -55,6 +56,8 @@ type Billing = {
     readonly amount: number;
     readonly dueOn: string;
     readonly description: string;
+    /** Whom it is for, on whoever's account it stands; null: the account's own. */
+    readonly contact?: string | null;
   }) => { readonly id: string };
   /** Takes a charge back; one a plan or an enrolment wrote goes by its own way. */
   readonly takeBack: (accrual: string, reason: string) => void;
@@ -69,6 +72,8 @@ type Billing = {
   readonly setDue: (movement: string, dueOn: string) => void;
   readonly collect: (given: {
     readonly account: string;
+    /** Whom it was taken for: their debts close first, then the oldest of the account. */
+    readonly contact?: string | null;
     readonly amount: number;
     readonly method: PayMethod;
     readonly on?: string;
@@ -138,7 +143,7 @@ const createBilling = (
   };
 
   return {
-    charge: ({ account, item, amount, dueOn, description }) => {
+    charge: ({ account, item, amount, dueOn, description, contact = null }) => {
       const accountId = needAccount(account);
       const { id } = billingSchedule.accrue({
         accountId,
@@ -146,6 +151,9 @@ const createBilling = (
         date: clock.today(),
         dueDate: dueOn,
         revenueItemId: item as RevenueItemId,
+        ...(contact === null
+          ? {}
+          : { sourceType: PERSON_TYPE, sourceId: contact }),
         // What it is for is said in any case: by the item's name when nothing was written.
         description:
           description ||
@@ -212,6 +220,7 @@ const createBilling = (
     },
     collect: ({
       account,
+      contact = null,
       amount,
       method,
       on = clock.today(),
@@ -232,6 +241,8 @@ const createBilling = (
           : { statementLineId: statementLine }),
         ...(description === undefined ? {} : { description }),
       });
+      if (contact !== null)
+        accounts.payFor(account, contact, movement.partyMovementId as string);
       accounts.settle(account);
       return movement;
     },

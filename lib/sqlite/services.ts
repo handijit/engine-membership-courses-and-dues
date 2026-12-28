@@ -91,6 +91,11 @@ import { MEMBERSHIP_TABLES } from "./schema";
 const PROGRAM_ACTOR = "program";
 
 const CONTACT_TYPE = "party.contact";
+/** Whom a charge written by hand is for (`whose.ts`). */
+const CHARGED_PERSON = {
+  table: "billingschedule_accrual",
+  column: "source_id",
+};
 const ACCOUNT_TYPE = "party.account";
 const SERVICE_TYPE = "membership.service";
 
@@ -251,6 +256,7 @@ const createServices = (
       moveCard(CONTACT_TYPE, from, to);
       const open = pastLocks(data);
       mergePeople(open, from, to);
+      moveReferences(open, [CHARGED_PERSON], from, to);
       moveReferences(
         open,
         referencesTo(sectorTables, "party_contact"),

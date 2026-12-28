@@ -73,6 +73,7 @@ const billingModule = (
         amount: kurus,
         dueOn: day,
         description: z.string().trim().max(300).default(""),
+        contact: id.nullable().default(null),
       }),
       write: true,
       run: billing.charge,
@@ -106,6 +107,7 @@ const billingModule = (
     "billing.collect": operation({
       input: z.object({
         account: id,
+        contact: id.nullable().default(null),
         amount: kurus,
         method,
       }),

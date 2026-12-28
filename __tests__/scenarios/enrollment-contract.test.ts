@@ -2,6 +2,7 @@ import {
   COURSE_TERMS,
   SCHOOL_TERMS,
 } from "@handijitcom/engine-membership-courses-and-dues";
+import type { ServiceOffer } from "@handijitcom/engine-membership-courses-and-dues";
 import { describe, expect, it } from "vitest";
 
 import { openClub, TODAY } from "../support/club";
@@ -178,7 +179,7 @@ describe("the contract of an enrolment", () => {
     const long = paper(club, yearly.enrollment);
     for (const part of [
       "144 giriş",
-      "3. Dondurma. Üye 30 güne kadar",
+      "3. Dondurma. 30 güne kadar kaydı dondurabilirsiniz",
       "ceza ödemeden istediğiniz zaman",
       "aylık 100,00 TL indirim aldınız; indirimsiz aylık bedel 1.000,00 TL",
       "Cayma. Sözleşme tarihinden",
@@ -203,7 +204,31 @@ describe("the contract of an enrolment", () => {
       service: service(club, { name: "Aylık", billing_period: "monthly" }).id,
       isFirstCharged: false,
     });
-    expect(paper(club, open.enrollment)).toContain("Süresiz");
+    const endless = paper(club, open.enrollment);
+    for (const part of ["Süresiz", "siz bitirene kadar sürer", "Aylık ücret"])
+      expect(endless).toContain(part);
+    for (const part of ["bitiş tarihinde sona erer", "Spora engel", "Üyelik"])
+      expect(endless).not.toContain(part);
+  });
+
+  it("speaks as the program sells: a gym's membership, a nursery's own rule", () => {
+    const of = (offer: ServiceOffer, days: object = {}): string => {
+      const club = openClub({ spec: { offer } });
+      company(club);
+      const { enrollment } = enrol(club, {
+        service: service(club, { billing_period: "monthly", ...days }).id,
+      });
+      return paper(club, enrollment);
+    };
+    const gym = of({ isSport: true }, { freeze_allowance_days: 15 });
+    for (const part of [
+      "ÜYELİK SÖZLEŞMESİ",
+      "Spora engel",
+      "üyeliği dondurabilirsiniz",
+    ])
+      expect(gym).toContain(part);
+    // A service that names no rule follows the program's.
+    expect(of({ regime: "creche" })).toContain("Veli çocuğu yazılı bildirimle");
   });
 });
 

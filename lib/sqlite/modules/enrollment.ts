@@ -26,6 +26,8 @@ const amount = z.number().int().min(0).max(100_000_000_000);
 /** A part of a price, in hundredths of a percent. */
 const rate = z.number().int().min(1).max(10_000);
 const count = z.number().int().min(1).max(3660);
+/** What was used of an enrolment nothing counts, as the user says it. */
+const usedAmount = amount.nullable().default(null);
 
 /** `enrollment`: who takes what, from when to when, at which price; its freezing and its end. */
 const enrollmentModule = (
@@ -89,6 +91,17 @@ const enrollmentModule = (
           ];
     })
   );
+  /** What of a debt a credit written by the program closed, and not a payment. */
+  const takenOff = (movement: string): number =>
+    (
+      data.db
+        .prepare(
+          `SELECT COALESCE(SUM(x.amount), 0) AS n FROM party_allocation x
+             JOIN billingschedule_accrual c ON c.party_movement_id = x.credit_id
+           WHERE x.debit_id = ? AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL`
+        )
+        .get(movement) as { n: number }
+    ).n;
   return {
     ...bridge(ENROLLMENT.id, enrollments.record),
     ...operationTable(operations, "enrollment", {
@@ -108,6 +121,8 @@ const enrollmentModule = (
               dueOn: line.effectiveDueDate,
               amount: line.side === "debit" ? line.amount : -line.amount,
               open: line.side === "debit" ? line.openAmount : 0,
+              takenOff:
+                line.side === "debit" ? takenOff(line.partyMovementId) : 0,
             })),
             rights: enrollments.packages(enrollment),
             freezes: enrollments.freezes(enrollment),
@@ -132,6 +147,8 @@ const enrollmentModule = (
           startsOn: day,
           endsOn: day.nullable().default(null),
           discounts: z.array(id).max(20).default([]),
+          agreed: amount.nullable().default(null),
+          downPayment: amount.default(0),
           installments: z.number().int().min(1).max(60).default(1),
           firstDueOn: day.optional(),
           hasContract: z.boolean().default(true),
@@ -263,8 +280,9 @@ const enrollmentModule = (
         },
       }),
       "enrollment.cancel.preview": operation({
-        input: z.object({ enrollment: id, on: day }),
-        run: ({ enrollment, on }) => refunds.preview(enrollment, on),
+        input: z.object({ enrollment: id, on: day, usedAmount }),
+        run: ({ enrollment, on, usedAmount: used }) =>
+          refunds.preview(enrollment, on, used),
       }),
       "enrollment.cancel": operation({
         input: z.object({
@@ -272,6 +290,7 @@ const enrollmentModule = (
           on: day,
           reason,
           payout: z.enum(["cash", "wire_transfer", "credit_left"]),
+          usedAmount,
         }),
         write: true,
         run: refunds.cancel,

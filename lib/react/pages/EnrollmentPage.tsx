@@ -64,6 +64,8 @@ type PlanLine = {
   readonly dueOn: string;
   readonly amount: number;
   readonly open: number;
+  /** What of it a cancellation or a freeze took off: nobody paid that. */
+  readonly takenOff: number;
 };
 type EnrollmentEvent = {
   readonly id: string;
@@ -412,8 +414,22 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           readOnly: "computed",
                           label: "Durum",
                           render: (line) =>
-                            line.open === 0 ? (
-                              <StatusBadge tone="success">Ödendi</StatusBadge>
+                            line.amount < 0 ? (
+                              "–"
+                            ) : line.open === 0 ? (
+                              line.takenOff === line.amount ? (
+                                <StatusBadge tone="neutral">
+                                  {state === "cancelled"
+                                    ? "İptal edildi"
+                                    : "Düşüldü"}
+                                </StatusBadge>
+                              ) : (
+                                <StatusBadge tone="success">
+                                  {line.takenOff === 0
+                                    ? "Ödendi"
+                                    : `Ödendi, ${formatMoney(line.takenOff)} düşüldü`}
+                                </StatusBadge>
+                              )
                             ) : (
                               <StatusBadge
                                 tone={line.dueOn < today() ? "danger" : "info"}
@@ -623,6 +639,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
       {dialog === null || row === null ? null : dialog === "collect" ? (
         <CollectFor
           account={account}
+          {...(row === null ? {} : { contact: String(row["contact"]) })}
           onClose={close}
           onCollected={() => {
             close();

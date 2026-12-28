@@ -145,7 +145,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await pick(page, /Öğrenci/, "Fatma");
     await button(dialog(page), "Ekle").click();
     await expect(dialog(page).getByText(/yer yok/)).toBeVisible();
-    await dialog(page).getByLabel("Uymasa da ekle").check();
+    await dialog(page).getByLabel("Yine de ekle").check();
     await button(dialog(page), "Ekle").click();
     await expect(row(page, /Fatma Kaya/)).toBeVisible();
   });

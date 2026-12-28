@@ -266,6 +266,37 @@ describe("the reports", () => {
         overdue: 100_000,
       },
     ]);
+    // Another flat owes a shared cost alone: it is in the report, as on its own page.
+    const other = club.add("units.unit", { name: "A-4", kind: "apartment" });
+    club.call("units.owner.change", {
+      unit: other.id,
+      role: "owner",
+      contact: club.person("Can").id,
+      on: "2026-01-01",
+    });
+    const account = club
+      .page("party.account")
+      .rows.find(
+        ({ contact_name: name, kind }) => name === "Can" && kind === "unit"
+      );
+    club.call("billing.charge", {
+      account: account?.id,
+      item: item.id,
+      amount: 2_488,
+      dueOn: TODAY,
+      description: "Asansör",
+    });
+    expect(rows(club, "unit-debts")).toHaveLength(2);
+    expect(
+      rows(club, "unit-debts").reduce(
+        (sum, { owed }) => sum + (owed as number),
+        0
+      )
+    ).toBe(
+      club
+        .page("units.unit")
+        .rows.reduce((sum, { owed }) => sum + (owed as number), 0)
+    );
   });
 
   it("count the leads won and lost, and list the ones who wait", () => {

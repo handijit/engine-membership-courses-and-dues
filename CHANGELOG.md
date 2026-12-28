@@ -6,6 +6,36 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Leaving an enrolment that has neither a last day, rights nor lessons no longer keeps the whole fee from the first
+  day on: the user is asked how much was used, in money. The enrolment page asks for the last day of such a sale and
+  offers the last instalment's.
+- What is charged by hand to one of a family stands on the family's account, for them; money taken from a child's card
+  or enrolment closes that child's debts first, and the dialog says whose the sum is. A child's card, the lists and the
+  roll say what the child owes, the payer's the whole.
+- More than the debt is taken only after it is said yes to.
+- The enrolment page says what the first days of monthly dues come to before it is saved, and the contract calls the
+  price a month's.
+- Who is marked as gone is not chosen in the month's dues, and their card says that the enrolment still runs.
+- A month gone by is written due today, and never before the day somebody came.
+- The report of debts by flat holds every open debt of the flat, shared costs too.
+- An instalment a cancellation took off reads "İptal edildi", not "Ödendi".
+- A wrong enrolment is taken back though a late charge stands on its dues.
+- A pack of rights is not sold with dues of every month.
+- The contract and the invoice say nothing of what the account owed before.
+- The kind "Dönem kaydı" is named by the program's word.
+
+### Added
+
+- `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,
+  and whether sport is done.
+- The price agreed by word and what is paid at once, on the enrolment page (`agreed`, `downPayment`).
+
+### Changed
+
+- A reason is never demanded; one left out reads "Neden yazılmadı".
+
 ## [1.0.8] - 2026-12-28
 
 ### Fixed

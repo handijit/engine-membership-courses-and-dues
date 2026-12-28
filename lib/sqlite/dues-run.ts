@@ -25,6 +25,8 @@ type RunLine = {
   /** What the payer is to the flat. */
   readonly role: "owner" | "tenant" | null;
   readonly service: string;
+  /** Marked as gone while the enrolment still runs: left out until the user says otherwise. */
+  readonly isLeft: boolean;
   /** The month's dues by its days; 0 where only the month before is settled. */
   readonly amount: number;
   readonly usedDays: number;
@@ -149,7 +151,7 @@ const createDuesRuns = (
     const next = addMonths(first, 1);
     const payers = data.db
       .prepare(
-        `SELECT p.*, c.name AS person, o.name AS payer, u.code AS unitCode, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
+        `SELECT p.*, c.name AS person, c.status = 'passive' AS isLeft, o.name AS payer, u.code AS unitCode, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
              AND (s.billing_period IN ('monthly', 'quarterly', 'yearly') OR EXISTS (SELECT 1 FROM membership_usage_rule v
                WHERE v.service_id = s.id AND v.unit_amount > 0 AND v.active = 1 AND v.deleted_at IS NULL)) AND e.starts_on < ?1
              AND (e.ends_on IS NULL OR e.ends_on >= ?2)
@@ -165,6 +167,7 @@ const createDuesRuns = (
         services === undefined ? null : JSON.stringify(services)
       ) as (DuesPayer & {
       person: string;
+      isLeft: number;
       payer: string;
       unitCode: string | null;
       role: RunLine["role"];
@@ -235,6 +238,7 @@ const createDuesRuns = (
         unit: payer.unitCode,
         role: payer.role,
         service: payer.serviceName,
+        isLeft: payer.isLeft === 1,
         amount,
         usedDays: line?.usedDays ?? 0,
         periodDays: line?.periodDays ?? 0,
@@ -288,7 +292,8 @@ const createDuesRuns = (
           dues.charge(payer, line as NonNullable<typeof line>, {
             month,
             on,
-            dueOn,
+            // Nobody is late for days before they came.
+            dueOn: dueOn < payer.startsOn ? payer.startsOn : dueOn,
           });
         }
         usage.write({

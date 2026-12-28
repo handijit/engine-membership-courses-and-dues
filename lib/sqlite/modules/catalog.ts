@@ -18,16 +18,20 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import {
   DISCOUNT,
+  duesOf,
   ENTITLEMENT_UNITS,
   LATE_RULE,
   membershipError,
+  monthLabel,
   REVENUE_ITEM,
   SERVICE,
 } from "@handijitcom/engine-membership-courses-and-dues";
+import type { DuesPeriod } from "@handijitcom/engine-membership-courses-and-dues";
 import { sortKeyTr } from "@handijitcom/tr";
 import { z } from "zod";
 
 import { day, id } from "../input";
+import { isPeriodic, mostInstalments } from "../pricing";
 import type { Pricing } from "../pricing";
 import { LATE_SINCE, lateItem } from "../presets";
 import { replaceChildren, tableRecord } from "@handijitcom/engine-kit/sqlite";
@@ -459,17 +463,51 @@ const catalogModule = (
           contact: id.nullable().default(null),
           guardian: id.nullable().default(null),
           on: day.optional(),
+          group: id.nullable().default(null),
+          startsOn: day.optional(),
+          endsOn: day.nullable().default(null),
           discounts: z.array(id).max(20).default([]),
-          /** 1: paid at once. */
+          agreed: z.number().int().min(0).nullable().default(null),
+          downPayment: z.number().int().min(0).default(0),
+          /** 1: paid at once. One that takes no instalments is shown as it is paid, at once. */
           installments: z.number().int().min(1).max(60).default(1),
           firstDueOn: day.optional(),
         }),
-        run: ({ on = clock.today(), firstDueOn = on, ...ask }) => {
+        run: ({
+          on = clock.today(),
+          firstDueOn = on,
+          startsOn = on,
+          endsOn,
+          group,
+          installments,
+          ...ask
+        }) => {
+          const service = pricing.need(ask.service);
+          const most = mostInstalments(service);
           const { list, net, evaluation, isTight, plan } = pricing.price({
             ...ask,
             on,
             firstDueOn,
+            installments: most === 1 ? 1 : installments,
           });
+          const billing = service["billing_period"] as string;
+          const lastDay = endsOn ?? pricing.lastDay(service, group, startsOn);
+          const month = startsOn.slice(0, 7);
+          const first = isPeriodic(service)
+            ? duesOf({
+                period: billing as DuesPeriod,
+                amount: net,
+                startsOn,
+                endsOn: lastDay,
+                month,
+              })
+            : null;
+          // Neither days, rights nor a period: how much was used could not be told later.
+          const needsEnd =
+            lastDay === null &&
+            !isPeriodic(service) &&
+            service["kind"] !== "one_time" &&
+            (service["entitlement_amount"] ?? null) === null;
           return {
             list,
             discounts: evaluation.applied.map(({ ruleId, name, amount }) => ({
@@ -480,6 +518,23 @@ const catalogModule = (
             net,
             plan,
             isTight,
+            billing,
+            /** The most instalments it is sold in. */
+            most,
+            /** What is written today of dues asked for every period. */
+            first:
+              first === null
+                ? null
+                : {
+                    label: monthLabel(month),
+                    amount: first.amount,
+                    usedDays: first.usedDays,
+                    periodDays: first.periodDays,
+                  },
+            needsEnd,
+            /** The day offered as the last one: that of the last instalment. */
+            suggestedEnd:
+              needsEnd && plan.length > 1 ? (plan.at(-1)?.dueOn ?? null) : null,
           };
         },
       }),

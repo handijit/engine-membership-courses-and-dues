@@ -109,6 +109,12 @@ type AccountRow = {
   readonly balance: number;
   readonly overdue: number;
   readonly dueDate: string | null;
+  /** The person's part of a family's account; null: the account is theirs. */
+  readonly own: {
+    readonly balance: number;
+    readonly overdue: number;
+    readonly dueDate: string | null;
+  } | null;
 };
 
 /** A person's stay in a group, seen from either side. */

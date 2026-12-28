@@ -219,11 +219,14 @@ const PersonPage = ({
   const row = data?.row ?? null;
   const merged = data?.merged ?? null;
   const accounts = data?.accounts ?? [];
+  // A child owes what is theirs; the family's whole is said under it.
+  const theirs = accounts.map((each) => each.own ?? each);
+  const shared = accounts.find(({ own: part }) => part !== null) ?? null;
   const balance = {
-    balance: accounts.reduce((sum, each) => sum + each.balance, 0),
-    overdueAmount: accounts.reduce((sum, each) => sum + each.overdue, 0),
+    balance: theirs.reduce((sum, each) => sum + each.balance, 0),
+    overdueAmount: theirs.reduce((sum, each) => sum + each.overdue, 0),
     dueDate:
-      accounts
+      theirs
         .flatMap(({ dueDate }) => (dueDate === null ? [] : [dueDate]))
         .sort()[0] ?? null,
     today: today(),
@@ -238,7 +241,22 @@ const PersonPage = ({
   const ownAccount =
     accounts.find(({ kind, isTheirs }) => kind === "person" && isTheirs) ??
     null;
+  // Whoever is paid for by a family owes on its account: a debt on another would stay open there.
+  const charged =
+    accounts.find(({ kind }) => kind === "family") ?? ownAccount ?? null;
   const own = useAccountActions(
+    charged === null
+      ? null
+      : {
+          id: charged.id,
+          name: charged === ownAccount ? named.name : charged.name,
+          isFlat: false,
+          ...(charged.own === null ? {} : { contact: id }),
+        },
+    changed
+  );
+  // The invoice of what stands on their own account beside a family's.
+  const alone = useAccountActions(
     ownAccount === null
       ? null
       : { id: ownAccount.id, name: named.name, isFlat: false },
@@ -285,15 +303,22 @@ const PersonPage = ({
   // Their own debt first; a child's is on the family's account, whoever pays it.
   const owing =
     [ownAccount, ...accounts].find(
-      (account) => account !== null && account.balance > 0
+      (account) => account !== null && (account.own ?? account).balance > 0
     ) ?? null;
   const isOwing = owing !== null;
-  const payer = owing ?? ownAccount;
+  const payer = owing ?? charged;
   const collect = {
     label: "Tahsil et",
     isWrite: true,
     onClick: () => setDialog({ kind: "collect" }),
   };
+  // Marked as gone, yet the enrolment that asks for dues runs on: the one place to say so.
+  const running =
+    row?.["status"] === "passive"
+      ? (data?.enrollments ?? []).filter(
+          ({ state }) => state !== "cancelled" && state !== "ended"
+        )
+      : [];
   const needsGroup = has("program") && isMain && current.length === 0;
   return (
     <>
@@ -443,8 +468,31 @@ const PersonPage = ({
                       Belgeler sekmesinden tamamlayın.
                     </Alert>
                   )}
+                  {running.map((each) => (
+                    <Alert
+                      key={each.id}
+                      tone="warning"
+                      title="Ayrıldı, ama kaydı sürüyor"
+                    >
+                      {`${textOf(each, "service_name") ?? ""} için borç yazılmaya devam edebilir. Kaydı açıp Diğer işlemler menüsünden İptal ve iade'yi seçin. `}
+                      <Reference
+                        text="Kaydı aç"
+                        onOpen={() =>
+                          navigation.navigate({
+                            view: "enrollment",
+                            id: each.id,
+                          })
+                        }
+                      />
+                    </Alert>
+                  ))}
                   <ContentCard title="Güncel borç" testId="person-balance">
                     <AccountState balance={balance} />
+                    {shared !== null && (
+                      <p className="hd-membership-note">
+                        {`Ailenin toplamı: ${formatBalance(shared.balance)}`}
+                      </p>
+                    )}
                   </ContentCard>
                   <Facts
                     title="Bilgiler"
@@ -599,7 +647,7 @@ const PersonPage = ({
                     <AccountPanel
                       key={round}
                       account={ownAccount.id}
-                      onInvoice={own.invoice}
+                      onInvoice={alone.invoice}
                       onChanged={changed}
                     />
                   )}
@@ -615,6 +663,7 @@ const PersonPage = ({
         ]}
       />
       {own.dialog}
+      {alone.dialog}
       {row === null || data === null || dialog === null ? null : dialog.kind ===
           "card" ||
         dialog.kind === "other" ||
@@ -686,6 +735,7 @@ const PersonPage = ({
         payer !== null && (
           <CollectFor
             account={{ id: payer.id, name: payer.name }}
+            {...(payer.own === null ? {} : { contact: id })}
             onClose={close}
             onCollected={changed}
           />

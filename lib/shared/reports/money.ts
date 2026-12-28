@@ -220,20 +220,22 @@ const unitDebts = ({ term, today }: ReportWords): ReportDefinition => ({
   id: "unit-debts",
   group: "party",
   title: `${term("apartment")} bazında borç ve gecikme`,
-  description: `Her ${lower(term("apartment"))} için aidat borcu, gecikmiş kısmı ve gecikme tazminatı.`,
+  description: `Her ${lower(term("apartment"))} için açık borcun tamamı, gecikmiş kısmı ve gecikme tazminatı.`,
   keywords: `${lower(term("apartment"))} aidat gecikme tazminatı`,
   source: () => ({
     sql: `SELECT o.id AS id, o.code AS code, o.code_key AS code_key,
         GROUP_CONCAT(DISTINCT c.name) AS holder, COUNT(*) AS lines,
-        SUM(i.open_amount) AS owed, SUM(CASE WHEN r.due_date < ?1 THEN i.open_amount ELSE 0 END) AS overdue,
+        SUM(i.open_amount) AS owed, SUM(CASE WHEN COALESCE(d.due_on, i.due_date) < ?1 THEN i.open_amount ELSE 0 END) AS overdue,
         SUM(CASE WHEN h.id IS NOT NULL THEN i.open_amount ELSE 0 END) AS late,
-        MIN(r.due_date) AS oldest
-      FROM party_open_item i JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id AND r.side = 'debit'
+        MIN(COALESCE(d.due_on, i.due_date)) AS oldest
+      FROM party_open_item i JOIN party_account a ON a.id = i.account_id AND a.kind = 'unit'
+        JOIN asset_object o ON o.id = (SELECT w.object_id FROM asset_ownership w WHERE w.party_id = a.id
+          AND w.deleted_at IS NULL ORDER BY w.from_date DESC, w.id LIMIT 1)
+        JOIN party_contact c ON c.id = a.contact_id
+        LEFT JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id
         LEFT JOIN billingschedule_charge h ON h.accrual_id = r.id AND h.kind = 'late'
-        LEFT JOIN billingschedule_accrual b ON b.id = h.base_id
-        JOIN membership_enrollment e ON e.id = COALESCE(b.source_id, r.source_id)
-        JOIN asset_object o ON o.id = e.unit_object_id
-        JOIN party_account a ON a.id = r.account_id JOIN party_contact c ON c.id = a.contact_id
+        LEFT JOIN party_item_due d ON d.movement_id = i.movement_id AND d.deleted_at IS NULL
+      WHERE i.side = 'debit'
       GROUP BY o.id`,
     params: [today()],
   }),

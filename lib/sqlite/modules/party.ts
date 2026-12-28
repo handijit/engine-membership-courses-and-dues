@@ -33,6 +33,7 @@ import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { nameOf } from "../rows";
+import { openForSql, WHOSE } from "../whose";
 import type { MembershipWorld } from "../world";
 
 /** A yes or no filter over a condition. */
@@ -46,20 +47,18 @@ const memberSql = (today: string): string =>
   `m.deleted_at IS NULL AND (m.starts_on IS NULL OR m.starts_on <= '${today}')
    AND (m.ends_on IS NULL OR m.ends_on >= '${today}')`;
 
-/** The balances (`b`) of a person's own accounts and of the family accounts they are in. */
-const balancesSql = (today: string): string =>
-  `FROM party_balance b WHERE b.account_id IN (
-     SELECT pa.id FROM party_account pa WHERE pa.contact_id = c.id AND pa.deleted_at IS NULL
-     UNION SELECT m.account_id FROM party_account_member m JOIN party_account pa ON pa.id = m.account_id
-       AND pa.deleted_at IS NULL WHERE m.contact_id = c.id AND ${memberSql(today)})`;
-
-/** What a person owes. */
+/** What a person owes: their own accounts, and of a family's what is written for them alone. */
 const owedSql = (today: string): string =>
-  `COALESCE((SELECT SUM(b.debit - b.credit) ${balancesSql(today)}), 0)`;
+  `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b JOIN party_account pa ON pa.id = b.account_id
+     WHERE pa.contact_id = c.id AND pa.deleted_at IS NULL), 0)
+   + ${openForSql(
+     `SELECT m.account_id FROM party_account_member m JOIN party_account pa ON pa.id = m.account_id
+       AND pa.deleted_at IS NULL AND pa.contact_id <> m.contact_id WHERE m.contact_id = c.id AND ${memberSql(today)}`,
+     "c.id"
+   )}`;
 
 /** Whether one of those accounts owes, for the rows of a page. */
-const owesSql = (today: string): string =>
-  `EXISTS (SELECT 1 ${balancesSql(today)} AND b.debit > b.credit)`;
+const owesSql = (today: string): string => `${owedSql(today)} > 0`;
 
 /**
  * The same for the filter, which asks it of everybody: read from the accounts that owe, not person
@@ -68,8 +67,9 @@ const owesSql = (today: string): string =>
 const debtorSql = (today: string): string =>
   `c.id IN (SELECT pa.contact_id FROM party_balance b JOIN party_account pa ON pa.id = b.account_id
       AND pa.deleted_at IS NULL WHERE b.debit > b.credit
-    UNION SELECT m.contact_id FROM party_balance b JOIN party_account_member m ON m.account_id = b.account_id
-      AND ${memberSql(today)} WHERE b.debit > b.credit)`;
+    UNION SELECT m.contact_id FROM party_account_member m JOIN party_open_item i ON i.account_id = m.account_id AND i.side = 'debit'
+      JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id
+      WHERE ${memberSql(today)} AND ${WHOSE} = m.contact_id)`;
 
 /** A value of a person's group (`g`) today (`c`: the contact), the one joined last. */
 const groupSql = (today: string, value = "g.id"): string =>
@@ -568,13 +568,28 @@ const partyModule = (
             isTheirs: account.contactId === owner.id,
             hasMoved: moved.get(account.id) !== undefined,
             ...accounts.state(account.id),
+            /** A child's part of the family's; the whole for whose account it is. */
+            own:
+              account.contactId === owner.id
+                ? null
+                : accounts.stateFor(account.id, owner.id),
           }));
         },
       }),
       "party.account.state": operation({
-        input: z.object({ account: id }),
-        run: ({ account }) => ({
+        input: z.object({
+          account: id,
+          /** Whom money is taken for: what is offered is theirs. */
+          contact: id.nullable().default(null),
+        }),
+        run: ({ account, contact }) => ({
           ...accounts.state(needAccount(account)),
+          shares: accounts.shares(account),
+          ...(contact === null
+            ? {}
+            : {
+                offered: accounts.stateFor(account, contact).offered,
+              }),
           // A course under the MEB rules is paid through a bank (YASAL, md. 55/3).
           isBankOnly:
             data.db

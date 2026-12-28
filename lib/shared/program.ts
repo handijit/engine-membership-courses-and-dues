@@ -20,6 +20,7 @@ import type { FullPresets, Presets } from "./presets";
 import { ALL_RECORDS } from "./records";
 import { hasFlats } from "./flats";
 import { serviceRecord } from "./records/catalog";
+import type { ServiceOffer } from "./records/catalog";
 import { enrollmentRecord } from "./records/enrollment";
 import { CONTACT, contactRecord, ROLES } from "./records/party";
 import type { PersonRole } from "./records/party";
@@ -121,6 +122,8 @@ type MembershipProgramSpec = {
   readonly menu?: readonly MenuItemId[];
   /** The program's modules; default every module of the engine. */
   readonly modules?: readonly string[];
+  /** What it sells: the kinds of service and what a new one comes with; default every kind. */
+  readonly offer?: ServiceOffer;
   /** The sector's words over the engine's. */
   readonly terms?: TermWords;
   readonly presets?: Presets;
@@ -191,6 +194,7 @@ type MembershipProgramDefinition = ProgramFace & {
   readonly roles: readonly PersonRole[];
   readonly personMark: string;
   readonly vatPct2: number;
+  readonly offer: ServiceOffer;
   readonly setup: MembershipProgramSpec["setup"] | null;
   readonly channels: Readonly<Record<string, ChannelAccess>>;
   readonly outputNames: Readonly<Record<string, string>>;
@@ -223,6 +227,7 @@ const defineMembershipProgram = (
     terms = {},
     presets = {},
     vatPct2 = GENERAL_VAT,
+    offer = {},
     logKinds = LOG_KINDS,
     assembly = "person",
     certificateKinds = CERTIFICATE_KINDS.map(({ value }) => value),
@@ -310,7 +315,7 @@ const defineMembershipProgram = (
       [
         contact,
         unit,
-        serviceRecord(hasRights),
+        serviceRecord({ hasRights, offer, period: term("period") }),
         enrollmentRecord({
           hasRights,
           hasFlats: hasFlats({ records: [unit] }),
@@ -350,6 +355,7 @@ const defineMembershipProgram = (
     roles,
     personMark,
     vatPct2,
+    offer,
     setup: setup ?? null,
     channels,
     outputNames,

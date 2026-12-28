@@ -402,6 +402,11 @@ const enrolling = {
     discounts: [],
     plan: [],
     isTight: discounts.length > 0,
+    billing: "once",
+    most: 1,
+    first: null,
+    needsEnd: false,
+    suggestedEnd: null,
   }),
   "enrollment.wizard.submit": () => ({ enrollment: "e1", contact: "Ada" }),
 };
@@ -437,10 +442,12 @@ describe("Yeni kayıt", () => {
     await settle();
     const who = /^(Kişi|Öğrenci|Üye)/;
     await pick(who, "Ada");
-    fireEvent.click(await screen.findByRole("checkbox", { name: /Uymasa da/ }));
-    expect(box(/Uymasa da/).checked).toBe(true);
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: /Yine de ekle/ })
+    );
+    expect(box(/Yine de ekle/).checked).toBe(true);
     await pick(who, "Can");
-    await waitFor(() => expect(box(/Uymasa da/).checked).toBe(false));
+    await waitFor(() => expect(box(/Yine de ekle/).checked).toBe(false));
   });
 });
 
@@ -468,7 +475,9 @@ describe("a yes is said to what it was asked of", () => {
     );
     await pick("Kişi", "Ada").catch(() => pick(/Öğrenci|Üye/, "Ada"));
     await press("Ekle");
-    fireEvent.click(await screen.findByRole("checkbox", { name: /Uymasa da/ }));
+    fireEvent.click(
+      await screen.findByRole("checkbox", { name: /Yine de ekle/ })
+    );
     await pick(/Kişi|Öğrenci|Üye/, "Can");
     await press("Ekle");
     expect(bench.asked("program.member.move")).toMatchObject([

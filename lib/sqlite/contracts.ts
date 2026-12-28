@@ -1,7 +1,6 @@
 import { daysBetween } from "@handijitcom/date";
 import type { PlanId } from "@handijitcom/domain-billing-schedule";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
-import { ACCOUNT_LINE_PARTIAL, accountLine } from "@handijitcom/domain-party";
 import type { Contact, ContactId } from "@handijitcom/domain-party";
 import type { companyLetterhead } from "@handijitcom/engine-kit/sqlite";
 import {
@@ -15,8 +14,6 @@ import {
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { formatPhone } from "@handijitcom/tr";
 
-import type { Accounts } from "./account";
-import type { Dues } from "./dues";
 import { ENROLLMENT_TYPE } from "./dues";
 import type { Enrollments } from "./enrollment";
 import type { People } from "./people";
@@ -51,7 +48,6 @@ ${FACTS}
 <tbody>{{#each plan as line}}<tr><td>{{line.name}}</td><td>{{line.dueOn | day}}</td><td class="num">{{line.amount | money}}</td></tr>{{/each}}</tbody>
 </table>
 {{/if}}
-${ACCOUNT_LINE_PARTIAL}
 <h2>{{termsTitle}}</h2>
 {{#each terms as term}}<p>{{term}}</p>{{/each}}
 {{#if notes}}<h2>Özel hususlar</h2>{{#each notes as note}}<p>{{note}}</p>{{/each}}{{/if}}
@@ -88,6 +84,12 @@ const DISPUTE =
 const COURSE_REFUND =
   "Ücret iadesi: kurs başlamadan ayrılan kursiyere ücretin yüzde onu dışındaki kısmı; kurs başladıktan sonra ayrılana yüzde on ile aldığı ders saati ücreti dışındaki kısmı, ayrılıştan sonra en geç bir ay içinde iade edilir.";
 
+/** What a price asked for every period is; another is the whole of what is paid. */
+const PERIOD_PRICES: Readonly<Record<string, string>> = {
+  monthly: "Aylık ücret",
+  quarterly: "3 aylık ücret",
+  yearly: "Yıllık ücret",
+};
 const YEAR = 365;
 const MONTHS: Readonly<Record<string, number>> = {
   monthly: 1,
@@ -99,13 +101,9 @@ const MONTHS: Readonly<Record<string, number>> = {
 const registerContracts = (
   world: MembershipWorld,
   {
-    accounts,
-    dues,
     enrollments,
     people,
   }: {
-    readonly accounts: Accounts;
-    readonly dues: Dues;
     readonly enrollments: Enrollments;
     readonly people: People;
   }
@@ -176,7 +174,7 @@ const registerContracts = (
             amount,
           }));
   };
-  const priceFacts = ({ amount, list, row }: Loaded): Fact[] => {
+  const priceFacts = ({ amount, list, row, service }: Loaded): Fact[] => {
     const discounts = promotions.applied({
       type: ENROLLMENT_TYPE,
       id: row.id,
@@ -195,7 +193,10 @@ const registerContracts = (
                 .join(", ")
             ),
           ]),
-      fact("Ödenecek toplam (KDV dahil)", moneyText(amount)),
+      fact(
+        `${PERIOD_PRICES[service["billing_period"] as string] ?? "Ödenecek toplam"} (KDV dahil)`,
+        moneyText(amount)
+      ),
     ];
   };
   const bankFact = (): Fact =>
@@ -347,11 +348,19 @@ const registerContracts = (
       Math.max(1, Math.round((days ?? 30) / 30));
     const rights = service["entitlement_amount"] as number | null;
     const mail = company.email;
+    const { isSport = false } = definition.offer;
+    // A gym sells a membership, a course an enrolment.
+    const [one, whole, during] = isSport
+      ? ["Üyelik", "üyeliği", "üyelik"]
+      : ["Kayıt", "kaydı", "kayıt"];
     return {
-      title: "Üyelik sözleşmesi",
+      title: `${one} sözleşmesi`,
       blocks: [
         { title: "İşletme", facts: companyFacts(company) },
-        { title: "Üye", facts: personFacts(person, "Adı soyadı") },
+        {
+          title: isSport ? "Üye" : program.term("person"),
+          facts: personFacts(person, "Adı soyadı"),
+        },
         ...(guardian === null
           ? []
           : [
@@ -381,19 +390,21 @@ const registerContracts = (
       termsTitle: "Koşullar",
       terms: numbered([
         "Hizmet. İşletme yukarıdaki hizmeti programına ve çalışma saatlerine göre sunar. Programdaki ve çalışanlardaki değişiklik önceden duyurulur.",
-        "Süre. Üyelik bitiş tarihinde sona erer; kendiliğinden uzamaz. Bedel üyelik süresince artırılmaz.",
+        endsOn === null
+          ? `Süre. ${one} süresizdir; siz bitirene kadar sürer.`
+          : `Süre. ${one} bitiş tarihinde sona erer; kendiliğinden uzamaz. Bedel ${during} süresince artırılmaz.`,
         ...((freeze ?? 0) > 0
           ? [
-              `Dondurma. Üye ${String(freeze)} güne kadar üyeliğini dondurabilir; bitiş tarihi o kadar uzar.`,
+              `Dondurma. ${String(freeze)} güne kadar ${whole} dondurabilirsiniz; bitiş tarihi o kadar uzar.`,
             ]
           : []),
         days === null || days >= YEAR
-          ? "Üyeliği bitirme. Neden göstermeden, ceza ödemeden istediğiniz zaman üyeliği bitirebilirsiniz."
-          : "Üyeliği bitirme. İşletme koşulları değiştirirse ya da hizmetten yararlanmanıza engel geçerli bir nedeniniz olursa üyeliği bitirebilirsiniz.",
-        `Bildirim ve iade. Yazılı bildirim${mail ? ` ya da ${mail} adresine e-posta` : ""} yeterlidir. Üyelik en geç 7 gün içinde sonlandırılır. Kullanılmayan döneme düşen ödemeniz, sonraki 15 gün içinde iade edilir.`,
+          ? `Bitirme. Neden göstermeden, ceza ödemeden istediğiniz zaman ${whole} bitirebilirsiniz.`
+          : `Bitirme. İşletme koşulları değiştirirse ya da hizmetten yararlanmanıza engel geçerli bir nedeniniz olursa ${whole} bitirebilirsiniz.`,
+        `Bildirim ve iade. Yazılı bildirim${mail ? ` ya da ${mail} adresine e-posta` : ""} yeterlidir. ${one} en geç 7 gün içinde sonlandırılır. Kullanılmayan döneme düşen ödemeniz, sonraki 15 gün içinde iade edilir.`,
         ...(endsOn !== null && amount < list
           ? [
-              `Taahhüt. ${written(endsOn)} tarihine kadar üye kalma karşılığında aylık ${moneyText(Math.round((list - amount) / months))} indirim aldınız; indirimsiz aylık bedel ${moneyText(Math.round(list / months))}'dir. Erken ayrılırsanız yalnız o güne kadar yararlandığınız indirim toplamı istenir. Bu tutar, kalan ayların bedelinden fazlaysa kalan ayların bedeli esas alınır. Yerleşim yeriniz değişir ve hizmet orada aynı nitelikte sunulamazsa hiçbir bedel istenmez.`,
+              `Taahhüt. ${written(endsOn)} tarihine kadar kalma karşılığında aylık ${moneyText(Math.round((list - amount) / months))} indirim aldınız; indirimsiz aylık bedel ${moneyText(Math.round(list / months))}'dir. Erken ayrılırsanız yalnız o güne kadar yararlandığınız indirim toplamı istenir. Bu tutar, kalan ayların bedelinden fazlaysa kalan ayların bedeli esas alınır. Yerleşim yeriniz değişir ve hizmet orada aynı nitelikte sunulamazsa hiçbir bedel istenmez.`,
             ]
           : []),
         ...(plan.length > 1
@@ -402,12 +413,19 @@ const registerContracts = (
             ]
           : []),
         "Gecikme. Vadesinde ödenmeyen tutara, 6183 sayılı Kanunun 51. maddesindeki gecikme zammı oranını aşmayan gecikme bedeli uygulanır.",
-        "Eksik hizmet. Hizmet işletmenin kusuruyla sözleşmedeki gibi sunulmazsa hizmetin yeniden görülmesini, bedelden indirim yapılmasını ya da sözleşmeden dönmeyi isteyebilirsiniz. Deprem, sel, yangın ya da resmî kapatma kararı yüzünden sunulamayan süre üyeliğe eklenir; isterseniz bedeli iade edilir.",
-        "Sağlık. Spora engel bir durumunuz varsa başlamadan önce hekiminize danışınız. İşletmenin can güvenliğine ilişkin sorumluluğu saklıdır.",
+        "Eksik hizmet. Hizmet işletmenin kusuruyla sözleşmedeki gibi sunulmazsa hizmetin yeniden görülmesini, bedelden indirim yapılmasını ya da sözleşmeden dönmeyi isteyebilirsiniz. Deprem, sel, yangın ya da resmî kapatma kararı yüzünden sunulamayan süre sona eklenir; isterseniz bedeli iade edilir.",
+        ...(isSport
+          ? [
+              "Sağlık. Spora engel bir durumunuz varsa başlamadan önce hekiminize danışınız. İşletmenin can güvenliğine ilişkin sorumluluğu saklıdır.",
+            ]
+          : []),
         DISPUTE,
       ]),
       notes: [],
-      signs: ["İşletme", "Üye ya da veli"],
+      signs: [
+        "İşletme",
+        guardian === null ? (isSport ? "Üye" : program.term("person")) : "Veli",
+      ],
     };
   };
 
@@ -422,11 +440,11 @@ const registerContracts = (
         meb: official,
         creche,
         subscription,
-      }[(loaded.service["refund_regime"] ?? "subscription") as "meb"](
-        loaded,
-        company
-      );
-      const lines = dues.accruals(id);
+      }[
+        (loaded.service["refund_regime"] ??
+          definition.offer.regime ??
+          "subscription") as "meb"
+      ](loaded, company);
       return {
         company,
         document: {
@@ -435,23 +453,6 @@ const registerContracts = (
         },
         ...paper,
         plan: planOf(loaded),
-        account:
-          lines.length === 0
-            ? null
-            : accountLine(
-                accounts.statement(loaded.text("account") as string),
-                {
-                  document: lines.reduce(
-                    (sum, { amount, side }) =>
-                      sum + (side === "debit" ? amount : -amount),
-                    0
-                  ) as never,
-                  own: lines.flatMap(({ id: line, partyMovementId }) => [
-                    line,
-                    partyMovementId as string,
-                  ]),
-                }
-              ),
       };
     },
     frozen: () => true,

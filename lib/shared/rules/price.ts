@@ -82,19 +82,23 @@ const discountedPrice = (
 /** An instalment of a payment plan. */
 type Instalment = { readonly dueOn: string; readonly amount: number };
 
-/** Rule 3: equal monthly instalments, the odd kuruş on the last ones. */
+/**
+ * Rule 3: equal monthly instalments, the odd kuruş on the last ones; what is paid at once
+ * (`down`) stands before them on its own day.
+ */
 const paymentPlan = (
   total: number,
   count: number,
-  firstDueOn: string
+  firstDueOn: string,
+  down: { readonly on: string; readonly amount: number } | null = null
 ): readonly Instalment[] =>
   total === 0
     ? []
     : planLines({
         method: "equal",
         total: total as Kurus,
-        downPayment: 0 as Kurus,
-        downPaymentDate: firstDueOn,
+        downPayment: (down?.amount ?? 0) as Kurus,
+        downPaymentDate: down?.on ?? firstDueOn,
         dueDates: Array.from({ length: count }, (_, index) =>
           addMonths(firstDueOn, index)
         ),

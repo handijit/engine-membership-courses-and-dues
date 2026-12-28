@@ -5,10 +5,12 @@ import type { RecordDefinition } from "@handijitcom/engine-kit";
 
 import { active, activeFilter, WEEKDAYS } from "./common";
 import { UNIT_KINDS } from "./units";
+import type { RefundRegime } from "../rules/refund";
 import { recordWithout } from "./without";
 
 const SERVICE_KINDS = Object.freeze([
   { value: "membership", label: "Üyelik" },
+  // Named by the program's own word for a period (`serviceRecord`).
   { value: "term_course", label: "{term:period} kaydı" },
   { value: "entitlement_pack", label: { term: "entitlement" } },
   { value: "dues", label: "Aidat" },
@@ -58,6 +60,16 @@ const serviceIssues = (
   return [
     ...(row["kind"] === "entitlement_pack" && !hasAmount
       ? [issue("entitlement_amount", "Kaç hak verildiğini yazın.")]
+      : []),
+    // Its rights are given once: dues of every month would be asked for ten lessons over and over.
+    ...(row["kind"] === "entitlement_pack" &&
+    ["monthly", "quarterly", "yearly"].includes(row["billing_period"] as string)
+      ? [
+          issue(
+            "billing_period",
+            "Hak paketi her ay ücret yazmaz. “Bir kez” ya da “Taksitli” seçin."
+          ),
+        ]
       : []),
     ...(hasAmount && !hasUnit
       ? [issue("entitlement_unit", "Hakkın birimini seçin.")]
@@ -290,20 +302,57 @@ const RIGHT_FIELDS = [
   "arrival_charge",
 ] as const;
 
-/** The service of a program that counts lessons or entries, or of one that does not (`hasRights`). */
-const serviceRecord = (hasRights: boolean): RecordDefinition => {
-  if (hasRights) return SERVICE;
-  const rest = recordWithout(SERVICE, RIGHT_FIELDS);
+type ServiceKind = (typeof SERVICE_KINDS)[number]["value"];
+type BillingPeriod = (typeof BILLING_PERIODS)[number]["value"];
+
+/** What a program sells: the kinds it offers, and what a new service comes with. */
+type ServiceOffer = {
+  /** The kinds in the list, the first a new service's. Default every kind. */
+  readonly kinds?: readonly ServiceKind[];
+  /** How a new service is paid. Default every month. */
+  readonly billing?: BillingPeriod;
+  /** Whose refund rule and contract a service that says none has. Default a membership's. */
+  readonly regime?: RefundRegime;
+  /** Sport is done: the contract tells who is unfit for it to ask a doctor. */
+  readonly isSport?: boolean;
+};
+
+/** The service of a program: what it sells, whether it counts lessons or entries (`hasRights`). */
+const serviceRecord = ({
+  hasRights,
+  offer: { kinds, billing = "monthly", regime },
+  period,
+}: {
+  readonly hasRights: boolean;
+  readonly offer: ServiceOffer;
+  /** The program's word for a term ("Dönem", "Sezon"). */
+  readonly period: string;
+}): RecordDefinition => {
+  const base: RecordDefinition = hasRights
+    ? SERVICE
+    : recordWithout(SERVICE, RIGHT_FIELDS);
+  const options = SERVICE_KINDS.filter(
+    ({ value }) =>
+      (hasRights || value !== "entitlement_pack") &&
+      (kinds === undefined || kinds.includes(value))
+  ).map((kind) =>
+    kind.value === "term_course" ? { ...kind, label: `${period} kaydı` } : kind
+  );
   return defineRecord({
-    ...rest,
+    ...base,
     fields: {
-      ...rest.fields,
+      ...base.fields,
       kind: {
         ...SERVICE.fields.kind,
-        options: SERVICE_KINDS.filter(
-          ({ value }) => value !== "entitlement_pack"
-        ),
+        default: kinds?.[0] ?? SERVICE.fields.kind.default,
+        options,
       },
+      billing_period: { ...SERVICE.fields.billing_period, default: billing },
+      ...(regime === undefined
+        ? {}
+        : {
+            refund_regime: { ...SERVICE.fields.refund_regime, default: regime },
+          }),
     },
   });
 };
@@ -470,6 +519,7 @@ const DISCOUNT = defineRecord({
   print: false,
 });
 
+export type { ServiceOffer };
 export {
   BILLING_PERIODS,
   DISCOUNT,

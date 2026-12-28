@@ -53,7 +53,7 @@ const WhyField = ({
   readonly onChange: (reason: string) => void;
   readonly error: string | undefined;
 }): ReactElement => (
-  <Field label="Neden" isRequired error={error}>
+  <Field label="Neden (isteğe bağlı)" error={error}>
     {(props) => (
       <Input
         {...props}
@@ -88,16 +88,14 @@ const FreezeDialog = ({
       isDirty={reason !== ""}
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(
-          () =>
-            call("enrollment.freeze", {
-              enrollment: enrollment.id,
-              startsOn,
-              endsOn,
-              reason: reason.trim(),
-              isSure,
-            }),
-          { reason: reason.trim() === "" && "Nedenini yazın." }
+        const isDone = await save.run(() =>
+          call("enrollment.freeze", {
+            enrollment: enrollment.id,
+            startsOn,
+            endsOn,
+            reason: reason.trim(),
+            isSure,
+          })
         );
         if (!isDone) return;
         onClose();
@@ -259,7 +257,6 @@ const ExtraDialog = ({
           {
             [isExtend ? "days" : "units"]:
               Number(count) < 1 && "Kaç olduğunu yazın.",
-            reason: isExtend && reason.trim() === "" && "Nedenini yazın.",
           }
         );
         if (!isDone) return;
@@ -321,7 +318,8 @@ const ExtraDialog = ({
 type RefundPreview = {
   readonly regime: RefundRegime;
   /** What the used part is measured in. */
-  readonly basis: "rights" | "lesson_minutes" | "days";
+  /** `amount`: nothing counts it, the user says it in money. */
+  readonly basis: "rights" | "lesson_minutes" | "days" | "amount";
   readonly used: number;
   readonly total: number;
   readonly contract: number;
@@ -345,7 +343,7 @@ const REGIME_TEXTS: Readonly<Record<RefundRegime, string>> = {
   creche:
     "Kreşte ayrılıştan sonraki günlerin ücreti kesintisiz iade edilir (Kreş Yönetmeliği md. 49).",
   subscription:
-    "Üyelikte kullanılmayan kısım kesintisiz iade edilir (6502 sayılı Kanun md. 52).",
+    "Kullanılmayan kısım kesintisiz iade edilir (6502 sayılı Kanun md. 52).",
 };
 
 /** "12 / 40 ders saati": how much of what was bought was used. */
@@ -354,6 +352,7 @@ const usedText = ({
   used,
   total,
 }: Pick<RefundPreview, "basis" | "used" | "total">): string => {
+  if (basis === "amount") return "sizin yazdığınız";
   if (basis === "rights") return `${String(used)} / ${String(total)} hak`;
   if (basis === "days") return `${String(used)} / ${String(total)} gün`;
   const hours = (minutes: number): string =>
@@ -372,14 +371,16 @@ const CancelDialog = ({
   const [on, setOn] = useState(today);
   const [reason, setReason] = useState("");
   const [payout, setPayout] = useState<RefundPayout>("cash");
-  const save = useSave(["on", "reason", "payout"]);
+  const [usedAmount, setUsedAmount] = useState<number | null>(null);
+  const save = useSave(["on", "reason", "payout", "usedAmount"]);
   const seen = useLoad(
     () =>
       call<RefundPreview>("enrollment.cancel.preview", {
         enrollment: enrollment.id,
         on,
+        usedAmount,
       }),
-    [on]
+    [on, usedAmount]
   );
   const sum = seen.data;
   return (
@@ -402,8 +403,14 @@ const CancelDialog = ({
               on,
               reason: reason.trim(),
               payout,
+              usedAmount,
             }),
-          { reason: reason.trim() === "" && "Nedenini yazın." }
+          {
+            usedAmount:
+              sum?.basis === "amount" &&
+              usedAmount === null &&
+              "Tutarı yazın; hiç kullanılmadıysa 0 yazın.",
+          }
         );
         if (!isDone) return;
         onClose();
@@ -424,6 +431,7 @@ const CancelDialog = ({
             label="Ayrıldığı gün"
             value={on}
             onChange={setOn}
+            max={today()}
             error={save.fieldError("on")}
           />
         </FormGridItem>
@@ -434,6 +442,17 @@ const CancelDialog = ({
             error={save.fieldError("reason")}
           />
         </FormGridItem>
+        {(sum?.basis === "amount" || usedAmount !== null) && (
+          <FormGridItem span={12}>
+            <MoneyField
+              label="Ne kadarı kullanıldı?"
+              value={usedAmount}
+              onChange={setUsedAmount}
+              error={save.fieldError("usedAmount") ?? undefined}
+              hint="Bu kaydın bitişi yok, program hesaplayamaz. Hiç kullanılmadıysa 0 yazın."
+            />
+          </FormGridItem>
+        )}
         {sum !== null && (
           <>
             <FormGridItem span={12}>

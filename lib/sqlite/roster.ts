@@ -4,6 +4,7 @@ import { ENROLLMENT_TYPE } from "./dues";
 import { frozenSql, remainingSql } from "./enrollment";
 import { phaseSql, wallOf } from "./lesson-phase";
 import type { LessonPhase } from "./lesson-phase";
+import { openForSql } from "./whose";
 import type { MembershipWorld } from "./world";
 
 const GROUP_TYPE = "membership.group";
@@ -27,6 +28,7 @@ type RosterRow = {
   readonly isUsed: boolean;
   /** The mark takes a right and there was none left. */
   readonly isShort: boolean;
+  /** Their own debt whose day has come: neither a brother's nor next month's instalment. */
   readonly owed: number;
 };
 
@@ -113,7 +115,7 @@ const createRosters = ({
                  AND n.contact_id = c.id) AS isUsed,
              (SELECT unit FROM entitlement_package u WHERE u.owner_type = '${ENROLLMENT_TYPE}' AND u.owner_id = t.id
                AND u.deleted_at IS NULL LIMIT 1) AS unit,
-             COALESCE((SELECT b.debit - b.credit FROM party_balance b WHERE b.account_id = t.account_id), 0) AS owed
+             ${openForSql("SELECT t.account_id", "c.id", "?3")} AS owed
            FROM chosen h JOIN party_contact c ON c.id = h.contact
              LEFT JOIN membership_enrollment t ON t.id = h.id
              LEFT JOIN scheduling_attendance a ON a.session_id = ?1 AND a.contact_id = h.contact AND a.deleted_at IS NULL

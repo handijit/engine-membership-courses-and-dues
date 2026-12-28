@@ -236,7 +236,7 @@ const MemberDialog = ({
         {(isSure || save.code === "BLOCKED") && (
           <FormGridItem span={12}>
             <Checkbox
-              label="Uymasa da ekle"
+              label="Yine de ekle"
               checked={isSure}
               onChange={(event) => setSure(event.target.checked)}
             />

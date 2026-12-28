@@ -33,8 +33,11 @@ import type { MembershipWorld } from "./world";
 
 const REFUND_TYPE = "membership.refund";
 
-/** What a refund is measured in. */
-type RefundBasis = "rights" | "lesson_minutes" | "days";
+/**
+ * What a refund is measured in; `amount`: nothing says how much was used (no last day, no rights,
+ * no lessons), so the user says it in money.
+ */
+type RefundBasis = "rights" | "lesson_minutes" | "days" | "amount";
 
 type RefundPreview = RefundAnswer & {
   readonly regime: RefundRegime;
@@ -50,12 +53,18 @@ type RefundPreview = RefundAnswer & {
 };
 
 type Refunds = {
-  readonly preview: (enrollment: string, on: string) => RefundPreview;
+  /** `usedAmount`: what was used, in kuruş, where nothing else says it (`basis: "amount"`). */
+  readonly preview: (
+    enrollment: string,
+    on: string,
+    usedAmount?: number | null
+  ) => RefundPreview;
   readonly cancel: (given: {
     readonly enrollment: string;
     readonly on: string;
     readonly reason: string;
     readonly payout: RefundPayout;
+    readonly usedAmount?: number | null;
   }) => RefundPreview;
   /** Takes the cancellation back whole: the refund, the money paid out and the rights closed. */
   readonly reverse: (enrollment: string, reason: string) => void;
@@ -205,13 +214,14 @@ const createRefunds = (
       })
     );
 
-  const preview: Refunds["preview"] = (enrollment, on) => {
+  const preview: Refunds["preview"] = (enrollment, on, usedAmount = null) => {
     const row = enrollments.needActive(enrollment);
     const startsOn = row["starts_on"] as string;
     const endsOn = row["ends_on"] as string | null;
     const service = world.record("service").get(row["service"] as string);
     // Without a rule of the ministry the unused days go back whole, as in a subscription.
     const regime = (service?.["refund_regime"] ??
+      world.definition.offer.regime ??
       "subscription") as RefundRegime;
     const { lines, periods } = linesOf(enrollment, on);
     const contract = Math.max(
@@ -259,10 +269,17 @@ const createRefunds = (
         };
       if (lessons !== null) return { basis: "lesson_minutes", ...lessons };
       const days = daysOf(null);
-      // Sold once, with neither days nor rights: used from the day it began.
-      return days === 0
-        ? { basis: "days", used: on < startsOn ? 0 : 1, total: 1 }
-        : { basis: "days", used: daysOf(on), total: days };
+      if (days > 0) return { basis: "days", used: daysOf(on), total: days };
+      // Nothing counts it: before its first day none was used, from then on the user says how much.
+      if (on < startsOn || contract === 0)
+        return { basis: "days", used: 0, total: 1 };
+      if ((usedAmount ?? 0) > contract)
+        throw membershipError(
+          "INVALID",
+          "Kullanılan kısım ücretten çok olamaz.",
+          "usedAmount"
+        );
+      return { basis: "amount", used: usedAmount ?? 0, total: contract };
     })();
     const discount =
       (row["list_price"] as number) - (row["net_amount"] as number);
@@ -356,7 +373,7 @@ const createRefunds = (
       }
       return count;
     },
-    cancel: ({ enrollment, on, reason, payout }) => {
+    cancel: ({ enrollment, on, reason, payout, usedAmount = null }) => {
       if (on > clock.today())
         throw membershipError(
           "INVALID",
@@ -370,7 +387,13 @@ const createRefunds = (
         );
       const row = enrollments.needActive(enrollment);
       const account = row["account"] as AccountId;
-      const answer = preview(enrollment, on);
+      const answer = preview(enrollment, on, usedAmount);
+      if (answer.basis === "amount" && usedAmount === null)
+        throw membershipError(
+          "INVALID",
+          "Bu kaydın bitişi yok. Kullanılan kısmın tutarını yazın; hiç kullanılmadıysa 0 yazın.",
+          "usedAmount"
+        );
       const { lines } = linesOf(enrollment, on);
       const { contract, kept, refund, paid } = answer;
       const today = clock.today();

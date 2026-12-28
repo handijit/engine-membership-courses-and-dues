@@ -16,8 +16,10 @@ import {
   toast,
   TotalsList,
 } from "@handijitcom/ui";
+import { addMonths } from "@handijitcom/date";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import { MoneyField } from "../dialogs/collect";
 import { misfitText } from "../dialogs/member";
 
 import {
@@ -65,6 +67,39 @@ type Preview = {
   readonly plan: readonly { readonly dueOn: string; readonly amount: number }[];
   /** More is taken off than MEB lets, but for the child of who works there (md. 54). */
   readonly isTight: boolean;
+  /** How it is asked for: every month, once, by instalments. */
+  readonly billing: string;
+  /** The most instalments; 1: it takes none. */
+  readonly most: number;
+  /** What is written today of dues asked for every period, by the days left of it. */
+  readonly first: {
+    readonly label: string;
+    readonly amount: number;
+    readonly usedDays: number;
+    readonly periodDays: number;
+  } | null;
+  /** Nothing says when it ends: the last day is asked for. */
+  readonly needsEnd: boolean;
+  readonly suggestedEnd: string | null;
+};
+
+/** What a price is asked for every time, and how the times after the first are said. */
+const PERIODS: Readonly<Record<string, { price: string; then: string }>> = {
+  monthly: { price: "Aylık ücret", then: "Sonra her ay" },
+  quarterly: { price: "3 aylık ücret", then: "Sonra 3 ayda bir" },
+  yearly: { price: "Yıllık ücret", then: "Sonra yılda bir" },
+};
+/** "4 / 31 gün"; nothing for a whole period. */
+const daysText = ({ usedDays, periodDays }: NonNullable<Preview["first"]>) =>
+  usedDays === periodDays
+    ? ""
+    : ` (${String(usedDays)} / ${String(periodDays)} gün)`;
+/** What saving writes, said beside the button. */
+const summaryOf = ({ billing, first, net, plan }: Preview): string => {
+  const period = PERIODS[billing];
+  return first !== null && period !== undefined
+    ? `Şimdi yazılacak: ${first.label} ${formatMoney(first.amount)}${daysText(first)}. ${period.then} ${formatMoney(net)}.`
+    : `Ücret ${formatMoney(net)}${plan.length < 2 ? "" : ` · ${String(plan.length)} ödeme`}`;
 };
 
 const NOBODY: Person = {
@@ -229,14 +264,26 @@ const PlanTable = ({ price }: { readonly price: Preview }): ReactElement => (
           term: name,
           description: `-${formatMoney(amount)}`,
         })),
-        { term: "Ücret", description: formatMoney(price.net), isTotal: true },
+        {
+          term: PERIODS[price.billing]?.price ?? "Ücret",
+          description: formatMoney(price.net),
+          isTotal: true,
+        },
+        ...(price.first === null
+          ? []
+          : [
+              {
+                term: `Şimdi yazılacak: ${price.first.label}${daysText(price.first)}`,
+                description: formatMoney(price.first.amount),
+              },
+            ]),
       ]}
     />
     {price.plan.length > 0 && (
       <DataTable<Preview["plan"][number]>
         label="Ödeme planı"
         rows={[...price.plan]}
-        getRowKey={({ dueOn }) => dueOn}
+        getRowKey={(row) => String(price.plan.indexOf(row))}
         columns={[
           {
             key: "no",
@@ -293,7 +340,11 @@ const EnrollPage = ({
     readonly service: string | null;
   }>({ contact: null, service: null });
   const [startsOn, setStartsOn] = useState(today);
-  const [endsOn, setEndsOn] = useState("");
+  // Null: untouched, what is offered stands.
+  const [typedEnd, setTypedEnd] = useState<string | null>(null);
+  const [agreed, setAgreed] = useState<number | null>(null);
+  const [downPayment, setDownPayment] = useState<number | null>(null);
+  const [isOldSure, setOldSure] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [installments, setInstallments] = useState("1");
   const [firstDueOn, setFirstDueOn] = useState(today);
@@ -369,7 +420,12 @@ const EnrollPage = ({
     contact: contactId,
     guardian:
       guardian.isNew || guardian.picked === null ? null : guardian.picked.id,
+    group,
+    startsOn,
+    endsOn: orNull(typedEnd ?? ""),
     discounts: [...picked],
+    agreed,
+    downPayment: downPayment ?? 0,
     installments: count,
     firstDueOn,
   };
@@ -382,6 +438,11 @@ const EnrollPage = ({
   );
   const seen = price.data;
   const isTight = seen?.isTight === true;
+  const takesInstalments = (seen?.most ?? 1) > 1;
+  const needsEnd = seen?.needsEnd === true;
+  const endsOn = typedEnd ?? seen?.suggestedEnd ?? "";
+  // A day of years ago is a slip of the hand more often than not.
+  const isOld = startsOn < addMonths(today(), -12);
   const missingPerson = isGiven(person)
     ? undefined
     : person.isNew
@@ -394,7 +455,9 @@ const EnrollPage = ({
   const endProblem =
     endsOn !== "" && endsOn < startsOn
       ? "Bitiş başlangıçtan önce olamaz."
-      : undefined;
+      : needsEnd && endsOn === ""
+        ? "Son günü yazın: ayrılan olursa iade bu güne göre hesaplanır."
+        : undefined;
   const isUnfit = (chosen?.misfits.length ?? 0) > 0;
   const lookups = {
     placeholder: "Seçin",
@@ -413,7 +476,9 @@ const EnrollPage = ({
         startsOn,
         endsOn: orNull(endsOn),
         discounts: [...picked],
-        installments: count,
+        agreed,
+        downPayment: takesInstalments ? (downPayment ?? 0) : 0,
+        installments: takesInstalments ? count : 1,
         firstDueOn,
         hasContract,
         isSure: (isUnfit && isFitSure) || (isTight && isStaffChild),
@@ -434,6 +499,29 @@ const EnrollPage = ({
     if (hasCard)
       await print({ output: "card", record: done.contact, layout: "A4" });
   };
+  const endField = (
+    <FormGridItem span={6}>
+      <Field
+        label="Bitiş"
+        isRequired={needsEnd}
+        error={isTried ? endProblem : undefined}
+        {...(needsEnd
+          ? {}
+          : {
+              hint: `Boşsa hizmetin süresi ya da ${lower("period.gen")} sonudur.`,
+            })}
+      >
+        {(props) => (
+          <DateField
+            {...props}
+            min={startsOn}
+            value={endsOn}
+            onChange={(event) => setTypedEnd(event.target.value)}
+          />
+        )}
+      </Field>
+    </FormGridItem>
+  );
   return (
     <NewRecordPage
       title={`Yeni ${lower("enrollment")}`}
@@ -458,18 +546,19 @@ const EnrollPage = ({
           (taken === null
             ? `${term("service")} seçin.`
             : isUnfit && !isFitSure
-              ? `${term("group")} uymuyor. Başkasını seçin ya da Uymasa da ekle'yi işaretleyin.`
+              ? `${term("group")} uymuyor. Başkasını seçin ya da Yine de ekle kutusunu işaretleyin.`
               : isTight && !isStaffChild
                 ? "İndirim ücretin yarısını aşıyor. İndirimi azaltın ya da kurum personelinin çocuğu olduğunu işaretleyin."
-                : (idProblem ?? endProblem ?? null))
+                : isOld && !isOldSure
+                  ? "Başlangıç bir yıldan eski. Tarihi düzeltin ya da doğru olduğunu işaretleyin."
+                  : (idProblem ?? endProblem ?? null))
         );
       }}
-      hasMoreProblem={isTried && (idProblem ?? endProblem) !== undefined}
-      summary={
-        seen === null
-          ? undefined
-          : `Ücret ${formatMoney(seen.net)}${count === 1 ? "" : ` · ${String(count)} taksit`}`
+      hasMoreProblem={
+        isTried &&
+        (idProblem ?? (needsEnd ? undefined : endProblem)) !== undefined
       }
+      summary={seen === null ? undefined : summaryOf(seen)}
       more={
         <FormGrid>
           {person.isNew && (
@@ -496,22 +585,7 @@ const EnrollPage = ({
               </Field>
             </FormGridItem>
           )}
-          <FormGridItem span={6}>
-            <Field
-              label="Bitiş"
-              error={isTried ? endProblem : undefined}
-              hint={`Boşsa hizmetin süresi ya da ${lower("period.gen")} sonudur.`}
-            >
-              {(props) => (
-                <DateField
-                  {...props}
-                  min={startsOn}
-                  value={endsOn}
-                  onChange={(event) => setEndsOn(event.target.value)}
-                />
-              )}
-            </Field>
-          </FormGridItem>
+          {!needsEnd && endField}
           <FormGridItem span={6}>
             <DayField
               label="İlk ödeme günü"
@@ -617,7 +691,7 @@ const EnrollPage = ({
           {isUnfit && (
             <FormGridItem span={12}>
               <Checkbox
-                label={`Uymasa da ekle: ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}`}
+                label={`${term("group")} ${(chosen?.misfits ?? []).map((one) => misfitText(one, lower)).join(", ")}. Yine de ekle`}
                 checked={isFitSure}
                 onChange={(event) => setFitSure(event.target.checked)}
               />
@@ -627,25 +701,62 @@ const EnrollPage = ({
             <DayField
               label="Başlangıç"
               value={startsOn}
-              onChange={setStartsOn}
+              onChange={(day) => {
+                setStartsOn(day);
+                setOldSure(false);
+              }}
             />
           </FormGridItem>
-          <FormGridItem span={6}>
-            <Field label="Taksit sayısı">
-              {(props) => (
-                <Input
-                  {...props}
-                  inputMode="numeric"
-                  value={installments}
-                  onChange={(event) =>
-                    setInstallments(
-                      event.target.value.replace(/\D/g, "").slice(0, 2)
-                    )
-                  }
+          {needsEnd && endField}
+          {isOld && (
+            <FormGridItem span={12}>
+              <Checkbox
+                label={`Başlangıç ${formatDay(startsOn)} doğru, bir yıldan eski`}
+                checked={isOldSure}
+                onChange={(event) => setOldSure(event.target.checked)}
+              />
+            </FormGridItem>
+          )}
+          {taken !== null && (
+            <FormGridItem span={6}>
+              <MoneyField
+                label="Anlaşılan ücret"
+                value={agreed}
+                onChange={setAgreed}
+                hint="Boşsa liste fiyatından indirimler düşülür."
+                isRequired={false}
+              />
+            </FormGridItem>
+          )}
+          {takesInstalments && (
+            <>
+              <FormGridItem span={6}>
+                <MoneyField
+                  label="Peşinat"
+                  value={downPayment}
+                  onChange={setDownPayment}
+                  hint="Bugün alınacak kısım; kalanı taksitlere bölünür."
+                  isRequired={false}
                 />
-              )}
-            </Field>
-          </FormGridItem>
+              </FormGridItem>
+              <FormGridItem span={6}>
+                <Field label="Taksit sayısı">
+                  {(props) => (
+                    <Input
+                      {...props}
+                      inputMode="numeric"
+                      value={installments}
+                      onChange={(event) =>
+                        setInstallments(
+                          event.target.value.replace(/\D/g, "").slice(0, 2)
+                        )
+                      }
+                    />
+                  )}
+                </Field>
+              </FormGridItem>
+            </>
+          )}
           {(opened.data ?? []).map((row) => (
             <FormGridItem key={row.id} span={6}>
               <Checkbox

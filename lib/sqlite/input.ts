@@ -10,6 +10,12 @@ const kurus = z
   .max(100_000_000_000);
 /** An operation that asks for nothing. */
 const nothing = z.object({}).optional();
-const reason = z.string().trim().min(1, "Nedenini yazın.").max(300);
+/** Why something is taken back or ended: never demanded, and said to be missing where it is. */
+const reason = z
+  .string()
+  .trim()
+  .max(300)
+  .default("")
+  .transform((text) => (text === "" ? "Neden yazılmadı" : text));
 
 export { day, id, kurus, nothing, reason };

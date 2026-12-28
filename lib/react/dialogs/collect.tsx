@@ -1,8 +1,9 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { CollectDialog, WriteFormDialog } from "@handijitcom/app-kit/react";
+import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 import {
+  Checkbox,
   ChipGroup,
   Field,
   FormGrid,
@@ -11,6 +12,7 @@ import {
   Input,
   MoneyInput,
   toast,
+  TotalsList,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -33,19 +35,27 @@ type State = {
   readonly balance: number;
   /** The other accounts that owe for the person whose own account this is. */
   readonly owedOn: readonly Named[];
+  /** Person by person what is to be paid now, where a family's account holds more than one's. */
+  readonly shares: readonly {
+    readonly name: string;
+    readonly amount: number;
+  }[];
 };
 
 /** Takes the money of an account: the oldest debt closes first; the receipt is offered at once. */
 const useCollecting = (): ((payment: {
   readonly account: string;
+  /** Whom it is taken for: their debts close first. */
+  readonly contact?: string;
   readonly amount: number;
   readonly method: PayMethod;
   readonly isBankOnly: boolean;
 }) => Promise<void>) => {
   const { call, print } = useEngine();
-  return async ({ account, amount, method, isBankOnly }) => {
+  return async ({ account, contact, amount, method, isBankOnly }) => {
     const { movement } = await call<{ movement: string }>("billing.collect", {
       account,
+      ...(contact === undefined ? {} : { contact }),
       amount,
       method,
     });
@@ -70,51 +80,133 @@ const methodsOf = (
 ): readonly (typeof PAY_METHODS)[number][] =>
   isBankOnly ? [...PAY_METHODS].reverse() : PAY_METHODS;
 
-/** Tahsil et of an account that is open: what is owed is offered, a part of it may be paid. */
+/** What is taken over the debt is said yes to by its own tick: a slip of the hand pays years ahead. */
+const useOverDebt = (
+  balance: number,
+  amount: number | null
+): {
+  readonly problem: string | false;
+  readonly field: ReactElement | null;
+} => {
+  const [sure, setSure] = useState<number | null>(null);
+  const over = balance > 0 ? Math.max(0, (amount ?? 0) - balance) : 0;
+  return {
+    problem:
+      over > 0 &&
+      sure !== amount &&
+      "Tutar borçtan fazla. Düzeltin ya da fazlasının kalacağını işaretleyin.",
+    field:
+      over === 0 ? null : (
+        <FormGridItem span={12}>
+          <Checkbox
+            label={`Borcu ${formatMoney(balance)}. Fazlası (${formatMoney(over)}) sonraki borcuna kalsın`}
+            checked={sure === amount}
+            onChange={(event) => setSure(event.target.checked ? amount : null)}
+          />
+        </FormGridItem>
+      ),
+  };
+};
+
+/** Whose the money is, where a family pays for more than one. */
+const Shares = ({ shares }: Pick<State, "shares">): ReactElement | null =>
+  shares.length === 0 ? null : (
+    <FormGridItem span={12}>
+      <TotalsList
+        items={shares.map(({ name, amount }) => ({
+          term: name,
+          description: formatMoney(amount),
+        }))}
+      />
+    </FormGridItem>
+  );
+
+/**
+ * Tahsil et of an account that is open: what is owed is offered, a part of it may be paid. Taken
+ * for one of a family (`contact`), theirs is offered and closed first.
+ */
 const CollectFor = ({
   account,
+  contact,
   onClose,
   onCollected,
 }: {
   readonly account: Named;
+  readonly contact?: string;
   readonly onClose: () => void;
   readonly onCollected: () => void;
-}): ReactElement | null => {
+}): ReactElement => {
   const { call } = useEngine();
   const collect = useCollecting();
-  const state = useLoad(
-    () => call<State>("party.account.state", { account: account.id }),
-    [account.id]
+  const [typed, setTyped] = useState<number | null | undefined>(undefined);
+  const [picked, setPicked] = useState<PayMethod | null>(null);
+  const save = useSave(["amount"]);
+  const load = useLoad(
+    () =>
+      call<State>("party.account.state", {
+        account: account.id,
+        ...(contact === undefined ? {} : { contact }),
+      }),
+    [account.id, contact]
   );
-  if (state.data === null)
-    return state.error === null ? null : (
-      <WriteFormDialog
-        isOpen
-        onClose={onClose}
-        title={`Tahsil et · ${account.name}`}
-        submitLabel="Tahsil et"
-        reads={[state]}
-        onSubmit={() => undefined}
-        size="compact"
-        testId="collect-dialog"
-      >
-        {null}
-      </WriteFormDialog>
-    );
-  const { isBankOnly, offered } = state.data;
+  const state = load.data;
+  const offered = state !== null && state.offered > 0 ? state.offered : null;
+  const amount = typed === undefined ? offered : typed;
+  const over = useOverDebt(state?.balance ?? 0, amount);
+  const methods = methodsOf(state?.isBankOnly === true);
+  const method = picked ?? (methods[0] as (typeof methods)[number]).value;
+  const later = state === null ? 0 : state.balance - state.offered;
   return (
-    <CollectDialog<PayMethod>
+    <WriteFormDialog
       isOpen
       onClose={onClose}
-      suggested={offered}
       title={`Tahsil et · ${account.name}`}
-      methods={methodsOf(isBankOnly)}
-      onCollect={async (payment) => {
-        await collect({ ...payment, account: account.id, isBankOnly });
-        onCollected();
+      submitLabel="Tahsil et"
+      isSubmitting={save.isSaving}
+      reads={[load]}
+      isDirty={typed !== undefined}
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(
+          () =>
+            collect({
+              account: account.id,
+              ...(contact === undefined ? {} : { contact }),
+              amount: amount as number,
+              method,
+              isBankOnly: state?.isBankOnly === true,
+            }),
+          { amount: (amount ?? 0) <= 0 ? "Tutarı yazın." : over.problem }
+        );
+        if (isDone) onCollected();
       }}
+      size="compact"
       testId="collect-dialog"
-    />
+    >
+      <FormGrid>
+        <Shares shares={state?.shares ?? []} />
+        <FormGridItem span={12}>
+          <MoneyField
+            label="Tutar"
+            value={amount}
+            onChange={setTyped}
+            error={save.fieldError("amount")}
+            {...(offered !== null && later > 0
+              ? {
+                  hint:
+                    contact !== undefined && (state?.shares.length ?? 0) > 0
+                      ? `Hesabın tüm borcu ${formatMoney((state as State).balance)}. Önce bu kişinin borcu kapanır.`
+                      : `Vadesi gelen tutar. Tüm borcu ${formatMoney((state as State).balance)}.`,
+                }
+              : {})}
+          />
+        </FormGridItem>
+        {over.field}
+        <FormGridItem span={12}>
+          <MethodField value={method} onChange={setPicked} methods={methods} />
+        </FormGridItem>
+      </FormGrid>
+    </WriteFormDialog>
   );
 };
 
@@ -160,6 +252,7 @@ const CollectFrom = ({
     .join(", ");
   const offered = state !== null && state.offered > 0 ? state.offered : null;
   const amount = typed === undefined ? offered : typed;
+  const over = useOverDebt(state?.balance ?? 0, amount);
   const methods = methodsOf(state?.isBankOnly === true);
   const method = picked ?? (methods[0] as (typeof methods)[number]).value;
   return (
@@ -183,7 +276,7 @@ const CollectFrom = ({
             }),
           {
             account: account === null && "Kimden alındığını seçin.",
-            amount: (amount ?? 0) <= 0 && "Tutarı yazın.",
+            amount: (amount ?? 0) <= 0 ? "Tutarı yazın." : over.problem,
           }
         );
         if (isDone) onCollected();
@@ -209,6 +302,7 @@ const CollectFrom = ({
             isRequired
           />
         </FormGridItem>
+        <Shares shares={state?.shares ?? []} />
         <FormGridItem span={12}>
           <MoneyField
             label="Tutar"
@@ -224,6 +318,7 @@ const CollectFrom = ({
                 : {})}
           />
         </FormGridItem>
+        {over.field}
         <FormGridItem span={12}>
           <MethodField value={method} onChange={setPicked} methods={methods} />
         </FormGridItem>
@@ -235,10 +330,13 @@ const CollectFrom = ({
 /** Borç yaz: one charge by hand, of an item, to be paid by a day. */
 const ChargeDialog = ({
   account,
+  contact,
   onClose,
   onSaved,
 }: {
   readonly account: Named;
+  /** Whom it is for, when the account is a family's. */
+  readonly contact?: string;
   readonly onClose: () => void;
   readonly onSaved: () => void;
 }): ReactElement => {
@@ -264,6 +362,7 @@ const ChargeDialog = ({
           async () => {
             ({ id: accrual } = await call<{ id: string }>("billing.charge", {
               account: account.id,
+              ...(contact === undefined ? {} : { contact }),
               item: item?.id,
               amount,
               dueOn,

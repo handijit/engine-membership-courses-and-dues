@@ -308,7 +308,12 @@ describe("leaving", () => {
       total: 1,
       refund: 310_000,
     });
-    expect(preview(club, ada, "2027-01-04")).toMatchObject({ used: 1 });
+    // From its first day on nothing counts it: the user says what was used.
+    expect(preview(club, ada, "2027-01-04")).toMatchObject({
+      basis: "amount",
+      used: 0,
+      refund: 310_000,
+    });
   });
 
   it("works a course out without a group, and leaves the rights that ran out", () => {
@@ -533,8 +538,8 @@ describe("the contract's words", () => {
     });
     const text = paper(club, "contract", ada.enrollment);
     expect(text).toContain("Hale Demir");
-    // 31 days less the ten that are frozen.
-    expect(text).toContain("2.100,00 TL");
+    // What the account owes is the statement's to say, not the contract's.
+    expect(text).not.toContain("2.100,00 TL");
   });
 });
 

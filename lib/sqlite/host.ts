@@ -198,11 +198,11 @@ const createMembershipDataHost = ({
       registerOutputs(world, { accounts, letters, people });
       registerBoardOutputs(world, board);
       registerLessonOutputs(world, { book, schedule });
-      registerContracts(world, { accounts, dues, enrollments, people });
+      registerContracts(world, { enrollments, people });
       registerExamOutputs(world);
       registerAllocationOutputs(world, { allocation, budgets });
       registerFundOutputs(world, funds);
-      registerMoneyOutputs(world, { accounts, invoices });
+      registerMoneyOutputs(world, invoices);
       const operations = {
         ...coreModule(world),
         ...partyModule(world, { accounts, people }),

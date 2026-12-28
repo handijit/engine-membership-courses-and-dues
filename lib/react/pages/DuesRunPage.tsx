@@ -33,6 +33,7 @@ type RunLine = {
   readonly unit: string | null;
   readonly role: "owner" | "tenant" | null;
   readonly service: string;
+  readonly isLeft: boolean;
   readonly amount: number;
   readonly usedDays: number;
   readonly periodDays: number;
@@ -63,6 +64,13 @@ const nextMonth = (): string => {
   const [year, month] = today().split("-").map(Number) as [number, number];
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 7);
 };
+/** The fifth of the month; of one gone by, today: a debt is not born late. */
+const dueDayOf = (month: string): string =>
+  `${month}-05` < today() ? today() : `${month}-05`;
+const goneOf = ({ lines }: Preview): ReadonlySet<string> =>
+  new Set(
+    lines.flatMap(({ enrollment, isLeft }) => (isLeft ? [enrollment] : []))
+  );
 const monthName = (month: string): string =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString("tr-TR", {
     month: "long",
@@ -75,6 +83,7 @@ const ROLES = { owner: "malik", tenant: "kiracı" };
 /** How a line was reckoned: the plain price, or by days not yet joined, frozen, meals not eaten. */
 const whyOf = (line: RunLine, lower: (key: string) => string): string =>
   [
+    line.isLeft ? "Ayrıldı" : null,
     line.amount === 0 ? "Bu ay aidat yok" : null,
     line.amount > 0 && line.usedDays < line.periodDays
       ? `${String(line.usedDays)}/${String(line.periodDays)} gün`
@@ -97,7 +106,7 @@ const DuesRunPage = (): ReactElement => {
   const navigation = useScreenNavigation();
   const said = useSaid();
   const [month, setMonth] = useState(nextMonth);
-  const [dueOn, setDueOn] = useState(`${nextMonth()}-05`);
+  const [dueOn, setDueOn] = useState(() => dueDayOf(nextMonth()));
   const [read, setRead] = useState<Preview | null>(null);
   const [step, setStep] = useState<number | null>(null);
   // Next month is what is written nearly always: its lines are read before anything is asked.
@@ -106,7 +115,10 @@ const DuesRunPage = (): ReactElement => {
     []
   );
   const preview = read ?? first.data;
-  const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
+  // Null: untouched, all but those who are gone.
+  const [picked, setLeft] = useState<ReadonlySet<string> | null>(null);
+  const gone = preview === null ? new Set<string>() : goneOf(preview);
+  const left = picked ?? gone;
   const [reversing, setReversing] = useState<Posted | null>(null);
   const posted = useLoad(() => call<readonly Posted[]>("billing.run.list"), []);
   const lines = (preview?.lines ?? []).filter(
@@ -121,7 +133,7 @@ const DuesRunPage = (): ReactElement => {
         title="Toplu aidat"
         finishLabel={`${String(lines.length)} aidatı yaz`}
         onCancel={toDues}
-        isDirty={read !== null || left.size > 0}
+        isDirty={read !== null || picked !== null}
         isLoading={first.isLoading && first.data === null}
         error={first.error}
         onRetry={first.reload}
@@ -146,7 +158,7 @@ const DuesRunPage = (): ReactElement => {
                           onChange={(event) => {
                             const next = event.target.value;
                             setMonth(next);
-                            if (next !== "") setDueOn(`${next}-05`);
+                            if (next !== "") setDueOn(dueDayOf(next));
                           }}
                         />
                       )}
@@ -157,6 +169,7 @@ const DuesRunPage = (): ReactElement => {
                       label="Son ödeme günü"
                       value={dueOn}
                       onChange={setDueOn}
+                      min={today()}
                     />
                   </FormGridItem>
                 </FormGrid>
@@ -226,7 +239,7 @@ const DuesRunPage = (): ReactElement => {
                 month,
               });
               setRead(next);
-              setLeft(new Set());
+              setLeft(null);
               return next.lines.length === 0
                 ? next.charged > 0
                   ? `${monthName(month)} aidatı zaten yazılmış.`
@@ -256,6 +269,16 @@ const DuesRunPage = (): ReactElement => {
                 {(preview?.exempt.length ?? 0) > 0 && (
                   <Alert tone="info">
                     {`Muaf, aidat yazılmaz: ${(preview?.exempt ?? []).map(({ name, unit }) => `${unit} ${name}`).join(", ")}`}
+                  </Alert>
+                )}
+                {gone.size > 0 && (
+                  <Alert tone="warning">
+                    {`Ayrılmış ama kaydı süren, seçili gelmeyenler: ${(
+                      preview?.lines ?? []
+                    )
+                      .filter(({ isLeft }) => isLeft)
+                      .map(({ name }) => name)
+                      .join(", ")}. Aidatı durdurmak için kaydını iptal edin.`}
                   </Alert>
                 )}
                 <PickTable<RunLine>

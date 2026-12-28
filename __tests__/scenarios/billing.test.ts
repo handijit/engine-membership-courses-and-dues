@@ -1100,8 +1100,10 @@ describe("invoices", () => {
     expect(balance(club, ada)).toBe(100_000);
     const html = paper(club, "invoice", issued.id);
     expect(html).toContain("Aralık aidatı");
-    for (const amount of ["500,00", "1.200,00", "700,00", "1.000,00"])
-      expect(html).toContain(amount);
+    expect(html).toContain("1.200,00");
+    // The paper tells of itself: neither the older debt nor what was paid stands on it.
+    for (const other of ["500,00", "700,00", "1.000,00"])
+      expect(html).not.toContain(other);
     expect(
       club.why("billing.charge.reverse", { accrual, reason: "Yanlış" })
     ).toContain("önce faturayı iptal edin");

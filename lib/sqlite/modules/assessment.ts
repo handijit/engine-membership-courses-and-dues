@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { Assessments } from "../assessment";
 import type { Certificates } from "../certificates";
-import { id } from "../input";
+import { id, reason } from "../input";
 import type { Levels } from "../levels";
 import type { MembershipWorld } from "../world";
 
@@ -108,11 +108,11 @@ const assessmentModule = (
     "assessment.certificate.cancel": operation({
       input: z.object({
         id,
-        reason: z.string().trim().min(1, "Nedenini yazın.").max(300),
+        reason,
       }),
       write: true,
-      run: ({ id: certificate, reason }) => {
-        certificates.cancel(certificate, reason);
+      run: ({ id: certificate, reason: why }) => {
+        certificates.cancel(certificate, why);
       },
     }),
   }),

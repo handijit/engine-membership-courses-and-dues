@@ -1,3 +1,4 @@
+import { addDays } from "@handijitcom/date";
 import type { Evaluation } from "@handijitcom/domain-promotion";
 import type { RecordServiceRow } from "@handijitcom/engine-kit";
 import {
@@ -18,6 +19,10 @@ type PriceAsk = {
   readonly guardian?: string | null;
   readonly on: string;
   readonly discounts?: readonly string[];
+  /** The price agreed by word, in place of what the list and the discounts come to. */
+  readonly agreed?: number | null;
+  /** What of it is paid at once, before the instalments. */
+  readonly downPayment?: number;
   readonly installments?: number;
   readonly firstDueOn?: string;
   /** People who count as enrolled beside those who are: they go on to the new period together. */
@@ -38,6 +43,12 @@ type Pricing = {
   /** A service that is there, as its record reads. */
   readonly need: (service: string) => RecordServiceRow;
   readonly price: (ask: PriceAsk) => Price;
+  /** The last day an enrolment runs to when nobody says one: the service's length, else the group's period. */
+  readonly lastDay: (
+    service: RecordServiceRow,
+    group: string | null,
+    startsOn: string
+  ) => string | null;
 };
 
 /** Whether dues are charged every period, by the billing run, and not once at the start. */
@@ -88,12 +99,25 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
     ].some((each) => together?.has(each) === true || isEnrolled(each));
   return {
     need,
+    lastDay: (service, group, startsOn) => {
+      const days = service["duration_days"] as number | null;
+      if (days !== null) return addDays(startsOn, days - 1);
+      if (group === null || isPeriodic(service)) return null;
+      const period = data.db
+        .prepare(
+          `SELECT p.ends_on AS day FROM membership_group g JOIN membership_period p ON p.id = g.period_id WHERE g.id = ?`
+        )
+        .get(group) as { day: string } | undefined;
+      return period === undefined || period.day < startsOn ? null : period.day;
+    },
     price: ({
       service: serviceId,
       contact,
       guardian = null,
       on,
       discounts = [],
+      agreed = null,
+      downPayment = 0,
       installments = 1,
       firstDueOn = on,
       together,
@@ -116,22 +140,35 @@ const createPricing = (world: MembershipWorld, people: People): Pricing => {
           at: `${on}T12:00`,
           facts: {
             sibling: hasSibling(contact, guardian, together),
-            cash: installments === 1 && !isPeriodic(service),
+            cash:
+              installments === 1 && downPayment === 0 && !isPeriodic(service),
           },
           selected: discounts,
         })
       );
+      const net = agreed ?? evaluation.total;
+      if (downPayment > 0 && (isPeriodic(service) || downPayment >= net))
+        throw membershipError(
+          "INVALID",
+          isPeriodic(service)
+            ? "Her ay ya da yılda bir ödenen hizmette peşinat yok."
+            : "Peşinat ücretten az olmalı.",
+          "downPayment"
+        );
       return {
         service,
         list,
-        net: evaluation.total,
+        net,
         evaluation,
-        isTight:
-          service["refund_regime"] === "meb" &&
-          (list - evaluation.total) * 2 > list,
+        isTight: service["refund_regime"] === "meb" && (list - net) * 2 > list,
         plan: isPeriodic(service)
           ? []
-          : paymentPlan(evaluation.total, installments, firstDueOn),
+          : paymentPlan(
+              net,
+              installments,
+              firstDueOn,
+              downPayment === 0 ? null : { on, amount: downPayment }
+            ),
       };
     },
   };

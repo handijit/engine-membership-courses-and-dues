@@ -36,9 +36,7 @@ const ReasonDialog = ({
       isDirty={reason !== ""}
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() => onSubmit(reason.trim()), {
-          reason: reason.trim() === "" && "Nedenini yazın.",
-        });
+        const isDone = await save.run(() => onSubmit(reason.trim()));
         if (isDone) onClose();
       }}
       size="compact"
@@ -47,7 +45,7 @@ const ReasonDialog = ({
       <FormGrid>
         {children}
         <FormGridItem span={12}>
-          <Field label="Neden" isRequired error={save.fieldError("reason")}>
+          <Field label="Neden (isteğe bağlı)" error={save.fieldError("reason")}>
             {(props) => (
               <Textarea
                 {...props}
