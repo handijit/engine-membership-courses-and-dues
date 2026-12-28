@@ -48,7 +48,7 @@ const menu = async (page: Page, item: string): Promise<void> => {
         requestAnimationFrame(() => requestAnimationFrame(done))
       )
   );
-  const leave = page.getByRole("button", { name: "Kaydetmeden devam et" });
+  const leave = page.getByRole("button", { name: "Sil ve çık" });
   if (await leave.isVisible()) await leave.click();
 };
 

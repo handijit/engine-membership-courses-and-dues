@@ -106,6 +106,8 @@ const printedLines = (html: string) => {
   const table = html.slice(html.indexOf("<table"), html.indexOf("</table>"));
   const [heads = [], ...rows] = table.split("<tr>").slice(1).map(cells);
   const figure = (row: readonly string[], head: string): number => {
+    // Without a discount the paper has no column of it.
+    if (head === "İskonto" && !heads.includes(head)) return 0;
     expect(heads).toContain(head);
     const [said = "0"] =
       /[\d.]+(?:,\d+)?/.exec(row[heads.indexOf(head)] as string) ?? [];

@@ -22,6 +22,7 @@ import type {
 } from "@handijitcom/engine-kit/sqlite";
 import {
   messageDefaults,
+  OUTPUT_NAMES,
   SETTING_DEFAULTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
@@ -74,6 +75,15 @@ type MembershipWorld = EngineWorld & {
   readonly record: (id: string) => RecordService;
 };
 
+/** What a paper is called on the screen and as a file: its kind, and whom or what it is of. */
+const aboutOf = (
+  name: string,
+  { document }: Readonly<Record<string, unknown>>
+): string =>
+  [name, (document as { readonly subtitle?: string } | undefined)?.subtitle]
+    .filter(Boolean)
+    .join(" · ");
+
 /**
  * One open file's services, made once and handed to every module: engine-kit's world, the
  * company's clock, the settings, the outputs and the domain packages.
@@ -118,11 +128,18 @@ const createWorld = (
     settings,
     outputs: {
       ...outputs,
-      register: (provider) =>
+      register: (provider) => {
+        const name = OUTPUT_NAMES[provider.code];
         outputs.register({
           choices: DOCUMENT_RULES[provider.code] ?? {},
+          ...(name === undefined
+            ? {}
+            : {
+                title: (_record, _params, printed) => aboutOf(name, printed),
+              }),
           ...provider,
-        }),
+        });
+      },
     },
     hooks,
     services: createServices(context, {

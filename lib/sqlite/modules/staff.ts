@@ -45,7 +45,8 @@ const employeeRecord = ({
           ...row,
           skill_names:
             (row["skills"] as readonly string[])
-              .flatMap((skill) => names.get(skill) ?? [])
+              .map((skill) => names.get(skill))
+              .filter(Boolean)
               .join(", ") || null,
         })),
       };

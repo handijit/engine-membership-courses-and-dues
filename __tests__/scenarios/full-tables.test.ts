@@ -152,7 +152,12 @@ describe("the lists say it all", () => {
     expect(club.page("billing.invoice").rows).toMatchObject([said]);
     expect(club.get("billing.invoice", id)).toMatchObject(said);
     expect(club.get("billing.invoice", id)["phone"]).not.toBeNull();
-    expect(club.refusal("billing.invoice:get", "yok")).toBeDefined();
+    expect(
+      club.refusal(
+        "billing.invoice:get",
+        "01a2be72-602b-7788-b6fb-23e6ef87a9a0"
+      )
+    ).toBeDefined();
   });
 
   it("a sponsor's contract by what was paid of it, and a coach by the branches", () => {
@@ -191,6 +196,50 @@ describe("the lists say it all", () => {
       ["Efe", null],
     ]);
   });
+});
+
+it("a flat's receipt, invoice and reminder say the flat, the phone and what it is for", () => {
+  const club = openClub({ program: SITE });
+  const unit = club.add("units.unit", { name: "B 12", kind: "apartment" });
+  const { id: owner } = club.person("Ada", { phone: "0532 700 10 01" });
+  club.call("units.owner.change", {
+    unit: unit.id,
+    role: "owner",
+    contact: owner,
+    on: "2026-01-01",
+  });
+  const [held] = club.call<{ account: string }[]>("units.history", {
+    unit: unit.id,
+  });
+  const account = held?.account ?? "";
+  const written = club.call<{ id: string }>("billing.charge", {
+    account,
+    item: itemOf(club),
+    amount: 60_000,
+    dueOn: "2026-12-01",
+    description: "Kasım aidatı",
+  });
+  const { movement } = club.call<{ movement: string }>("billing.collect", {
+    account,
+    amount: 20_000,
+    method: "cash",
+  });
+  const paper = (output: string, record: string, params = {}): string =>
+    club.call<{ html: string }>("outputs.render", { output, record, params })
+      .html;
+  const PHONE = /532 ?700 ?10 ?01/;
+  const receipt = paper("payment", movement);
+  expect(receipt).toContain("Kasım aidatı · B 12");
+  expect(receipt).toMatch(PHONE);
+  const { id } = club.call<{ id: string }>("billing.invoice.draft", {
+    account,
+    accruals: [written.id],
+  });
+  const invoice = paper("invoice", id);
+  expect(invoice).toContain("Kasım aidatı · B 12");
+  expect(invoice).toMatch(PHONE);
+  const letter = paper("letter", account, { kind: "payment-reminder" });
+  expect(letter).toMatch(/B 12 · .*532 700 10 01/);
 });
 
 it("a family is one line of the debts, with each child's part, found by a child's name", () => {

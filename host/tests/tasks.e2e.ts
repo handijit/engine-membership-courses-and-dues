@@ -417,7 +417,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await button(page, /kullan/i).click();
     await expect(page.getByText("Kayıtlı olabilir")).toHaveCount(0);
     await menu(page, "Öğrenciler");
-    const leave = page.getByRole("button", { name: /Çık|Kaydetmeden/ });
+    const leave = page.getByRole("button", { name: "Sil ve çık" });
     if (await leave.first().isVisible()) await leave.first().click();
     await tab(page, /^Tümü/);
     await expect(people).toHaveText(before ?? "");

@@ -54,7 +54,7 @@ test("a form that came filled asks nothing until the user changes it", async () 
     isSample: true,
     kind: "Kurs",
   });
-  const leave = button(page, "Kaydetmeden devam et");
+  const leave = button(page, "Sil ve çık");
   const convert = async (): Promise<void> => {
     await menu(page, "Adaylar");
     await button(page, "Kayda çevir").first().click();

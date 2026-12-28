@@ -174,7 +174,11 @@ for (const format of ["csv", "xlsx"] as const)
         await open(page);
         const written = row(page, who);
         for (const words of says) await expect(written).toContainText(words);
-        await button(page, "Geri al").click();
+        // The import's own, in its message: a written expense has one in its row too.
+        await button(
+          page.getByRole("status").filter({ hasText: "aktarıldı" }),
+          "Geri al"
+        ).click();
         // Money that was written is reversed, never removed.
         if (what === "Giderler")
           await expect(row(page, who)).toContainText("Geri alındı");

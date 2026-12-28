@@ -76,6 +76,19 @@ const whoseOf = (
     ).map(({ movement, contact, name }) => [movement, { contact, name }])
   );
 
+/** The flat an account is of, the one held now first; undefined: it is of none. */
+const flatOf = (
+  { db }: Pick<DataContext, "db">,
+  account: string | null
+): { readonly code: string; readonly role: string } | undefined =>
+  db
+    .prepare(
+      `SELECT o.code, w.role FROM asset_ownership w JOIN asset_object o ON o.id = w.object_id
+       WHERE w.party_id = ? AND w.deleted_at IS NULL AND o.deleted_at IS NULL
+       ORDER BY w.to_date IS NOT NULL, w.from_date DESC, w.id LIMIT 1`
+    )
+    .get(account) as { code: string; role: string } | undefined;
+
 /** How many debts a receipt names; the rest are counted. */
 const NAMED_DEBTS = 4;
 
@@ -114,6 +127,7 @@ const paidFor = (
 
 export type { Whose };
 export {
+  flatOf,
   leftOfSql,
   ofEnrollment,
   openForSql,

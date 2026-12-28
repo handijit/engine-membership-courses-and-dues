@@ -20,6 +20,7 @@ All notable changes to this package are documented here. The format follows
 - The day end asks before it is closed with 1.000 TL or more over or short.
 - A service is chosen with its price beside it, a payer with what they owe, and a fault written on a flat's page is
   reported by who lives there. The notice and the reminder of a debt say the flat and the phone.
+- A receipt and an invoice say what they are for and of which flat, with the payer's phone.
 - A cancelled lesson is taken back from its own page (`schedule.session.reopen`); hours given away meanwhile are asked
   about first. Needs `@handijitcom/domain-scheduling` 1.9.0.
 - `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,

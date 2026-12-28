@@ -11,6 +11,7 @@ import { formatIban, formatPhone } from "@handijitcom/tr";
 import type { Accounts, OpenDebt } from "./account";
 import type { People } from "./people";
 import { moneyText } from "./rows";
+import { flatOf } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** What a letter is asked with, besides its account or its person. */
@@ -29,7 +30,7 @@ type Letter = {
   readonly title: string;
   readonly dear: string | null;
   /** The flat and the phone of who it is written to, as far as they are known. */
-  readonly whose: string | null;
+  readonly whose: string;
   readonly before: readonly string[];
   readonly debts: readonly OpenDebt[] | null;
   readonly after: readonly string[];
@@ -58,18 +59,10 @@ const createLetters = (
         "NOT_FOUND",
         "Hesap bulunamadı; silinmiş olabilir."
       );
-    /** The flat the account is of, the one held now first. */
-    const flat = one<{ code: string; role: string }>(
-      `SELECT o.code, w.role FROM asset_ownership w JOIN asset_object o ON o.id = w.object_id
-       WHERE w.party_id = ? AND w.deleted_at IS NULL AND o.deleted_at IS NULL
-       ORDER BY w.to_date IS NOT NULL, w.from_date DESC, w.id LIMIT 1`,
-      accountId
-    );
+    const flat = flatOf(data, accountId);
     const { name, phoneE164: phone } = people.need(account.contactId);
-    const said = [flat?.code, phone && (formatPhone(phone) ?? phone)].filter(
-      Boolean
-    );
-    return { name, flat, whose: said.length === 0 ? null : said.join(" · ") };
+    const whose = [flat?.code, formatPhone(phone)].filter(Boolean).join(" · ");
+    return { name, flat, whose };
   };
   /** What was paid of a debt and when: compensation runs on what was open that day. */
   const paidOf = (movement: string) =>
@@ -97,7 +90,7 @@ const createLetters = (
     return {
       title: "KAYIT BELGESİ",
       dear: null,
-      whose: null,
+      whose: "",
       before: [
         `${name}, ${written(enrolment.since)} tarihinden bu yana kurumumuzda ${enrolment.service} için kayıtlıdır. Bu belge ilgilinin isteği üzerine verilmiştir.`,
       ],
@@ -110,7 +103,7 @@ const createLetters = (
   const clearOf = (whose: string, what: string, isFlat: boolean): Letter => ({
     title: "BORCU YOKTUR YAZISI",
     dear: null,
-    whose: null,
+    whose: "",
     before: [
       `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla ${what} yoktur.${isFlat ? " Sonradan belirlenecek gider payları saklıdır." : ""}`,
     ],

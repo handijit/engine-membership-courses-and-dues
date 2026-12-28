@@ -11,8 +11,10 @@ import {
 } from "@handijitcom/domain-treasury";
 import { OUTPUT_NAMES } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { formatPhone } from "@handijitcom/tr";
+
 import type { Invoices } from "./invoices";
-import { paidFor } from "./whose";
+import { flatOf, paidFor } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** The papers of money: the receipt, the day end and the invoice; their look is the packages'. */
@@ -21,15 +23,28 @@ const registerMoneyOutputs = (
   invoices: Invoices
 ): void => {
   const templates = treasuryTemplates();
-  const receiptOf = (movement: string) => {
-    const receipt = treasury.receiptData(movement as never);
-    const { partyMovementId } = treasury.getMovement(movement as never);
-    return {
-      ...receipt,
-      description:
-        (partyMovementId === null ? null : paidFor(data, partyMovementId)) ??
-        receipt.description,
-    };
+  const receiptOf = (movement: string) =>
+    treasury.receiptData(movement as never);
+  /** Whose the money is, their phone, and what it closed, with the flat it is of. */
+  const subjectOf = (movement: string) => {
+    const { partyMovementId: credit } = treasury.getMovement(movement as never);
+    const whose = data.db
+      .prepare(
+        `SELECT m.account_id AS account, c.phone_e164 AS phone FROM party_movement m
+           JOIN party_account a ON a.id = m.account_id JOIN party_contact c ON c.id = a.contact_id WHERE m.id = ?`
+      )
+      .get(credit) as { account: string; phone: string } | undefined;
+    return whose === undefined
+      ? {}
+      : {
+          partyPhone: formatPhone(whose.phone) ?? "",
+          purpose: [
+            paidFor(data, credit as string),
+            flatOf(data, whose.account)?.code,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        };
   };
   const sessionOf = (session: string) =>
     treasury.sessionSummary(session as never);
@@ -42,7 +57,10 @@ const registerMoneyOutputs = (
     title: (movement) =>
       `${OUTPUT_NAMES["payment"] as string} ${receiptOf(movement).number}`,
     data: (movement, company) =>
-      receiptPrintData(receiptOf(movement), { company }),
+      receiptPrintData(receiptOf(movement), {
+        company,
+        ...subjectOf(movement),
+      }),
     frozen: () => true,
     live: (movement) => receiptLiveData(receiptOf(movement)),
   });
@@ -77,8 +95,20 @@ const registerMoneyOutputs = (
         .filter(Boolean)
         .join(" ");
     },
-    data: (id, company) =>
-      commercialDocumentPrintData(invoices.need(id), { company }),
+    data: (id, company) => {
+      const document = invoices.need(id);
+      return commercialDocumentPrintData(document, {
+        company,
+        purpose: [
+          [
+            ...new Set(document.lines.map(({ description }) => description)),
+          ].join(", "),
+          flatOf(data, document.accountId)?.code,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+      });
+    },
     frozen: (id) => invoices.need(id).finalizedAt !== null,
     live: (id) => commercialDocumentLiveData(invoices.need(id)),
   });

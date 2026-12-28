@@ -264,6 +264,10 @@ describe("the people", () => {
       [family.id, "Nil Çetin, Yusuf Çetin"],
     ]);
     expect(found("ayşe", "family")).toEqual([]);
+    // Their own accounts are lines once something stands on them.
+    expect(found("yusuf", "person")).toEqual([]);
+    club.owe(club.accountOf(yusuf.id), 5_000, TODAY);
+    club.owe(club.accountOf(ela.id), 5_000, TODAY);
     // Who pays for themselves is named too; a parent's own account pays for nobody.
     expect(found("yusuf", "person")).toEqual([
       [club.accountOf(yusuf.id), "Yusuf Çetin"],
