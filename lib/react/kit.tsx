@@ -20,7 +20,13 @@ import {
 } from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
-import { Combobox, DateField, Field, Input, toast } from "@handijitcom/ui";
+import {
+  Combobox,
+  DateField,
+  Field,
+  ScaledInput,
+  toast,
+} from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useMemo, useRef, useState } from "react";
@@ -493,27 +499,43 @@ const DayField = ({
   </Field>
 );
 
-/** A whole number typed: a count, a number of days. */
+/** The most a count or a number of days is. */
+const MOST = 9999;
+
+/**
+ * A whole number typed: a count, a number of days. What is no such number ("-5", "1,5") stays as
+ * typed and is not saved; `onChange` then gives "".
+ */
 const NumberField = ({
   label,
   value,
   onChange,
   error,
+  hint,
+  max = MOST,
+  isRequired = true,
 }: {
   readonly label: string;
   readonly value: string;
   readonly onChange: (digits: string) => void;
   readonly error?: string | undefined;
+  readonly hint?: string | undefined;
+  readonly max?: number;
+  readonly isRequired?: boolean;
 }): ReactElement => (
-  <Field label={label} isRequired error={error}>
+  <Field
+    label={label}
+    isRequired={isRequired}
+    error={error}
+    {...(hint === undefined ? {} : { hint })}
+  >
     {(props) => (
-      <Input
+      <ScaledInput
         {...props}
-        inputMode="numeric"
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
-        }
+        scaleDigits={0}
+        max={max}
+        value={value === "" ? null : Number(value)}
+        onChange={(number) => onChange(number === null ? "" : String(number))}
       />
     )}
   </Field>

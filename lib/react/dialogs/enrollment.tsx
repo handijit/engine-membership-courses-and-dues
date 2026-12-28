@@ -27,7 +27,6 @@ import { useState } from "react";
 import {
   DayField,
   NumberField,
-  RecordChoice,
   today,
   useEngine,
   useSaid,
@@ -36,6 +35,7 @@ import {
 import type { Named } from "../kit";
 import { dayAfter } from "../lesson";
 import { PickTable } from "../pick";
+import { ServiceChoice } from "../service";
 import { MoneyField } from "./collect";
 
 type DialogProps = {
@@ -733,16 +733,11 @@ const UnitsDialog = ({
     >
       <FormGrid>
         <FormGridItem span={12}>
-          <RecordChoice
-            channel="catalog.service"
-            label={term("service")}
+          <ServiceChoice
             value={service}
             onChange={setService}
-            filters={{ active: true }}
-            placeholder="Ad"
             error={save.fieldError("service")}
             hint={`Aidat türündeki ${lower("service")}`}
-            isRequired
           />
         </FormGridItem>
         <FormGridItem span={12}>

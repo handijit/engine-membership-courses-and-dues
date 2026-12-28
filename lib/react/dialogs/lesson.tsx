@@ -17,6 +17,7 @@ import { useState } from "react";
 import {
   capital,
   DayField,
+  NumberField,
   RecordChoice,
   today,
   useEngine,
@@ -181,18 +182,12 @@ const MinutesField = ({
   readonly onChange: (minutes: string) => void;
   readonly error: string | undefined;
 }): ReactElement => (
-  <Field label="Süre (dakika)" isRequired error={error}>
-    {(props) => (
-      <Input
-        {...props}
-        inputMode="numeric"
-        value={value}
-        onChange={(event) =>
-          onChange(event.target.value.replace(/\D/g, "").slice(0, 4))
-        }
-      />
-    )}
-  </Field>
+  <NumberField
+    label="Süre (dakika)"
+    value={value}
+    onChange={onChange}
+    error={error}
+  />
 );
 /** Asked once something clashes: the lesson is written all the same, and the reason stays. */
 const ReasonField = ({

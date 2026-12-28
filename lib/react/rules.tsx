@@ -4,13 +4,13 @@ import {
   Alert,
   Button,
   Checkbox,
-  Field,
   FormGrid,
   FormGridItem,
-  Input,
   Skeleton,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+
+import { NumberField } from "./kit";
 
 /** A limit the program watches for the business: a whole number kept under a setting. */
 type NumberRule = {
@@ -88,27 +88,15 @@ const NumberRules = ({
               <FormGrid>
                 {rules.map(({ key, label: asked, hint }) => (
                   <FormGridItem key={key} span={6}>
-                    <Field
+                    <NumberField
                       label={asked}
                       error={errors[key]}
-                      {...(hint === undefined ? {} : { hint })}
-                    >
-                      {(props) => (
-                        <Input
-                          {...props}
-                          inputMode="numeric"
-                          value={String(form[key] ?? "")}
-                          onChange={(event) =>
-                            setForm({
-                              ...form,
-                              [key]: event.target.value
-                                .replace(/\D/g, "")
-                                .slice(0, 5),
-                            })
-                          }
-                        />
-                      )}
-                    </Field>
+                      hint={hint}
+                      max={99_999}
+                      isRequired={false}
+                      value={String(form[key] ?? "")}
+                      onChange={(digits) => setForm({ ...form, [key]: digits })}
+                    />
                   </FormGridItem>
                 ))}
                 {switches.map(({ key, label: asked, hint }) => (

@@ -28,6 +28,8 @@ All notable changes to this package are documented here. The format follows
 - A roll with somebody unmarked is not closed before its lesson starts: they were written as come.
 - "Geldi" and "Gelmedi" are taken back from their rows in the day's flow, and a thing taken back by mistake from its
   row in the equipment's list, after the message is gone too.
+- A count, a lesson's minutes, the number of instalments and the limits of the rules keep what was typed: "-5" was saved
+  as 5 and "1,5" as 15. What is no such number is marked and not saved.
 - A child's card shows on its roll tab when they came and who took them home (`handover.history`); it said "Henüz
   gelmemiş" where the day's flow is used in place of lessons.
 - The gate takes a name or a phone for one without a card, and a refusal is not counted among the day's entries.
@@ -45,6 +47,7 @@ All notable changes to this package are documented here. The format follows
   right back; what was marked by hand stays.
 - A full lesson asks before one more is written in it, then seats them all the same or puts them in line (`whenFull` of
   `schedule.book`); the lesson page shows the line and seats one from it.
+- A service is written where one is asked for, on the enrolment page and for the flats' dues, and what was typed stays.
 - A lesson of a series is changed or removed with every later one from its own page (`schedule.following.save`,
   `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
 - Money put in a till or a bank by hand, or taken out, which is neither income nor an expense (`treasury.move`).
@@ -54,7 +57,7 @@ All notable changes to this package are documented here. The format follows
 ### Changed
 
 - A reason is never demanded; one left out reads "Neden yazılmadı".
-- `@handijitcom/domain-scheduling` 1.8.0.
+- `@handijitcom/domain-scheduling` 1.8.0, `@handijitcom/ui` 4.29.0, `@handijitcom/app-kit` 8.30.0.
 
 ## [1.0.8] - 2026-12-28
 

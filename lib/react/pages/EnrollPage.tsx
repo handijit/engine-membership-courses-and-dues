@@ -24,6 +24,7 @@ import { misfitText } from "../dialogs/member";
 
 import {
   DayField,
+  NumberField,
   RecordChoice,
   textOf,
   today,
@@ -32,6 +33,7 @@ import {
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
 import { LIST_LIMIT } from "../kit";
+import { ServiceChoice } from "../service";
 
 /** A person as the enrolment writes them: one who has a card, or a new one. */
 type Person = {
@@ -673,19 +675,14 @@ const EnrollPage = ({
             </FormGridItem>
           )}
           <FormGridItem span={6}>
-            <RecordChoice
-              channel="catalog.service"
-              label={term("service")}
+            <ServiceChoice
               value={taken}
               onChange={setService}
-              filters={{ active: true }}
-              placeholder="Ad"
               error={
                 isTried && taken === null
                   ? `${term("service")} seçin.`
                   : undefined
               }
-              isRequired
             />
           </FormGridItem>
           {isUnfit && (
@@ -740,20 +737,13 @@ const EnrollPage = ({
                 />
               </FormGridItem>
               <FormGridItem span={6}>
-                <Field label="Taksit sayısı">
-                  {(props) => (
-                    <Input
-                      {...props}
-                      inputMode="numeric"
-                      value={installments}
-                      onChange={(event) =>
-                        setInstallments(
-                          event.target.value.replace(/\D/g, "").slice(0, 2)
-                        )
-                      }
-                    />
-                  )}
-                </Field>
+                <NumberField
+                  label="Taksit sayısı"
+                  value={installments}
+                  onChange={setInstallments}
+                  max={99}
+                  isRequired={false}
+                />
               </FormGridItem>
             </>
           )}

@@ -12,21 +12,7 @@ import {
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { ServicesTab } from "../routes";
-
-const NEW_FIELDS = [
-  "name",
-  "kind",
-  "price",
-  "revenue_item",
-  "billing_period",
-  "entitlement_unit",
-  "entitlement_amount",
-  "vat_pct2",
-  "exemption_code",
-] as const;
-
-/** What the forms keep in their closed "Diğer bilgiler". */
-const VAT_FIELDS = ["vat_pct2", "exemption_code"] as const;
+import { NEW_FIELDS, VAT_FIELDS } from "../service";
 
 /** Hizmetler: what is sold and for how much, the discounts and the items income is counted by. */
 const ServicesPage = ({
