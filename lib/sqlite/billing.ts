@@ -18,6 +18,7 @@ import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues"
 import type { Accounts, OpenDebt } from "./account";
 import { RUN_TYPE } from "./allocation";
 import { PERSON_TYPE } from "./whose";
+import type { Accepted } from "./input";
 import type { MembershipWorld } from "./world";
 
 type LateLine = {
@@ -85,6 +86,13 @@ type Billing = {
     readonly description?: string;
   }) => Movement;
   /** Takes a payment back; answers the movements written for it. */
+  /** Money the account is owed, given back: the way it came, or by the method chosen. */
+  readonly giveBack: (given: {
+    readonly account: string;
+    readonly amount: number;
+    readonly method: PayMethod | null;
+    readonly accept: readonly Accepted[];
+  }) => readonly Movement[];
   readonly reversePayment: (
     movement: string,
     reason: string
@@ -300,6 +308,20 @@ const createBilling = (
         accounts.payFor(account, contact, movement.partyMovementId as string);
       accounts.settle(account);
       return movement;
+    },
+    giveBack: ({ account, amount, method, accept }) => {
+      const accountId = needAccount(account);
+      const paid = treasury.refundParty({
+        partyAccountId: accountId as never,
+        amount: amount as never,
+        ...(method === null
+          ? {}
+          : { accountId: treasury.accountFor({ method }).id }),
+        description: "Para iadesi",
+        accept,
+      });
+      accounts.settle(account);
+      return paid;
     },
     reversePayment: (id, reason) => {
       const movement = treasury.getMovement(id as MovementId);

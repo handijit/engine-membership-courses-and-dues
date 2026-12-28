@@ -110,9 +110,13 @@ const registerBoardOutputs = (
   const subtitleOf = (meeting: Meeting): string =>
     `${nameOf(meeting)} · ${dayText(dayOf(meeting))} ${meeting.starts_at_local.slice(11)}`;
   const unitLabel = (): string => program.term("apartment");
-  const signsOf = ({ body }: Meeting): readonly string[] =>
+  /** Of a board everyone on it signs; of an assembly those who led it. */
+  const signsOf = ({ body, id }: Meeting): readonly string[] =>
     body === "board"
-      ? ["Başkan", "Üye", "Üye"]
+      ? board
+          .roll(id)
+          .rows.filter(({ eligible }) => eligible)
+          .map((_, index) => (index === 0 ? "Başkan" : "Üye"))
       : ["Divan başkanı", "Yazman", "Yazman"];
   const decisionsOf = (
     rows: readonly Resolution[],

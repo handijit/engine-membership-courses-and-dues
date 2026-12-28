@@ -143,7 +143,7 @@ const registerAllocationOutputs = (
         company,
         document: { title: upper("operating-plan"), subtitle: year },
         lines: [
-          `${year} yılında beklenen gider ${lira(plan.expense)}, daireler dışından beklenen gelir ${lira(plan.income)}.`,
+          `${year} yılında beklenen gider ${lira(plan.expense)}${plan.income === 0 ? "" : `, daireler dışından beklenen gelir ${lira(plan.income)}`}.`,
           ...(plan.decisionNo === ""
             ? []
             : [`Genel kurul karar no: ${plan.decisionNo}.`]),

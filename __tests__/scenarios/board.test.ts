@@ -597,7 +597,12 @@ describe("a club's meetings", () => {
     const sheet = paper(club, "attendance-roll", first.id);
     expect(sheet).toContain("Üye 1");
     expect(sheet).not.toContain("Arsa payı");
-    expect(paper(club, "minutes", first.id)).toContain("Başkan");
+    // Everyone on the board signs, and nobody else.
+    const signs = paper(club, "minutes", first.id).match(
+      /hd-sign__title">[^<]*/gu
+    );
+    expect(signs?.[0]).toContain("Başkan");
+    expect(signs).toHaveLength(rollOf(club, first.id).rows.length);
     expect(book(club, { meeting: first.id })).toMatchObject([{ no: "2026/1" }]);
     expect(book(club, { search: "yok böyle" })).toEqual([]);
 

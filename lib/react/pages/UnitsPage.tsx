@@ -46,13 +46,12 @@ const HOLDING_TONES: Readonly<Record<string, StatusTone>> = {
   empty: "neutral",
 };
 
-/** The fields a new place is asked for; a flat's share and people are asked where flats are. */
+/** The fields a new place is asked for: a flat's share and people, or how many a room holds. */
 const newFields = (isHeld: boolean): readonly string[] => [
   "name",
   "kind",
   "parent",
-  "capacity",
-  ...(isHeld ? ["land_share", "gross_m2", "people_count"] : []),
+  ...(isHeld ? ["land_share", "gross_m2", "people_count"] : ["capacity"]),
 ];
 
 /** Whether the program has places someone owns or lives in. */

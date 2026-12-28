@@ -124,6 +124,18 @@ const scheduleModule = (
         people: schedule.cancelLesson(session, why),
       }),
     }),
+    "schedule.session.reopen": operation({
+      input: z.object({
+        session: id,
+        /** Its hours were given away meanwhile, and the user goes on. */
+        isSure: z.boolean().default(false),
+      }),
+      undo: "İptali geri alma",
+      run: ({ session, isSure }) => {
+        schedule.reopenLesson(session, isSure);
+        return { id: session };
+      },
+    }),
     "schedule.book": operation({
       input: z.object({
         session: id,

@@ -35,6 +35,7 @@ import { createEntryControlService } from "@handijitcom/domain-entry-control/sql
 import { createExamAnalysisService } from "@handijitcom/domain-exam-analysis/sqlite";
 import { createOpportunityService } from "@handijitcom/domain-opportunity/sqlite";
 import type { Account, AccountId, Contact } from "@handijitcom/domain-party";
+import type { SessionId } from "@handijitcom/domain-treasury";
 import { createPartyStore } from "@handijitcom/domain-party/sqlite";
 import type { PartyStore } from "@handijitcom/domain-party/sqlite";
 import { createProductService } from "@handijitcom/domain-product/sqlite";
@@ -114,6 +115,8 @@ const SETTLED_SQL = `SELECT statement_line_id AS line_id, amount FROM treasury_m
 type MembershipServices = {
   readonly party: PartyStore;
   readonly treasury: TreasuryService;
+  /** Opens a till's last closed day again: the one write that passes the closed day's lock. */
+  readonly reopenDay: (session: string, reason: string) => void;
   readonly billingSchedule: BillingScheduleService;
   readonly contracts: ReturnType<typeof createContractService>;
   readonly invoices: ReturnType<typeof createSalesInvoices>;
@@ -230,12 +233,14 @@ const createServices = (
     accounts: [treasury, documents, billingSchedule],
   }));
 
-  const treasury = createTreasuryService(facts, {
-    ledger: () => party.ledger,
-    onEvent,
-    requireReversalReason: true,
-    texts: TREASURY_WORDS,
-  });
+  const treasuryOver = (context: DataContext): TreasuryService =>
+    createTreasuryService(context, {
+      ledger: () => party.ledger,
+      onEvent,
+      requireReversalReason: true,
+      texts: TREASURY_WORDS,
+    });
+  const treasury = treasuryOver(facts);
   const store = createPartyStore(data, {
     cash: treasury.cashBridge,
     kinds: BILLING_SCHEDULE_MOVEMENT_KINDS,
@@ -372,6 +377,11 @@ const createServices = (
   return {
     party,
     treasury,
+    reopenDay: (session, reason) => {
+      treasuryOver(pastLocks(facts)).reopenSession(session as SessionId, {
+        reason,
+      });
+    },
     billingSchedule,
     contracts,
     documents,

@@ -201,9 +201,7 @@ const createDuesRuns = (
     const before = addMonths(first, -1).slice(0, 7);
     const lastMonth = writtenIn(before);
     const wholeBefore = (payer: DuesPayer): number | null => {
-      const line = PERIODIC.has(payer.billing)
-        ? dues.lineOf(payer, before, frozen.get(payer.id) ?? [])
-        : null;
+      const line = dues.lineOf(payer, before, frozen.get(payer.id) ?? []);
       return line === null || line.usedDays < line.periodDays
         ? null
         : (lastMonth.get(duesKey(payer.id, line.key)) ?? null);

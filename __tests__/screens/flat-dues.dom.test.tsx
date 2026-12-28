@@ -118,7 +118,7 @@ it("starts the dues with a flat let off, and changes its discount in place", asy
   expect(screen.getByText(/900,00/)).toBeTruthy();
 });
 
-it("shows in an account what was owed before the days it lists", async () => {
+it("opens an account with every day of it, and carries over what is before the days chosen", async () => {
   const world = createTestWorld({ program: SITE });
   onTestFinished(() => world.close());
   const { id } = world.call<Saved>("party.contact:save", {
@@ -140,6 +140,13 @@ it("shows in an account what was owed before the days it lists", async () => {
   fireEvent.click(await screen.findByRole("tab", { name: /^Tümü/ }, LONG));
   fireEvent.click(await cellOf(/Ece Er/, 0));
   fireEvent.click(await screen.findByRole("tab", { name: "Hesap" }, LONG));
+  // Years old, and on the list as it opens.
+  const old = await screen.findAllByRole("row", { name: /05\.01\.2020/ }, LONG);
+  expect(old.at(-1)?.textContent).toContain("987,00");
+  expect(screen.queryByRole("row", { name: /devreden/iu })).toBeNull();
+  fireEvent.change(screen.getByLabelText(/^Başlangıç/u), {
+    target: { value: "2021-01-01" },
+  });
   const row = await screen.findByRole(
     "row",
     { name: /Önceki dönemden devreden/ },

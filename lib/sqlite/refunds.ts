@@ -25,6 +25,7 @@ import type {
 import type { Accounts } from "./account";
 import type { Dues } from "./dues";
 import type { Enrollments } from "./enrollment";
+import type { Accepted } from "./input";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { takeBackRow } from "./take-back";
 import { usageTotal } from "./usage";
@@ -71,6 +72,7 @@ type Refunds = {
     readonly reason: string;
     readonly payout: RefundPayout;
     readonly usedAmount?: number | null;
+    readonly accept?: readonly Accepted[];
   }) => RefundPreview;
   /** The debts of the periods that began after the leaving: a paid one was given back. */
   readonly unused: (enrollment: string) => ReadonlySet<string>;
@@ -400,7 +402,14 @@ const createRefunds = (
       }
       return count;
     },
-    cancel: ({ enrollment, on, reason, payout, usedAmount = null }) => {
+    cancel: ({
+      enrollment,
+      on,
+      reason,
+      payout,
+      usedAmount = null,
+      accept = [],
+    }) => {
       if (on > clock.today())
         throw membershipError(
           "INVALID",
@@ -468,6 +477,7 @@ const createRefunds = (
             method,
             description: `${row["service_name"] as string} · ücret iadesi`,
             allocate: "none",
+            accept: [...accept],
           });
           cash = paidOut.cash.sourceId;
           if (left > 0)

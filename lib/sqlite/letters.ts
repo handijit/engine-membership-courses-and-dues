@@ -6,7 +6,7 @@ import {
 import { companyLetterhead } from "@handijitcom/engine-kit/sqlite";
 import type { LetterKind } from "@handijitcom/engine-membership-courses-and-dues";
 import type { AccountId } from "@handijitcom/domain-party";
-import { formatPhone } from "@handijitcom/tr";
+import { formatIban, formatPhone } from "@handijitcom/tr";
 
 import type { Accounts, OpenDebt } from "./account";
 import type { People } from "./people";
@@ -99,11 +99,12 @@ const createLetters = (
     };
   };
 
-  const clearOf = (whose: string, what: string): Letter => ({
+  /** `isFlat`: only a flat has shares of the costs that are worked out later. */
+  const clearOf = (whose: string, what: string, isFlat: boolean): Letter => ({
     title: "BORCU YOKTUR YAZISI",
     dear: null,
     before: [
-      `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla ${what} yoktur. Sonradan belirlenecek gider payları saklıdır.`,
+      `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla ${what} yoktur.${isFlat ? " Sonradan belirlenecek gider payları saklıdır." : ""}`,
     ],
     debts: null,
     after: [],
@@ -144,7 +145,8 @@ const createLetters = (
       );
     return clearOf(
       `${code} (${holders.map(({ said }) => said).join(", ")})`,
-      "borç"
+      "borç",
+      true
     );
   };
 
@@ -166,7 +168,8 @@ const createLetters = (
       );
     return clearOf(
       flat === undefined ? name : `${name} (${flat.code})`,
-      "vadesi gelmiş borç"
+      "vadesi gelmiş borç",
+      flat !== undefined
     );
   };
 
@@ -219,7 +222,9 @@ const createLetters = (
               "Kiracı olarak sorumluluğunuz ödemekle yükümlü olduğunuz kira tutarıyla sınırlıdır; ödediğiniz tutar kira borcunuzdan düşülür.",
             ]
           : []),
-        ...(bank === undefined ? [] : [`Hesap: ${bank.iban}.`]),
+        ...(bank === undefined
+          ? []
+          : [`Hesap: ${formatIban(bank.iban) as string}.`]),
         ...(signer === undefined ? [] : [`Yönetici: ${signer}`]),
       ],
     };

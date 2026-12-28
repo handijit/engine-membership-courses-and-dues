@@ -59,6 +59,11 @@ type HandMove = {
   readonly description: string;
   readonly isTakenBack: boolean;
 };
+/** `treasury.session.list`. */
+type ClosedDay = CashSession & {
+  /** The till's last closing: the one that can be taken back. */
+  readonly isLast: boolean;
+};
 type Act =
   | {
       readonly kind: "expense";
@@ -67,6 +72,7 @@ type Act =
       readonly isShared: boolean;
     }
   | { readonly kind: "move" }
+  | { readonly kind: "reopen"; readonly id: string; readonly name: string }
   | { readonly kind: "deposit"; readonly event: string; readonly name: string }
   | { readonly kind: "refund"; readonly held: Held }
   | { readonly kind: "share"; readonly share: PostedShare }
@@ -461,7 +467,7 @@ const CashPage = ({
               },
             ],
           }),
-          listTab<CashSession>({
+          listTab<ClosedDay>({
             id: "days",
             closed: "final",
             label: "Gün sonları",
@@ -489,7 +495,7 @@ const CashPage = ({
                       key: "till",
                       label: "Kasa",
                       isAlwaysVisible: true,
-                      render: (row: CashSession) =>
+                      render: (row: ClosedDay) =>
                         String(
                           tills.find(({ id }) => id === row.accountId)?.[
                             "name"
@@ -517,6 +523,24 @@ const CashPage = ({
                 render: (row) => formatCashDifference(row.difference ?? 0),
               },
               { key: "note", label: "Not", render: (row) => row.note ?? "–" },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) =>
+                  row.isLast ? (
+                    <RowButton
+                      label="Geri al"
+                      onClick={() =>
+                        setAct({
+                          kind: "reopen",
+                          id: row.id,
+                          name: formatDay(row.closingDate as string),
+                        })
+                      }
+                    />
+                  ) : null,
+              },
             ],
           }),
           listTab({
@@ -595,6 +619,24 @@ const CashPage = ({
           }}
         />
       )}
+      {act?.kind === "reopen" && (
+        <ReasonDialog
+          title={`${act.name} gün sonu geri alınsın mı?`}
+          description="Kasa yeniden açılır, yazılan sayım farkı kalkar. Parayı yeniden sayıp gün sonunu bir daha yaparsınız."
+          submitLabel="Gün sonunu geri al"
+          onClose={close}
+          onSubmit={async (reason) => {
+            await call("treasury.session.reopen", { session: act.id, reason });
+            toast.success("Gün sonu geri alındı.", {
+              action: {
+                label: "Yeniden say",
+                onClick: () => navigation.navigate({ view: "day-end" }),
+              },
+            });
+            again();
+          }}
+        />
+      )}
       {act?.kind === "move" && accounts.data !== null && (
         <CashMoveDialog
           accounts={accounts.data.rows
@@ -629,6 +671,7 @@ const CashPage = ({
               amount,
               date,
               description,
+              accept,
             }) => {
               await call("treasury.transfer", {
                 from: fromAccountId,
@@ -636,6 +679,7 @@ const CashPage = ({
                 amount,
                 date,
                 description: description ?? null,
+                ...(accept === undefined ? {} : { accept }),
               });
               toast.success(`${formatMoney(amount)} aktarıldı.`);
               again();

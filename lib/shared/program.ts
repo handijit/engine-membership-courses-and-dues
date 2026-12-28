@@ -317,7 +317,7 @@ const defineMembershipProgram = (
       [
         contact,
         unit,
-        serviceRecord({ hasRights, offer, period: term("period") }),
+        serviceRecord({ hasRights, offer }),
         enrollmentRecord({
           hasRights,
           hasFlats: hasFlats({ records: [unit] }),

@@ -66,9 +66,13 @@ const paidFor = (
     { db },
     closed.map(({ id }) => id)
   );
-  const said = closed.map(({ id, text }) => {
-    const name = whose.get(id)?.name;
-    return name === undefined ? text : `${name}: ${text}`;
+  const names = closed.map(({ id }) => whose.get(id)?.name);
+  // A name is said once for the debts of theirs that follow each other.
+  const said = closed.map(({ text }, index) => {
+    const name = names[index];
+    return name === undefined || name === names[index - 1]
+      ? text
+      : `${name}: ${text}`;
   });
   const more = said.length - NAMED_DEBTS;
   return said.length === 0

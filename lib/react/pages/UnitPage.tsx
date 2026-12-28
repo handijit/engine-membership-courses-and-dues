@@ -47,6 +47,7 @@ import {
 import type { Named, Row } from "../kit";
 import { LegalCard } from "../legal";
 import { useSlots } from "../slots";
+import { useHasFlats } from "./UnitsPage";
 
 /** One who holds the flat or held it (`units.history`). */
 type Holding = {
@@ -131,6 +132,7 @@ const UnitPage = ({
     [id, round]
   );
   const cardCell = useCardCells("contact", load.reload);
+  const hasFlats = useHasFlats();
   const { row = null, history = [] } = load.data ?? {};
   const isFlat = HELD_KINDS.includes(String(row?.["kind"]));
   const named: Named = {
@@ -166,7 +168,12 @@ const UnitPage = ({
   const own = useAccountActions(
     payer === undefined
       ? null
-      : { id: payer.account, name: payer.name, isFlat: true },
+      : {
+          id: payer.account,
+          name: payer.name,
+          isFlat: true,
+          balance: payer.balance,
+        },
     changed
   );
   /** Of the flat, so of everyone who holds it; refused with what is owed. */
@@ -191,7 +198,11 @@ const UnitPage = ({
   const owed = row === null ? 0 : (numberOf(row, "owed") ?? 0);
   const fields = [
     "kind",
-    ...(isFlat ? ["land_share", "gross_m2", "people_count"] : ["capacity"]),
+    ...(isFlat
+      ? ["land_share", "gross_m2", "people_count"]
+      : hasFlats
+        ? []
+        : ["capacity"]),
     "note",
   ];
   const first = changeOf(holderOf("owner") === null ? "owner" : "tenant");

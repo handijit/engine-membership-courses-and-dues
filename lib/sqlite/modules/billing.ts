@@ -11,7 +11,7 @@ import { z } from "zod";
 
 import type { Billing } from "../billing";
 import type { DuesRuns } from "../dues-run";
-import { day, id, kurus, nothing, reason } from "../input";
+import { accept, day, id, kurus, nothing, reason } from "../input";
 import type { Invoices } from "../invoices";
 import type { Legal } from "../legal";
 import type { MembershipWorld } from "../world";
@@ -138,6 +138,23 @@ const billingModule = (
           if (row.number !== null)
             outputs.render({ output: "payment", record: row.id });
         return { movements: back.map((row) => row.id) };
+      },
+    }),
+    "billing.giveBack": operation({
+      input: z.object({
+        account: id,
+        amount: kurus,
+        /** Left out: the way it was paid. */
+        method: method.nullable().default(null),
+        accept,
+      }),
+      write: true,
+      run: (given) => {
+        const paid = billing.giveBack(given);
+        for (const row of paid)
+          if (row.number !== null)
+            outputs.render({ output: "payment", record: row.id });
+        return { movements: paid.map((row) => row.id) };
       },
     }),
     "billing.payment.detail": operation({

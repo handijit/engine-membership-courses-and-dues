@@ -94,14 +94,13 @@ const unitRecord = (kinds: readonly UnitKind[]): RecordDefinition => {
       columns: [
         { field: "path" },
         { field: "kind", sortable: false, priority: 2 },
-        { field: "capacity", sortable: false, priority: 3 },
         ...(isHeld
           ? [
               { field: "owner", sortable: false, priority: 1 } as const,
               { field: "occupant", sortable: false } as const,
               { field: "owed", sortable: false } as const,
             ]
-          : []),
+          : [{ field: "capacity", sortable: false, priority: 3 } as const]),
       ],
       defaultSort: { field: "path", direction: "asc" },
       filters: [

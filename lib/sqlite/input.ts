@@ -18,4 +18,10 @@ const reason = z
   .default("")
   .transform((text) => (text === "" ? "Neden yazılmadı" : text));
 
-export { day, id, kurus, nothing, reason };
+/** The questions the user said yes to: a till that holds less than leaves it. */
+const accept = z.array(z.literal("insufficient_balance")).default([]);
+
+type Accepted = z.infer<typeof accept>[number];
+
+export type { Accepted };
+export { accept, day, id, kurus, nothing, reason };

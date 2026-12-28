@@ -245,6 +245,31 @@ describe("the lesson plan", () => {
     );
   });
 
+  it("takes a cancelled lesson back; asks where its hours were given away", () => {
+    const club = openClub();
+    const made = course(club);
+    const coming = lesson(club, made.group, "2026-12-23T18:00");
+    const back = { session: coming };
+    expect(club.refusal("schedule.session.reopen", back)).toBe("WRONG_STATUS");
+    const statusOf = (): unknown =>
+      club.read(
+        "SELECT status FROM scheduling_session WHERE id = ?",
+        coming
+      )[0];
+    const cancel = (): void => {
+      club.call("schedule.session.cancel", { session: coming, reason: "Kar" });
+    };
+    cancel();
+    expect(statusOf()).toEqual({ status: "cancelled" });
+    club.call("schedule.session.reopen", back);
+    expect(statusOf()).toEqual({ status: "planned" });
+    cancel();
+    lesson(club, made.group, "2026-12-23T18:00");
+    expect(club.refusal("schedule.session.reopen", back)).toBe("CONFLICT");
+    club.call("schedule.session.reopen", { ...back, isSure: true });
+    expect(statusOf()).toEqual({ status: "planned" });
+  });
+
   it("calls a lesson off and says whom to tell; a taken one stays", () => {
     const club = openClub();
     const made = course(club);

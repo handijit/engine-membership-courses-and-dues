@@ -266,6 +266,7 @@ const PersonPage = ({
           id: charged.id,
           name: charged === ownAccount ? named.name : charged.name,
           isFlat: false,
+          balance: charged.balance,
           ...(charged.own === null ? {} : { contact: id }),
         },
     changed
@@ -282,7 +283,12 @@ const PersonPage = ({
   const alone = useAccountActions(
     ownAccount === null
       ? null
-      : { id: ownAccount.id, name: named.name, isFlat: false },
+      : {
+          id: ownAccount.id,
+          name: named.name,
+          isFlat: false,
+          balance: ownAccount.balance,
+        },
     changed
   );
   const current = (data?.stays ?? []).filter(({ isNow }) => isNow);

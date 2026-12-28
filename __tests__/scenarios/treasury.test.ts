@@ -339,6 +339,10 @@ describe("the day end", () => {
     const cash = collect(club, ada, 50_000);
     collect(club, ada, 30_000, "card");
     const [open] = day(club) as [Till];
+    // Printed before it is closed, it is what the till holds so far.
+    expect(paper(club, "cash-close", open.summary.session.id)).toContain(
+      "500,00"
+    );
     expect(open.comparisons).toEqual([{ label: "Kart", expected: 30_000 }]);
     const [closed] = close(
       club,
@@ -375,6 +379,116 @@ describe("the day end", () => {
         .prepare("SELECT counted AS n FROM treasury_session WHERE id = ?")
         .get(closed?.id as string)
     ).toEqual({ n: 49_000 });
+  });
+});
+
+describe("a day end that was counted wrong", () => {
+  it("is taken back while it is the last, and closed anew with a paper of its own", () => {
+    const club = openClub();
+    const ada = accountOf(club, "Ada");
+    const money = collect(club, ada, 50_000);
+    const [wrong] = close(club, 5_000, [], "Yanlış yazıldı");
+    const first = wrong?.id as string;
+    const old = paper(club, "cash-close", first);
+    expect(old).toContain("Eksik 450,00");
+    // The till holds less than the payment: a mistake is taken back all the same.
+    club.call("billing.collect.reverse", { movement: money, reason: "" });
+    expect(till(club)["balance"]).toBe(-45_000);
+    club.call("treasury.session.reopen", { session: first });
+    expect(till(club)["balance"]).toBe(0);
+    collect(club, ada, 50_000);
+    const [right] = close(club, 50_000);
+    expect(right?.difference).toBe(0);
+    expect(paper(club, "cash-close", right?.id as string)).not.toContain(
+      "Eksik"
+    );
+    const second = close(club, 50_000)[0]?.id as string;
+    const { rows } = club.call<{ rows: { id: string; isLast: boolean }[] }>(
+      "treasury.session.list",
+      {}
+    );
+    expect(rows.filter(({ isLast }) => isLast).map(({ id }) => id)).toEqual([
+      second,
+    ]);
+    expect(
+      club.why("treasury.session.reopen", { session: right?.id })
+    ).toContain("SESSION_NOT_LAST");
+  });
+});
+
+describe("money an account is owed", () => {
+  it("is given back the way it came, or by hand; a low till asks first", () => {
+    const club = openClub();
+    const ada = accountOf(club, "Ada");
+    collect(club, ada, 30_000);
+    const owed = (): number =>
+      -club.call<{ balance: number }>("party.account.state", { account: ada })
+        .balance;
+    const give = { account: ada, amount: 10_000 };
+    const { movements } = club.call<{ movements: string[] }>(
+      "billing.giveBack",
+      give
+    );
+    expect(movements).toHaveLength(1);
+    expect([owed(), till(club)["balance"]]).toEqual([20_000, 20_000]);
+    expect(club.why("billing.giveBack", { ...give, amount: 20_001 })).toContain(
+      "REFUND_TOO_MUCH"
+    );
+    // Taken out by the owner meanwhile: the till holds less than what is given.
+    club.call("treasury.move", {
+      account: till(club).id,
+      isIn: false,
+      amount: 15_000,
+      date: TODAY,
+    });
+    const byHand = { ...give, method: "cash" };
+    expect(club.why("billing.giveBack", byHand)).toContain(
+      '"accept":"insufficient_balance"'
+    );
+    club.call("billing.giveBack", {
+      ...byHand,
+      accept: ["insufficient_balance"],
+    });
+    expect(owed()).toBe(10_000);
+    // By card and whole: the payment itself is cancelled, with no receipt of a second one.
+    const can = accountOf(club, "Can");
+    collect(club, can, 5_000, "card");
+    club.call("billing.giveBack", { account: can, amount: 5_000 });
+    expect(club.call("party.account.state", { account: can })).toMatchObject({
+      balance: 0,
+    });
+  });
+});
+
+describe("an expense a till does not hold", () => {
+  it("is asked about, and written once it is said yes to; a change of it too", () => {
+    const club = openClub();
+    collect(club, accountOf(club, "Ada"), 1_000);
+    const spent = (more: object, row?: Row): Record<string, unknown> => ({
+      id: row?.id ?? null,
+      version: row?.version ?? null,
+      date: TODAY,
+      category: club
+        .page("treasury.category")
+        .rows.find(({ kind }) => kind === "expense")?.id,
+      amount: 10_000,
+      account: till(club).id,
+      ...more,
+    });
+    const yes = { accept: ["insufficient_balance"] };
+    expect(club.why("treasury.expense:save", spent({}))).toContain(
+      '"accept":"insufficient_balance"'
+    );
+    const made = club.call<Row>("treasury.expense:save", spent(yes));
+    expect(till(club)["balance"]).toBe(-9_000);
+    const more = { amount: 12_000 };
+    expect(club.why("treasury.expense:save", spent(more, made))).toContain(
+      "insufficient_balance"
+    );
+    // What was refused changed nothing.
+    expect(till(club)["balance"]).toBe(-9_000);
+    club.call("treasury.expense:save", spent({ ...more, ...yes }, made));
+    expect(till(club)["balance"]).toBe(-11_000);
   });
 });
 
@@ -671,6 +785,17 @@ describe("the bank's statement", () => {
       amount: 4_000,
       category_name: "Banka masrafı",
     });
+    // Put right, it is still what the bank's line is of.
+    club.change(
+      "treasury.expense",
+      club.page("treasury.expense").rows[0] as Row,
+      {
+        description: "Aralık",
+      }
+    );
+    expect(
+      page({ statuses: ["waiting"] }).rows.map(({ id }) => id)
+    ).not.toContain(fee.id);
   });
 
   it("is sure of a payer whose other account owes nothing", () => {

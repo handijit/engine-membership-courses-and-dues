@@ -42,7 +42,15 @@ All notable changes to this package are documented here. The format follows
 - A pack of rights names both things it lacks at once, the number and the unit.
 - A person written down by mistake is removed once the enrolment and the payment were taken back.
 - A payment closes the debts whose day has come before the ones still to come.
+- A till that holds less than what leaves it asks and goes on with a yes, on the expense's own form too; taking a mistake back is never stopped by it.
+- A flat is not asked how many it holds; a room is.
+- An account's statement opens with all of its movements; the days are chosen by the user (they were the last two months).
 - The late charge is called by the program's word everywhere.
+- The statement says once what is to be paid today and what is not due yet; it said both twice.
+- The list to call is headed "Aranacak kişiler" and speaks of no appointment.
+- A receipt says a person's name once for their debts that follow each other.
+- A letter of no debt speaks of shares worked out later only for a flat, and a notice writes the IBAN in fours.
+- Everyone on a board signs its minutes; three signed whatever their number was.
 - The settings list the ready messages of the program's own modules only.
 - A count, a lesson's minutes, the number of instalments and the limits of the rules keep what was typed: "-5" was saved
   as 5 and "1,5" as 15. What is no such number is marked and not saved.
@@ -55,6 +63,8 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- A cancelled lesson is taken back from its own page (`schedule.session.reopen`); hours given away meanwhile are asked
+  about first. Needs `@handijitcom/domain-scheduling` 1.9.0.
 - `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,
   and whether sport is done.
 - The amount of a debt nothing was paid of is put right on the account (`billing.charge.change`), and a written expense
@@ -70,13 +80,17 @@ All notable changes to this package are documented here. The format follows
   `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
 - Money put in a till or a bank by hand, or taken out, which is neither income nor an expense (`treasury.move`).
 - An expense shared among the flats is taken back with its sharing in one step (`withShares`).
+- The last day end of a till is taken back from the list of closed days and counted anew (`treasury.session.reopen`); the
+  new one has a paper of its own.
+- "Parayı geri ver" on an account the business owes: the way the money came, or by the method chosen (`billing.giveBack`).
 - The price agreed by word and what is paid at once, on the enrolment page (`agreed`, `downPayment`).
 
 ### Changed
 
 - "Toplu aidat" is a button of the dues page, no longer behind "Diğer işlemler".
 - A reason is never demanded; one left out reads "Neden yazılmadı".
-- `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.8.0, `@handijitcom/ui` 4.29.0, `@handijitcom/app-kit` 8.30.0.
+- `@handijitcom/domain-treasury` 3.19.0, `@handijitcom/domain-commercial-document` 2.29.0, `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.9.0, `@handijitcom/domain-billing-schedule` 1.8.0, `@handijitcom/engine-kit` 2.31.0, `@handijitcom/ui` 4.30.0, `@handijitcom/app-kit` 8.31.0, `@handijitcom/electron` 2.9.0,
+  `@handijitcom/doc-template` 1.9.0.
 
 ## [1.0.8] - 2026-12-28
 

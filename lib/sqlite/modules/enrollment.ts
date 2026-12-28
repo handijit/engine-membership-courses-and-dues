@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { Dues } from "../dues";
 import { ENROLLMENT_TYPE } from "../dues";
 import type { Enrollments } from "../enrollment";
-import { day, id, nothing, reason } from "../input";
+import { accept, day, id, nothing, reason } from "../input";
 import { UNIT_TYPE } from "../hooks";
 import type { Refunds } from "../refunds";
 import { CONTACT_TYPE } from "../services";
@@ -293,6 +293,7 @@ const enrollmentModule = (
           reason,
           payout: z.enum(["cash", "wire_transfer", "credit_left"]),
           usedAmount,
+          accept,
         }),
         write: true,
         run: refunds.cancel,

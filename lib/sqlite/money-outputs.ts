@@ -51,13 +51,16 @@ const registerMoneyOutputs = (
     layouts: { A4: templates.closing, "receipt-80": templates.closingRoll },
     data: (session, company) =>
       sessionPrintData(sessionOf(session), { company }),
-    // Its status alone: the summary adds up every movement of the day.
-    frozen: (session) =>
-      data.db
+    // Its row alone: the summary adds up every movement of the day. A day opened again and closed
+    // anew is another paper: the first one stays as it was printed.
+    frozen: (session) => {
+      const closed = data.db
         .prepare(
-          "SELECT 1 FROM treasury_session WHERE id = ? AND status = 'closed'"
+          "SELECT version FROM treasury_session WHERE id = ? AND status = 'closed'"
         )
-        .get(session) !== undefined,
+        .get(session) as { version: number } | undefined;
+      return closed === undefined ? false : `v${String(closed.version)}`;
+    },
   });
   outputs.register({
     code: "invoice",

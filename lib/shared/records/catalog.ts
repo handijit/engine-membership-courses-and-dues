@@ -321,12 +321,9 @@ type ServiceOffer = {
 const serviceRecord = ({
   hasRights,
   offer: { kinds, billing = "monthly", regime },
-  period,
 }: {
   readonly hasRights: boolean;
   readonly offer: ServiceOffer;
-  /** The program's word for a term ("Dönem", "Sezon"). */
-  readonly period: string;
 }): RecordDefinition => {
   const base: RecordDefinition = hasRights
     ? SERVICE
@@ -335,8 +332,6 @@ const serviceRecord = ({
     ({ value }) =>
       (hasRights || value !== "entitlement_pack") &&
       (kinds === undefined || kinds.includes(value))
-  ).map((kind) =>
-    kind.value === "term_course" ? { ...kind, label: `${period} kaydı` } : kind
   );
   return defineRecord({
     ...base,

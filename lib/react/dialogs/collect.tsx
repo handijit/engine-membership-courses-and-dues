@@ -1,5 +1,6 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 import {
@@ -347,6 +348,99 @@ const CollectFrom = ({
             max={today()}
             error={save.fieldError("on")}
           />
+        </FormGridItem>
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
+/** The way the money came, or one the user picks. */
+type GivenBackBy = PayMethod | "same";
+
+/** Parayı geri ver: what the account is owed, the whole or a part of it. */
+const GiveBackDialog = ({
+  account,
+  most,
+  onClose,
+  onSaved,
+}: {
+  readonly account: Named;
+  /** What it is owed. */
+  readonly most: number;
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement => {
+  const { call, print } = useEngine();
+  const ask = useAccept();
+  const [amount, setAmount] = useState<number | null>(most);
+  const [by, setBy] = useState<GivenBackBy>("same");
+  const save = useSave(["amount"]);
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title={`Parayı geri ver · ${account.name}`}
+      description={`Alacağı ${formatMoney(most)}.`}
+      submitLabel="Geri ver"
+      isSubmitting={save.isSaving}
+      isDirty={amount !== most}
+      error={save.error}
+      onSubmit={async () => {
+        let paid = "";
+        const isDone = await save.run(
+          async () => {
+            const given = {
+              account: account.id,
+              amount,
+              method: by === "same" ? null : by,
+            };
+            const { movements } = await ask(given, (yes) =>
+              call<{ movements: readonly string[] }>("billing.giveBack", {
+                ...given,
+                ...yes,
+              })
+            );
+            paid = movements[0] as string;
+          },
+          { amount: (amount ?? 0) <= 0 && "Tutarı yazın." }
+        );
+        if (!isDone) return;
+        onClose();
+        onSaved();
+        toast.success(`${formatMoney(amount ?? 0)} geri verildi.`, {
+          action: {
+            label: "Makbuzu yazdır",
+            onClick: () => void print({ output: "payment", record: paid }),
+          },
+        });
+      }}
+      size="compact"
+      testId="give-back-dialog"
+    >
+      <FormGrid>
+        <FormGridItem span={12}>
+          <MoneyField
+            label="Tutar"
+            value={amount}
+            onChange={setAmount}
+            error={save.fieldError("amount")}
+          />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <Field label="Nasıl verildi">
+            {(props) => (
+              <ChipGroup<GivenBackBy>
+                {...props}
+                label="Nasıl verildi"
+                options={[
+                  { value: "same", label: "Alındığı gibi" },
+                  ...PAY_METHODS.map(({ value, label }) => ({ value, label })),
+                ]}
+                value={by}
+                onChange={(next) => setBy(next ?? by)}
+              />
+            )}
+          </Field>
         </FormGridItem>
       </FormGrid>
     </WriteFormDialog>
@@ -752,6 +846,7 @@ export {
   CollectFor,
   CollectFrom,
   DepositDialog,
+  GiveBackDialog,
   MethodField,
   MoneyField,
 };

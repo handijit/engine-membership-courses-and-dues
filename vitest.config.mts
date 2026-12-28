@@ -45,9 +45,10 @@ export default mergeConfig(
     test: {
       // Each worker opens whole engine files; more of them slow the machine and each other.
       maxWorkers: 3,
-      // The house packages that import Electron go through Vite, so the alias above reaches them.
+      // The house packages that import Electron go through Vite, so the alias above reaches them;
+      // the domain packages beside them, or their screens would get a second app-kit.
       server: {
-        deps: { inline: [/@handijitcom\/(electron|license|app-kit)/] },
+        deps: { inline: [/@handijitcom\/(electron|license|app-kit|domain-)/] },
       },
     },
     resolve: {

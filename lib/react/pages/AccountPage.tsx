@@ -77,7 +77,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
   /** A firm's account is its contract's: no people in it, its name is on the firm's card. */
   const isFirm = row?.["kind"] === "company";
   const own = useAccountActions(
-    row === null ? null : { id, name, isFlat },
+    row === null ? null : { id, name, isFlat, balance: balance.balance },
     changed
   );
   const members = (row?.["people"] ?? []) as readonly Named[];
@@ -101,7 +101,15 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
                 onClick: own.collect,
               },
             }
-          : {})}
+          : balance.balance < 0
+            ? {
+                nextStep: {
+                  label: "Parayı geri ver",
+                  isWrite: true,
+                  onClick: own.giveBack,
+                },
+              }
+            : {})}
         actions={[
           ...(isFirm
             ? []

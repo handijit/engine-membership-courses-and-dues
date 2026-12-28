@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { Allocation } from "../allocation";
 import type { Deposits } from "../deposits";
 import { everyRow } from "../every";
-import { day, id, kurus, nothing, reason } from "../input";
+import { accept, day, id, kurus, nothing, reason } from "../input";
 import { dayText } from "../rows";
 import type { Statements } from "../statement";
 import type { Till } from "../till";
@@ -41,7 +41,7 @@ const treasuryModule = (
     clock,
     operations,
     outputs,
-    services: { matching, treasury },
+    services: { matching, reopenDay, treasury },
   }: MembershipWorld,
   {
     allocation,
@@ -93,15 +93,17 @@ const treasuryModule = (
         amount: kurus,
         date: day,
         description: note,
+        accept,
       }),
       write: true,
-      run: ({ from, to, amount, date, description }) => {
+      run: ({ from, to, amount, date, description, accept: yes }) => {
         treasury.transfer({
           fromAccountId: till.open(from),
           toAccountId: till.open(to),
           amount: amount as never,
           date,
           description,
+          accept: yes,
         });
       },
     }),
@@ -157,7 +159,28 @@ const treasuryModule = (
           ({ closingDate }) =>
             closingDate !== null && dayText(closingDate).includes(search)
         );
-        return { rows: days.slice(offset, offset + limit), total: days.length };
+        // Only a till's last closing is taken back: the days after it start from its count.
+        const last = new Map<string, (typeof days)[number]>();
+        for (const day of everyRow(500, treasury.listSessions))
+          if (
+            day.closedAt !== null &&
+            day.closedAt > (last.get(day.accountId)?.closedAt ?? "")
+          )
+            last.set(day.accountId, day);
+        return {
+          rows: days.slice(offset, offset + limit).map((day) => ({
+            ...day,
+            isLast: last.get(day.accountId)?.id === day.id,
+          })),
+          total: days.length,
+        };
+      },
+    }),
+    "treasury.session.reopen": operation({
+      input: z.object({ session: id, reason }),
+      write: true,
+      run: ({ session, reason: why }) => {
+        reopenDay(session, why);
       },
     }),
     "treasury.deposit.list": operation({

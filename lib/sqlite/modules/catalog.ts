@@ -534,7 +534,9 @@ const catalogModule = (
             needsEnd,
             /** The day offered as the last one: that of the last instalment. */
             suggestedEnd:
-              needsEnd && plan.length > 1 ? (plan.at(-1)?.dueOn ?? null) : null,
+              needsEnd && plan.length > 1
+                ? (plan.at(-1) as (typeof plan)[number]).dueOn
+                : null,
           };
         },
       }),

@@ -398,6 +398,23 @@ describe("the wizard", () => {
     expect(club.page("party.contact").total).toBe(0);
   });
 
+  it("is sold in no more instalments than the service allows", () => {
+    const club = openClub();
+    const why = (values: object, installments: number): string =>
+      club.why("enrollment.wizard.submit", {
+        person: { name: "Elif Kaya" },
+        startsOn: TODAY,
+        service: service(club, { name: JSON.stringify(values), ...values }).id,
+        installments,
+      });
+    expect(why({ billing_period: "once" }, 2)).toContain(
+      "Bu hizmette taksit yok."
+    );
+    expect(why({ max_installments: 3 }, 4)).toContain(
+      "Bu hizmette en çok 3 taksit olur."
+    );
+  });
+
   it("refuses days that end before they begin", () => {
     const club = openClub();
     expect(
@@ -1071,7 +1088,7 @@ describe("leaving", () => {
     const { enrollment, account } = enrolled(
       club,
       { name: "Aylık", price: 3_100_000, billing_period: "monthly" },
-      { startsOn: "2026-12-01", paid: 3_100_000 }
+      { startsOn: "2026-12-01", endsOn: "2027-06-30", paid: 3_100_000 }
     );
     const { token } = club.call<{ token: string }>("billing.run.preview", {
       month: "2027-01",
@@ -1091,8 +1108,15 @@ describe("leaving", () => {
       { from: "2026-12-01", to: "2026-12-31" },
       { from: "2027-01-01", to: "2027-01-31" },
     ]);
+    // What was sold beside the dues is of no month.
+    club.call("enrollment.extend", {
+      enrollment,
+      days: 5,
+      amount: 10_000,
+      reason: "Uzatma",
+    });
     cancel(club, enrollment);
-    expect(flags()).toEqual([false, true]);
+    expect(flags()).toEqual([false, false, true]);
   });
 
   it("takes who had not begun out of the group, dues of later months whole", () => {

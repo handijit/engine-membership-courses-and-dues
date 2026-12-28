@@ -20,6 +20,7 @@ import {
 import { inClause } from "@handijitcom/engine-kit/sqlite";
 import { tableView, rangeClause } from "@handijitcom/engine-kit/sqlite";
 import { MOVEMENT_TYPE } from "./allocation";
+import type { Accepted } from "./input";
 import type { MembershipWorld } from "./world";
 
 const KINDS = MONEY_ACCOUNT_KINDS.map(({ value }) => value) as AccountKind[];
@@ -34,6 +35,8 @@ type SpentOn = {
   readonly documentRef?: string | null;
   readonly description?: string | null;
   readonly statementLine?: string;
+  /** The questions the user said yes to. */
+  readonly accept?: readonly Accepted[] | undefined;
 };
 
 /** Money put in a till or a bank by hand, or taken out of it: neither income nor an expense. */
@@ -225,6 +228,7 @@ const createTill = ({
     documentRef = null,
     description = null,
     statementLine,
+    accept = [],
   }) => {
     notAhead(date);
     const known = treasury.listCategories().find(({ id }) => id === category);
@@ -240,6 +244,7 @@ const createTill = ({
       partyName,
       documentRef,
       description: description ?? known.name,
+      accept,
       ...(statementLine === undefined
         ? {}
         : { statementLineId: statementLine }),
@@ -303,7 +308,8 @@ const createTill = ({
     list,
     get,
     // A written one is taken back and written again: the till's paper stays true.
-    save: ({ id, values }, previous) => {
+    asks: true,
+    save: ({ id, values, accept }, previous) => {
       const value = fieldOf(values, previous);
       const line = id === null ? null : replaced(id, previous);
       return spend({
@@ -316,6 +322,9 @@ const createTill = ({
         documentRef: value("document_ref") as string | null,
         description: value("description") as string | null,
         ...(line === null ? {} : { statementLine: line }),
+        ...(accept === undefined
+          ? {}
+          : { accept: accept as readonly Accepted[] }),
       }).id;
     },
     remove: () => {

@@ -1210,7 +1210,7 @@ describe("invoices", () => {
     expect(balance(club, ada)).toBe(50_000);
   });
 
-  it("prints lines that add up: quantity × unit price − discount = amount, before VAT", () => {
+  it("prints lines that add up: quantity × unit price − discount = amount, VAT in it and told below alone", () => {
     const club = openClub();
     company(club);
     const ada = club.accountOf(club.person("Ada Kaya").id);
@@ -1225,9 +1225,7 @@ describe("invoices", () => {
     );
     club.call("billing.invoice.issue", { invoice: id, version });
     const lines = printedLines(paper(club, "invoice", id));
-    expect(lines.map(({ amount }) => amount)).toEqual([
-      1090.91, 909.08, 303.03,
-    ]);
+    expect(lines.map(({ amount }) => amount)).toEqual([1200, 999.99, 333.33]);
     for (const { quantity, unitPrice, discount, amount } of lines)
       expect((quantity * unitPrice - discount).toFixed(2)).toBe(
         amount.toFixed(2)
@@ -1405,6 +1403,7 @@ describe("invoices", () => {
       /Bugün ödenmesi gereken<\/td><td class="num">5\.000,01/u
     );
     expect(whole).toMatch(/Vadesi gelmemiş<\/td><td class="num">5\.000,05/u);
+    expect(whole.split("Vadesi gelmemiş")).toHaveLength(2);
     // What is owed today says nothing about a statement of days gone by.
     expect(paper({ to: "2026-12-05" })).not.toContain("Vadesi gelmemiş");
     const sheet = (): string =>
@@ -1414,7 +1413,7 @@ describe("invoices", () => {
           record: account,
         })
       );
-    expect(sheet()).toContain("Vadesi gelmemiş");
+    expect(sheet().split("Vadesi gelmemiş")).toHaveLength(2);
 
     collect(club, account, 500_001);
     expect(state(club, account)).toMatchObject({

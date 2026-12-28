@@ -4,6 +4,7 @@ import {
   accountStatementTemplate,
 } from "@handijitcom/domain-party";
 import type { AccountId, ContactId } from "@handijitcom/domain-party";
+import type { Kurus } from "@handijitcom/decimal";
 import { callListTemplate } from "@handijitcom/doc-template";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
@@ -46,10 +47,6 @@ const LETTER_TEMPLATE: TemplateDefinition = {
 </div>
 {{> footer}}`,
 };
-
-/** The statement tells apart what is to be paid by today and the instalments of later days. */
-const DUES_NOW = "Bugün ödenmesi gereken";
-const DUES_LATER = "Vadesi gelmemiş";
 
 const CARD = `<div class="hd-card">
 <div class="hd-card__body">
@@ -119,26 +116,21 @@ const registerOutputs = (
     const { now, later } = accounts.dues(account);
     return later === 0 || (typeof to === "string" && to < clock.today())
       ? null
-      : { now: moneyText(now), later: moneyText(later) };
+      : { now: now as Kurus, later: later as Kurus };
   };
-  const statementPaper = accountStatementTemplate({
-    key: "membership.account-statement",
-    partyLabel: "Ödeyen",
+  const statementOf = (record: string, params: Params) => ({
+    statement: accounts.statement(record, rangeOf(params)),
+    today: clock.today(),
+    dues: duesOf(record, params),
   });
 
   outputs.register({
     code: "account-statement",
     layouts: {
-      A4: {
-        ...statementPaper,
-        // Above the whole of the debt, in the same table.
-        source: statementPaper.source.replace(
-          "{{#if closingCredit}}",
-          `{{#if dues}}<tr><td>${DUES_NOW}</td><td class="num">{{dues.now}}</td></tr>
-<tr><td>${DUES_LATER}</td><td class="num">{{dues.later}}</td></tr>
-{{/if}}{{#if closingCredit}}`
-        ),
-      },
+      A4: accountStatementTemplate({
+        key: "membership.account-statement",
+        partyLabel: "Ödeyen",
+      }),
     },
     title: (record) => titled("account-statement", customerOf(record).name),
     data: (record, company, params) => ({
@@ -146,31 +138,12 @@ const registerOutputs = (
       document: heading(OUTPUT_NAMES["account-statement"] as string),
       ...accountStatementData({
         customer: customerOf(record),
-        statement: accounts.statement(record, rangeOf(params)),
-        today: clock.today(),
+        ...statementOf(record, params),
       }),
-      dues: duesOf(record, params),
     }),
     excel: (record, params) => {
       customerOf(record);
-      const file = accountStatementFile({
-        statement: accounts.statement(record, rangeOf(params)),
-        today: clock.today(),
-      });
-      const dues = duesOf(record, params);
-      return dues === null
-        ? file
-        : {
-            ...file,
-            tables: file.tables.map((table) => ({
-              ...table,
-              rows: [
-                ...table.rows,
-                [null, DUES_NOW, null, null, dues.now],
-                [null, DUES_LATER, null, null, dues.later],
-              ],
-            })),
-          };
+      return accountStatementFile(statementOf(record, params));
     },
   });
 
@@ -207,7 +180,11 @@ const registerOutputs = (
     layouts: {
       A4: callListTemplate({
         key: "membership.call-list",
-        texts: { account: program.term("person") },
+        texts: {
+          heading: "ARANACAK KİŞİLER",
+          account: program.term("person"),
+          hint: "Konuşulanı Not sütununa yazın.",
+        },
       }),
     },
     data: (_record, company, params) => ({

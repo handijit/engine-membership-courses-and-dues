@@ -174,7 +174,12 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   // What a mark answers is the whole list again: nothing is read twice.
   const [shown, setShown] = useState<LessonList | null>(null);
   const [dialog, setDialog] = useState<
-    "cancel" | "following" | "add" | { readonly lesson: BoardLesson } | null
+    | "cancel"
+    | "following"
+    | "add"
+    | { readonly lesson: BoardLesson }
+    | { readonly clash: string }
+    | null
   >(null);
   const load = useLoad(async () => {
     const list = await call<LessonList>("attendance.list", { session: id });
@@ -207,6 +212,12 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   const reopen = async (): Promise<void> => {
     setShown(await call<LessonList>("attendance.reopen", { session: id }));
   };
+  const takeBack = async (isSure: boolean): Promise<void> => {
+    await call("schedule.session.reopen", { session: id, isSure });
+    setDialog(null);
+    load.reload();
+    await said(`${term("lesson")} yeniden takvimde.`, load.reload);
+  };
   const seat = (contact: string, name: string): Promise<void> =>
     attempt(async () => {
       await call("schedule.book", { session: id, contact, whenFull: "seat" });
@@ -230,31 +241,48 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
           label: term("attendance"),
           onClick: () => navigation.navigate({ view: "attendance" }),
         }}
-        {...(lesson === null ||
-        isClosed ||
-        isCancelled ||
-        lesson.phase === "ahead"
-          ? {}
-          : {
+        {...(isCancelled
+          ? {
               nextStep: {
-                label: "Yoklamayı kapat",
+                label: "İptali geri al",
                 isWrite: true,
                 onClick: () =>
                   attempt(async () => {
-                    const { came, ...list } = await call<
-                      LessonList & { readonly came: number }
-                    >("attendance.close", { session: id });
-                    setShown(list);
-                    await said(
-                      came === 0
-                        ? "Yoklama kapandı."
-                        : `Yoklama kapandı; ${String(came)} kişi geldi yazıldı.`,
-                      load.reload,
-                      reopen
-                    );
+                    try {
+                      await takeBack(false);
+                    } catch (cause) {
+                      if (
+                        !(cause instanceof ProgramRefusalError) ||
+                        cause.code !== "CONFLICT"
+                      )
+                        throw cause;
+                      setDialog({ clash: cause.message });
+                    }
                   }),
               },
-            })}
+            }
+          : lesson === null || isClosed || lesson.phase === "ahead"
+            ? {}
+            : {
+                nextStep: {
+                  label: "Yoklamayı kapat",
+                  isWrite: true,
+                  onClick: () =>
+                    attempt(async () => {
+                      const { came, ...list } = await call<
+                        LessonList & { readonly came: number }
+                      >("attendance.close", { session: id });
+                      setShown(list);
+                      await said(
+                        came === 0
+                          ? "Yoklama kapandı."
+                          : `Yoklama kapandı; ${String(came)} kişi geldi yazıldı.`,
+                        load.reload,
+                        reopen
+                      );
+                    }),
+                },
+              })}
         actions={
           lesson === null
             ? []
@@ -473,6 +501,15 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
               load.reload
             );
           }}
+        />
+      ) : dialog !== null && typeof dialog === "object" && "clash" in dialog ? (
+        <ConfirmDialog
+          isOpen
+          title="Bu saat dolu. Yine de geri alınsın mı?"
+          description={dialog.clash}
+          confirmLabel="Yine de geri al"
+          onClose={() => setDialog(null)}
+          onConfirm={() => attempt(() => takeBack(true))}
         />
       ) : dialog === "following" ? (
         <ConfirmDialog

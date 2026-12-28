@@ -115,6 +115,23 @@ describe("a program on the engine", () => {
     expect(rooms?.list.filters?.map(({ id }) => id)).not.toContain("owed");
     expect(program.forKind("yok").term("group")).toBe("Grup");
   });
+
+  it("offers the kinds of service it sells, a pack of rights only where rights are counted", () => {
+    const kindsOf = (spec: Partial<MembershipProgramSpec>) => {
+      const kind = define(spec).records.find(({ id }) => id === "service")
+        ?.fields["kind"] as { options: readonly { value: string }[] };
+      return kind.options.map(({ value }) => value);
+    };
+    const offer = { kinds: ["dues", "entitlement_pack"] } as const;
+    expect(new Set(kindsOf({ offer }))).toEqual(new Set(offer.kinds));
+    expect(
+      kindsOf({
+        offer,
+        modules: BASE_MODULES,
+        menu: ["today", "people", "reports"],
+      })
+    ).toEqual(["dues"]);
+  });
 });
 
 describe("the engine's lists", () => {

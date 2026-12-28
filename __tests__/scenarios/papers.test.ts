@@ -417,7 +417,7 @@ describe("the letters", () => {
     } as never);
     const theirs = letter(club, "dues-notice", tenant, { dueBy: TODAY });
     expect(theirs).toContain("Kiracı olarak sorumluluğunuz");
-    expect(theirs).toContain("Hesap: TR");
+    expect(theirs).toContain("Hesap: TR33 0006 1005 1978 6457 8413 26.");
     expect(theirs).not.toContain("Yönetici:");
     const code = (record: string, more = {}) =>
       club.refusal("attachments.letter", {
@@ -574,7 +574,7 @@ describe("the printouts", () => {
     expect(card.title).toBe("Kart · Ada Kaya");
     expect(card.html).toContain("4711");
     expect(print(club, "card", ada.id, {}, "A4").html).toContain("dashed");
-    const bare = club.person("Bora", { role_student: false });
+    const bare = club.person("Bora", { role_member: false });
     expect(print(club, "card", bare.id).html).toContain("Bora");
     expect(
       club.refusal("outputs.render", { output: "card", record: "yok" })

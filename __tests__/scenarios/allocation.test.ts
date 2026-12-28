@@ -844,6 +844,7 @@ describe("the year's budget", () => {
     // KMK art. 20 and 37: fuel by the shares, care evenly, the rent taken off by the shares.
     const html = print(club, "operating-plan", "2026");
     expect(html).toContain("Genel kurul karar no: 2026/3");
+    expect(html).toContain("daireler dışından beklenen gelir 1.440,00 TL");
     // Flat 1 of A: 10% of 12.000 + a quarter of 2.400 − 10% of 1.440.
     expect(html).toContain("1.656,00 TL");
     expect(html).toContain("138,00 TL");
@@ -860,6 +861,7 @@ describe("the year's budget", () => {
       items: [{ id: fuel, amount: 100_000, key: heat }],
     });
     const guessed = print(club, "operating-plan", "2027");
+    expect(guessed).not.toContain("beklenen gelir");
     expect(guessed).toContain("400,00 TL");
     expect(guessed).toContain("tahmin edilmiştir");
     const of = (name: string): Row =>

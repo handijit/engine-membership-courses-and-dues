@@ -1,6 +1,7 @@
 import { formatDay, formatPct } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { REFUND_PAYOUTS } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
   RefundPayout,
@@ -370,6 +371,7 @@ const CancelDialog = ({
 }: DialogProps): ReactElement => {
   const { call } = useEngine();
   const said = useSaid();
+  const ask = useAccept();
   const [on, setOn] = useState(today);
   const [reason, setReason] = useState("");
   const [payout, setPayout] = useState<RefundPayout>("cash");
@@ -399,14 +401,18 @@ const CancelDialog = ({
       error={save.error}
       onSubmit={async () => {
         const isDone = await save.run(
-          () =>
-            call("enrollment.cancel", {
+          () => {
+            const given = {
               enrollment: enrollment.id,
               on,
               reason: reason.trim(),
               payout,
               usedAmount,
-            }),
+            };
+            return ask(given, (yes) =>
+              call("enrollment.cancel", { ...given, ...yes })
+            );
+          },
           {
             usedAmount:
               sum?.basis === "amount" &&

@@ -24,15 +24,14 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { NoticeDialog, OpeningDebtDialog } from "./dialogs/account";
-import { ChargeDialog, CollectFor, DepositDialog } from "./dialogs/collect";
-import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
 import {
-  attempt,
-  saveCell,
-  today,
-  useEngine,
-  useScreenNavigation,
-} from "./kit";
+  ChargeDialog,
+  CollectFor,
+  DepositDialog,
+  GiveBackDialog,
+} from "./dialogs/collect";
+import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
+import { attempt, saveCell, useEngine, useScreenNavigation } from "./kit";
 import type { Named } from "./kit";
 import { LegalDialog } from "./legal";
 
@@ -54,15 +53,14 @@ type StatementLine = Omit<StatementRow, "document"> & {
   readonly payment: string | null;
 };
 
-/** The statement's first range: from the first day of last month up to today. */
-const firstRange = (): StatementRange => {
-  const to = today();
-  const [year, month] = to.split("-").map(Number) as [number, number];
-  return {
-    from: new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10),
-    to,
-  };
-};
+/** The whole of the account: a day is asked for by the user alone. */
+const ALL_TIME: StatementRange = { from: "", to: "" };
+
+/** The days that were chosen: an end left empty is open. */
+const chosenDays = ({ from, to }: StatementRange): Partial<StatementRange> => ({
+  ...(from === "" ? {} : { from }),
+  ...(to === "" ? {} : { to }),
+});
 
 /** Hesap: the open debts with their days and every movement of the account. */
 const AccountPanel = ({
@@ -77,7 +75,7 @@ const AccountPanel = ({
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call, print, excel } = useEngine();
-  const [range, setRange] = useState<StatementRange>(firstRange);
+  const [range, setRange] = useState<StatementRange>(ALL_TIME);
   const state = useLoad(
     () => call<{ debts: readonly Debt[] }>("party.account.state", { account }),
     [account]
@@ -86,7 +84,7 @@ const AccountPanel = ({
     () =>
       call<{ opening: number; rows: readonly StatementLine[] }>(
         "party.account.statement",
-        { account, ...range }
+        { account, ...chosenDays(range) }
       ),
     [account, range.from, range.to]
   );
@@ -100,7 +98,7 @@ const AccountPanel = ({
   const item = {
     output: "account-statement",
     record: account,
-    params: { from: range.from, to: range.to },
+    params: chosenDays(range),
   };
   const debts = state.data?.debts ?? [];
   return (
@@ -206,7 +204,7 @@ const AccountPanel = ({
         isLoading={statement.isLoading && statement.data === null}
         error={statement.error}
         onRetry={statement.reload}
-        emptyText="Bu tarihler arasında hareket yok."
+        emptyText="Bu hesapta gösterilecek hareket yok."
       />
       {debt !== null && (
         <DebtDialog
@@ -234,6 +232,8 @@ const useAccountActions = (
   account:
     | (Named & {
         readonly isFlat: boolean;
+        /** What it owes; below zero the business owes it. */
+        readonly balance: number;
         /** One of a family, on whose page it is done: what is written and paid is theirs. */
         readonly contact?: string;
       })
@@ -243,6 +243,8 @@ const useAccountActions = (
   readonly actions: readonly RecordAction[];
   /** Opens Tahsil et: the account's next step. */
   readonly collect: () => void;
+  /** Opens Parayı geri ver: the next step of an account that is owed. */
+  readonly giveBack: () => void;
   readonly invoice: () => void;
   readonly dialog: ReactElement | null;
 } => {
@@ -250,6 +252,7 @@ const useAccountActions = (
   const navigation = useScreenNavigation();
   const [open, setOpen] = useState<
     | "collect"
+    | "giveBack"
     | "charge"
     | "deposit"
     | "invoice"
@@ -262,6 +265,7 @@ const useAccountActions = (
     return {
       actions: [],
       collect: () => undefined,
+      giveBack: () => undefined,
       invoice: () => undefined,
       dialog: null,
     };
@@ -290,6 +294,14 @@ const useAccountActions = (
         onCollected={changed}
       />
     ),
+    giveBack: (
+      <GiveBackDialog
+        account={account}
+        most={-account.balance}
+        onClose={close}
+        onSaved={changed}
+      />
+    ),
     charge: (
       <ChargeDialog
         account={account}
@@ -316,8 +328,19 @@ const useAccountActions = (
   };
   return {
     collect: () => setOpen("collect"),
+    giveBack: () => setOpen("giveBack"),
     invoice: () => setOpen("invoice"),
     actions: [
+      ...(account.balance < 0
+        ? [
+            {
+              id: "give-back",
+              label: "Parayı geri ver",
+              isWrite: true,
+              onSelect: () => setOpen("giveBack"),
+            },
+          ]
+        : []),
       {
         id: "charge",
         label: "Borç yaz",

@@ -106,6 +106,8 @@ type Schedule = {
     session: string,
     reason: string
   ) => readonly (Recipient & { readonly person: string })[];
+  /** Takes a cancellation back; hours given away meanwhile are refused unless `isSure`. */
+  readonly reopenLesson: (session: string, isSure: boolean) => void;
   readonly board: (query: {
     readonly from: string;
     readonly to: string;
@@ -406,6 +408,14 @@ const createSchedule = (
         ...people.recipient(contact),
         person: name,
       }));
+    },
+    reopenLesson: (session, isSure) => {
+      const { version } = scheduling.sessions.get(session);
+      scheduling.sessions.reopen(
+        session,
+        version,
+        optionsOf(isSure ? "İptal geri alındı" : null)
+      );
     },
     board: ({ from, to, group = null, instructor = null, room = null }) =>
       (
