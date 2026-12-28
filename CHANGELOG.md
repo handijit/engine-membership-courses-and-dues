@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
 ### Added
 
 - The lists say it without opening the record: an enrolment's fee, what was paid of it and what is left, a person's
