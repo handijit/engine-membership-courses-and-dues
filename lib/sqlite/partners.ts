@@ -22,9 +22,12 @@ import { duesRule } from "./allocation";
 import { lira } from "./allocation-outputs";
 import { dayText } from "./board";
 import { CONTACT_TYPE } from "./services";
+import { leftOfSql, paidOfSql } from "./whose";
 import type { MembershipWorld } from "./world";
 
 const CONTRACT_TYPE = "contract.contract";
+/** The debts (`r`) written of a contract (`t`), as SQL. */
+const OF_CONTRACT = `r.source_type = '${CONTRACT_TYPE}' AND r.source_id = t.id`;
 /** The item a partner's debt is entered as, made when the first is written. */
 const PARTNER_ITEM = "sponsorship";
 
@@ -119,6 +122,7 @@ const createPartners = (
     select: () => `c.name AS partner, c.id AS firm, t.title AS subject,
       t.starts_on AS starts_on, t.ends_on AS ends_on, t.amount AS amount, t.renewal_task_days AS warn_days,
       t.scope_note AS scope, t.note AS note, t.account_id AS account, ${stateSql()} AS state,
+      NULLIF(c.phone, '') AS phone, ${paidOfSql(OF_CONTRACT)} AS paid, ${leftOfSql(OF_CONTRACT)} AS owed,
       MAX(CAST(julianday(t.ends_on) - julianday('${clock.today()}') AS INTEGER), 0) AS days_left`,
     joins:
       "JOIN party_account a ON a.id = t.account_id JOIN party_contact c ON c.id = a.contact_id",

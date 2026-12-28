@@ -188,32 +188,67 @@ const createInvoices = (world: MembershipWorld): Invoices => {
   };
 
   invoices.ensureSeries();
+  // Without a restore: a removed draft is prepared again from charges another invoice may have by then.
+  const record = omit(
+    documentRecordService(documents, {
+      types: [...SALES_INVOICE_TYPES],
+      row: (document) => ({
+        lacks_e_document:
+          isStanding(document) && document.eDocumentNumber === null,
+      }),
+      filters: {
+        // The same rule as `lacks_e_document`, asked of the file: no row is read for it.
+        "no-e-document": {
+          query: (value) => ({
+            lacksEDocument: value === true,
+            rejectedNeedsEDocument: false,
+          }),
+        },
+      },
+    }),
+    "restore"
+  ) as unknown as RecordService;
+  /** What each of these invoices is for and whom to call, asked once for the whole page. */
+  const withAbout = <Item extends { readonly id: string }>(
+    rows: readonly Item[]
+  ): Item[] => {
+    const said = new Map(
+      (
+        data.db
+          .prepare(
+            `SELECT d.id, NULLIF(c.phone, '') AS phone,
+               (SELECT group_concat(description, ', ') FROM (SELECT DISTINCT l.description FROM commercialdocument_line l
+                 WHERE l.document_id = d.id AND l.deleted_at IS NULL ORDER BY l.position)) AS about
+             FROM commercialdocument_document d LEFT JOIN party_account a ON a.id = d.account_id
+               LEFT JOIN party_contact c ON c.id = a.contact_id
+             WHERE d.id IN (SELECT value FROM json_each(?))`
+          )
+          .all(JSON.stringify(rows.map(({ id }) => id))) as {
+          id: string;
+          phone: string | null;
+          about: string | null;
+        }[]
+      ).map((row) => [row.id, row])
+    );
+    return rows.map((row) => ({ ...row, ...said.get(row.id) }));
+  };
   return {
     need,
     isIssued,
     isReturn: ({ type }) => type === SALES_RETURN,
     invoiceable,
     returnable,
-    // Without a restore: a removed draft is prepared again from charges another invoice may have by then.
-    record: omit(
-      documentRecordService(documents, {
-        types: [...SALES_INVOICE_TYPES],
-        row: (document) => ({
-          lacks_e_document:
-            isStanding(document) && document.eDocumentNumber === null,
-        }),
-        filters: {
-          // The same rule as `lacks_e_document`, asked of the file: no row is read for it.
-          "no-e-document": {
-            query: (value) => ({
-              lacksEDocument: value === true,
-              rejectedNeedsEDocument: false,
-            }),
-          },
-        },
-      }),
-      "restore"
-    ) as unknown as RecordService,
+    record: {
+      ...record,
+      list: (query) => {
+        const page = record.list(query);
+        return { ...page, rows: withAbout(page.rows) };
+      },
+      get: (id) => {
+        const row = record.get(id);
+        return row === null ? null : (withAbout([row])[0] as typeof row);
+      },
+    },
     draft: (account, accruals, exemption) => {
       const lines = new Map(
         invoiceable(account).map((line) => [line.accrual, line])

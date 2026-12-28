@@ -100,7 +100,7 @@ it("starts the dues with a flat let off, and changes its discount in place", asy
   );
   const form = await screen.findByTestId("units-dues-dialog");
   fireEvent.click(within(form).getAllByRole("combobox")[0] as HTMLElement);
-  fireEvent.click(await screen.findByRole("option", { name: "Aylık aidat" }));
+  fireEvent.click(await screen.findByRole("option", { name: /^Aylık aidat/ }));
   await type(await cellOf(/Ada Ak/, 3), "100");
   await waitFor(() => expect(within(form).getByText("Muaf")).toBeTruthy());
   fireEvent.click(
@@ -115,7 +115,7 @@ it("starts the dues with a flat let off, and changes its discount in place", asy
   expect(await screen.findByText("Muaf")).toBeTruthy();
   await type(await cellOf(/Muaf/, 1), "25");
   expect(await screen.findByText("%25")).toBeTruthy();
-  expect(screen.getByText(/900,00/)).toBeTruthy();
+  expect(screen.getAllByText(/900,00/).length).toBeGreaterThan(0);
 });
 
 it("opens an account with every day of it, and carries over what is before the days chosen", async () => {

@@ -10,7 +10,7 @@ import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { badge, day, money, name, text } from "../columns";
+import { badge, day, money, name, phone, text } from "../columns";
 import { attempt, useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
@@ -42,14 +42,16 @@ const InvoicesPage = ({
     placeholder: "Numara ya da ad",
     onOpen: (row: Row) => navigation.navigate({ view: "invoice", id: row.id }),
     columns: [
-      name("Numara", "number"),
-      day("date", "Tarih"),
-      text("party_name", "Kime"),
+      name("Kime", "party_name"),
+      text("about", "Ne için"),
+      money("payable", "Tutar"),
       badge("status", "Durum", TONES, (value) =>
         optionOf("invoice", "status", value)
       ),
+      day("date", "Tarih"),
+      text("number", "Numara"),
+      phone(),
       text("e_document_number", "e-Belge no"),
-      money("payable", "Tutar"),
     ],
   };
   return (

@@ -17,7 +17,10 @@ const DayEndPage = (): ReactElement => {
           ),
         // Asking for the till opens its day.
         open: () => Promise.resolve(),
-        close: (counts) => call("treasury.session.close", { counts }),
+        close: (counts, yes) =>
+          call("treasury.session.close", {
+            counts: counts.map((count) => ({ ...count, ...yes })),
+          }),
         print: (sessions) =>
           sessions.length === 1
             ? print({ output: "cash-close", record: sessions[0] as string })

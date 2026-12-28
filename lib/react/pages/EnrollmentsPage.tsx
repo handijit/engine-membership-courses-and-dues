@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "../buttons";
-import { badge, count, day, name, text } from "../columns";
+import { badge, count, day, money, name, phone, text } from "../columns";
 import { RenewDialog, UnitsDialog } from "../dialogs/enrollment";
 import {
   attempt,
@@ -109,16 +109,20 @@ const EnrollmentsPage = ({
         : {}),
       columns: [
         name(term("person"), "contact_name"),
+        ...(isOfFlats ? [text("unit_name", term("unit"))] : []),
         text("service_name", term("service")),
-        ...(has("program")
-          ? [text("group_name", term("group"))]
-          : [text("unit_name", term("unit"))]),
-        day("starts_on", "Başlangıç"),
-        day("ends_on", "Bitiş"),
+        ...(has("program") ? [text("group_name", term("group"))] : []),
+        money("net_amount", "Ücret"),
+        money("paid", "Ödenen"),
+        money("owed", "Kalan borç"),
         ...(hasRights ? [count("remaining", "Kalan hak")] : []),
         badge("state", "Durum", ENROLLMENT_TONES, (state) =>
           optionOf("enrollment", "state", state)
         ),
+        phone(),
+        day("starts_on", "Başlangıç"),
+        day("ends_on", "Bitiş"),
+        text("number", "Kayıt no"),
         ...(canRenew
           ? [
               {

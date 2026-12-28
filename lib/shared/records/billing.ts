@@ -16,6 +16,8 @@ const INVOICE = defineRecord({
     // Its day is the day it is issued; what is owed and until when stands on the charges themselves.
     ...omit(DOCUMENT, "due_date", "note"),
     date: { ...DOCUMENT.date, readOnly: true },
+    about: { kind: "text", label: "Ne için", readOnly: true },
+    phone: { kind: "phone", label: "Telefon", readOnly: true },
     lacks_e_document: {
       kind: "boolean",
       label: "e-Belgesi girilmemiş",
@@ -25,12 +27,14 @@ const INVOICE = defineRecord({
   title: "number",
   list: {
     columns: [
-      { field: "number" },
-      { field: "date" },
       { field: "party_name" },
-      { field: "status", sortable: false, priority: 1 },
+      { field: "about", sortable: false },
       { field: "payable" },
-      { field: "e_document_number", sortable: false, priority: 2 },
+      { field: "status", sortable: false },
+      { field: "date" },
+      { field: "number" },
+      { field: "phone", sortable: false },
+      { field: "e_document_number", sortable: false },
     ],
     defaultSort: { field: "date", direction: "desc" },
     filters: [
@@ -51,6 +55,8 @@ const INVOICE = defineRecord({
       "number",
       "date",
       "party_name",
+      "phone",
+      "about",
       "status",
       "subtotal",
       "vat_total",

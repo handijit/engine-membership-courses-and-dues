@@ -17,6 +17,7 @@ import {
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { LAST_PAYMENT } from "./account";
 import type { Accounts } from "./account";
 import { METER_TYPE } from "./meters";
 import { createAccountNames, unitAccountName } from "./names";
@@ -83,6 +84,14 @@ const heldBySearched = (today: string): string =>
 const OWED = `COALESCE((SELECT SUM(b.debit - b.credit) FROM party_balance b WHERE b.account_id IN (
   SELECT w.party_id FROM asset_ownership w WHERE w.object_id = t.id AND w.deleted_at IS NULL)), 0)`;
 
+/** What the unit is asked for every month today: its running dues after their discount. */
+const duesSql = (today: string): string =>
+  `(SELECT SUM(e.net_amount) FROM membership_enrollment e WHERE e.unit_object_id = t.id
+      AND e.status IN ('active', 'frozen') AND e.deleted_at IS NULL AND (e.ends_on IS NULL OR e.ends_on >= '${today}'))`;
+/** The day something was last paid on any account the unit had. */
+const LAST_PAID = `(SELECT MAX(last) FROM (SELECT ${LAST_PAYMENT} AS last FROM party_account a WHERE a.id IN (
+  SELECT w.party_id FROM asset_ownership w WHERE w.object_id = t.id AND w.deleted_at IS NULL)))`;
+
 /** An owned flat nobody lives in: it has no tenant and its people count is written as none. */
 const NOBODY = `json_extract(t.custom_json, '$.people_count') = 0`;
 
@@ -130,12 +139,17 @@ const createUnits = (
       LEFT JOIN asset_object p ON p.id = t.parent_id`,
     select: () => {
       const today = clock.today();
+      // Its tenant, else the owner of a flat that is not empty.
+      const living = (column: string): string =>
+        `CASE WHEN ${holder("tenant", "1", today)} IS NOT NULL THEN ${holder("tenant", column, today)}
+          WHEN ${NOBODY} THEN NULL ELSE ${holder("owner", column, today)} END`;
       return `t.name AS name, y.code AS kind, t.parent_id AS parent, t.capacity AS capacity,
         ${FIELDS.map((field) => `json_extract(t.custom_json, '$.${field}') AS ${field}`).join(", ")},
         NULLIF(t.note, '') AS note, t.code AS path,
         ${holder("owner", "c.name", today)} AS owner,
-        COALESCE(${holder("tenant", "c.name", today)},
-          CASE WHEN ${NOBODY} THEN NULL ELSE ${holder("owner", "c.name", today)} END) AS occupant,
+        ${living("c.name")} AS occupant,
+        ${living("c.id")} AS occupant_contact, ${living("NULLIF(c.phone, '')")} AS phone,
+        ${duesSql(today)} AS dues, ${LAST_PAID} AS last_payment,
         ${OWED} AS owed, ${holding(today)} AS holding`;
     },
     name: "p.code_key, length(t.code), t.code_key",

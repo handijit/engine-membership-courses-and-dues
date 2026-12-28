@@ -6,6 +6,25 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The lists say it without opening the record: an enrolment's fee, what was paid of it and what is left, a person's
+  services and last payment, a flat's dues and who lives there, a contract's paid part, what an invoice is for, the
+  phone of whom to call. A field without an amount reads "–".
+- A month begun in its middle is asked for by its days, whole or not at all, chosen where the enrolment is written and
+  where dues are started for the flats. The files get a second schema step (`membership_enrollment.first_month`); an
+  enrolment of before stays by its days.
+- "Gelir ve gider" sets what was charged ("Yazılan") beside what was taken ("Alınan") for each item; a payment counts
+  for an item on the day it closes its debt.
+- The month's dues mark who is in no group any more, still chosen.
+- The day end asks before it is closed with 1.000 TL or more over or short.
+- A service is chosen with its price beside it, a payer with what they owe, and a fault written on a flat's page is
+  reported by who lives there. The notice and the reminder of a debt say the flat and the phone.
+
+### Changed
+
+- A family is one line of the debts, with each child's part; the empty accounts of its members are not listed.
+
 ### Fixed
 
 - Leaving an enrolment that has neither a last day, rights nor lessons no longer keeps the whole fee from the first

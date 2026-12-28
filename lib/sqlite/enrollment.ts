@@ -17,7 +17,10 @@ import {
   CONTACT,
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import type { PersonRole } from "@handijitcom/engine-membership-courses-and-dues";
+import type {
+  FirstMonth,
+  PersonRole,
+} from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { Accounts } from "./account";
 import type { Dues } from "./dues";
@@ -36,6 +39,7 @@ import {
 import { takeBackRow } from "./take-back";
 import { EVERY_UNIT } from "./units";
 import type { Units } from "./units";
+import { leftOfSql, ofEnrollment, paidOfSql } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** A person of the wizard: one there is, or a new card. */
@@ -65,6 +69,8 @@ type EnrollmentStart = {
   readonly isSure: boolean;
   /** Dues are charged for the first month at once, not with the month's run. */
   readonly isFirstCharged: boolean;
+  /** How a month begun in its middle is asked for, now or by the month's run; default by its days. */
+  readonly firstMonth?: FirstMonth;
   readonly source?: { readonly type: string; readonly id: string };
 };
 
@@ -84,6 +90,7 @@ type WizardSubmit = {
   readonly hasContract: boolean;
   readonly isSure: boolean;
   readonly isFirstCharged: boolean;
+  readonly firstMonth?: FirstMonth;
   readonly source?: { readonly type: string; readonly id: string };
 };
 
@@ -135,6 +142,7 @@ type Enrollments = {
     /** Null: every flat someone lives in. */
     readonly units: readonly string[] | null;
     readonly startsOn: string;
+    readonly firstMonth?: FirstMonth;
     /** What some of them pay less, in hundredths of a percent; the whole of it is let off. */
     readonly discounts?: readonly FlatDiscount[];
   }) => { readonly added: readonly string[]; readonly skipped: number };
@@ -345,7 +353,8 @@ const createEnrollments = (
   const record = tableRecord(data, {
     table: MEMBERSHIP_TABLE.enrollment,
     joins: `JOIN party_contact c ON c.id = t.contact_id JOIN membership_service s ON s.id = t.service_id
-      LEFT JOIN membership_group g ON g.id = t.group_id LEFT JOIN asset_object u ON u.id = t.unit_object_id`,
+      LEFT JOIN membership_group g ON g.id = t.group_id LEFT JOIN asset_object u ON u.id = t.unit_object_id
+      JOIN party_account a ON a.id = t.account_id JOIN party_contact y ON y.id = a.contact_id`,
     read: ({ is_ending: ending, is_low: low, ...row }) => ({
       ...row,
       is_ending: ending === 1,
@@ -357,6 +366,7 @@ const createEnrollments = (
         t.account_id AS account, t.service_id AS service, s.name AS service_name,
         t.group_id AS "group", g.name AS group_name, t.unit_object_id AS unit, u.code AS unit_name,
         t.starts_on AS starts_on, t.ends_on AS ends_on, t.net_amount AS net_amount,
+        ${paidOfSql(ofEnrollment("t"))} AS paid, ${leftOfSql(ofEnrollment("t"))} AS owed, COALESCE(NULLIF(c.phone, ''), NULLIF(y.phone, '')) AS phone,
         t.list_price AS list_price, t.discount_pct2 AS discount_pct2, t.contract_no AS contract_no, t.end_reason AS end_reason,
         t.billing_plan_id AS billing_plan, ${remainingSql(today)} AS remaining, ${stateSql(today)} AS state`;
     },
@@ -592,6 +602,7 @@ const createEnrollments = (
     hasContract,
     isSure,
     isFirstCharged,
+    firstMonth = "days",
     source,
   }: EnrollmentStart): Enrolled => {
     const { service, list, net, plan, evaluation, isTight } = price;
@@ -623,6 +634,7 @@ const createEnrollments = (
       status: "active",
       list_price: list,
       net_amount: net,
+      first_month: firstMonth === "days" ? null : firstMonth,
       discount_pct2: discount,
       contract_no: hasContract
         ? numbers.next("membership.contract", { prefix: "S", width: 5 }).text
@@ -1064,7 +1076,13 @@ const createEnrollments = (
       put(enrollment, { discount_pct2: pct2 });
       repriceUnit(row, flatPrice(row["service"] as string, pct2));
     },
-    enrolUnits: ({ service, units: asked, startsOn, discounts = [] }) => {
+    enrolUnits: ({
+      service,
+      units: asked,
+      startsOn,
+      firstMonth,
+      discounts = [],
+    }) => {
       const taken = activeUnits(service);
       const every = asked ?? everyUnit();
       const rates = new Map(discounts.map(({ unit, pct2 }) => [unit, pct2]));
@@ -1088,6 +1106,7 @@ const createEnrollments = (
           hasContract: false,
           isSure: true,
           isFirstCharged: false,
+          firstMonth,
         });
         added.push(enrollment);
       }

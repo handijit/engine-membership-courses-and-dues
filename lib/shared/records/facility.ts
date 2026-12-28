@@ -65,7 +65,7 @@ const FAULT = defineRecord({
     assignee: { kind: "text", label: "Kim bakıyor", readOnly: true },
     work_done: { kind: "text", label: "Yapılan iş", readOnly: true },
     completed_on: { kind: "date", label: "Kapandığı gün", readOnly: true },
-    days: { kind: "integer", label: "Gün", readOnly: true },
+    days: { kind: "integer", label: "Geçen gün", readOnly: true },
   },
   title: "detail",
   list: {

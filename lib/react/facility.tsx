@@ -7,7 +7,7 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { useRecordColumns } from "./cells";
-import { day } from "./columns";
+import { count, day, text } from "./columns";
 import {
   formFields,
   textOf,
@@ -85,10 +85,19 @@ const faultColumns = ({
         },
       ]
     : []),
+  count("days", "Geçen gün", "0"),
+  text("reporter_name", "Bildiren"),
 ];
 
 /** Arızalar: a place's own, the newest first. */
-const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
+const UnitFaults = ({
+  unit,
+  reporter,
+}: {
+  readonly unit: Named;
+  /** Who lives there: a new fault is theirs until another is written. */
+  readonly reporter: Named | null;
+}): ReactElement => {
   const { lower, recordOf, term } = useEngine();
   const navigation = useScreenNavigation();
   const [isAdding, setAdding] = useState(false);
@@ -140,7 +149,13 @@ const UnitFaults = ({ unit }: { readonly unit: Named }): ReactElement => {
           record="fault"
           row={null}
           fields={formFields(recordOf("fault"))}
-          initial={{ unit: unit.id, unit_name: unit.name }}
+          initial={{
+            unit: unit.id,
+            unit_name: unit.name,
+            ...(reporter === null
+              ? {}
+              : { reporter: reporter.id, reporter_name: reporter.name }),
+          }}
           title={label}
           onClose={() => setAdding(false)}
           onSaved={(row) => open(String(row.id))}

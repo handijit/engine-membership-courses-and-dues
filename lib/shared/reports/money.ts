@@ -71,25 +71,52 @@ const chargesAndPayments = (): ReportDefinition => ({
   sort: { key: "month", direction: "desc" },
 });
 
-/** What came in for which item and what money was spent on; money put in or taken out by hand is neither. */
+/** Money taken that closed no debt yet, less what was given back. */
+const UNSPENT = "Borca sayılmamış ödeme";
+/** An allocation (`x`) counts from the day it was written; one written with its payment (`k`), on the payment's. */
+const COUNTS_ON = `CASE WHEN report_day(x.created_at) = report_day(k.created_at) THEN k.date
+  ELSE MAX(report_day(x.created_at), k.date) END`;
+/**
+ * What was taken for which item, by the day: a payment stands under no item until a debt takes it,
+ * and moves to the debt's on the day it does, so that a day gone by keeps what it said.
+ */
+const RECEIVED = `SELECT 'taken:' || z.date || z.item, z.date, 'Gelir', z.item, 'Tahsilat', 0, SUM(z.amount), 0 FROM (
+    SELECT m.date AS date, '${UNSPENT}' AS item,
+      CASE WHEN COALESCE(o.side, m.side) = 'credit' THEN 1 ELSE -1 END * CASE WHEN o.id IS NULL THEN m.amount ELSE -m.amount END AS amount
+    FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
+    WHERE m.deleted_at IS NULL AND COALESCE(o.side, m.side) || COALESCE(o.kind, m.kind) IN ('creditcollection', 'debitrefund')
+    UNION ALL
+    SELECT ${COUNTS_ON}, CASE s.value WHEN 1 THEN COALESCE(i.name, CASE d.kind WHEN 'opening' THEN 'Önceki borç' ELSE 'Diğer' END) ELSE '${UNSPENT}' END,
+      s.value * CASE WHEN x.reversal_of IS NULL THEN x.amount ELSE -x.amount END
+    FROM party_allocation x JOIN party_movement k ON k.id = x.credit_id AND k.kind = 'collection'
+      JOIN party_movement d ON d.id = x.debit_id AND d.kind <> 'refund'
+      LEFT JOIN billingschedule_accrual r ON r.party_movement_id = d.id
+      LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id, json_each('[1,-1]') s
+    WHERE x.deleted_at IS NULL) z
+  GROUP BY z.date, z.item HAVING SUM(z.amount) <> 0`;
+
+/** What was asked and taken for which item and what money was spent on; money put in or taken out by hand is neither. */
 const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
   id: "income-and-expense",
   group: "treasury",
   title: "Gelir ve gider",
   description:
-    "Kalem kalem yazılan gelir ve ödenen gider; geri alınan, geri alındığı gün düşülür.",
-  keywords: "kâr zarar kalem gider gelir",
+    "Kalem kalem yazılan borç, alınan ödeme ve ödenen gider; geri alınan, geri alındığı gün düşülür.",
+  keywords: "kâr zarar kalem gider gelir tahsilat",
   source: `SELECT r.id AS id, r.date AS date, 'Gelir' AS side, COALESCE(i.name, 'Diğer') AS item,
       CASE WHEN r.reversal_of IS NULL THEN COALESCE(r.description, '')
         ELSE 'Geri alındı: ' || COALESCE(x.description, '') END AS description,
       CASE r.side WHEN 'debit' THEN r.amount ELSE -r.amount END AS income,
-      0 AS expense
+      0 AS received, 0 AS expense
     FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
       LEFT JOIN billingschedule_accrual x ON x.id = COALESCE(r.reversal_of, r.reversed_by)
     WHERE r.deleted_at IS NULL AND x.date IS NOT r.date
     UNION ALL
+    ${RECEIVED}
+    UNION ALL
     SELECT t.id, t.date, CASE ${MONEY_KIND} WHEN 'income' THEN 'Gelir' ELSE 'Gider' END, COALESCE(g.name, 'Diğer'),
       ${MONEY_TEXT}, CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE 0 END,
+      CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE 0 END,
       CASE ${MONEY_KIND} WHEN 'expense' THEN -t.amount ELSE 0 END
     FROM ${MONEY_ROWS} LEFT JOIN treasury_category g ON g.id = ${MONEY_ITEM}
     WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${MONEY_ITEM} IS NOT NULL AND ${COUNTED}`,
@@ -99,7 +126,8 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
     { key: "side", label: "Gelir ya da gider", kind: "text" },
     { key: "item", label: term("revenueItem"), kind: "text" },
     { key: "description", label: "Açıklama", kind: "text" },
-    money("income", "Gelir"),
+    money("income", "Yazılan"),
+    money("received", "Alınan"),
     money("expense", "Gider"),
   ],
   filters: [during()],

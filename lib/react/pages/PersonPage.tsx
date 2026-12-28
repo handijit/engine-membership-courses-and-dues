@@ -935,14 +935,19 @@ const Enrolled = ({
     undefined,
     [
       name(term("service"), "service_name"),
-      text("group_name", term("group")),
-      day("starts_on", "Başlangıç"),
-      day("ends_on", "Bitiş"),
-      ...(profile.hasRights ? [count("remaining", "Kalan hak")] : []),
+      // A flat's dues are of a flat, a course is of a group.
+      ...(profile.isModuleOn("program")
+        ? [text("group_name", term("group"))]
+        : [text("unit_name", term("unit"))]),
       money("net_amount", "Ücret"),
+      money("paid", "Ödenen"),
+      money("owed", "Kalan borç"),
+      ...(profile.hasRights ? [count("remaining", "Kalan hak")] : []),
       badge("state", "Durum", ENROLLMENT_TONES, (state) =>
         optionOf("enrollment", "state", state)
       ),
+      day("starts_on", "Başlangıç"),
+      day("ends_on", "Bitiş"),
     ],
     // Days, rights and the fee change on its page, where the debts follow: no cell is saved here.
     { closed: "page", onOpen: open, onChanged: () => undefined }

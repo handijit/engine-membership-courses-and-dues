@@ -11,6 +11,7 @@ import { RowButton, RowButtons } from "../buttons";
 import {
   badge,
   choice,
+  day,
   inUse,
   money,
   name,
@@ -73,7 +74,9 @@ const StaffPage = ({
     columns: [
       name(),
       text("title", "Unvan"),
+      text("skill_names", term("skill.plural")),
       phone(),
+      day("hired_on", "İşe giriş"),
       yesNo("active", "Çalışıyor"),
     ],
   } as const;

@@ -19,6 +19,7 @@ import {
 import { addMonths } from "@handijitcom/date";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import type { FirstMonth } from "@handijitcom/engine-membership-courses-and-dues";
 import { MoneyField } from "../dialogs/collect";
 import { misfitText } from "../dialogs/member";
 
@@ -33,6 +34,8 @@ import {
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
 import { LIST_LIMIT } from "../kit";
+import { FirstMonthField } from "../first-month";
+import type { FirstMonthPrices } from "../first-month";
 import { ServiceChoice } from "../service";
 
 /** A person as the enrolment writes them: one who has a card, or a new one. */
@@ -80,6 +83,8 @@ type Preview = {
     readonly usedDays: number;
     readonly periodDays: number;
   } | null;
+  /** What a month begun in its middle comes to by each choice; null: nothing to choose. */
+  readonly firstMonth: FirstMonthPrices | null;
   /** Nothing says when it ends: the last day is asked for. */
   readonly needsEnd: boolean;
   readonly suggestedEnd: string | null;
@@ -97,10 +102,20 @@ const daysText = ({ usedDays, periodDays }: NonNullable<Preview["first"]>) =>
     ? ""
     : ` (${String(usedDays)} / ${String(periodDays)} gün)`;
 /** What saving writes, said beside the button. */
-const summaryOf = ({ billing, first, net, plan }: Preview): string => {
+const summaryOf = ({
+  billing,
+  first,
+  firstMonth,
+  net,
+  plan,
+}: Preview): string => {
   const period = PERIODS[billing];
-  return first !== null && period !== undefined
-    ? `Şimdi yazılacak: ${first.label} ${formatMoney(first.amount)}${daysText(first)}. ${period.then} ${formatMoney(net)}.`
+  return period !== undefined && (first !== null || firstMonth !== null)
+    ? `${
+        first === null
+          ? `${firstMonth?.label ?? ""} için borç yazılmaz`
+          : `Şimdi yazılacak: ${first.label} ${formatMoney(first.amount)}${daysText(first)}`
+      }. ${period.then} ${formatMoney(net)}.`
     : `Ücret ${formatMoney(net)}${plan.length < 2 ? "" : ` · ${String(plan.length)} ödeme`}`;
 };
 
@@ -350,6 +365,7 @@ const EnrollPage = ({
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [installments, setInstallments] = useState("1");
   const [firstDueOn, setFirstDueOn] = useState(today);
+  const [firstMonth, setFirstMonth] = useState<FirstMonth>("days");
   const [hasContract, setContract] = useState(true);
   const [hasCard, setCard] = useState(false);
   // Each is said yes to by its own tick; another person or group is asked about anew.
@@ -434,6 +450,7 @@ const EnrollPage = ({
     downPayment: downPayment ?? 0,
     installments: count,
     firstDueOn,
+    firstMonth,
   };
   const price = useLoad(
     () =>
@@ -486,6 +503,7 @@ const EnrollPage = ({
         downPayment: takesInstalments ? (downPayment ?? 0) : 0,
         installments: takesInstalments ? count : 1,
         firstDueOn,
+        firstMonth: seen?.firstMonth == null ? "days" : firstMonth,
         hasContract,
         isSure: (isUnfit && isFitSure) || (isTight && isStaffChild),
       }
@@ -709,6 +727,15 @@ const EnrollPage = ({
             />
           </FormGridItem>
           {needsEnd && endField}
+          {seen !== null && seen.firstMonth !== null && (
+            <FormGridItem span={12}>
+              <FirstMonthField
+                prices={seen.firstMonth}
+                value={firstMonth}
+                onChange={setFirstMonth}
+              />
+            </FormGridItem>
+          )}
           {isOld && (
             <FormGridItem span={12}>
               <Checkbox

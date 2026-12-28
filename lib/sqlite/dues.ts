@@ -12,6 +12,7 @@ import type {
   Days,
   DuesLine,
   DuesPeriod,
+  FirstMonth,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { MembershipWorld } from "./world";
@@ -33,12 +34,14 @@ type DuesPayer = {
   readonly amount: number;
   readonly startsOn: string;
   readonly endsOn: string | null;
+  /** How the month it began in is asked for; null: by its days. */
+  readonly first: FirstMonth | null;
 };
 
 const PAYER_SQL = `SELECT e.id, e.enrollment_no AS number, e.contact_id AS contact, e.account_id AS account,
     e.unit_object_id AS unit, e.service_id AS service, s.name AS serviceName,
     s.revenue_item_id AS revenueItem, s.billing_period AS billing, e.net_amount AS amount,
-    e.starts_on AS startsOn, e.ends_on AS endsOn
+    e.starts_on AS startsOn, e.ends_on AS endsOn, e.first_month AS first
   FROM membership_enrollment e JOIN membership_service s ON s.id = e.service_id
   WHERE e.deleted_at IS NULL`;
 
@@ -92,7 +95,7 @@ const createDues = ({
       )
       .all(enrollment) as Days[];
   const lineOf: Dues["lineOf"] = (
-    { billing, amount, startsOn, endsOn },
+    { billing, amount, startsOn, endsOn, first },
     month,
     stretches
   ) =>
@@ -101,6 +104,7 @@ const createDues = ({
       amount,
       startsOn,
       endsOn,
+      first,
       month,
       frozen: stretches,
     });

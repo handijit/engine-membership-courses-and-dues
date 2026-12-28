@@ -28,6 +28,8 @@ type RunLine = {
   readonly service: string;
   /** Marked as gone while the enrolment still runs: left out until the user says otherwise. */
   readonly isLeft: boolean;
+  /** Dues of a group's service while the person is in no group: chosen still, and said. */
+  readonly isGroupless: boolean;
   /** The month's dues by its days; 0 where only the month before is settled. */
   readonly amount: number;
   readonly usedDays: number;
@@ -50,6 +52,11 @@ type RunPreview = {
   readonly charged: number;
   /** Frozen for the whole of their period. */
   readonly frozen: readonly {
+    readonly enrollment: string;
+    readonly name: string;
+  }[];
+  /** Began in the middle of the month, agreed that it is not asked for. */
+  readonly skipped: readonly {
     readonly enrollment: string;
     readonly name: string;
   }[];
@@ -126,6 +133,12 @@ const roleSql = (day: string): string =>
     WHERE w.object_id = p.unit AND h.contact_id = o.id AND w.deleted_at IS NULL AND w.from_date <= '${day}'
       AND (w.to_date IS NULL OR w.to_date >= '${day}') ORDER BY w.role LIMIT 1)`;
 
+/** Whether somebody enrolled in a group (`e`) is in none any more by the end of the month (`next`: the day after). */
+const grouplessSql = (next: string): string =>
+  `(EXISTS (SELECT 1 FROM membership_enrollment e WHERE e.id = p.id AND e.group_id IS NOT NULL)
+    AND NOT EXISTS (SELECT 1 FROM membership_group_member m JOIN membership_group g ON g.id = m.group_id AND g.deleted_at IS NULL
+      WHERE m.contact_id = p.contact AND m.deleted_at IS NULL AND m.makeup = 0 AND (m.ends_on IS NULL OR m.ends_on >= '${next}')))`;
+
 const createDuesRuns = (
   { clock, data, program, services: { billingSchedule } }: MembershipWorld,
   {
@@ -156,7 +169,7 @@ const createDuesRuns = (
     const next = addMonths(first, 1);
     const payers = data.db
       .prepare(
-        `SELECT p.*, c.name AS person, c.status = 'passive' AS isLeft, o.name AS payer, u.code AS unitCode, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
+        `SELECT p.*, c.name AS person, c.status = 'passive' AS isLeft, o.name AS payer, u.code AS unitCode, ${grouplessSql(next)} AS isGroupless, ${roleSql(clock.today())} AS role FROM (${PAYER_SQL} AND e.status = 'active'
              AND (s.billing_period IN ('monthly', 'quarterly', 'yearly') OR EXISTS (SELECT 1 FROM membership_usage_rule v
                WHERE v.service_id = s.id AND v.unit_amount > 0 AND v.active = 1 AND v.deleted_at IS NULL)) AND e.starts_on < ?1
              AND (e.ends_on IS NULL OR e.ends_on >= ?2)
@@ -173,6 +186,7 @@ const createDuesRuns = (
       ) as (DuesPayer & {
       person: string;
       isLeft: number;
+      isGroupless: number;
       payer: string;
       unitCode: string | null;
       role: RunLine["role"];
@@ -207,9 +221,11 @@ const createDuesRuns = (
         : (lastMonth.get(duesKey(payer.id, line.key)) ?? null);
     };
     const attended = usage.read({ month: before });
+    const hasGroups = program.isModuleOn("program");
     const lines: RunLine[] = [];
     const idle: { enrollment: string; name: string }[] = [];
     const exempt: { enrollment: string; name: string; unit: string }[] = [];
+    const skipped: { enrollment: string; name: string }[] = [];
     let charged = 0;
     for (const payer of payers) {
       // One who pays by a plan has no dues of the month: only their days are settled.
@@ -219,6 +235,12 @@ const createDuesRuns = (
       const isWritten =
         line !== null && written.has(duesKey(payer.id, line.key));
       const isIdle = line !== null && !isWritten && line.usedDays === 0;
+      if (
+        line === null &&
+        payer.first === "none" &&
+        payer.startsOn.slice(0, 7) === month
+      )
+        skipped.push({ enrollment: payer.id, name: payer.person });
       if (isWritten) charged += 1;
       if (isIdle) idle.push({ enrollment: payer.id, name: payer.person });
       if (
@@ -253,6 +275,7 @@ const createDuesRuns = (
         role: payer.role,
         service: payer.serviceName,
         isLeft: payer.isLeft === 1,
+        isGroupless: hasGroups && payer.isGroupless === 1,
         amount,
         usedDays: line?.usedDays ?? 0,
         periodDays: line?.periodDays ?? 0,
@@ -290,6 +313,7 @@ const createDuesRuns = (
       total: lines.reduce((sum, line) => sum + line.total, 0),
       charged,
       frozen: idle,
+      skipped,
       exempt,
       unset,
     };

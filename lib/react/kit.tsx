@@ -373,6 +373,12 @@ const emptyText = (
 ): string =>
   error !== null ? "Okunamadı." : data === null ? "Yükleniyor…" : text;
 
+/** The end of its phone, which tells two of one name apart. */
+const phoneEnd = (row: Row): string | null => {
+  const phone = textOf(row, "phone");
+  return phone === null ? null : `tel. sonu ${phone.slice(-4)}`;
+};
+
 /** A record picked by searching its list. */
 const RecordChoice = ({
   channel,
@@ -381,6 +387,7 @@ const RecordChoice = ({
   onChange,
   filters,
   nameOf = (row) => String(row["name"]),
+  detailOf = phoneEnd,
   placeholder = "Ad ya da telefon",
   exclude,
   error,
@@ -394,6 +401,8 @@ const RecordChoice = ({
   readonly onChange: (row: Named | null) => void;
   readonly filters?: Filters;
   readonly nameOf?: (row: Row) => string;
+  /** What tells it from the others beside its name; null: nothing to say. */
+  readonly detailOf?: (row: Row) => string | null;
   readonly placeholder?: string;
   /** A record that is not offered (the one already open). */
   readonly exclude?: string;
@@ -414,13 +423,10 @@ const RecordChoice = ({
   );
   const rows = (page.data?.rows ?? []).filter((row) => row.id !== exclude);
   const options = rows.map((row) => {
-    const phone = textOf(row, "phone");
+    const detail = detailOf(row);
     return {
       value: row.id,
-      label:
-        phone === null
-          ? nameOf(row)
-          : `${nameOf(row)} · tel. sonu ${phone.slice(-4)}`,
+      label: detail === null ? nameOf(row) : `${nameOf(row)} · ${detail}`,
     };
   });
   const chosen =
@@ -599,6 +605,7 @@ export {
   LIST_LIMIT,
   NumberField,
   numberOf,
+  phoneEnd,
   RecordChoice,
   saveCell,
   textOf,

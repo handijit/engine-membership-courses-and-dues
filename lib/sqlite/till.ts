@@ -308,7 +308,7 @@ const createTill = ({
     list,
     get,
     // A written one is taken back and written again: the till's paper stays true.
-    asks: true,
+    asks: { insufficient_balance: "kasada yeterli para yok" },
     save: ({ id, values, accept }, previous) => {
       const value = fieldOf(values, previous);
       const line = id === null ? null : replaced(id, previous);

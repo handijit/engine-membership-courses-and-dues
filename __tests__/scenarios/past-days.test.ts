@@ -339,6 +339,7 @@ it.each([
     const months = read("charges-and-payments", "collected");
     const refunded = read("charges-and-payments", "refunded");
     expect(months.map((sum, at) => sum - Number(refunded[at]))).toEqual(paid);
+    expect(read("income-and-expense", "received")).toEqual(paid);
     expect(read("income-and-expense", "expense")).toEqual(spent);
     expect(read("budget", "actual")).toEqual(spent);
     expect(JSON.stringify(said)).not.toContain("70000");

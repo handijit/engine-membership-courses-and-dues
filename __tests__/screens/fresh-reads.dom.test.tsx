@@ -238,6 +238,7 @@ describe("a form never writes what the last choice read", () => {
       () => <UnitsDialog onClose={nothing} onSaved={nothing} />,
       {
         "catalog.service:list": list(named("Aidat"), named("Yakıt")),
+        "catalog.price.preview": () => ({ firstMonth: null }),
         "enrollment.units.without": ({ service }: { service: string }) => [
           {
             unit: `${service}-1`,
@@ -408,6 +409,7 @@ const enrolling = {
     billing: "once",
     most: 1,
     first: null,
+    firstMonth: null,
     needsEnd: false,
     suggestedEnd: null,
   }),

@@ -453,7 +453,20 @@ const UnitPage = ({
                   id: "faults",
                   label: term("fault.plural"),
                   frame: "cards" as const,
-                  content: row === null ? null : <UnitFaults unit={named} />,
+                  content:
+                    row === null ? null : (
+                      <UnitFaults
+                        unit={named}
+                        reporter={
+                          typeof row["occupant_contact"] === "string"
+                            ? {
+                                id: row["occupant_contact"],
+                                name: String(row["occupant"]),
+                              }
+                            : null
+                        }
+                      />
+                    ),
                 },
               ]
             : []),

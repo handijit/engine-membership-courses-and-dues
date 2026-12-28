@@ -168,6 +168,12 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                 row["contract_no"] === null
                   ? null
                   : `Sözleşme ${String(row["contract_no"])}`,
+                row["net_amount"] === 0
+                  ? null
+                  : `Ücret ${formatMoney(row["net_amount"] as number)}`,
+                row["owed"] === 0
+                  ? null
+                  : `Kalan borç ${formatMoney(row["owed"] as number)}`,
               ]
                 .filter(Boolean)
                 .join(" · "),
@@ -261,6 +267,9 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       ...(row["unit"] === null
                         ? ["list_price", "net_amount"]
                         : []),
+                      ...(["paid", "owed"] as const).filter(
+                        (sum) => row[sum] !== 0
+                      ),
                       "remaining",
                     ].filter((field) => (row[field] ?? null) !== null)}
                     openers={{

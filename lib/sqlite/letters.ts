@@ -28,6 +28,8 @@ type LetterAsk = {
 type Letter = {
   readonly title: string;
   readonly dear: string | null;
+  /** The flat and the phone of who it is written to, as far as they are known. */
+  readonly whose: string | null;
   readonly before: readonly string[];
   readonly debts: readonly OpenDebt[] | null;
   readonly after: readonly string[];
@@ -63,7 +65,11 @@ const createLetters = (
        ORDER BY w.to_date IS NOT NULL, w.from_date DESC, w.id LIMIT 1`,
       accountId
     );
-    return { name: people.need(account.contactId).name, flat };
+    const { name, phoneE164: phone } = people.need(account.contactId);
+    const said = [flat?.code, phone && (formatPhone(phone) ?? phone)].filter(
+      Boolean
+    );
+    return { name, flat, whose: said.length === 0 ? null : said.join(" · ") };
   };
   /** What was paid of a debt and when: compensation runs on what was open that day. */
   const paidOf = (movement: string) =>
@@ -91,6 +97,7 @@ const createLetters = (
     return {
       title: "KAYIT BELGESİ",
       dear: null,
+      whose: null,
       before: [
         `${name}, ${written(enrolment.since)} tarihinden bu yana kurumumuzda ${enrolment.service} için kayıtlıdır. Bu belge ilgilinin isteği üzerine verilmiştir.`,
       ],
@@ -103,6 +110,7 @@ const createLetters = (
   const clearOf = (whose: string, what: string, isFlat: boolean): Letter => ({
     title: "BORCU YOKTUR YAZISI",
     dear: null,
+    whose: null,
     before: [
       `Kayıtlarımıza göre ${whose} adına ${written(clock.today())} günü itibarıyla ${what} yoktur.${isFlat ? " Sonradan belirlenecek gider payları saklıdır." : ""}`,
     ],
@@ -183,7 +191,7 @@ const createLetters = (
   };
 
   const duesNotice = ({ record, dueBy, signer }: LetterAsk): Letter => {
-    const { name, flat } = holderOf(record);
+    const { name, flat, whose } = holderOf(record);
     if (flat === undefined)
       throw membershipError(
         "BLOCKED",
@@ -212,6 +220,7 @@ const createLetters = (
     return {
       title: "AİDAT İHTARI",
       dear: name,
+      whose,
       before: [`${flat.code} için şu aidat ve gider payları ödenmemiştir:`],
       debts,
       after: [
@@ -231,12 +240,13 @@ const createLetters = (
   };
 
   const reminder = (accountId: string): Letter => {
-    const { name } = holderOf(accountId);
+    const { name, whose } = holderOf(accountId);
     const debts = overdueOf(accountId, name);
     const { phone } = companyLetterhead(data);
     return {
       title: "ÖDEME HATIRLATMASI",
       dear: name,
+      whose,
       before: ["Şu borçların vadesi geçmiştir:"],
       debts,
       after: [

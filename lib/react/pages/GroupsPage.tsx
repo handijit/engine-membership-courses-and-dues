@@ -84,10 +84,12 @@ const GroupsPage = ({
             },
             columns: [
               name(),
+              choice("service", term("service")),
               choice("level", term("level")),
               choice("instructor", term("staff")),
               reference("room", term("unit"), (room) => open("unit", room)),
               text("fill", "Doluluk"),
+              choice("period", term("period")),
               badge("status", "Durum", GROUP_TONES, (value) =>
                 optionOf("group", "status", value)
               ),

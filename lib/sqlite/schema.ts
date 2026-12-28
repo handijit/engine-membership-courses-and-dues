@@ -656,13 +656,26 @@ const sqlOf = (short: string, table: Table): string => {
     .join("\n");
 };
 
+/**
+ * The columns of the second step, by their table: a file of an earlier version gets them empty, and
+ * the first step stays as it was shipped.
+ */
+const ADDED: Readonly<Record<string, Readonly<Record<string, Column>>>> = {
+  enrollment: {
+    /** How a month begun in its middle is asked for (`FirstMonth`); empty: by the days left of it. */
+    first_month: optionalText,
+  },
+};
+
 const declared = (short: string, table: Table): TableDefinition =>
   defineTable({
     name: `${ENGINE.prefix}${short}`,
     prefix: ENGINE.prefix,
     class: table.class ?? "main",
     columns: Object.fromEntries(
-      Object.entries(table.columns).map(([column, { spec }]) => [column, spec])
+      Object.entries({ ...table.columns, ...ADDED[short] }).map(
+        ([column, { spec }]) => [column, spec]
+      )
     ),
     ...(table.search === undefined ? {} : { search: table.search }),
     ...(table.final === undefined ? {} : { final: table.final }),
@@ -688,6 +701,16 @@ const MEMBERSHIP_SCHEMA_V1_SQL = [
   USAGE_RULE_KIND_SQL,
 ].join("\n\n");
 
+/** What 1.0.8's files get: `ADDED`. */
+const MEMBERSHIP_SCHEMA_V2_SQL = Object.entries(ADDED)
+  .flatMap(([short, columns]) =>
+    Object.entries(columns).map(
+      ([column, { sql }]) =>
+        `ALTER TABLE ${ENGINE.prefix}${short} ADD COLUMN ${column} ${sql};`
+    )
+  )
+  .join("\n");
+
 /** The declarations of the tables by their short name, for the store. */
 const MEMBERSHIP_TABLE = Object.freeze({
   setting: SETTING.table,
@@ -707,6 +730,7 @@ export type { MembershipTableName };
 export {
   ENGINE,
   MEMBERSHIP_SCHEMA_V1_SQL,
+  MEMBERSHIP_SCHEMA_V2_SQL,
   MEMBERSHIP_TABLE,
   MEMBERSHIP_TABLES,
   SETTING_TABLE,

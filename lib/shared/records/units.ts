@@ -69,7 +69,10 @@ const unitRecord = (kinds: readonly UnitKind[]): RecordDefinition => {
       path: { kind: "text", label: "Yeri", readOnly: true },
       owner: { kind: "text", label: "Malik", readOnly: true },
       occupant: { kind: "text", label: "Oturan", readOnly: true },
+      phone: { kind: "phone", label: "Telefon", readOnly: true },
+      dues: { kind: "number", label: "Aidat", scale: "kurus", readOnly: true },
       owed: { kind: "number", label: "Borç", scale: "kurus", readOnly: true },
+      last_payment: { kind: "date", label: "Son tahsilat", readOnly: true },
       holding: {
         kind: "choice",
         label: "Durum",
@@ -93,14 +96,17 @@ const unitRecord = (kinds: readonly UnitKind[]): RecordDefinition => {
     list: {
       columns: [
         { field: "path" },
-        { field: "kind", sortable: false, priority: 2 },
         ...(isHeld
           ? [
-              { field: "owner", sortable: false, priority: 1 } as const,
               { field: "occupant", sortable: false } as const,
+              { field: "owner", sortable: false } as const,
+              { field: "dues", sortable: false } as const,
               { field: "owed", sortable: false } as const,
+              { field: "phone", sortable: false } as const,
+              { field: "last_payment", sortable: false } as const,
             ]
-          : [{ field: "capacity", sortable: false, priority: 3 } as const]),
+          : [{ field: "capacity", sortable: false } as const]),
+        { field: "kind", sortable: false },
       ],
       defaultSort: { field: "path", direction: "asc" },
       filters: [
@@ -151,9 +157,16 @@ const unitRecord = (kinds: readonly UnitKind[]): RecordDefinition => {
         "land_share",
         "gross_m2",
         "people_count",
-        "owner",
-        "occupant",
-        "owed",
+        ...(isHeld
+          ? ([
+              "owner",
+              "occupant",
+              "phone",
+              "dues",
+              "owed",
+              "last_payment",
+            ] as const)
+          : []),
       ],
     },
     print: false,

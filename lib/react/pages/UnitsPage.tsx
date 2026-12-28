@@ -1,13 +1,24 @@
 import {
   hasFlatDues,
   hasFlats,
+  HELD_KINDS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { badge, balance, count, name, text } from "../columns";
+import { useCardCells } from "../cells";
+import {
+  badge,
+  balance,
+  count,
+  day,
+  money,
+  name,
+  phone,
+  text,
+} from "../columns";
 import { textOf, useEngine, useOption, useScreenNavigation } from "../kit";
 import type { Filters, Row } from "../kit";
 import { ListScreen, listTab } from "../list";
@@ -40,6 +51,12 @@ const STATES: readonly {
   { id: "all", label: "Tümü", filters: {} },
 ];
 
+/** What only a flat has (the record's own rule). */
+const FLAT_FIELDS: ReadonlySet<string> = new Set([
+  "land_share",
+  "people_count",
+]);
+
 const HOLDING_TONES: Readonly<Record<string, StatusTone>> = {
   rented: "info",
   owned: "info",
@@ -70,6 +87,10 @@ const UnitsPage = ({
   const optionOf = useOption();
   const isHeld = useHasFlats();
   const [block, setBlock] = useState("");
+  const [revision, setRevision] = useState(0);
+  const cardCell = useCardCells("contact", () =>
+    setRevision((round) => round + 1)
+  );
   const blocks = useLoad(
     () =>
       isHeld
@@ -86,6 +107,7 @@ const UnitsPage = ({
       activeId={tab}
       routeOf={(id) => ({ view: "units", tab: id as UnitsTab })}
       testId="units"
+      revision={revision}
       narrow={{
         label: optionOf("unit", "kind", "block"),
         all: "Bütün bloklar",
@@ -116,27 +138,41 @@ const UnitsPage = ({
             : {}),
           onOpen: (row: Row) =>
             navigation.navigate({ view: "unit", id: row.id }),
+          // A share and its people are a flat's: a block or a store has none to type.
+          isOpen: (row: Row, field: string) =>
+            !FLAT_FIELDS.has(field) || HELD_KINDS.includes(String(row["kind"])),
           add: {
             label: `Yeni ${lower("unit")}`,
             onSaved: (unit) => navigation.navigate({ view: "unit", id: unit }),
           },
           columns: [
             name(term("unit"), "path"),
+            ...(isHeld
+              ? [
+                  text("occupant", "Oturan"),
+                  text("owner", "Malik"),
+                  money("dues", "Aidat"),
+                  balance("owed"),
+                  badge("holding", "Durum", HOLDING_TONES, (value) =>
+                    optionOf("unit", "holding", value)
+                  ),
+                  {
+                    ...phone(),
+                    ...cardCell<Row>("phone", {
+                      of: (row) => textOf(row, "occupant_contact"),
+                      value: (row) => row["phone"],
+                    }),
+                  },
+                  day("last_payment", "Son tahsilat"),
+                  count("people_count", "Kişi sayısı"),
+                  count("land_share", "Arsa payı"),
+                ]
+              : [count("capacity", "Kapasite")]),
             {
               key: "kind",
               label: "Tür",
               render: (row) => optionOf("unit", "kind", row["kind"]),
             },
-            ...(isHeld
-              ? [
-                  text("owner", "Malik"),
-                  text("occupant", "Oturan"),
-                  badge("holding", "Durum", HOLDING_TONES, (value) =>
-                    optionOf("unit", "holding", value)
-                  ),
-                  balance("owed"),
-                ]
-              : [count("capacity", "Kapasite")]),
           ],
         })
       )}

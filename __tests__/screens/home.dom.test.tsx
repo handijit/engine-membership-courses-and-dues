@@ -377,7 +377,7 @@ describe("dues of a flat", () => {
       [],
       { program: SITE, world }
     );
-    await pick(/Hizmet/, "Aylık aidat");
+    await pick(/Hizmet/, /^Aylık aidat/);
     await bench.idle();
     expect(closedBy("3 daireye başlat")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Hepsini seç" }));
@@ -413,7 +413,7 @@ describe("dues of a flat", () => {
         );
       } else
         fireEvent.click(screen.getByRole("button", { name: "Aidat başlat" }));
-      await pick(/Hizmet/, "Aylık aidat");
+      await pick(/Hizmet/, /^Aylık aidat/);
       await bench.idle();
       fireEvent.click(screen.getByRole("button", { name: "1 daireye başlat" }));
       await bench.idle();

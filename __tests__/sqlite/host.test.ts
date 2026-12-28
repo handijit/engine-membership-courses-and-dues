@@ -2,6 +2,7 @@ import {
   defineSectorModule,
   migrateModules,
 } from "@handijitcom/engine-kit/sqlite";
+import type { EngineModule } from "@handijitcom/engine-kit/sqlite";
 import {
   BASE_MODULES,
   defineMembershipProgram,
@@ -39,6 +40,43 @@ describe("the migration chain", () => {
         ({ from, to }) => from === to
       )
     ).toBe(true);
+  });
+});
+
+describe("a file of an earlier version", () => {
+  it("keeps its enrolments, their first month by the days as it was", () => {
+    const db = new DatabaseSync(":memory:");
+    const own = MEMBERSHIP_MIGRATION_CHAIN.at(-1) as EngineModule;
+    migrateModules(db, [
+      ...MEMBERSHIP_MIGRATION_CHAIN.slice(0, -1),
+      { ...own, steps: own.steps.slice(0, 1) },
+    ]);
+    const columns = (): readonly string[] =>
+      db
+        .prepare("SELECT name FROM pragma_table_info('membership_enrollment')")
+        .all()
+        .map((row) => String(row["name"]));
+    expect(columns()).not.toContain("first_month");
+    db.exec("PRAGMA foreign_keys = OFF");
+    // A row as the first version wrote it: every column it could not leave empty.
+    const needed = db
+      .prepare(
+        `SELECT name, type FROM pragma_table_info('membership_enrollment') WHERE name = 'id' OR ("notnull" = 1 AND dflt_value IS NULL)`
+      )
+      .all() as { name: string; type: string }[];
+    db.exec("PRAGMA ignore_check_constraints = ON");
+    db.prepare(
+      `INSERT INTO membership_enrollment (${needed.map(({ name }) => name).join(", ")})
+       VALUES (${needed.map(() => "?").join(", ")})`
+    ).run(
+      ...needed.map(({ name, type }) =>
+        name === "id" ? "kept" : type === "INTEGER" ? 1 : "x"
+      )
+    );
+    migrateModules(db, MEMBERSHIP_MIGRATION_CHAIN);
+    expect(
+      db.prepare("SELECT id, first_month FROM membership_enrollment").all()
+    ).toMatchObject([{ id: "kept", first_month: null }]);
   });
 });
 

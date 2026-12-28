@@ -1,5 +1,5 @@
 import { companyVatRate } from "@handijitcom/app-kit";
-import type { Pct2 } from "@handijitcom/decimal";
+import type { Kurus, Pct2 } from "@handijitcom/decimal";
 import { mergePermissions } from "@handijitcom/access";
 import { readCompany } from "@handijitcom/data/sqlite";
 import type { TableDefinition } from "@handijitcom/data";
@@ -90,6 +90,8 @@ import { MEMBERSHIP_TABLES } from "./schema";
 
 /** Who a file's steps are written by: a program has no users, and the flow's ledger wants a name. */
 const PROGRAM_ACTOR = "program";
+/** The till's count is asked about once it is this far off (1.000,00 TL). */
+const LARGE_DIFFERENCE = 100_000 as Kurus;
 
 const CONTACT_TYPE = "party.contact";
 /** Whom a charge written by hand is for (`whose.ts`). */
@@ -238,6 +240,7 @@ const createServices = (
       ledger: () => party.ledger,
       onEvent,
       requireReversalReason: true,
+      ask: { largeDifference: LARGE_DIFFERENCE },
       texts: TREASURY_WORDS,
     });
   const treasury = treasuryOver(facts);

@@ -14,7 +14,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { day, money, name, text, yesNo } from "../columns";
+import { day, money, name, percent, text, yesNo } from "../columns";
 import { RowButton } from "../buttons";
 import { CashMoveDialog, DepositDialog } from "../dialogs/collect";
 import { ReasonDialog } from "../dialogs/reason";
@@ -186,8 +186,10 @@ const CashPage = ({
               name(term("cashCategory"), "category_name"),
               text("party_name", "Kime"),
               text("description", "Açıklama"),
-              text("account_name", term("moneyAccount")),
               money("amount", "Tutar"),
+              text("account_name", term("moneyAccount")),
+              percent("vat_rate", "KDV"),
+              text("document_ref", "Belge no"),
               {
                 key: "state",
                 label: "Durum",
@@ -389,10 +391,11 @@ const CashPage = ({
                     navigation.navigate({ view: "fund", id: row.id }),
                   columns: [
                     name(),
+                    money("target", "Hedef"),
                     money("asked", "İstenen"),
                     money("collected", "Toplanan"),
                     money("spent", "Harcanan"),
-                    money("left", "Kalan"),
+                    money("left", "Kalan", formatMoney(0)),
                   ],
                 }),
               ]
@@ -557,7 +560,7 @@ const CashPage = ({
                 label: "Tür",
                 render: (row) => optionOf("money_account", "kind", row["kind"]),
               },
-              money("balance", "Mevcut tutar"),
+              money("balance", "Mevcut tutar", formatMoney(0)),
               yesNo("is_active", "Kullanımda"),
             ],
           }),

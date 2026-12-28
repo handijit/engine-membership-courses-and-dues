@@ -41,11 +41,15 @@ const phone = (key = "phone"): Column => ({
     return value === null ? "–" : formatPhone(value);
   },
 });
-const money = (key: string, label: string): Column => ({
+/** An amount; a dash where there is none, but for what a till or a fund holds (`none`: its zero). */
+const money = (key: string, label: string, none = "–"): Column => ({
   key,
   label,
   isMoney: true,
-  render: (row) => formatMoney(numberOf(row, key) ?? 0),
+  render: (row) => {
+    const amount = numberOf(row, key) ?? 0;
+    return amount === 0 ? none : formatMoney(amount);
+  },
 });
 const percent = (key: string, label: string): Column => ({
   key,

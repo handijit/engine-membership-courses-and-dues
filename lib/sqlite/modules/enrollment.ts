@@ -1,7 +1,10 @@
 import type { PlanId } from "@handijitcom/domain-billing-schedule";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
-import { ENROLLMENT } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  ENROLLMENT,
+  FIRST_MONTHS,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
 import type { Dues } from "../dues";
@@ -25,6 +28,8 @@ const person = z.union([
 const amount = z.number().int().min(0).max(100_000_000_000);
 /** A part of a price, in hundredths of a percent. */
 const rate = z.number().int().min(1).max(10_000);
+/** How a month begun in its middle is asked for. */
+const firstMonth = z.enum(FIRST_MONTHS).default("days");
 const count = z.number().int().min(1).max(3660);
 /** What was used of an enrolment nothing counts, as the user says it. */
 const usedAmount = amount.nullable().default(null);
@@ -156,6 +161,7 @@ const enrollmentModule = (
           hasContract: z.boolean().default(true),
           isSure: z.boolean().default(false),
           isFirstCharged: z.boolean().default(true),
+          firstMonth,
         }),
         write: true,
         run: ({ firstDueOn, ...given }) =>
@@ -169,6 +175,7 @@ const enrollmentModule = (
           service: id,
           units: z.array(id).max(5000).nullable().default(null),
           startsOn: day,
+          firstMonth,
           discounts: z
             .array(z.object({ unit: id, pct2: rate }))
             .max(5000)

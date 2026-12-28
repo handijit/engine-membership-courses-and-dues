@@ -1,6 +1,6 @@
 import { readAll } from "@handijitcom/app-kit/program-react";
 import { Reference, WriteButton } from "@handijitcom/app-kit/react";
-import { toast, UISize, UIVariant } from "@handijitcom/ui";
+import { formatMoney, toast, UISize, UIVariant } from "@handijitcom/ui";
 import { textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -14,6 +14,7 @@ import {
   money,
   name,
   percent,
+  phone,
   text,
 } from "../columns";
 import { useNotices } from "../dialogs/account";
@@ -64,6 +65,19 @@ const STATES: readonly {
   },
 ];
 
+/** Whom an account is for, each with their own part where there are more: "Kaan 12.500,00 TL, Ece …". */
+const sharesText = (row: Row): string => {
+  const shares = row["shares"] as readonly {
+    readonly name: string;
+    readonly amount: number;
+  }[];
+  return shares
+    .map(({ name: who, amount }) =>
+      shares.length > 1 && amount > 0 ? `${who} ${formatMoney(amount)}` : who
+    )
+    .join(", ");
+};
+
 /** The page of an account: a person's own is on the person's page, another's is its own. */
 const routeOf = (row: Row): Route =>
   row["kind"] === "person"
@@ -101,13 +115,16 @@ const DuesPage = ({
     onOpen: (row: Row) => navigation.navigate(routeOf(row)),
     columns: [
       name(),
-      ...(hasLearners ? [text("learners", term("person"))] : []),
-      {
-        key: "kind",
-        label: "Tür",
-        readOnly: "page" as const,
-        render: (row: Row) => optionOf("account", "kind", row["kind"]),
-      },
+      ...(hasLearners
+        ? [
+            {
+              key: "learners",
+              label: term("person"),
+              render: (row: Row) => sharesText(row) || "–",
+            },
+          ]
+        : []),
+      balance(),
       {
         key: "contact",
         label: "Ödeyen",
@@ -126,8 +143,16 @@ const DuesPage = ({
           );
         },
       },
+      ...(hasFlats ? [] : [text("services", term("service"))]),
+      money("late_amount", "Gecikmiş"),
       day("last_payment", "Son tahsilat"),
-      balance(),
+      phone(),
+      {
+        key: "kind",
+        label: "Tür",
+        readOnly: "page" as const,
+        render: (row: Row) => optionOf("account", "kind", row["kind"]),
+      },
       {
         key: "collect",
         srLabel: "Tahsil et",
@@ -231,7 +256,9 @@ const DuesPage = ({
               columns: accounts.columns.flatMap((column) =>
                 part !== undefined && column.key === "balance"
                   ? [part, { ...column, label: "Bütün borcu" }]
-                  : [column]
+                  : column.key === part?.key
+                    ? []
+                    : [column]
               ),
               add: {
                 label: "Tahsil et",
@@ -292,11 +319,11 @@ const DuesPage = ({
                           }),
                       }),
                     },
-                    day("opened_on", "Açılış"),
+                    money("remaining", "Kalan"),
                     badge("stage", "Durum", LEGAL_TONES, (stage) =>
                       optionOf("legal", "stage", stage)
                     ),
-                    money("remaining", "Kalan"),
+                    day("opened_on", "Açılış"),
                   ],
                 }),
               ]

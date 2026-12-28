@@ -13,6 +13,10 @@ const PERIOD_MONTHS: Readonly<Record<DuesPeriod, number>> = Object.freeze({
 
 type Days = { readonly from: string; readonly to: string };
 
+/** How a month begun in its middle is asked for: by the days left of it, whole, or not at all. */
+const FIRST_MONTHS = Object.freeze(["days", "whole", "none"] as const);
+type FirstMonth = (typeof FIRST_MONTHS)[number];
+
 type DuesQuestion = {
   readonly period: DuesPeriod;
   /** A whole period's dues, kuruş. */
@@ -20,6 +24,8 @@ type DuesQuestion = {
   readonly startsOn: string;
   readonly endsOn: string | null;
   readonly frozen?: readonly Days[];
+  /** Of the period the enrolment begins in the middle of; null: by its days. */
+  readonly first?: FirstMonth | null;
   /** `YYYY-MM`. */
   readonly month: string;
 };
@@ -72,7 +78,7 @@ const periodIn = ({
  * nothing of it is charged in that month.
  */
 const duesOf = (question: DuesQuestion): DuesLine | null => {
-  const { amount, startsOn, endsOn, frozen = [] } = question;
+  const { amount, startsOn, endsOn, frozen = [], first = null } = question;
   const whole = periodIn(question);
   if (whole === null) return null;
   const active: Days = {
@@ -80,12 +86,16 @@ const duesOf = (question: DuesQuestion): DuesLine | null => {
     to: endsOn !== null && endsOn < whole.to ? endsOn : whole.to,
   };
   if (active.from > active.to) return null;
+  const isBegun = startsOn > whole.from;
+  if (isBegun && first === "none") return null;
   const periodDays = daysIn(whole.from, whole.to);
   const frozenDays = frozen.reduce(
     (sum, stretch) => sum + sharedDays(active, stretch),
     0
   );
-  const usedDays = daysIn(active.from, active.to) - frozenDays;
+  // Asked for whole, the days before the first one count as used.
+  const from = isBegun && first === "whole" ? whole.from : active.from;
+  const usedDays = daysIn(from, active.to) - frozenDays;
   return {
     key: whole.from,
     ...active,
@@ -96,5 +106,5 @@ const duesOf = (question: DuesQuestion): DuesLine | null => {
   };
 };
 
-export type { Days, DuesLine, DuesPeriod, DuesQuestion };
-export { duesOf, monthLabel, periodIn, sharedDays };
+export type { Days, DuesLine, DuesPeriod, DuesQuestion, FirstMonth };
+export { duesOf, FIRST_MONTHS, monthLabel, periodIn, sharedDays };

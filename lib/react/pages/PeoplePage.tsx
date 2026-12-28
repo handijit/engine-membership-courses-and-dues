@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import {
   balance,
+  day,
   inUse,
   name,
   phone,
@@ -118,21 +119,14 @@ const PeoplePage = ({
               },
               columns: [
                 name(),
-                ...(profile.roles.length > 1
-                  ? [
-                      {
-                        key: "role",
-                        label: "Rolü",
-                        render: (row: Row) =>
-                          optionOf("contact", "role", row["role"]) || "–",
-                      },
-                    ]
-                  : []),
                 has("program")
                   ? reference("group", term("group"), (group) =>
                       open("group", group)
                     )
                   : text("units", term("unit")),
+                text("services", term("service")),
+                balance("owed"),
+                day("last_payment", "Son tahsilat"),
                 phone(),
                 {
                   key: "documents",
@@ -144,7 +138,16 @@ const PeoplePage = ({
                       "–"
                     ),
                 },
-                balance("owed"),
+                ...(profile.roles.length > 1
+                  ? [
+                      {
+                        key: "role",
+                        label: "Rolü",
+                        render: (row: Row) =>
+                          optionOf("contact", "role", row["role"]) || "–",
+                      },
+                    ]
+                  : []),
               ],
             })
           ),

@@ -29,7 +29,7 @@ const LETTER_TEMPLATE: TemplateDefinition = {
   paper: "A4",
   source: `{{> letterhead}}
 <p>Tarih: {{today | day}}</p>
-{{#if dear}}<p>Sayın {{dear}},</p>{{/if}}
+{{#if dear}}<p>Sayın {{dear}},{{#if whose}}<br>{{whose}}{{/if}}</p>{{/if}}
 {{#each before as line}}<p>{{line}}</p>{{/each}}
 {{#if debts}}
 <table class="hd-table">

@@ -28,6 +28,35 @@ const openForSql = (
     WHERE i.account_id IN (${accounts}) AND i.side = 'debit'${until === undefined ? "" : ` AND i.due_date <= ${until}`}
       AND (k.contact_id = ${contact} OR ${WHOSE} = ${contact})), 0)`;
 
+/**
+ * A person's (`contact`) own part of what is open on an account (`a`), as SQL: what names nobody is
+ * its holder's, and what is written for a child is the child's alone.
+ */
+const shareSql = (contact: string): string =>
+  `COALESCE((SELECT SUM(i.open_amount) FROM party_open_item i
+      LEFT JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id
+    WHERE i.account_id = a.id AND i.side = 'debit' AND COALESCE(${WHOSE}, a.contact_id) = ${contact}), 0)`;
+
+/** The debts (`r`) of an enrolment (`e`: its alias), as SQL: dues by its id, a plan's by the plan. */
+const ofEnrollment = (e: string): string =>
+  `(r.source_type = '${ENROLLMENT_TYPE}' AND r.source_id = ${e}.id OR r.plan_id = ${e}.billing_plan_id)`;
+
+/** Of the debts (`r`) a condition picks, those that stand. */
+const standing = (debts: string): string =>
+  `${debts} AND r.side = 'debit' AND r.reversal_of IS NULL AND r.reversed_by IS NULL`;
+
+/** What money closed of these debts, as SQL: what a freeze or a discount took off was not paid. */
+const paidOfSql = (debts: string): string =>
+  `COALESCE((SELECT SUM(x.amount) FROM billingschedule_accrual r JOIN party_allocation x ON x.debit_id = r.party_movement_id
+     AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL
+   WHERE ${standing(debts)} AND NOT EXISTS (SELECT 1 FROM billingschedule_accrual k
+     WHERE k.party_movement_id = x.credit_id AND k.side = 'credit')), 0)`;
+
+/** What is still to be paid of these debts, as SQL. */
+const leftOfSql = (debts: string): string =>
+  `COALESCE((SELECT SUM(i.open_amount) FROM billingschedule_accrual r
+     JOIN party_open_item i ON i.movement_id = r.party_movement_id WHERE ${standing(debts)}), 0)`;
+
 type Whose = { readonly contact: string; readonly name: string };
 
 /** Whom each of these debts of the ledger is for; one that is nobody's is left out. */
@@ -84,4 +113,14 @@ const paidFor = (
 };
 
 export type { Whose };
-export { openForSql, paidFor, PERSON_TYPE, WHOSE, whoseOf };
+export {
+  leftOfSql,
+  ofEnrollment,
+  openForSql,
+  shareSql,
+  paidFor,
+  paidOfSql,
+  PERSON_TYPE,
+  WHOSE,
+  whoseOf,
+};

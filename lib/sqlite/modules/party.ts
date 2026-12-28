@@ -34,7 +34,7 @@ import { day, id } from "../input";
 import type { People } from "../people";
 import { MEMBERSHIP_TABLE } from "../schema";
 import { nameOf } from "../rows";
-import { openForSql, WHOSE } from "../whose";
+import { openForSql, shareSql, WHOSE } from "../whose";
 import type { MembershipWorld } from "../world";
 
 /** A yes or no filter over a condition. */
@@ -113,6 +113,19 @@ const unitsSql = (today: string): string =>
       JOIN asset_object o ON o.id = w.object_id AND o.deleted_at IS NULL
     WHERE pa.contact_id = c.id AND pa.deleted_at IS NULL ORDER BY o.code_key))`;
 
+/** What a person takes today, each service once. */
+const servicesSql = (today: string): string =>
+  `(SELECT group_concat(name, ', ') FROM (SELECT DISTINCT s.name AS name FROM membership_enrollment e
+      JOIN membership_service s ON s.id = e.service_id
+    WHERE e.contact_id = c.id AND e.deleted_at IS NULL AND e.status <> 'cancelled'
+      AND (e.ends_on IS NULL OR e.ends_on >= '${today}') ORDER BY s.name))`;
+
+/** The day something was last paid on a person's accounts, their family's among them. */
+const lastPaidSql = (today: string): string =>
+  `(SELECT MAX(last) FROM (SELECT ${LAST_PAYMENT} AS last FROM party_account a WHERE a.deleted_at IS NULL AND a.id IN (
+      SELECT o.id FROM party_account o WHERE o.contact_id = c.id AND o.deleted_at IS NULL
+      UNION SELECT m.account_id FROM party_account_member m WHERE m.contact_id = c.id AND ${memberSql(today)})))`;
+
 /** The person's card: domain-party's contact with the engine's row beside it. */
 const contactRecord = ({
   clock,
@@ -145,7 +158,7 @@ const contactRecord = ({
             .map((role, index) => `WHEN '${role}' THEN ${index}`)
             .join(" ")} ELSE ${roles.length} END LIMIT 1) AS role,
           COALESCE(${groupRowSql(today)}, '${NO_GROUP}') AS group_json,
-          ${unitsSql(today)} AS units,
+          ${unitsSql(today)} AS units, ${servicesSql(today)} AS services, ${lastPaidSql(today)} AS last_payment,
           ${owedSql(today)} AS owed, ${owesSql(today)} AS is_debtor,
           ${missingClause(lists.items("document_kind"), today)} AS is_missing_document`;
       },
@@ -264,6 +277,16 @@ const learnersSql = (today: string): string =>
     OR (p.id IN (SELECT m.contact_id FROM party_account_member m WHERE m.account_id = a.id AND ${memberSql(today)})
       AND (${wears(PARTICIPANT_ROLES)} OR NOT ${wears(["guardian"])}))`;
 
+/**
+ * Whether an account (`a` of `c`) stands in the lists: a person's own with nothing open does not
+ * where a family's account asks for them, who is one line there.
+ */
+const listedSql = (today: string): string =>
+  `NOT (a.kind = 'person' AND NOT EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id)
+    AND (EXISTS (SELECT 1 FROM party_account f WHERE f.contact_id = c.id AND f.kind = 'family' AND f.deleted_at IS NULL)
+      OR EXISTS (SELECT 1 FROM party_account_member m JOIN party_account f ON f.id = m.account_id AND f.kind = 'family' AND f.deleted_at IS NULL
+        WHERE m.contact_id = c.id AND ${memberSql(today)})))`;
+
 /** An account's card: a person's own, a family's, a flat's. */
 const accountRecord = ({
   clock,
@@ -285,6 +308,7 @@ const accountRecord = ({
     extension: {
       from: "",
       filters: {
+        listed: () => ({ sql: listedSql(clock.today()), params: [] }),
         due: (value) =>
           value === true
             ? {
@@ -303,7 +327,12 @@ const accountRecord = ({
         return `c.id AS contact, c.name AS contact_name,
           ${owedBy(`<= '${addDays(clock.today(), DUE_DAYS)}'`)} AS due_amount, ${owedBy(`< '${clock.today()}'`)} AS late_amount, ${LAST_PAYMENT} AS last_payment,
           (SELECT group_concat(name, ', ') FROM (SELECT p.name AS name ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS learners,
+          (SELECT json_group_array(json_object('name', name, 'amount', amount)) FROM (SELECT p.name AS name,
+            ${shareSql("p.id")} AS amount ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS shares,
           EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id AND i.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
+          (SELECT group_concat(name, ', ') FROM (SELECT DISTINCT s.name AS name FROM membership_enrollment e
+            JOIN membership_service s ON s.id = e.service_id WHERE e.account_id = a.id AND e.deleted_at IS NULL
+              AND e.status <> 'cancelled' AND (e.ends_on IS NULL OR e.ends_on >= '${clock.today()}') ORDER BY s.name)) AS services,
           (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m
             JOIN party_contact p ON p.id = m.contact_id
             WHERE m.account_id = a.id AND ${memberSql(clock.today())}) AS people`;
@@ -315,6 +344,7 @@ const accountRecord = ({
         }[];
         return {
           is_due: row["is_due"] === 1,
+          shares: JSON.parse(row["shares"] as string) as unknown,
           people: members,
           members: members.map(({ id: each }) => each),
         };
@@ -348,6 +378,8 @@ const accountRecord = ({
   };
   return {
     ...card,
+    list: (query) =>
+      card.list({ ...query, filters: { ...query.filters, listed: true } }),
     save: (save, previous) => {
       check(save);
       return card.save(save, previous);

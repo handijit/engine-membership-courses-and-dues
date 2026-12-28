@@ -130,6 +130,7 @@ const treasuryModule = (
                 )
                 .default([]),
               note,
+              accept,
             })
           )
           .min(1),

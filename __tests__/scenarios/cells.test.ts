@@ -16,7 +16,7 @@ const OPEN: Readonly<Record<string, readonly string[]>> = {
   "catalog.discount": ["rate_pct2", "when", "joins", "active"],
   "catalog.revenue-item": ["late_rule", "active"],
   "catalog.late-rule": ["rate_pct2", "grace_days", "active"],
-  "units.unit": ["kind", "capacity"],
+  "units.unit": ["kind", "capacity", "land_share", "people_count"],
   "program.period": ["starts_on", "ends_on"],
   "program.level": ["track", "order_no"],
   "program.group": ["level", "instructor", "status"],

@@ -68,7 +68,13 @@ const ENGINE_FIELDS: FieldMap = {
     readOnly: true,
   },
   units: { kind: "text", label: { term: "unit" }, readOnly: true },
+  services: {
+    kind: "text",
+    label: { term: "service.plural" },
+    readOnly: true,
+  },
   owed: { kind: "number", label: "Borç", scale: "kurus", readOnly: true },
+  last_payment: { kind: "date", label: "Son tahsilat", readOnly: true },
   is_missing_document: {
     kind: "boolean",
     label: "Belgesi eksik",
@@ -131,13 +137,15 @@ const contactRecord = ({
     list: {
       columns: [
         { field: "name" },
-        { field: "role", sortable: false, priority: 2 },
         hasGroups
-          ? { field: "group", sortable: false, priority: 1 }
-          : { field: "units", sortable: false, priority: 1 },
-        { field: "phone", priority: 3 },
+          ? { field: "group", sortable: false }
+          : { field: "units", sortable: false },
+        { field: "services", sortable: false },
         { field: "owed", sortable: false },
-        { field: "is_missing_document", sortable: false, priority: 4 },
+        { field: "last_payment", sortable: false },
+        { field: "phone" },
+        { field: "is_missing_document", sortable: false },
+        { field: "role", sortable: false },
       ],
       defaultSort: { field: "name", direction: "asc" },
       filters: [
@@ -284,9 +292,9 @@ const ACCOUNT = defineRecord({
   list: {
     columns: [
       { field: "name" },
-      { field: "kind", sortable: false, priority: 1 },
       { field: "balance" },
-      { field: "last_payment", sortable: false, priority: 2 },
+      { field: "kind", sortable: false },
+      { field: "last_payment", sortable: false },
     ],
     defaultSort: { field: "name", direction: "asc" },
     filters: [

@@ -31,6 +31,25 @@ const employeeRecord = ({
   };
   return {
     ...record,
+    // The branches by their names, read once for the page.
+    list: (query) => {
+      const names = new Map(
+        employee.skills
+          .list({ all: true })
+          .map(({ id, name }) => [id as string, name])
+      );
+      const page = record.list(query);
+      return {
+        ...page,
+        rows: page.rows.map((row) => ({
+          ...row,
+          skill_names:
+            (row["skills"] as readonly string[])
+              .flatMap((skill) => names.get(skill) ?? [])
+              .join(", ") || null,
+        })),
+      };
+    },
     save: (item, previous) => {
       if (previous !== null) mendContact(previous.id);
       return record.save(item, previous);

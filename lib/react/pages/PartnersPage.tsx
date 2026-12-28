@@ -2,7 +2,7 @@ import type { ContractState } from "@handijitcom/engine-membership-courses-and-d
 import type { ReactElement } from "react";
 
 import { contractStatus } from "../contracts";
-import { day, money, name } from "../columns";
+import { count, day, money, name, phone } from "../columns";
 import {
   formFields,
   numberOf,
@@ -27,8 +27,10 @@ const PartnersPage = ({
 }: {
   readonly tab?: PartnersTab;
 }): ReactElement => {
-  const { lower, recordOf, term } = useEngine();
+  const { lower, profile, recordOf, term } = useEngine();
   const navigation = useScreenNavigation();
+  // A club is paid by its sponsors; a building pays its firms, and nothing is owed to it.
+  const isPaidToUs = profile.assembly === "person";
   const open = (id: string): void =>
     navigation.navigate({ view: "contract", id });
   const contracts = (id: PartnersTab, label: string, empty: string) => {
@@ -48,7 +50,10 @@ const PartnersPage = ({
       columns: [
         name(term("partner"), "partner"),
         name("Konusu", "subject"),
-        day("ends_on", "Bitiş"),
+        money("amount", "Bedeli"),
+        ...(isPaidToUs
+          ? [money("paid", "Ödenen"), money("owed", "Kalan borç")]
+          : []),
         {
           key: "state",
           label: "Durum",
@@ -58,7 +63,10 @@ const PartnersPage = ({
               numberOf(row, "days_left") ?? 0
             ).label,
         },
-        money("amount", "Bedeli"),
+        day("starts_on", "Başlangıç"),
+        day("ends_on", "Bitiş"),
+        count("days_left", "Kalan gün"),
+        phone(),
       ],
     });
   };

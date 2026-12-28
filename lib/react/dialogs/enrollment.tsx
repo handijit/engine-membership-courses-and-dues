@@ -4,6 +4,7 @@ import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { useAccept } from "@handijitcom/domain-treasury/react";
 import { REFUND_PAYOUTS } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
+  FirstMonth,
   RefundPayout,
   RefundRegime,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -34,6 +35,8 @@ import {
   useSave,
 } from "../kit";
 import type { Named } from "../kit";
+import { FirstMonthField } from "../first-month";
+import type { FirstMonthPrices } from "../first-month";
 import { dayAfter } from "../lesson";
 import { PickTable } from "../pick";
 import { ServiceChoice } from "../service";
@@ -681,6 +684,18 @@ const UnitsDialog = ({
           }),
     [chosen, startsOn]
   );
+  const [firstMonth, setFirstMonth] = useState<FirstMonth>("days");
+  const price = useLoad(
+    () =>
+      chosen === null || startsOn === ""
+        ? Promise.resolve(null)
+        : call<{ readonly firstMonth: FirstMonthPrices | null }>(
+            "catalog.price.preview",
+            { service: chosen, startsOn }
+          ),
+    [chosen, startsOn]
+  );
+  const prices = price.data?.firstMonth ?? null;
   // What was ticked or not by hand; it holds over a search, another day and another dues.
   const [ticked, setTicked] = useState<ReadonlyMap<string, boolean>>(new Map());
   const listed = chosen === null ? [] : (flats.data ?? []);
@@ -712,7 +727,7 @@ const UnitsDialog = ({
           : "En az bir daire seçin."
       }
       isSubmitting={save.isSaving}
-      reads={[flats]}
+      reads={[flats, price]}
       error={save.error}
       onSubmit={async () => {
         let added: readonly string[] = [];
@@ -724,6 +739,7 @@ const UnitsDialog = ({
                 service: service?.id,
                 units: taken.map(({ unit }) => unit),
                 startsOn,
+                firstMonth: prices === null ? "days" : firstMonth,
                 // One typed for a flat since left out is of no use.
                 discounts: taken.flatMap(({ unit }) => {
                   const pct2 = discounts.get(unit);
@@ -765,6 +781,16 @@ const UnitsDialog = ({
             error={save.fieldError("startsOn")}
           />
         </FormGridItem>
+        {prices !== null && (
+          <FormGridItem span={12}>
+            <FirstMonthField
+              prices={prices}
+              value={firstMonth}
+              onChange={setFirstMonth}
+              hint={`İndirimli ${lower("apartment")} kendi indirimiyle hesaplanır.`}
+            />
+          </FormGridItem>
+        )}
         {service !== null && flats.data !== null && (
           <FormGridItem span={12}>
             <div className="hd-membership-stack">

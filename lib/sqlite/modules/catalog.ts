@@ -19,6 +19,7 @@ import type { RecordService, RecordServiceRow } from "@handijitcom/engine-kit";
 import {
   DISCOUNT,
   duesOf,
+  FIRST_MONTHS,
   ENTITLEMENT_UNITS,
   LATE_RULE,
   membershipError,
@@ -26,7 +27,10 @@ import {
   REVENUE_ITEM,
   SERVICE,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import type { DuesPeriod } from "@handijitcom/engine-membership-courses-and-dues";
+import type {
+  DuesPeriod,
+  FirstMonth,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { sortKeyTr } from "@handijitcom/tr";
 import { z } from "zod";
 
@@ -472,6 +476,7 @@ const catalogModule = (
           /** 1: paid at once. One that takes no instalments is shown as it is paid, at once. */
           installments: z.number().int().min(1).max(60).default(1),
           firstDueOn: day.optional(),
+          firstMonth: z.enum(FIRST_MONTHS).default("days"),
         }),
         run: ({
           on = clock.today(),
@@ -480,6 +485,7 @@ const catalogModule = (
           endsOn,
           group,
           installments,
+          firstMonth,
           ...ask
         }) => {
           const service = pricing.need(ask.service);
@@ -493,15 +499,19 @@ const catalogModule = (
           const billing = service["billing_period"] as string;
           const lastDay = endsOn ?? pricing.lastDay(service, group, startsOn);
           const month = startsOn.slice(0, 7);
-          const first = isPeriodic(service)
-            ? duesOf({
-                period: billing as DuesPeriod,
-                amount: net,
-                startsOn,
-                endsOn: lastDay,
-                month,
-              })
-            : null;
+          const firstBy = (asked: FirstMonth) =>
+            isPeriodic(service)
+              ? duesOf({
+                  period: billing as DuesPeriod,
+                  amount: net,
+                  startsOn,
+                  endsOn: lastDay,
+                  first: asked,
+                  month,
+                })
+              : null;
+          const first = firstBy(firstMonth);
+          const [days, whole] = [firstBy("days"), firstBy("whole")];
           // Neither days, rights nor a period: how much was used could not be told later.
           const needsEnd =
             lastDay === null &&
@@ -530,6 +540,17 @@ const catalogModule = (
                     amount: first.amount,
                     usedDays: first.usedDays,
                     periodDays: first.periodDays,
+                  },
+            /** What a month begun in its middle comes to by its days and whole; null: nothing to choose. */
+            firstMonth:
+              days === null ||
+              whole === null ||
+              days.usedDays === whole.usedDays
+                ? null
+                : {
+                    label: monthLabel(month),
+                    days: days.amount,
+                    whole: whole.amount,
                   },
             needsEnd,
             /** The day offered as the last one: that of the last instalment. */

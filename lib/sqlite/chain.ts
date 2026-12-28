@@ -37,7 +37,12 @@ import type {
   EngineModuleSpec,
 } from "@handijitcom/engine-kit/sqlite";
 
-import { ENGINE, MEMBERSHIP_SCHEMA_V1_SQL, MEMBERSHIP_TABLES } from "./schema";
+import {
+  ENGINE,
+  MEMBERSHIP_SCHEMA_V1_SQL,
+  MEMBERSHIP_SCHEMA_V2_SQL,
+  MEMBERSHIP_TABLES,
+} from "./schema";
 
 /** The packages' tables, in the engine document's order (section 3.4). */
 const PACKAGE_MODULES: readonly EngineModuleSpec[] = [
@@ -81,7 +86,7 @@ const MEMBERSHIP_MODULE: EngineModule = defineEngineModule({
   name: ENGINE.name,
   layer: "engine",
   tables: MEMBERSHIP_TABLES,
-  steps: [MEMBERSHIP_SCHEMA_V1_SQL],
+  steps: [MEMBERSHIP_SCHEMA_V1_SQL, MEMBERSHIP_SCHEMA_V2_SQL],
 });
 
 /** The migration chain (engine document section 3.4): it only ever grows. */

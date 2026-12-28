@@ -19,6 +19,7 @@ import { useState } from "react";
 
 import { ReasonDialog } from "../dialogs/reason";
 import {
+  capital,
   DayField,
   today,
   useEngine,
@@ -35,6 +36,7 @@ type RunLine = {
   readonly role: "owner" | "tenant" | null;
   readonly service: string;
   readonly isLeft: boolean;
+  readonly isGroupless: boolean;
   readonly amount: number;
   readonly usedDays: number;
   readonly periodDays: number;
@@ -53,6 +55,7 @@ type Preview = {
   readonly lines: readonly RunLine[];
   readonly charged: number;
   readonly frozen: readonly { readonly name: string }[];
+  readonly skipped: readonly { readonly name: string }[];
   readonly exempt: readonly { readonly name: string; readonly unit: string }[];
   readonly unset: readonly string[];
 };
@@ -86,9 +89,14 @@ const monthName = (month: string): string =>
 const ROLES = { owner: "malik", tenant: "kiracı" };
 
 /** How a line was reckoned: the plain price, or by days not yet joined, frozen, meals not eaten. */
-const whyOf = (line: RunLine, lower: (key: string) => string): string =>
+const whyOf = (
+  line: RunLine,
+  lower: (key: string) => string,
+  noGroup: string
+): string =>
   [
     line.isLeft ? "Ayrıldı" : null,
+    line.isGroupless ? noGroup : null,
     line.amount === 0 ? "Bu ay aidat yok" : null,
     line.amount > 0 && line.usedDays < line.periodDays
       ? `${String(line.usedDays)}/${String(line.periodDays)} gün`
@@ -274,6 +282,11 @@ const DuesRunPage = (): ReactElement => {
                     {`Ay boyunca dondurulmuş, aidat yazılmaz: ${(preview?.frozen ?? []).map(({ name }) => name).join(", ")}`}
                   </Alert>
                 )}
+                {(preview?.skipped.length ?? 0) > 0 && (
+                  <Alert tone="info">
+                    {`İlk ayı yazılmasın denmiş, aidat yazılmaz: ${(preview?.skipped ?? []).map(({ name }) => name).join(", ")}`}
+                  </Alert>
+                )}
                 {(preview?.exempt.length ?? 0) > 0 && (
                   <Alert tone="info">
                     {`Muaf, aidat yazılmaz: ${(preview?.exempt ?? []).map(({ name, unit }) => `${unit} ${name}`).join(", ")}`}
@@ -362,7 +375,8 @@ const DuesRunPage = (): ReactElement => {
                       key: "why",
                       readOnly: "computed" as const,
                       label: "Nasıl hesaplandı",
-                      render: (row) => whyOf(row, lower),
+                      render: (row) =>
+                        whyOf(row, lower, `${capital(lower("group.acc"))} yok`),
                     },
                     {
                       key: "total",

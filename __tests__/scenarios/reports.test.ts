@@ -210,11 +210,42 @@ describe("the reports", () => {
     const totals = rows(club, "income-and-expense").map((row) => [
       row["side"],
       row["income"],
+      row["received"],
       row["expense"],
     ]);
     expect(totals).toHaveLength(2);
-    expect(totals).toContainEqual(["Gelir", 800_000, 0]);
-    expect(totals).toContainEqual(["Gider", 0, 100_000]);
+    expect(totals).toContainEqual(["Gelir", 800_000, 0, 0]);
+    expect(totals).toContainEqual(["Gider", 0, 0, 100_000]);
+  });
+
+  it("say what was taken of each item, and what closed no debt yet", () => {
+    const club = openClub();
+    const { account } = enrol(club, "Ada", { service: service(club).id });
+    const taken = () =>
+      Object.fromEntries(
+        rows(club, "income-and-expense").flatMap((row) =>
+          row["received"] === 0 ? [] : [[row["item"], row["received"]]]
+        )
+      );
+    const { movement } = club.call<{ movement: string }>("billing.collect", {
+      account,
+      amount: 1_000_000,
+      method: "cash",
+    });
+    const item = club.page("catalog.revenue-item").rows[0]?.["name"] as string;
+    expect(taken()).toEqual({
+      [item]: 800_000,
+      "Borca sayılmamış ödeme": 200_000,
+    });
+    // An earlier debt takes its part of what was left over.
+    club.call("party.openingDebt", { account, amount: 50_000, on: TODAY });
+    expect(taken()).toEqual({
+      [item]: 800_000,
+      "Önceki borç": 50_000,
+      "Borca sayılmamış ödeme": 150_000,
+    });
+    club.call("billing.collect.reverse", { movement, reason: "Yanlış" });
+    expect(taken()).toEqual({});
   });
 
   it("add each flat's dues and its late compensation", () => {

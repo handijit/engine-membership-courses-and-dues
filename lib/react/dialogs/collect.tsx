@@ -21,6 +21,7 @@ import { useState } from "react";
 
 import {
   DayField,
+  phoneEnd,
   RecordChoice,
   textOf,
   today,
@@ -234,6 +235,16 @@ const payerOf = (row: Row): string => {
     : `${name} (${learners})`;
 };
 
+/** Beside it: the end of the phone and what is owed. */
+const owedOf = (row: Row): string | null => {
+  const owed = Number(row["balance"] ?? 0);
+  const said = [
+    phoneEnd(row),
+    owed > 0 ? `borcu ${formatMoney(owed)}` : null,
+  ].filter((each) => each !== null);
+  return said.length === 0 ? null : said.join(" · ");
+};
+
 /** Tahsil et without an account open: whose it is, and what they owe is filled in under it. */
 const CollectFrom = ({
   onClose,
@@ -308,6 +319,7 @@ const CollectFrom = ({
             channel="party.account"
             label="Kimden"
             nameOf={payerOf}
+            detailOf={owedOf}
             value={payer}
             {...(isMoved
               ? { hint: `${(account as Named).name} için borç bu hesapta.` }

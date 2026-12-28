@@ -323,6 +323,10 @@ const LeadsPage = ({
         : stage === "new"
           ? day("opened_on", "Başvurduğu gün")
           : day("last_contact", "Son görüşme"),
+      ...(stage === "new" ? [] : [day("opened_on", "Başvurduğu gün")]),
+      badge("source", "Nereden duydu", {}, (value) =>
+        optionOf("lead", "source", value)
+      ),
       {
         key: "act",
         srLabel: "İşlemler",

@@ -1,10 +1,11 @@
 import { ProgramRecordDialog } from "@handijitcom/app-kit/program-react";
+import { formatMoney } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { RowButton } from "./buttons";
 import { RecordChoice, useEngine, useKnownFields } from "./kit";
-import type { Named } from "./kit";
+import type { Named, Row } from "./kit";
 
 /** What a new service is asked for. */
 const NEW_FIELDS = [
@@ -55,6 +56,12 @@ const AddHere = ({
   );
 };
 
+/** Its price beside its name; one without a price says none. */
+const priceOf = (row: Row): string | null => {
+  const price = Number(row["price"] ?? 0);
+  return price > 0 ? formatMoney(price) : null;
+};
+
 /** A service chosen, or written there and then: what is typed around it stays. */
 const ServiceChoice = ({
   value,
@@ -74,6 +81,7 @@ const ServiceChoice = ({
       <RecordChoice
         channel="catalog.service"
         label={term("service")}
+        detailOf={priceOf}
         value={value}
         onChange={onChange}
         filters={{ active: true }}

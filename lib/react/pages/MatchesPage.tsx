@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { count, day, money, name, reference, text } from "../columns";
+import { count, day, money, name, reference, text, yesNo } from "../columns";
 import { useEngine, useOpen, useOption } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { MatchesTab } from "../routes";
@@ -55,9 +55,10 @@ const MatchesPage = ({
         reference("group", term("group"), (group) => open("group", group)),
         text("venue", "Yer"),
         count("squad_count", "Kadro"),
-        ...(id === "planned"
-          ? []
-          : [text("result", "Sonuç"), money("spent", "Harcanan")]),
+        ...(id === "planned" ? [] : [text("result", "Sonuç")]),
+        money("budget", "Bütçe"),
+        money("spent", "Harcanan"),
+        yesNo("away", "Deplasman"),
         ...(id === "all"
           ? [
               {
