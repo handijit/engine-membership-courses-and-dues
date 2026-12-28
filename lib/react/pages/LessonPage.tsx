@@ -1,3 +1,4 @@
+import { ProgramRefusalError } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   RecordPage,
@@ -8,7 +9,9 @@ import {
 import { ATTENDANCE_MARKS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { AttendanceMark } from "@handijitcom/engine-membership-courses-and-dues";
 import {
+  Checkbox,
   ChipGroup,
+  ConfirmDialog,
   DataTable,
   FormGrid,
   FormGridItem,
@@ -19,6 +22,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { RowButton } from "../buttons";
 import { SessionDialog } from "../dialogs/lesson";
 import { ReasonDialog } from "../dialogs/reason";
 import {
@@ -51,6 +55,7 @@ type LessonList = {
     readonly id: string;
     readonly name: string;
     readonly group: string | null;
+    readonly series: string | null;
     readonly startsAt: string;
     readonly duration: number;
     readonly status: string;
@@ -58,6 +63,10 @@ type LessonList = {
     readonly phase: LessonPhase;
   };
   readonly people: readonly Person[];
+  readonly inLine: readonly {
+    readonly contact: string;
+    readonly name: string;
+  }[];
 };
 
 const MARKS = ATTENDANCE_MARKS.map(({ value, label }) => ({ value, label }));
@@ -83,24 +92,45 @@ const AddDialog = ({
   onAdd,
   onClose,
 }: {
-  readonly onAdd: (person: Named) => Promise<void>;
+  /** In a full lesson one is asked first (`ask`), then seated all the same or put in line. */
+  readonly onAdd: (
+    person: Named,
+    whenFull: "ask" | "seat" | "line"
+  ) => Promise<void>;
   readonly onClose: () => void;
 }): ReactElement => {
   const { term } = useEngine();
   const [person, setPerson] = useState<Named | null>(null);
+  const [isFull, setFull] = useState(false);
+  const [isInLine, setInLine] = useState(false);
   const save = useSave(["contact"]);
   return (
     <WriteFormDialog
       isOpen
       onClose={onClose}
       title="Kişi ekle"
-      submitLabel="Ekle"
+      submitLabel={isFull && !isInLine ? "Yine de ekle" : "Ekle"}
       isSubmitting={save.isSaving}
       error={save.error}
       onSubmit={async () => {
-        const isDone = await save.run(() => onAdd(person as Named), {
-          contact: person === null && "Kişiyi seçin.",
-        });
+        const isDone = await save.run(
+          async () => {
+            try {
+              await onAdd(
+                person as Named,
+                !isFull ? "ask" : isInLine ? "line" : "seat"
+              );
+            } catch (cause) {
+              if (
+                cause instanceof ProgramRefusalError &&
+                cause.code === "CONFLICT"
+              )
+                setFull(true);
+              throw cause;
+            }
+          },
+          { contact: person === null && "Kişiyi seçin." }
+        );
         if (isDone) onClose();
       }}
       size="compact"
@@ -112,12 +142,24 @@ const AddDialog = ({
             channel="party.contact"
             label={term("person")}
             value={person}
-            onChange={setPerson}
+            onChange={(next) => {
+              setPerson(next);
+              setFull(false);
+            }}
             filters={{ status: ["active"] }}
             error={save.fieldError("contact")}
             isRequired
           />
         </FormGridItem>
+        {isFull && (
+          <FormGridItem span={12}>
+            <Checkbox
+              label="Listeye değil, sıraya yaz"
+              checked={isInLine}
+              onChange={(event) => setInLine(event.target.checked)}
+            />
+          </FormGridItem>
+        )}
       </FormGrid>
     </WriteFormDialog>
   );
@@ -132,7 +174,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   // What a mark answers is the whole list again: nothing is read twice.
   const [shown, setShown] = useState<LessonList | null>(null);
   const [dialog, setDialog] = useState<
-    "cancel" | "add" | { readonly lesson: BoardLesson } | null
+    "cancel" | "following" | "add" | { readonly lesson: BoardLesson } | null
   >(null);
   const load = useLoad(async () => {
     const list = await call<LessonList>("attendance.list", { session: id });
@@ -142,6 +184,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   const data = shown ?? load.data;
   const lesson = data?.lesson ?? null;
   const people = data?.people ?? [];
+  const inLine = data?.inLine ?? [];
   const isClosed = lesson !== null && lesson.closedAt !== null;
   const isCancelled = lesson?.status === "cancelled";
   const roll =
@@ -161,6 +204,15 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
       );
     });
   };
+  const reopen = async (): Promise<void> => {
+    setShown(await call<LessonList>("attendance.reopen", { session: id }));
+  };
+  const seat = (contact: string, name: string): Promise<void> =>
+    attempt(async () => {
+      await call("schedule.book", { session: id, contact, whenFull: "seat" });
+      load.reload();
+      await said(`${name} listeye yazıldı.`, load.reload);
+    });
   const date = lesson?.startsAt.slice(0, 10) ?? "";
   return (
     <>
@@ -178,7 +230,10 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
           label: term("attendance"),
           onClick: () => navigation.navigate({ view: "attendance" }),
         }}
-        {...(lesson === null || isClosed || isCancelled
+        {...(lesson === null ||
+        isClosed ||
+        isCancelled ||
+        lesson.phase === "ahead"
           ? {}
           : {
               nextStep: {
@@ -190,13 +245,12 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                       LessonList & { readonly came: number }
                     >("attendance.close", { session: id });
                     setShown(list);
-                    toast.success(
-                      "Yoklama kapandı.",
+                    await said(
                       came === 0
-                        ? {}
-                        : {
-                            description: `${String(came)} kişi geldi yazıldı; yanlış olanı listeden değiştirin.`,
-                          }
+                        ? "Yoklama kapandı."
+                        : `Yoklama kapandı; ${String(came)} kişi geldi yazıldı.`,
+                      load.reload,
+                      reopen
                     );
                   }),
               },
@@ -205,6 +259,22 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
           lesson === null
             ? []
             : [
+                ...(isClosed
+                  ? [
+                      {
+                        id: "reopen",
+                        label: "Yoklamayı yeniden aç",
+                        isWrite: true,
+                        onSelect: () =>
+                          attempt(async () => {
+                            await reopen();
+                            toast.success(
+                              "Yoklama açıldı. Kapanırken geldi yazılanlar yeniden boş."
+                            );
+                          }),
+                      },
+                    ]
+                  : []),
                 ...(isClosed || isCancelled
                   ? []
                   : [
@@ -254,6 +324,17 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                         isWrite: true,
                         onSelect: () => setDialog("cancel"),
                       },
+                      ...(lesson.series === null
+                        ? []
+                        : [
+                            {
+                              id: "remove-following",
+                              label: "Bunu ve sonraki hepsini kaldır",
+                              isDanger: true,
+                              isWrite: true,
+                              onSelect: () => setDialog("following"),
+                            },
+                          ]),
                     ]),
               ]
         }
@@ -267,71 +348,111 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
             label: term("attendance"),
             frame: "cards",
             content: (
-              <TableCard
-                {...(isClosed || isCancelled || waiting === 0
-                  ? {}
-                  : {
-                      description:
-                        "Yalnız gelmeyenleri işaretleyin; yoklama kapanınca ötekiler geldi yazılır.",
-                    })}
-              >
-                <DataTable<Person>
-                  label={term("attendance")}
-                  rows={[...people]}
-                  getRowKey={(row) => row.contact}
-                  emptyMessage="Listede kimse yok."
-                  columns={[
-                    {
-                      key: "name",
-                      readOnly: "page",
-                      label: "Ad",
-                      isAlwaysVisible: true,
-                      render: (row) => (
-                        <Reference
-                          text={row.name}
-                          onOpen={open("person", row.contact)}
-                        />
-                      ),
-                    },
-                    {
-                      key: "mark",
-                      label: "Durum",
-                      isAlwaysVisible: true,
-                      render: (row) => (
-                        <ChipGroup<AttendanceMark>
-                          label={`${row.name}: durum`}
-                          size="sm"
-                          options={MARKS}
-                          value={isMark(row.status) ? row.status : null}
-                          onChange={(status) => mark(row.contact, status)}
-                          isReadOnly={isCancelled}
-                        />
-                      ),
-                    },
-                    {
-                      key: "remaining",
-                      readOnly: "computed",
-                      label: "Kalan hak",
-                      isNumeric: true,
-                      render: (row) => row.remaining ?? "–",
-                    },
-                    {
-                      key: "owed",
-                      readOnly: "computed",
-                      label: "Borcu",
-                      isMoney: true,
-                      render: (row) =>
-                        row.owed > 0 ? formatMoney(row.owed) : "–",
-                    },
-                    {
-                      key: "flags",
-                      readOnly: "computed",
-                      label: "Not",
-                      render: (row) => <Flags person={row} />,
-                    },
-                  ]}
-                />
-              </TableCard>
+              <>
+                <TableCard
+                  {...(isClosed || isCancelled || waiting === 0
+                    ? {}
+                    : {
+                        description:
+                          "Yalnız gelmeyenleri işaretleyin; yoklama kapanınca ötekiler geldi yazılır.",
+                      })}
+                >
+                  <DataTable<Person>
+                    label={term("attendance")}
+                    rows={[...people]}
+                    getRowKey={(row) => row.contact}
+                    emptyMessage="Listede kimse yok."
+                    columns={[
+                      {
+                        key: "name",
+                        readOnly: "page",
+                        label: "Ad",
+                        isAlwaysVisible: true,
+                        render: (row) => (
+                          <Reference
+                            text={row.name}
+                            onOpen={open("person", row.contact)}
+                          />
+                        ),
+                      },
+                      {
+                        key: "mark",
+                        label: "Durum",
+                        isAlwaysVisible: true,
+                        render: (row) => (
+                          <ChipGroup<AttendanceMark>
+                            label={`${row.name}: durum`}
+                            size="sm"
+                            options={MARKS}
+                            value={isMark(row.status) ? row.status : null}
+                            onChange={(status) => mark(row.contact, status)}
+                            isReadOnly={isCancelled}
+                          />
+                        ),
+                      },
+                      {
+                        key: "remaining",
+                        readOnly: "computed",
+                        label: "Kalan hak",
+                        isNumeric: true,
+                        render: (row) => row.remaining ?? "–",
+                      },
+                      {
+                        key: "owed",
+                        readOnly: "computed",
+                        label: "Borcu",
+                        isMoney: true,
+                        render: (row) =>
+                          row.owed > 0 ? formatMoney(row.owed) : "–",
+                      },
+                      {
+                        key: "flags",
+                        readOnly: "computed",
+                        label: "Not",
+                        render: (row) => <Flags person={row} />,
+                      },
+                    ]}
+                  />
+                </TableCard>
+                {inLine.length > 0 && (
+                  <TableCard title="Sırada bekleyenler">
+                    <DataTable<{
+                      readonly contact: string;
+                      readonly name: string;
+                    }>
+                      label="Sırada bekleyenler"
+                      rows={[...inLine]}
+                      getRowKey={(row) => row.contact}
+                      columns={[
+                        {
+                          key: "name",
+                          readOnly: "page",
+                          label: "Ad",
+                          isAlwaysVisible: true,
+                          render: (row) => (
+                            <Reference
+                              text={row.name}
+                              onOpen={open("person", row.contact)}
+                            />
+                          ),
+                        },
+                        {
+                          key: "act",
+                          srLabel: "İşlemler",
+                          align: "end",
+                          render: (row) =>
+                            isClosed || isCancelled ? null : (
+                              <RowButton
+                                label="Listeye al"
+                                onClick={() => seat(row.contact, row.name)}
+                              />
+                            ),
+                        },
+                      ]}
+                    />
+                  </TableCard>
+                )}
+              </>
             ),
           },
         ]}
@@ -353,18 +474,41 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
             );
           }}
         />
+      ) : dialog === "following" ? (
+        <ConfirmDialog
+          isOpen
+          title="Seri buradan sonra kaldırılsın mı?"
+          description={`Aynı seriden bu ve sonraki ${lower("lesson.plural")} takvimden kalkar. Yoklaması alınmış ya da yer ayrılmış olanlar kalır.`}
+          confirmLabel="Kaldır"
+          onClose={() => setDialog(null)}
+          onConfirm={() =>
+            attempt(async () => {
+              const { count, kept } = await call<{
+                count: number;
+                kept: number;
+              }>("schedule.following.remove", { session: id });
+              setDialog(null);
+              navigation.navigate({ view: "schedule" });
+              await said(
+                `${String(count)} ${lower("lesson")} kaldırıldı${kept === 0 ? "" : `, ${String(kept)} tanesi kaldı`}.`,
+                load.reload
+              );
+            })
+          }
+        />
       ) : dialog === "add" ? (
         <AddDialog
           onClose={() => setDialog(null)}
-          onAdd={async (contact) => {
+          onAdd={async (contact, whenFull) => {
             const { status } = await call<{ status: string }>("schedule.book", {
               session: id,
               contact: contact.id,
+              whenFull,
             });
             load.reload();
             await said(
               status === "waiting"
-                ? `${term("lesson")} dolu; ${contact.name} sıraya yazıldı.`
+                ? `${contact.name} sıraya yazıldı.`
                 : `${contact.name} listeye yazıldı.`,
               load.reload
             );

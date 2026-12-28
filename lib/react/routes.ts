@@ -12,6 +12,7 @@ type CashTab =
   | "budget"
   | "deposits"
   | "funds"
+  | "moves"
   | "days"
   | "accounts"
   | "categories"

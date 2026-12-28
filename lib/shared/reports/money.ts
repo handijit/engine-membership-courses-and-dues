@@ -71,7 +71,7 @@ const chargesAndPayments = (): ReportDefinition => ({
   sort: { key: "month", direction: "desc" },
 });
 
-/** What came in for which item and what money was spent on. */
+/** What came in for which item and what money was spent on; money put in or taken out by hand is neither. */
 const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
   id: "income-and-expense",
   group: "treasury",
@@ -92,7 +92,7 @@ const incomeAndExpense = ({ term }: ReportWords): ReportDefinition => ({
       ${MONEY_TEXT}, CASE ${MONEY_KIND} WHEN 'income' THEN t.amount ELSE 0 END,
       CASE ${MONEY_KIND} WHEN 'expense' THEN -t.amount ELSE 0 END
     FROM ${MONEY_ROWS} LEFT JOIN treasury_category g ON g.id = ${MONEY_ITEM}
-    WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${COUNTED}`,
+    WHERE ${MONEY_KIND} IN ('income', 'expense') AND ${MONEY_ITEM} IS NOT NULL AND ${COUNTED}`,
   rowKey: "id",
   columns: [
     { key: "date", label: "Tarih", kind: "date", sort: true },

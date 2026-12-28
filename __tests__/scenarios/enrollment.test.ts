@@ -443,7 +443,7 @@ describe("an enrolment carried over", () => {
         id: person.id,
         version: person.version,
       })
-    ).toContain("Kaydı olan kişi silinmez; durumunu Pasif yapın.");
+    ).toContain("Kaydı olan kişi silinmez; durumunu “Ayrıldı” yapın.");
   });
 
   it("keeps an enrolment that owes, and refuses rights a service does not give", () => {

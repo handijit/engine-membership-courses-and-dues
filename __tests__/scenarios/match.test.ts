@@ -292,6 +292,14 @@ describe("matches", () => {
         version: match.version,
       })
     ).toContain("Masrafı yazılmış maç silinmez");
+    const cost = club.get("treasury.expense", costs[0]?.movement as string);
+    expect(
+      club.why("treasury.expense:save", {
+        id: cost.id,
+        version: cost.version,
+        amount: 1,
+      })
+    ).toContain("bir maçın masrafı");
     // Taken back in the till, it is no cost of the match either.
     for (const { movement } of costs)
       club.call("treasury.expense.reverse", {

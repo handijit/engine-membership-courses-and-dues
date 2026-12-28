@@ -216,7 +216,7 @@ const createCertificates = (
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
     list({ contact: id, limit: 1, offset: 0 }).total > 0
-      ? "Belge verilmiş kişi silinmez; durumunu Pasif yapın."
+      ? "Belge verilmiş kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   const kindOf = (value: unknown): CertificateKind | undefined =>

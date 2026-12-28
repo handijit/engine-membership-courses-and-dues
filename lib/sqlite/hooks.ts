@@ -36,6 +36,12 @@ type MembershipEvent =
       readonly to: string | null;
       readonly on: string;
     }
+  /** A group takes another number of people. */
+  | {
+      readonly type: "membership.group.resized";
+      readonly group: string;
+      readonly capacity: number | null;
+    }
   /** A person was enrolled: a lead becomes a member, one in line has their place. */
   | {
       readonly type: "membership.enrolled";

@@ -85,6 +85,11 @@ const billingModule = (
         billing.takeBack(accrual, why);
       },
     }),
+    "billing.charge.change": operation({
+      input: z.object({ accrual: id, amount: kurus }),
+      write: true,
+      run: ({ accrual, amount }) => billing.change(accrual, amount),
+    }),
     "billing.late.preview": operation({
       input: z.object({ on: day, accounts: z.array(id).optional() }),
       run: ({ on, accounts }) => billing.late(on, accounts),

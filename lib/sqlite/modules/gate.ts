@@ -4,15 +4,14 @@ import { VISITOR } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
 import type { Gate } from "../gate";
-import { day, id, nothing } from "../input";
+import { day, id, nothing, reason } from "../input";
 import type { MembershipWorld } from "../world";
 
 const code = z.string().trim().min(1, "Kartı okutun.").max(500);
-const reason = z
-  .string()
-  .trim()
-  .min(5, "Nedenini birkaç sözcükle yazın.")
-  .max(500);
+/** The door's own record asks for a few words: a shorter one is told what it is. */
+const why = reason.transform((text) =>
+  text.length < 5 ? `Neden: ${text}` : text
+);
 
 /** `gate`: who comes in and why not, the cards, and the visitors of a flat. */
 const gateModule = (
@@ -27,13 +26,22 @@ const gateModule = (
       write: true,
       run: (given) => gate.enter(given.code),
     }),
+    "gate.find": operation({
+      input: z.object({ text: code }),
+      run: ({ text }) => gate.find(text),
+    }),
+    "gate.enter.person": operation({
+      input: z.object({ contact: id }),
+      write: true,
+      run: ({ contact }) => gate.enterPerson(contact),
+    }),
     "gate.override": operation({
-      input: z.object({ pass: id, reason }),
+      input: z.object({ pass: id, reason: why }),
       write: true,
       run: (given) => gate.override(given.pass, given.reason),
     }),
     "gate.pass.reverse": operation({
-      input: z.object({ pass: id, reason }),
+      input: z.object({ pass: id, reason: why }),
       write: true,
       run: (given) => {
         gate.takeBack(given.pass, given.reason);

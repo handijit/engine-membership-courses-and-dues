@@ -252,7 +252,12 @@ const createMembershipDataHost = ({
           legal: createLegal(world, accounts),
           runs,
         }),
-        ...treasuryModule(world, { deposits, statements, till }),
+        ...treasuryModule(world, {
+          allocation,
+          deposits,
+          statements,
+          till,
+        }),
         ...allocationModule(world, { allocation, budgets }),
         ...fundModule(world, funds),
         ...termModule(

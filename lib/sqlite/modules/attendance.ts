@@ -83,6 +83,14 @@ const attendanceModule = (
         return { ...attendance.list(session), came };
       },
     }),
+    "attendance.reopen": operation({
+      input: z.object({ session: id }),
+      write: true,
+      run: ({ session }) => {
+        attendance.reopen(session);
+        return attendance.list(session);
+      },
+    }),
     "attendance.sheet": operation({
       input: z.object({ group: id, from: day, to: day }),
       run: book.sheet,

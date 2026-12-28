@@ -15,7 +15,7 @@ import type {
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 
-import type { Accounts } from "./account";
+import type { Accounts, OpenDebt } from "./account";
 import { RUN_TYPE } from "./allocation";
 import { PERSON_TYPE } from "./whose";
 import type { MembershipWorld } from "./world";
@@ -61,6 +61,8 @@ type Billing = {
   }) => { readonly id: string };
   /** Takes a charge back; one a plan or an enrolment wrote goes by its own way. */
   readonly takeBack: (accrual: string, reason: string) => void;
+  /** Writes a debt nothing was paid of with another amount, in its own place: month, day and whose. */
+  readonly change: (accrual: string, amount: number) => { readonly id: string };
   readonly late: (
     on: string,
     accounts?: readonly string[]
@@ -114,6 +116,37 @@ const createBilling = (
       throw membershipError("NOT_FOUND", "Borç satırı bulunamadı.");
     return billingSchedule.getAccrual(id as AccrualId);
   };
+  /** A debt of its own: one written in the parts of something else goes by that one's way. */
+  const needOwn = (id: string): Accrual => {
+    const accrual = accrualOf(id);
+    if (accrual.reversedBy !== null || accrual.reversalOf !== null)
+      throw membershipError("WRONG_STATUS", "Bu satır zaten geri alınmış.");
+    if (accrual.planId !== null || (accrual.key ?? "").startsWith("refund:"))
+      throw membershipError(
+        "WRONG_STATUS",
+        "Bu satır bir kaydın parçası; kaydından iptal edin."
+      );
+    if (accrual.sourceType === RUN_TYPE)
+      throw membershipError(
+        "WRONG_STATUS",
+        "Bu satır bir gider dağıtımının payı; dağıtımın tamamı geri alınır."
+      );
+    if (
+      invoices.liveInvoices({ origin: { type: ACCRUAL_SOURCE_TYPE, id } })
+        .length > 0
+    )
+      throw membershipError(
+        "BLOCKED",
+        "Bu satırın faturası var; önce faturayı iptal edin."
+      );
+    return accrual;
+  };
+  const lateOf = (id: string): { readonly id: ChargeId } | undefined =>
+    data.db
+      .prepare(
+        "SELECT id FROM billingschedule_charge WHERE accrual_id = ? AND kind = 'late'"
+      )
+      .get(id) as { id: ChargeId } | undefined;
   const late: Billing["late"] = (on, only) => {
     const names = data.db.prepare(
       `SELECT c.name, a.kind, (SELECT COALESCE(NULLIF(m.description, ''), m.reference) FROM party_movement m WHERE m.id = ?2) AS debt
@@ -163,33 +196,8 @@ const createBilling = (
       return { id };
     },
     takeBack: (id, reason) => {
-      const accrual = accrualOf(id);
-      if (accrual.reversedBy !== null || accrual.reversalOf !== null)
-        throw membershipError("WRONG_STATUS", "Bu satır zaten geri alınmış.");
-      if (accrual.planId !== null || (accrual.key ?? "").startsWith("refund:"))
-        throw membershipError(
-          "WRONG_STATUS",
-          "Bu satır bir kaydın parçası; kaydından iptal edin."
-        );
-      if (accrual.sourceType === RUN_TYPE)
-        throw membershipError(
-          "WRONG_STATUS",
-          "Bu satır bir gider dağıtımının payı; dağıtımın tamamı geri alınır."
-        );
-      if (
-        invoices.liveInvoices({
-          origin: { type: ACCRUAL_SOURCE_TYPE, id },
-        }).length > 0
-      )
-        throw membershipError(
-          "BLOCKED",
-          "Bu satırın faturası var; önce faturayı iptal edin."
-        );
-      const late = data.db
-        .prepare(
-          "SELECT id FROM billingschedule_charge WHERE accrual_id = ? AND kind = 'late'"
-        )
-        .get(id) as { id: ChargeId } | undefined;
+      const accrual = needOwn(id);
+      const late = lateOf(id);
       if (late === undefined)
         billingSchedule.reverseAccrual(accrual.id, reason, clock.today());
       else
@@ -199,6 +207,43 @@ const createBilling = (
           date: clock.today(),
         });
       accounts.settle(accrual.accountId);
+    },
+    change: (id, amount) => {
+      const accrual = needOwn(id);
+      if (lateOf(id) !== undefined)
+        throw membershipError(
+          "WRONG_STATUS",
+          "Gecikme bedelinin tutarı değişmez; yanlışsa geri alın."
+        );
+      if (accrual.openAmount !== accrual.amount)
+        throw membershipError(
+          "WRONG_STATUS",
+          "Bu borçtan ödeme alınmış; tutarı değişmez. Önce tahsilatı geri alın."
+        );
+      if (accrual.amount === amount) return { id };
+      const today = clock.today();
+      // The day it was put off to stays.
+      const { dueOn } = accounts
+        .openDebts(accrual.accountId)
+        .find(
+          ({ movement }) => movement === accrual.partyMovementId
+        ) as OpenDebt;
+      billingSchedule.reverseAccrual(accrual.id, "Tutar düzeltildi", today);
+      const written = billingSchedule.accrue({
+        accountId: accrual.accountId,
+        amount: amount as never,
+        date: today,
+        dueDate: dueOn,
+        key: accrual.key,
+        period: accrual.period,
+        reference: accrual.reference,
+        sourceType: accrual.sourceType,
+        sourceId: accrual.sourceId,
+        revenueItemId: accrual.revenueItemId,
+        description: accrual.description,
+      });
+      accounts.settle(accrual.accountId);
+      return { id: written.id };
     },
     late,
     applyLate: (on, bases) => {

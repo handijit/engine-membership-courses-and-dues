@@ -144,13 +144,6 @@ describe("tills, banks and expenses", () => {
       }).total
     ).toBe(1);
     expect(
-      club.refusal("treasury.expense:save", {
-        id: expense.id,
-        version: expense.version,
-        amount: 5,
-      })
-    ).toBe("WRONG_STATUS");
-    expect(
       club.refusal("treasury.expense:remove", {
         id: expense.id,
         version: expense.version,
@@ -197,6 +190,81 @@ describe("tills, banks and expenses", () => {
         date: "2027-01-02",
       })
     ).toBe("INVALID");
+  });
+
+  it("writes an expense anew when it is put right", () => {
+    const club = openClub();
+    const ziraat = bank(club);
+    const wrong = club.add("treasury.expense", {
+      date: TODAY,
+      category: category(club).id,
+      amount: 50_000,
+      account: ziraat.id,
+      party_name: "Ev sahibi",
+    });
+    const right = club.change("treasury.expense", wrong, { amount: 5_000 });
+    expect(right).toMatchObject({
+      amount: 5_000,
+      party_name: "Ev sahibi",
+      is_taken_back: false,
+    });
+    expect(club.get("treasury.expense", wrong.id)["is_taken_back"]).toBe(true);
+    expect(club.get("treasury.account", ziraat.id)["balance"]).toBe(-5_000);
+    expect(
+      club.why("treasury.expense:save", {
+        id: wrong.id,
+        version: wrong.version,
+        amount: 1,
+      })
+    ).toContain("yeniden yazın");
+  });
+
+  it("puts money in a till by hand and takes it out, which is no income and no expense", () => {
+    const club = openClub();
+    day(club);
+    const move = (values: Record<string, unknown>) => ({
+      account: till(club).id,
+      isIn: true,
+      amount: 500_000,
+      date: TODAY,
+      ...values,
+    });
+    expect(club.why("treasury.move", move({ isIn: false }))).toContain(
+      "Para girişi ya da çıkışı"
+    );
+    expect(club.why("treasury.move", move({ date: "2027-01-02" }))).toContain(
+      "bugünden sonra"
+    );
+    club.call("treasury.move", move({ description: "Kasadaki para" }));
+    club.call("treasury.move", move({}));
+    const { id: out } = club.call<{ id: string }>(
+      "treasury.move",
+      move({ isIn: false, amount: 20_000 })
+    );
+    expect(till(club)["balance"]).toBe(980_000);
+    club.call("treasury.expense.reverse", { expense: out, reason: "" });
+    expect(till(club)["balance"]).toBe(1_000_000);
+    const moves =
+      club.call<
+        { description: string; amount: number; isTakenBack: boolean }[]
+      >("treasury.move.list");
+    expect(moves).toHaveLength(3);
+    expect(moves).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          description: "Kasadaki para",
+          amount: 500_000,
+          isTakenBack: false,
+        }),
+        expect.objectContaining({
+          description: "Para çıkışı",
+          amount: -20_000,
+          isTakenBack: true,
+        }),
+        expect.objectContaining({ description: "Para girişi" }),
+      ])
+    );
+    expect(club.page("treasury.expense").total).toBe(0);
   });
 
   it("keeps the kinds of expense: renamed, removed and brought back", () => {

@@ -155,7 +155,7 @@ const programModule = (
         "SELECT 1 FROM membership_group_member WHERE contact_id = ? AND deleted_at IS NULL"
       )
       .get(target) !== undefined
-      ? `${program.term("group")} geçmişi olan kayıt silinmez; durumunu Pasif yapın.`
+      ? `${program.term("group")} geçmişi olan kayıt silinmez; durumunu “Ayrıldı” yapın.`
       : type === "units.unit" &&
           data.db
             .prepare(

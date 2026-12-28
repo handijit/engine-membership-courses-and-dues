@@ -377,7 +377,7 @@ const createExams = (
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
     exams.results.list({ subject: contactRef(id), limit: 1 }).length > 0
-      ? "Deneme sonucu olan kişi silinmez; durumunu Pasif yapın."
+      ? "Deneme sonucu olan kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
 

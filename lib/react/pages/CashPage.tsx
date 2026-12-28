@@ -15,7 +15,8 @@ import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { day, money, name, text, yesNo } from "../columns";
-import { DepositDialog } from "../dialogs/collect";
+import { RowButton } from "../buttons";
+import { CashMoveDialog, DepositDialog } from "../dialogs/collect";
 import { ReasonDialog } from "../dialogs/reason";
 import {
   formFields,
@@ -49,8 +50,23 @@ type Held = {
     readonly canTakeBack: boolean;
   }[];
 };
+/** Money put in or taken out by hand (`treasury.move.list`). */
+type HandMove = {
+  readonly id: string;
+  readonly date: string;
+  readonly amount: number;
+  readonly account: string;
+  readonly description: string;
+  readonly isTakenBack: boolean;
+};
 type Act =
-  | { readonly kind: "expense"; readonly id: string; readonly name: string }
+  | {
+      readonly kind: "expense";
+      readonly id: string;
+      readonly name: string;
+      readonly isShared: boolean;
+    }
+  | { readonly kind: "move" }
   | { readonly kind: "deposit"; readonly event: string; readonly name: string }
   | { readonly kind: "refund"; readonly held: Held }
   | { readonly kind: "share"; readonly share: PostedShare }
@@ -129,6 +145,12 @@ const CashPage = ({
             onSelect: () => navigation.navigate({ view: "day-end" }),
           },
           {
+            id: "move",
+            label: "Para girişi ya da çıkışı",
+            isWrite: true,
+            onSelect: () => setAct({ kind: "move" }),
+          },
+          {
             id: "transfer",
             label: "Kasa ve banka arası aktar",
             isWrite: true,
@@ -152,16 +174,7 @@ const CashPage = ({
             add: { label: "Gider ekle", isNew: true },
             // What is written in the till does not change; it is taken back.
             closed: "final",
-            isAct: true,
-            onOpen: (row: Row) => {
-              if (row["is_taken_back"] !== true)
-                setAct({
-                  kind: "expense",
-                  id: row.id,
-                  name: `${textOf(row, "category_name") ?? ""} · ${formatMoney(row["amount"] as number)}`,
-                });
-            },
-            hint: "Satıra tıklayınca gider geri alınabilir",
+            hint: "Satıra tıklayınca gider düzeltilir",
             columns: [
               day("date", "Tarih"),
               name(term("cashCategory"), "category_name"),
@@ -175,8 +188,29 @@ const CashPage = ({
                 render: (row) =>
                   row["is_taken_back"] === true ? (
                     <StatusBadge tone="neutral">Geri alındı</StatusBadge>
+                  ) : row["is_shared"] === true ? (
+                    <StatusBadge tone="info">Dağıtıldı</StatusBadge>
                   ) : (
                     "–"
+                  ),
+              },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) =>
+                  row["is_taken_back"] === true ? null : (
+                    <RowButton
+                      label="Geri al"
+                      onClick={() =>
+                        setAct({
+                          kind: "expense",
+                          id: row.id,
+                          name: `${textOf(row, "category_name") ?? ""} · ${formatMoney(row["amount"] as number)}`,
+                          isShared: row["is_shared"] === true,
+                        })
+                      }
+                    />
                   ),
               },
             ],
@@ -357,6 +391,76 @@ const CashPage = ({
                 }),
               ]
             : []),
+          listTab<HandMove>({
+            id: "moves",
+            closed: "final",
+            label: "Giriş ve çıkışlar",
+            source: {
+              whole: "treasury.move.list",
+              textOf: (row) => `${row.description} ${row.account}`,
+            },
+            empty: "Elle yazılan para girişi ya da çıkışı yok.",
+            placeholder: "Açıklama ya da kasa",
+            hint: "Gelir ya da gider sayılmaz",
+            add: {
+              label: "Para girişi ya da çıkışı",
+              isNew: true,
+              onClick: () => setAct({ kind: "move" }),
+            },
+            columns: [
+              {
+                key: "date",
+                label: "Tarih",
+                render: (row) => formatDay(row.date),
+              },
+              {
+                key: "description",
+                label: "Açıklama",
+                isAlwaysVisible: true,
+                render: (row) => row.description,
+              },
+              {
+                key: "account",
+                label: term("moneyAccount"),
+                render: (row) => row.account,
+              },
+              {
+                key: "in",
+                label: "Giren",
+                isMoney: true,
+                render: (row) =>
+                  row.amount > 0 ? formatMoney(row.amount) : "–",
+              },
+              {
+                key: "out",
+                label: "Çıkan",
+                isMoney: true,
+                render: (row) =>
+                  row.amount < 0 ? formatMoney(-row.amount) : "–",
+              },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) =>
+                  row.isTakenBack ? (
+                    <StatusBadge tone="neutral">Geri alındı</StatusBadge>
+                  ) : (
+                    <RowButton
+                      label="Geri al"
+                      onClick={() =>
+                        setAct({
+                          kind: "expense",
+                          id: row.id,
+                          name: row.description,
+                          isShared: false,
+                        })
+                      }
+                    />
+                  ),
+              },
+            ],
+          }),
           listTab<CashSession>({
             id: "days",
             closed: "final",
@@ -468,19 +572,40 @@ const CashPage = ({
         <ReasonDialog
           title={
             act.kind === "expense"
-              ? `Gideri geri al · ${act.name}`
+              ? `Geri al · ${act.name}`
               : `Teminat işlemini geri al · ${act.name}`
           }
-          description="Para, çıktığı ya da girdiği kasaya veya bankaya ters kayıtla döner."
+          description={
+            act.kind === "expense" && act.isShared
+              ? `Bu ${lower("expense")} dağıtılmış: dairelere yazılan borçları da silinir, ödeyenlerin parası hesaplarında alacak kalır. Aynı dağıtımdaki öteki ${lower("expense.plural")} “Dağıtılmadı” sekmesine döner.`
+              : "Para, çıktığı ya da girdiği kasaya veya bankaya ters kayıtla döner."
+          }
           submitLabel="Geri al"
           onClose={close}
           onSubmit={async (reason) => {
             await (act.kind === "expense"
-              ? call("treasury.expense.reverse", { expense: act.id, reason })
+              ? call("treasury.expense.reverse", {
+                  expense: act.id,
+                  reason,
+                  withShares: act.isShared,
+                })
               : call("treasury.deposit.reverse", { event: act.event, reason }));
             toast.success("Geri alındı.");
             again();
           }}
+        />
+      )}
+      {act?.kind === "move" && accounts.data !== null && (
+        <CashMoveDialog
+          accounts={accounts.data.rows
+            .filter((row) => row["is_active"] !== false)
+            .toSorted(
+              (a, b) =>
+                Number(b["kind"] === "cash") - Number(a["kind"] === "cash")
+            )
+            .map((row) => ({ id: row.id, name: textOf(row, "name") ?? "" }))}
+          onClose={close}
+          onSaved={again}
         />
       )}
       {(act?.kind === "receive" || act?.kind === "refund") && (

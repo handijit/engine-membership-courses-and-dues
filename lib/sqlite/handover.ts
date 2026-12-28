@@ -50,6 +50,12 @@ type Taker = {
   readonly kind: "guardian" | "pickup";
 };
 
+/** A day of a person's: when they came and who took them home. */
+type PastDay = Pick<
+  FlowRow,
+  "id" | "arrivedAt" | "pickedUpAt" | "takenBy" | "state"
+> & { readonly date: string };
+
 /** What one arrival changed. */
 type Arrival = {
   /** The day's row before it; null: nothing was written of them. */
@@ -74,6 +80,12 @@ type Handover = {
     })[];
     readonly total: number;
   };
+  /** The days written of a person, the newest first. */
+  readonly history: (query: {
+    readonly contact: string;
+    readonly limit: number;
+    readonly offset: number;
+  }) => { readonly rows: readonly PastDay[]; readonly total: number };
   readonly takers: (contact: string) => readonly Taker[];
   /** `at`: `HH:MM` of today; default now. */
   readonly arrive: (contact: string, at?: string) => void;
@@ -245,7 +257,7 @@ const createHandover = (
            WHERE l.related_id = ?1 AND p.picked_by_contact_id = ?1 AND p.deleted_at IS NULL LIMIT 1`
       )
       .get(id) !== undefined
-      ? "Varış ya da teslim kaydı olan kişi silinmez; durumunu Ayrıldı yapın."
+      ? "Varış ya da teslim kaydı olan kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   hooks.waiting.push(() =>
@@ -289,6 +301,17 @@ const createHandover = (
         total: rows.length,
       };
     },
+    history: ({ contact, limit, offset }) => ({
+      rows: data.db
+        .prepare(
+          `SELECT p.id, p.on_date AS date, p.arrived_at AS arrivedAt, p.picked_up_at AS pickedUpAt,
+             COALESCE(b.name, NULLIF(p.unlisted_name, '')) AS takenBy, p.status AS state
+           FROM membership_pickup p LEFT JOIN party_contact b ON b.id = p.picked_by_contact_id
+           WHERE p.contact_id = ? AND p.deleted_at IS NULL ORDER BY p.on_date DESC LIMIT ? OFFSET ?`
+        )
+        .all(contact, limit, offset) as PastDay[],
+      total: store.count({ where: "contact_id = ?", params: [contact] }),
+    }),
     takers,
     arrive: (contact, at) => {
       const { name, stored } = rowOf(contact);

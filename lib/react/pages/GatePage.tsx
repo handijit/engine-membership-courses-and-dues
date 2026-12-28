@@ -23,6 +23,7 @@ import { RowButton } from "../buttons";
 import { useDocuments } from "../documents";
 import { ReasonDialog } from "../dialogs/reason";
 import { attempt, today, useEngine, useOpen } from "../kit";
+import type { Named } from "../kit";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { PASS_COLUMNS } from "../passes";
 import type { Pass } from "../passes";
@@ -45,6 +46,8 @@ type Answer = {
     readonly photo: string | null;
   } | null;
 };
+/** One the typed name or phone may mean (`gate.find`). */
+type Choice = Named & { readonly phone: string | null };
 type Inside = {
   readonly contact: string;
   readonly name: string;
@@ -212,6 +215,7 @@ const Desk = ({
   const readings = useRef<Promise<unknown>>(Promise.resolve());
   const [code, setCode] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [choices, setChoices] = useState<readonly Choice[]>([]);
   const [isOverriding, setOverriding] = useState(false);
   const inside = useLoad(
     () => call<readonly Inside[]>("gate.inside"),
@@ -234,6 +238,7 @@ const Desk = ({
   }, []);
   const passed = (next: Answer): void => {
     setAnswer(next);
+    setChoices([]);
     onPassed();
   };
   const read = (): void => {
@@ -242,7 +247,15 @@ const Desk = ({
     setCode("");
     readings.current = readings.current.then(() =>
       attempt(async () => {
-        passed(await call<Answer>("gate.enter", { code: typed }));
+        const found = await call<readonly Choice[]>("gate.find", {
+          text: typed,
+        });
+        if (found.length === 0)
+          passed(await call<Answer>("gate.enter", { code: typed }));
+        else {
+          setAnswer(null);
+          setChoices(found);
+        }
       })
     );
   };
@@ -256,8 +269,8 @@ const Desk = ({
           }}
         >
           <Field
-            label="Kart, QR ya da numara"
-            hint="Okuyucu kodu kendisi yazar. Kartı yanında değilse numarasını yazıp Enter'a basın."
+            label="Kart, ad ya da telefon"
+            hint="Okuyucu kodu kendisi yazar. Kartı yanında değilse adını ya da telefonunu yazıp Enter'a basın."
           >
             {(props) => (
               <Input
@@ -271,6 +284,47 @@ const Desk = ({
             )}
           </Field>
         </form>
+        {choices.length > 0 && (
+          <DataTable<Choice>
+            label="Bulunan kişiler"
+            rows={[...choices]}
+            getRowKey={(row) => row.id}
+            columns={[
+              {
+                key: "name",
+                readOnly: "log",
+                label: term("person"),
+                isAlwaysVisible: true,
+                render: (row) => row.name,
+              },
+              {
+                key: "phone",
+                readOnly: "log",
+                label: "Telefon",
+                render: (row) => row.phone ?? "–",
+              },
+              {
+                key: "act",
+                srLabel: "İşlemler",
+                align: "end",
+                render: (row) => (
+                  <RowButton
+                    label="Geçir"
+                    onClick={() =>
+                      attempt(async () => {
+                        passed(
+                          await call<Answer>("gate.enter.person", {
+                            contact: row.id,
+                          })
+                        );
+                      })
+                    }
+                  />
+                ),
+              },
+            ]}
+          />
+        )}
         {answer !== null && (
           <Decision answer={answer} onOverride={() => setOverriding(true)} />
         )}
@@ -390,6 +444,7 @@ const GatePage = ({
           passes("today", "Bugünkü girişler", "Bugün giriş yok.", {
             from: today(),
             to: today(),
+            isRefused: false,
           }),
           passes("refused", "Reddedilen", "Reddedilen giriş yok.", {
             isRefused: true,

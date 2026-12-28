@@ -363,7 +363,31 @@ describe("S12: an expense is shared among the flats", () => {
     expect(club.call<{ total: number }>("allocation.expenses", {}).total).toBe(
       2
     );
-    club.call("treasury.expense.reverse", { expense: fuel, reason: "yanlış" });
+    // Shared again by mistake: the expense and what the flats were asked for go together.
+    const again = club.call<{ token: string }>("allocation.run.preview", asked);
+    club.call("allocation.run.post", {
+      ...asked,
+      token: again.token,
+      dueOn: "2027-01-10",
+    });
+    const shared = club.get("treasury.expense", fuel);
+    expect(shared["is_shared"]).toBe(true);
+    expect(
+      club.why("treasury.expense:save", {
+        id: shared.id,
+        version: shared.version,
+        amount: 1,
+      })
+    ).toContain("dağıtılmış");
+    club.call("treasury.expense.reverse", {
+      expense: fuel,
+      reason: "yanlış",
+      withShares: true,
+    });
+    expect(club.get("treasury.expense", fuel)).toMatchObject({
+      is_shared: false,
+      is_taken_back: true,
+    });
     expect(club.get("units.unit", flats[0])["owed"]).toBe(-10_000);
   });
 

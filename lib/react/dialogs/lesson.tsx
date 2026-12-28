@@ -3,6 +3,7 @@ import { WriteFormDialog } from "@handijitcom/app-kit/react";
 import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Alert,
+  Checkbox,
   ChipGroup,
   Combobox,
   Field,
@@ -254,6 +255,7 @@ const SessionDialog = ({
     named(lesson?.room ?? null, lesson?.roomName ?? null)
   );
   const [reason, setReason] = useState("");
+  const [isEvery, setEvery] = useState(false);
   const save = useSave(["group", "startsAt", "duration"]);
   return (
     <WriteFormDialog
@@ -268,29 +270,37 @@ const SessionDialog = ({
       isSubmitting={save.isSaving}
       error={save.error}
       onSubmit={async () => {
+        let count = 1;
         const isDone = await save.run(
-          () =>
-            call("schedule.session.save", {
-              id: lesson?.id ?? null,
-              ...(lesson === null ? {} : { version: lesson.version }),
-              group: group?.id,
-              startsAt: `${day}T${time}`,
-              duration: Number(minutes),
-              ...(lesson === null && instructor === null
-                ? {}
-                : { instructor: instructor?.id ?? null }),
-              ...(lesson === null && room === null
-                ? {}
-                : { room: room?.id ?? null }),
-              reason: whyOf(reason),
-            }),
+          async () => {
+            const saved = await call<{ readonly count?: number }>(
+              isEvery ? "schedule.following.save" : "schedule.session.save",
+              {
+                id: lesson?.id ?? null,
+                ...(lesson === null ? {} : { version: lesson.version }),
+                group: group?.id,
+                startsAt: `${day}T${time}`,
+                duration: Number(minutes),
+                ...(lesson === null && instructor === null
+                  ? {}
+                  : { instructor: instructor?.id ?? null }),
+                ...(lesson === null && room === null
+                  ? {}
+                  : { room: room?.id ?? null }),
+                reason: whyOf(reason),
+              }
+            );
+            count = saved.count ?? 1;
+          },
           { group: group === null && `${term("group")} seçin.` }
         );
         if (!isDone) return;
         onClose();
         onSaved();
         await said(
-          `${term("lesson")} ${lesson === null ? "eklendi" : "değişti"}.`,
+          isEvery
+            ? `${String(count)} ${lower("lesson")} değişti.`
+            : `${term("lesson")} ${lesson === null ? "eklendi" : "değişti"}.`,
           onSaved
         );
       }}
@@ -358,6 +368,15 @@ const SessionDialog = ({
             nameOf={(row) => String(row["path"] ?? row["name"])}
           />
         </FormGridItem>
+        {lesson !== null && lesson.series !== null && (
+          <FormGridItem span={12}>
+            <Checkbox
+              label={`Sonraki haftaların aynı günündeki ${lower("lesson.plural")} de değişsin`}
+              checked={isEvery}
+              onChange={(event) => setEvery(event.target.checked)}
+            />
+          </FormGridItem>
+        )}
         {(save.code === "CONFLICT" || reason !== "") && (
           <FormGridItem span={12}>
             <ReasonField

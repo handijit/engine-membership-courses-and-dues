@@ -1,7 +1,7 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { TableCard, WriteButton } from "@handijitcom/app-kit/react";
-import { DataTable, UISize, UIVariant } from "@handijitcom/ui";
+import { DataTable, toast, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -17,6 +17,8 @@ const useReturn = (
   onChanged: () => void
 ): {
   readonly start: (issue: Issue) => void | Promise<void>;
+  /** Puts a thing taken back by mistake with its person again. */
+  readonly undo: (issue: Issue) => Promise<void>;
   readonly dialog: ReactElement | null;
 } => {
   const { call } = useEngine();
@@ -38,6 +40,12 @@ const useReturn = (
               await call<string>("equipment.return", { issue: row.id, qty: 1 })
             );
           }),
+    undo: ({ id, item, name }) =>
+      attempt(async () => {
+        await call("equipment.return.reverse", { issue: id });
+        onChanged();
+        toast.success(`${item} yeniden ${name} üzerinde.`);
+      }),
     dialog:
       issue === null ? null : (
         <ReturnDialog
@@ -65,7 +73,8 @@ const useIssued = (
 
 /** The columns of what was handed out, but whom it was given to. */
 const issueColumns = (
-  onReturn: (issue: Issue) => void | Promise<void>
+  onReturn: (issue: Issue) => void | Promise<void>,
+  onUndo: (issue: Issue) => void | Promise<void>
 ): readonly DataTableColumn<Issue>[] => [
   {
     key: "item",
@@ -107,7 +116,12 @@ const issueColumns = (
     render: (issue) =>
       issue.returnedOn === null ? (
         <RowButton label="Teslim al" onClick={() => onReturn(issue)} />
-      ) : null,
+      ) : (
+        <RowButton
+          label="Teslim almayı geri al"
+          onClick={() => onUndo(issue)}
+        />
+      ),
   },
 ];
 
@@ -172,7 +186,7 @@ const PersonEquipment = ({
         rows={[...rows]}
         getRowKey={({ id }) => id}
         emptyMessage={load.error ?? "Verilmiş malzeme yok."}
-        columns={[...issueColumns(back.start)]}
+        columns={[...issueColumns(back.start, back.undo)]}
       />
       {isGiving && (
         <IssueDialog

@@ -397,7 +397,7 @@ const createAssessments = (
         "SELECT 1 FROM assessment_evaluation WHERE subject_type = ?1 AND subject_id = ?2 AND deleted_at IS NULL"
       )
       .get(CONTACT_TYPE, id) !== undefined
-      ? "Notu girilmiş kişi silinmez; durumunu Pasif yapın."
+      ? "Notu girilmiş kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   outputs.register({

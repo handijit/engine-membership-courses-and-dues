@@ -21,6 +21,7 @@ import { useState } from "react";
 import { attempt, DayField, emptyText, useEngine, useSave } from "../kit";
 import type { Named, Row } from "../kit";
 import { PickTable } from "../pick";
+import { MoneyField } from "./collect";
 import { ReasonDialog } from "./reason";
 
 /** `billing.payment.detail`. */
@@ -136,15 +137,19 @@ const DebtDialog = ({
     readonly label: string;
     readonly dueOn: string;
     readonly open: number;
+    /** Its amount can be put right: nothing of it was paid and it stands alone. */
+    readonly isOpenWhole?: boolean;
   };
   readonly onClose: () => void;
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call } = useEngine();
   const [dueOn, setDueOn] = useState(debt.dueOn);
+  const [amount, setAmount] = useState<number | null>(debt.open);
   const [isBack, setBack] = useState(false);
   const [isAsking, setAsking] = useState(false);
-  const save = useSave(["dueOn"]);
+  const save = useSave(["dueOn", "amount"]);
+  const isOther = debt.isOpenWhole === true && amount !== debt.open;
   if (isAsking)
     return (
       <ReasonDialog
@@ -170,18 +175,31 @@ const DebtDialog = ({
       description={`Kalan ${formatMoney(debt.open)}.`}
       submitLabel={isBack ? "Devam" : "Kaydet"}
       isSubmitting={save.isSaving}
-      isDirty={dueOn !== debt.dueOn}
+      isDirty={dueOn !== debt.dueOn || isOther}
       error={save.error}
       onSubmit={async () => {
         if (isBack) {
           setAsking(true);
           return;
         }
-        const isDone = await save.run(() =>
-          call("billing.setDue", { movement: debt.movement, dueOn })
+        const isDone = await save.run(
+          async () => {
+            if (dueOn !== debt.dueOn)
+              await call("billing.setDue", { movement: debt.movement, dueOn });
+            if (isOther)
+              await call("billing.charge.change", {
+                accrual: debt.accrual,
+                amount,
+              });
+          },
+          { amount: isOther && (amount ?? 0) <= 0 && "Tutarı yazın." }
         );
         if (!isDone) return;
-        toast.success(`Son ödeme günü ${formatDay(dueOn)} oldu.`);
+        toast.success(
+          isOther
+            ? `Borç ${formatMoney(amount ?? 0)} oldu.`
+            : `Son ödeme günü ${formatDay(dueOn)} oldu.`
+        );
         onClose();
         onChanged();
       }}
@@ -197,6 +215,16 @@ const DebtDialog = ({
             error={save.fieldError("dueOn")}
           />
         </FormGridItem>
+        {debt.isOpenWhole === true && !isBack && (
+          <FormGridItem span={12}>
+            <MoneyField
+              label="Tutar"
+              value={amount}
+              onChange={setAmount}
+              error={save.fieldError("amount")}
+            />
+          </FormGridItem>
+        )}
         {debt.accrual !== null && (
           <FormGridItem span={12}>
             <Checkbox

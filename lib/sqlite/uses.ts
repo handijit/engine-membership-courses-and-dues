@@ -62,7 +62,7 @@ const STAFF_USES: readonly Use[] = [
   [named("casefile_file", "owner_user_id"), "ilgilendiği {lower:lead} var"],
 ];
 
-const PASSIVE = "silinmez; durumunu Pasif yapın.";
+const PASSIVE = "silinmez; durumunu “Ayrıldı” yapın.";
 const CONTACT_USES: readonly Use[] = [
   [
     `${named("casefile_file", "party_id")} AND party_type = '${CONTACT_TYPE}'`,

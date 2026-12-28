@@ -841,6 +841,36 @@ describe("charges by hand and late charges", () => {
     ).toBe("NOT_FOUND");
   });
 
+  it("puts the amount of an unpaid debt right in its own place", () => {
+    const club = openClub();
+    const ada = enrol(club, monthly(club), "Ada");
+    post(club);
+    const january = () =>
+      state(club, ada.account).debts.find(({ dueOn }) =>
+        dueOn.startsWith("2027-01")
+      ) as State["debts"][number] & { accrual: string; isOpenWhole: boolean };
+    const wrong = january();
+    expect(wrong).toMatchObject({ open: 310_000, isOpenWhole: true });
+    club.call("billing.setDue", {
+      movement: wrong.movement,
+      dueOn: "2027-01-20",
+    });
+    const same = { accrual: wrong.accrual, amount: 310_000 };
+    expect(club.call("billing.charge.change", same)).toEqual({
+      id: wrong.accrual,
+    });
+    club.call("billing.charge.change", { ...same, amount: 290_000 });
+    const right = january();
+    expect(right).toMatchObject({ open: 290_000, dueOn: "2027-01-20" });
+    // The month is written: a second run asks for nothing.
+    expect(run(club)).toMatchObject({ lines: [], charged: 1 });
+    collect(club, ada.account, 100_000);
+    expect(january().isOpenWhole).toBe(false);
+    expect(
+      club.why("billing.charge.change", { accrual: right.accrual, amount: 1 })
+    ).toContain("ödeme alınmış");
+  });
+
   it("leaves an instalment to its enrolment", () => {
     const club = openClub();
     const course = monthly(club, { billing_period: "installments" });
@@ -893,6 +923,9 @@ describe("charges by hand and late charges", () => {
       "billing.invoice.lines",
       { account: accounts[0] }
     )[1] as { accrual: string };
+    expect(
+      club.why("billing.charge.change", { accrual, amount: 100 })
+    ).toContain("Gecikme bedelinin tutarı değişmez");
     club.call("billing.charge.reverse", { accrual, reason: "Af" });
     expect(balance(club, accounts[0] as string)).toBe(120_000);
     expect(club.call("billing.late.preview", { on: TODAY })).toHaveLength(1);

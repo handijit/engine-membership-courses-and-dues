@@ -235,6 +235,16 @@ describe("the lesson plan", () => {
     expect(why({ instructor: "yok" })).toContain("Kayıt bulunamadı");
   });
 
+  it("closes no roll before its lesson starts: nobody has come yet", () => {
+    const club = openClub();
+    const made = course(club);
+    enrol(club, made, "Ada");
+    const tonight = lesson(club, made.group, `${TODAY}T18:00`);
+    expect(club.why("attendance.close", { session: tonight })).toContain(
+      "Başlamayan dersin"
+    );
+  });
+
   it("calls a lesson off and says whom to tell; a taken one stays", () => {
     const club = openClub();
     const made = course(club);
@@ -265,6 +275,193 @@ describe("the lesson plan", () => {
     expect(
       club.refusal("schedule.session.cancel", { ...off, session: "yok" })
     ).toBe("NOT_FOUND");
+  });
+});
+
+describe("a series put right from one of its lessons", () => {
+  const written = () => {
+    const club = openClub();
+    const made = course(club, { group: { capacity: 2 } });
+    club.call("schedule.series.create", {
+      group: made.group.id,
+      from: "2026-12-21",
+      until: "2027-01-17",
+      slots: [
+        { weekday: 2, startsAt: "18:00", duration: 90 },
+        { weekday: 4, startsAt: "18:00", duration: 90 },
+      ],
+    });
+    return { club, ...made };
+  };
+  const starts = (club: Club) => board(club).map(({ startsAt }) => startsAt);
+  const change = (club: Club, group: Row, at: string, startsAt: string) => {
+    const { id, version } = board(club).find(
+      (each) => each.startsAt === at
+    ) as Lesson;
+    return { id, version, group: group.id, startsAt, duration: 60 };
+  };
+
+  it("moves the same weekday's later lessons, forwards and back, and is taken back in one step", () => {
+    const { club, group } = written();
+    const before = starts(club);
+    expect(before).toHaveLength(8);
+    // A week on, each lands where the next one was.
+    const later = change(club, group, "2026-12-29T18:00", "2027-01-05T18:00");
+    expect(club.call("schedule.following.save", later)).toEqual({ count: 3 });
+    expect(starts(club).filter((at) => at.startsWith("2027-01-19"))).toEqual([
+      "2027-01-19T18:00",
+    ]);
+    club.undo();
+    expect(starts(club)).toEqual(before);
+    const earlier = {
+      ...change(club, group, "2026-12-29T18:00", "2026-12-28T17:00"),
+      version: undefined,
+    };
+    club.call("schedule.following.save", earlier);
+    expect(starts(club)).toEqual([
+      "2026-12-22T18:00",
+      "2026-12-24T18:00",
+      "2026-12-28T17:00",
+      "2026-12-31T18:00",
+      "2027-01-04T17:00",
+      "2027-01-07T18:00",
+      "2027-01-11T17:00",
+      "2027-01-14T18:00",
+    ]);
+  });
+
+  it("removes a lesson and the later ones but those with somebody in", () => {
+    const { club, group } = written();
+    const at = (startsAt: string) =>
+      (board(club).find((each) => each.startsAt === startsAt) as Lesson).id;
+    const guest = club.person("Ece Su");
+    const kept = at("2027-01-07T18:00");
+    club.call("schedule.book", { session: kept, contact: guest.id });
+    expect(
+      club.call("schedule.following.remove", {
+        session: at("2026-12-29T18:00"),
+      })
+    ).toEqual({ count: 5, kept: 1 });
+    expect(starts(club)).toEqual([
+      "2026-12-22T18:00",
+      "2026-12-24T18:00",
+      "2027-01-07T18:00",
+    ]);
+    expect(club.why("schedule.following.remove", { session: kept })).toContain(
+      "Kaldırılacak ders yok"
+    );
+    const off = change(club, group, "2026-12-22T18:00", "2026-12-23T18:00");
+    club.call("schedule.session.cancel", { session: off.id, reason: "" });
+    expect(club.refusal("schedule.following.save", off)).toBe("WRONG_STATUS");
+  });
+
+  it("gives the lessons to come the places their group is given", () => {
+    const { club, group } = written();
+    const capacities = () =>
+      club
+        .engine()
+        .data.db.prepare(
+          "SELECT DISTINCT capacity FROM scheduling_session WHERE deleted_at IS NULL"
+        )
+        .all();
+    expect(capacities()).toEqual([{ capacity: 2 }]);
+    club.call("program.group:save", {
+      id: group.id,
+      version: group.version,
+      capacity: 5,
+    });
+    expect(capacities()).toEqual([{ capacity: 5 }]);
+    expect(board(club)[0]?.instructorName).toBe("Deniz Ak");
+    club.undo();
+    expect(capacities()).toEqual([{ capacity: 2 }]);
+  });
+});
+
+describe("a roll opened again", () => {
+  it("takes back what the closing wrote and leaves what was marked by hand", () => {
+    const club = openClub();
+    const made = course(club);
+    const ada = enrol(club, made, "Ada");
+    const ege = enrol(club, made, "Ege");
+    const guest = club.person("Ece Su");
+    const id = lesson(club, made.group, "2026-12-21T18:00");
+    club.call("schedule.book", { session: id, contact: guest.id });
+    mark(club, id, ege.contact, "absent");
+    const rights = () =>
+      Object.fromEntries(
+        list(club, id).map(({ name, status, remaining }) => [
+          name,
+          [status, remaining],
+        ])
+      );
+    const before = rights();
+    expect(club.why("attendance.reopen", { session: id })).toContain(
+      "zaten açık"
+    );
+    club.call("attendance.close", { session: id });
+    expect(rights()).toMatchObject({
+      Ada: ["present", 7],
+      "Ece Su": ["present", null],
+    });
+    club.call("attendance.reopen", { session: id });
+    expect(rights()).toEqual(before);
+    expect(mark(club, id, ada.contact, "excused").remaining).toBe(8);
+    club.call("attendance.close", { session: id });
+    expect(rights()["Ada"]).toEqual(["excused", 8]);
+  });
+
+  it("calls one who stays away once, however often the roll is closed", () => {
+    const club = openClub();
+    const made = course(club);
+    const { contact } = enrol(club, made, "Ada");
+    const ids = ["01", "03", "08"].map((day) =>
+      lesson(club, made.group, `2026-12-${day}T18:00`)
+    );
+    for (const id of ids) {
+      mark(club, id, contact, "absent");
+      club.call("attendance.close", { session: id });
+    }
+    const tasks = () =>
+      club
+        .engine()
+        .data.db.prepare(
+          "SELECT COUNT(*) AS count FROM reminder_task WHERE title LIKE '%kez gelmedi%'"
+        )
+        .get();
+    const once = tasks();
+    const last = ids[2] as string;
+    club.call("attendance.reopen", { session: last });
+    club.call("attendance.close", { session: last });
+    expect(tasks()).toEqual(once);
+  });
+});
+
+describe("a full lesson", () => {
+  it("asks first, seats all the same or puts in line, and seats one of the line", () => {
+    const club = openClub();
+    const made = course(club, { group: { capacity: 1 } });
+    enrol(club, made, "Ada");
+    const id = lesson(club, made.group, "2026-12-23T18:00");
+    const guest = club.person("Ece Su");
+    const book = { session: id, contact: guest.id };
+    expect(club.why("schedule.book", { ...book, whenFull: "ask" })).toContain(
+      "dolu (1 kişilik)"
+    );
+    const line = () =>
+      club
+        .call<{ inLine: { name: string }[] }>("attendance.list", {
+          session: id,
+        })
+        .inLine.map(({ name }) => name);
+    expect(line()).toEqual([]);
+    expect(club.call("schedule.book", book)).toEqual({ status: "waiting" });
+    expect(club.call("schedule.book", book)).toEqual({ status: "waiting" });
+    expect(line()).toEqual(["Ece Su"]);
+    expect(
+      club.call("schedule.book", { ...book, whenFull: "seat" })
+    ).toMatchObject({ status: "enrolled" });
+    expect(line()).toEqual([]);
+    expect(list(club, id).map(({ name }) => name)).toEqual(["Ada", "Ece Su"]);
   });
 });
 

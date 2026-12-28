@@ -51,7 +51,7 @@ const enrollmentModule = (
       .get(target) !== undefined;
   hooks.inUse.push((type, target) =>
     type === CONTACT_TYPE && enrolled("contact_id = ?", target)
-      ? "Kaydı olan kişi silinmez; durumunu Pasif yapın."
+      ? "Kaydı olan kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   // One that ended was of an owner or a tenant of the flat, whose own row keeps the flat.

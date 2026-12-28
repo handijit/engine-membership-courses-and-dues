@@ -44,6 +44,11 @@ const PHOTO_KIND = "photo";
 const ENTRY_TYPE = "membership.entry";
 const MOVEMENT_TYPE = "entitlement.movement";
 const UNIT_TYPE = "asset.object";
+/** The code of one who came without a card: their own, so that it is never another's. */
+const personCode = (contact: string): string => `person:${contact}`;
+/** The fewest digits that are a phone's and no card's, and the most names one asks among. */
+const PHONE_DIGITS = 7;
+const CHOICES = 8;
 const DESK = { code: "GIRIS", name: "Giriş", kind: "screen" } as const;
 
 /** The company's day and hour of an instant, as SQL (Türkiye keeps UTC+3 all year). */
@@ -95,10 +100,20 @@ type PassRow = {
   readonly override: string | null;
 };
 
+type GateChoice = {
+  readonly id: string;
+  readonly name: string;
+  readonly phone: string | null;
+};
+
 type Gate = {
   readonly visitors: RecordService;
   readonly leave: (visitor: string) => void;
   readonly enter: (code: string) => GateAnswer;
+  /** The people a name or a phone means when it is no card's code: whoever has no card with them. */
+  readonly find: (text: string) => readonly GateChoice[];
+  /** Lets in one picked by name, by the same rules as their card. */
+  readonly enterPerson: (contact: string) => GateAnswer;
   readonly override: (pass: string, reason: string) => GateAnswer;
   readonly takeBack: (pass: string, reason: string) => void;
   readonly inside: () => readonly {
@@ -110,6 +125,7 @@ type Gate = {
     readonly from?: string | undefined;
     readonly to?: string | undefined;
     readonly contact?: string | undefined;
+    /** Only the refused, or only those who passed; left out: both. */
     readonly isRefused?: boolean | undefined;
     /** A part of the name. */
     readonly search?: string | undefined;
@@ -292,7 +308,7 @@ const createGate = (
   hooks.inUse.push((type, id) => {
     if (type === CONTACT_TYPE)
       return control.passes.list({ subject: { type, id }, limit: 1 }).length > 0
-        ? "Girişi olan kişi silinmez; durumunu Pasif yapın."
+        ? "Girişi olan kişi silinmez; durumunu “Ayrıldı” yapın."
         : null;
     return type === "units.unit" &&
       data.db
@@ -351,6 +367,15 @@ const createGate = (
             },
     };
   };
+  const scan = (code: string): GateAnswer => {
+    const given = control.gate.scan({
+      pointId: desk,
+      code,
+      // The company's clock, as every other day the engine writes: a sample's past stays past.
+      at: clock.now(),
+    });
+    return answer(given, given.pass.id);
+  };
   const view = tableView(data, {
     table: ENTRY_CONTROL_TABLES.visit,
     select: `t.visitor_name AS name, t.relation AS relation, t.plate AS plate, t.visited_object_id AS unit,
@@ -406,13 +431,42 @@ const createGate = (
     },
     enter: (code) => {
       handOver(code);
-      const given = control.gate.scan({
-        pointId: desk,
-        code,
-        // The company's clock, as every other day the engine writes: a sample's past stays past.
-        at: clock.now(),
-      });
-      return answer(given, given.pass.id);
+      return scan(code);
+    },
+    find: (text) => {
+      if (
+        people.byCard(text) !== null ||
+        control.credentials.byCode(text)?.active === true
+      )
+        return [];
+      const digits = text.replace(/\D/g, "").replace(/^(?:90|0)/, "");
+      const isPhone =
+        /^[\d\s()+-]+$/.test(text) && digits.length >= PHONE_DIGITS;
+      // A card's code has digits in it, a name has none.
+      if (!isPhone && !/^[^\d]{2,}$/.test(text)) return [];
+      return data.db
+        .prepare(
+          `SELECT id, name, NULLIF(phone_e164, '') AS phone FROM party_contact
+           WHERE deleted_at IS NULL AND status = 'active'
+             AND (CASE ?1 WHEN 1 THEN phone_e164 LIKE '%' || ?2 ELSE search LIKE '%' || ?2 || '%' END)
+           ORDER BY name_sort, id LIMIT ${CHOICES}`
+        )
+        .all(
+          Number(isPhone),
+          isPhone ? digits : foldTurkish(text)
+        ) as GateChoice[];
+    },
+    enterPerson: (contact) => {
+      people.need(contact);
+      const code = personCode(contact);
+      if (control.credentials.byCode(code) === null)
+        control.credentials.save({
+          id: null,
+          kind: "card",
+          code,
+          contact: { type: CONTACT_TYPE, id: contact },
+        });
+      return scan(code);
     },
     override: (pass, reason) => {
       const { pass: granted } = control.gate.override({
@@ -435,13 +489,13 @@ const createGate = (
       const where = `t.reverses_id IS NULL AND (?1 IS NULL OR t.passed_at >= strftime('%Y-%m-%dT%H:%M:%S', ?1, '-3 hours'))
         AND (?2 IS NULL OR t.passed_at < strftime('%Y-%m-%dT%H:%M:%S', ?2, '+1 day', '-3 hours'))
         AND (?3 IS NULL OR (t.subject_type = '${CONTACT_TYPE}' AND t.subject_id = ?3))
-        AND (?4 = 0 OR t.decision = 'deny')
+        AND (?4 IS NULL OR (t.decision = 'deny') = ?4)
         AND (?5 = '' OR c.search LIKE '%' || ?5 || '%')`;
       const asked = [
         from ?? null,
         to ?? null,
         contact ?? null,
-        Number(isRefused ?? false),
+        isRefused === undefined ? null : Number(isRefused),
         foldTurkish(search),
       ];
       const { total } = data.db
@@ -473,5 +527,5 @@ const createGate = (
   };
 };
 
-export type { Gate, GateAnswer, PassRow };
+export type { Gate, GateAnswer, GateChoice, PassRow };
 export { createGate, localDay };

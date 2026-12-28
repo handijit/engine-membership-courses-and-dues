@@ -25,16 +25,36 @@ All notable changes to this package are documented here. The format follows
 - A pack of rights is not sold with dues of every month.
 - The contract and the invoice say nothing of what the account owed before.
 - The kind "Dönem kaydı" is named by the program's word.
+- A roll with somebody unmarked is not closed before its lesson starts: they were written as come.
+- "Geldi" and "Gelmedi" are taken back from their rows in the day's flow, and a thing taken back by mistake from its
+  row in the equipment's list, after the message is gone too.
+- A child's card shows on its roll tab when they came and who took them home (`handover.history`); it said "Henüz
+  gelmemiş" where the day's flow is used in place of lessons.
+- The gate takes a name or a phone for one without a card, and a refusal is not counted among the day's entries.
+- A lesson's title, hours and places follow a series put right, and the lessons to come take as many people as their
+  group is given.
+- A person who cannot be removed is told to be marked "Ayrıldı", the word their card has; it said "Pasif".
 
 ### Added
 
 - `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,
   and whether sport is done.
+- The amount of a debt nothing was paid of is put right on the account (`billing.charge.change`), and a written expense
+  on its form: either is taken back and written anew.
+- A closed roll is opened again (`attendance.reopen`): whoever the closing wrote as come waits for a mark and has the
+  right back; what was marked by hand stays.
+- A full lesson asks before one more is written in it, then seats them all the same or puts them in line (`whenFull` of
+  `schedule.book`); the lesson page shows the line and seats one from it.
+- A lesson of a series is changed or removed with every later one from its own page (`schedule.following.save`,
+  `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
+- Money put in a till or a bank by hand, or taken out, which is neither income nor an expense (`treasury.move`).
+- An expense shared among the flats is taken back with its sharing in one step (`withShares`).
 - The price agreed by word and what is paid at once, on the enrolment page (`agreed`, `downPayment`).
 
 ### Changed
 
 - A reason is never demanded; one left out reads "Neden yazılmadı".
+- `@handijitcom/domain-scheduling` 1.8.0.
 
 ## [1.0.8] - 2026-12-28
 

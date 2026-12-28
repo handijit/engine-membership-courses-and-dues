@@ -16,8 +16,13 @@ import { CONTACT_TYPE } from "./services";
 import type { Usage } from "./usage";
 import type { MembershipWorld } from "./world";
 
-/** Where a mark came from: the screen, the printed sheet, or the card read at the door. */
-type MarkSource = "manual" | "sheet" | "card";
+/**
+ * Where a mark came from: the screen, the printed sheet, the card read at the door, or the closing
+ * that wrote whoever was left as come (`file`), which opening the roll again takes back.
+ */
+type MarkSource = "manual" | "sheet" | "card" | "file";
+/** What happens to one who is written in a full lesson. */
+type WhenFull = "ask" | "seat" | "line";
 type Mark = {
   readonly contact: string;
   readonly status: AttendanceMark;
@@ -34,6 +39,11 @@ type ArrivalMark = {
 type LessonList = {
   readonly lesson: Lesson;
   readonly people: readonly RosterRow[];
+  /** Those in line for a place, the first first. */
+  readonly inLine: readonly {
+    readonly contact: string;
+    readonly name: string;
+  }[];
 };
 
 type Makeup = {
@@ -62,12 +72,15 @@ type Attendance = {
   readonly takeBack: (contact: string, mark: ArrivalMark) => boolean;
   /** Writes whoever has no mark as come, closes the lesson and answers how many those were. */
   readonly close: (session: string) => number;
+  /** Opens a closed roll: whoever the closing wrote as come waits for a mark again. */
+  readonly reopen: (session: string) => void;
   /** Whether nobody of a lesson waits for a mark. */
   readonly isComplete: (session: string) => boolean;
-  /** Keeps a place in a lesson for one who is not of its group; a full lesson puts them in line. */
+  /** Keeps a place in a lesson for one who is not of its group. */
   readonly book: (
     session: string,
-    contact: string
+    contact: string,
+    whenFull: WhenFull
   ) => { readonly status: string };
   /** A person told they will not come: in time it takes no right, late it does (rule 6). */
   readonly sayNo: (
@@ -154,10 +167,17 @@ const createAttendance = (
       { id: string; version: number; status: string } | undefined;
 
   /** A seat in a lesson; one of its group is not counted against themselves. */
-  const seat = (session: string, contact: string, isMakeup: boolean) => {
+  const seat = (
+    session: string,
+    contact: string,
+    { isMakeup = false, whenFull = "line" as WhenFull } = {}
+  ) => {
     hooks.seating.contact = contact;
     try {
-      return attendance.enroll(session, contact, { makeup: isMakeup });
+      return attendance.enroll(session, contact, {
+        ...(isMakeup ? { makeup: true } : {}),
+        ...(whenFull === "seat" ? { overCapacity: true } : {}),
+      });
     } finally {
       hooks.seating.contact = null;
     }
@@ -249,6 +269,13 @@ const createAttendance = (
   };
   const seatOf = (session: string, contact: string) =>
     attendance.list(session).find(({ contactId }) => contactId === contact);
+  const isOfGroup = ({ group, startsAt }: Lesson, contact: string): boolean =>
+    data.db
+      .prepare(
+        `SELECT 1 FROM membership_group_member WHERE group_id = ?1 AND contact_id = ?2 AND deleted_at IS NULL AND makeup = 0
+           AND starts_on <= ?3 AND (ends_on IS NULL OR ends_on >= ?3) LIMIT 1`
+      )
+      .get(group, contact, startsAt.slice(0, 10)) !== undefined;
   const isAhead = ({ startsAt }: Lesson): boolean =>
     daysBetween(clock.today(), startsAt.slice(0, 10)) > 0;
   const waiting = (lesson: Lesson): readonly RosterRow[] =>
@@ -275,12 +302,17 @@ const createAttendance = (
              AND substr(s.starts_at, 1, 10) >= COALESCE((SELECT starts_on FROM membership_enrollment WHERE id = ?2), '0000')`
         )
         .get(contact, enrollment) as { count: number };
-      if (count > 0 && count % limit === 0)
-        tasks.addTask({
-          title: `${name} ${count} kez gelmedi; arayın`,
-          dueDate: clock.today(),
-          target: { type: CONTACT_TYPE, id: contact },
-        });
+      const title = `${name} ${count} kez gelmedi; arayın`;
+      const target = { type: CONTACT_TYPE, id: contact };
+      // A roll opened and closed again calls nobody twice.
+      if (
+        count > 0 &&
+        count % limit === 0 &&
+        !tasks
+          .listTasks({ target, status: "all", search: title })
+          .items.some((task) => task.title === title)
+      )
+        tasks.addTask({ title, dueDate: clock.today(), target });
     }
   };
 
@@ -348,7 +380,16 @@ const createAttendance = (
   return {
     list: (session) => {
       const lesson = need(session);
-      return { lesson, people: rosters.of(lesson) };
+      return {
+        lesson,
+        people: rosters.of(lesson),
+        inLine: data.db
+          .prepare(
+            `SELECT c.id AS contact, c.name FROM scheduling_attendance a JOIN party_contact c ON c.id = a.contact_id
+             WHERE a.session_id = ? AND a.status = 'waiting' AND a.deleted_at IS NULL ORDER BY a.waitlist_no, c.name_sort`
+          )
+          .all(session) as { contact: string; name: string }[],
+      };
     },
     mark: (session, marks, source) => {
       const lesson = markable(session);
@@ -389,24 +430,61 @@ const createAttendance = (
     close: (session) => {
       const lesson = markable(session);
       const rest = waiting(lesson);
-      if (rest.length > 0 && isAhead(lesson))
+      // Whoever has no mark is written as come: nobody has before it starts.
+      if (rest.length > 0 && lesson.phase === "ahead")
         throw membershipError(
           "WRONG_STATUS",
-          `Günü gelmeyen ${program.lower("lesson.gen")} yoklaması kapanmaz.`
+          `Başlamayan ${program.lower("lesson.gen")} yoklaması kapanmaz.`
         );
       for (const { contact } of rest)
-        markOne(lesson, { contact, status: "present" }, "manual");
+        markOne(lesson, { contact, status: "present" }, "file");
       attendance.close(session);
       callAbsent(lesson);
       return rest.length;
     },
-    book: (session, contact) => seat(session, contact, false),
+    reopen: (session) => {
+      if (markable(session).closedAt === null)
+        throw membershipError("WRONG_STATUS", "Yoklama zaten açık.");
+      attendance.reopen(session);
+      const lesson = need(session);
+      const day = lesson.startsAt.slice(0, 10);
+      for (const written of attendance.list(session)) {
+        if (written.source !== "file") continue;
+        const contact = written.contactId;
+        const row = personIn(lesson, contact);
+        // One of the group is in the list by that alone; a guest had a place kept.
+        const previous = isOfGroup(lesson, contact)
+          ? null
+          : { ...written, status: "enrolled" as const, markedAt: null };
+        usage.following(contact, day, () => {
+          attendance.unmark(session, contact, {
+            version: written.version,
+            previous,
+          });
+        });
+        settle(lesson, contact, { ...row, status: null });
+      }
+    },
+    book: (session, contact, whenFull) => {
+      const known = seatOf(session, contact)?.status;
+      const { status } =
+        known === "waiting" && whenFull !== "seat"
+          ? { status: known }
+          : seat(session, contact, { whenFull });
+      if (status === "waiting" && whenFull === "ask") {
+        const { capacity } = scheduling.sessions.get(session);
+        throw membershipError(
+          "CONFLICT",
+          `${program.term("lesson")} dolu (${String(capacity)} kişilik). Yine de eklensin mi?`
+        );
+      }
+      return { status };
+    },
     sayNo: (session, contact) => {
       const lesson = markable(session);
       let status = "";
       usage.following(contact, lesson.startsAt.slice(0, 10), () => {
-        if (personIn(lesson, contact).status === null)
-          seat(session, contact, false);
+        if (personIn(lesson, contact).status === null) seat(session, contact);
         ({ status } = attendance.cancel(session, contact));
       });
       settle(lesson, contact);
@@ -431,7 +509,7 @@ const createAttendance = (
           "SELECT contact_id AS contact FROM membership_enrollment WHERE id = ?"
         )
         .get(right.owner.id) as { contact: string };
-      const { status } = seat(session, contact, true);
+      const { status } = seat(session, contact, { isMakeup: true });
       if (status === "waiting")
         throw membershipError("BLOCKED", "Seçtiğiniz günde boş yer yok.");
       entitlements.makeups.use(right.id, {
@@ -444,5 +522,5 @@ const createAttendance = (
   };
 };
 
-export type { ArrivalMark, Attendance, LessonList, Makeup, Mark };
+export type { ArrivalMark, Attendance, LessonList, Makeup, Mark, WhenFull };
 export { ATTENDANCE_MARKS, createAttendance };

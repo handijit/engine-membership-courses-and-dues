@@ -480,7 +480,7 @@ describe("an exam", () => {
     // 3 + 2 − 2 ÷ 4
     expect(row).toMatchObject({ net: 450, group: null, groupRank: null });
     expect(club.why("party.contact:remove", ali)).toContain(
-      "Deneme sonucu olan kişi silinmez; durumunu Pasif yapın."
+      "Deneme sonucu olan kişi silinmez; durumunu “Ayrıldı” yapın."
     );
     const { version } = club.get("exams.exam", taken.id);
     expect(club.refusal("exams.exam:remove", { id: taken.id, version })).toBe(

@@ -9,6 +9,9 @@ import type { Schedule } from "../schedule";
 import type { MembershipWorld } from "../world";
 
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Saat yazın.");
+const wall = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Günü ve saati yazın.");
 const duration = z.number().int().min(5, "Süreyi yazın.").max(1440);
 const place = {
   /** Left out: the group's own. Null: none. */
@@ -79,14 +82,32 @@ const scheduleModule = (
       undo: "Programı bitirme",
       run: ({ group, from }) => schedule.end(group, from),
     }),
+    // The two that a series written wrong is put right by, from the lesson's own page.
+    "schedule.following.remove": operation({
+      input: z.object({ session: id }),
+      undo: "Seriyi kaldırma",
+      run: ({ session }) => schedule.removeFollowing(session),
+    }),
+    "schedule.following.save": operation({
+      input: z.object({
+        id,
+        version: z.number().int().optional(),
+        group: id,
+        startsAt: wall,
+        duration,
+        ...place,
+        reason: override,
+      }),
+      undo: "Seri değişikliği",
+      run: ({ reason: why, ...given }) =>
+        schedule.saveFollowing(given as never, why),
+    }),
     "schedule.session.save": operation({
       input: z.object({
         id: id.nullable().default(null),
         version: z.number().int().optional(),
         group: id,
-        startsAt: z
-          .string()
-          .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/, "Günü ve saati yazın."),
+        startsAt: wall,
         duration,
         ...place,
         reason: override,
@@ -104,9 +125,15 @@ const scheduleModule = (
       }),
     }),
     "schedule.book": operation({
-      input: z.object({ session: id, contact: id }),
+      input: z.object({
+        session: id,
+        contact: id,
+        /** A full lesson: asked about, given a place all the same, or put in line. */
+        whenFull: z.enum(["ask", "seat", "line"]).default("line"),
+      }),
       undo: "Yer ayırma",
-      run: ({ session, contact }) => attendance.book(session, contact),
+      run: ({ session, contact, whenFull }) =>
+        attendance.book(session, contact, whenFull),
     }),
     "schedule.absence.list": operation({
       input: nothing,

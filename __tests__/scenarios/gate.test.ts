@@ -160,12 +160,9 @@ describe("the gate", () => {
       person: { remaining: 0 },
     });
     expect(
-      club.refusal("gate.override", { pass: refused.pass, reason: "ok" })
-    ).toBe("INVALID");
-    expect(
       club.call("gate.override", {
         pass: refused.pass,
-        reason: "Müdür izin verdi",
+        reason: "izin",
       })
     ).toMatchObject({ isAllowed: true });
     expect(
@@ -177,7 +174,7 @@ describe("the gate", () => {
     ).toMatchObject({
       total: 2,
       rows: expect.arrayContaining([
-        expect.objectContaining({ override: "Müdür izin verdi" }),
+        expect.objectContaining({ override: "Neden: izin" }),
       ]),
     });
     expect(
@@ -185,6 +182,36 @@ describe("the gate", () => {
         .total
     ).toBe(2);
     expect(club.call<Passes>("gate.passes", { search: "yok" }).total).toBe(0);
+  });
+
+  it("finds one without a card by name or phone, and a refusal is no entry", () => {
+    const { club, at, enter } = door();
+    const selin = join(club, membership(club), {
+      person: { name: "Selin Arslan", phone: "0532 700 10 01" },
+    });
+    const find = (text: string) =>
+      club
+        .call<{ id: string; name: string }[]>("gate.find", { text })
+        .map(({ name }) => name);
+    expect(find("ARSLAN")).toEqual(["Selin Arslan"]);
+    expect(find("0532 700 10 01")).toEqual(["Selin Arslan"]);
+    // A card's code asks for nobody.
+    expect(find("04A3B2")).toEqual([]);
+    expect(find("123")).toEqual([]);
+    card(club, selin.contact, "Selin");
+    expect(find("Selin")).toEqual([]);
+    const pass = () =>
+      club.call<Answer>("gate.enter.person", { contact: selin.contact });
+    expect(pass()).toMatchObject({ isAllowed: true, direction: "in" });
+    at("2026-12-22T12:10");
+    expect(pass()).toMatchObject({ isAllowed: true, direction: "out" });
+    at("2026-12-22T12:30");
+    enter("YOK");
+    const count = (query: Record<string, unknown>): number =>
+      club.call<Passes>("gate.passes", query).total;
+    expect(count({ isRefused: false })).toBe(2);
+    expect(count({ isRefused: true })).toBe(1);
+    expect(count({})).toBe(3);
   });
 
   it("says who has no membership, whose is frozen and whose is over", () => {

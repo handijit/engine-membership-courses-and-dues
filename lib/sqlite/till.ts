@@ -36,6 +36,17 @@ type SpentOn = {
   readonly statementLine?: string;
 };
 
+/** Money put in a till or a bank by hand, or taken out of it: neither income nor an expense. */
+type HandMove = {
+  readonly id: string;
+  readonly date: string;
+  /** Below zero when it went out. */
+  readonly amount: number;
+  readonly account: string;
+  readonly description: string;
+  readonly isTakenBack: boolean;
+};
+
 type Till = {
   readonly accounts: RecordService;
   readonly categories: RecordService;
@@ -44,6 +55,16 @@ type Till = {
   readonly open: (account: string) => TreasuryAccountId;
   /** Money that left, by what it was for; an income category brings it in. */
   readonly spend: (spent: SpentOn) => Movement;
+  readonly move: (moved: {
+    readonly account: string;
+    readonly isIn: boolean;
+    readonly amount: number;
+    readonly date: string;
+    readonly description: string;
+  }) => { readonly id: string };
+  readonly moves: () => readonly HandMove[];
+  /** The runs that share an expense among the flats. */
+  readonly sharedBy: (expense: string) => readonly string[];
   /** Reverses a written expense: its money is back where it left. */
   readonly takeBack: (expense: string, why: string) => void;
   /** The expense group of a name, made when the business has none. */
@@ -63,10 +84,20 @@ type Till = {
   };
 };
 
+/** Whether a movement (`t`) was taken back, on its own day or after it was closed, as SQL. */
+const TAKEN_BACK = `(t.reversed_by IS NOT NULL OR EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
+  AND k.document_ref_type = '${MOVEMENT_TYPE}' AND k.document_ref_id = t.id))`;
+/** The lines of the runs in force that share an expense. */
+const SHARES = `costallocation_run r, json_each(r.lines) l
+  WHERE r.kind = 'actual' AND r.reversed_by IS NULL AND r.reverses_id IS NULL
+    AND json_extract(l.value, '$.source.type') = '${MOVEMENT_TYPE}'`;
+/** Whether a run in force shares an expense (`t`) among the flats, as SQL. */
+const SHARED = `EXISTS (SELECT 1 FROM ${SHARES} AND json_extract(l.value, '$.source.id') = t.id)`;
+
 const createTill = ({
   clock,
   data,
-  services: { costs, treasury },
+  services: { treasury },
 }: Pick<MembershipWorld, "clock" | "data" | "services">): Till => {
   const base = accountRecord(treasury, { kinds: KINDS, today: clock.today });
   const accounts = {
@@ -172,6 +203,18 @@ const createTill = ({
     },
   };
 
+  const notAhead = (date: string): void => {
+    if (date > clock.today())
+      throw membershipError("INVALID", "Gün bugünden sonra olamaz.", "date");
+  };
+  const sharedBy: Till["sharedBy"] = (expense) =>
+    data.db
+      .prepare(
+        `SELECT DISTINCT r.id FROM ${SHARES} AND json_extract(l.value, '$.source.id') = ?`
+      )
+      .all(expense)
+      .map((row) => (row as { id: string }).id);
+
   const spend: Till["spend"] = ({
     account,
     category,
@@ -183,8 +226,7 @@ const createTill = ({
     description = null,
     statementLine,
   }) => {
-    if (date > clock.today())
-      throw membershipError("INVALID", "Gün bugünden sonra olamaz.", "date");
+    notAhead(date);
     const known = treasury.listCategories().find(({ id }) => id === category);
     if (known === undefined)
       throw membershipError("INVALID", "Bir kalem seçin.", "category");
@@ -205,7 +247,7 @@ const createTill = ({
   };
 
   const takeBack: Till["takeBack"] = (expense, why) => {
-    if (costs.runs.allocated([{ type: MOVEMENT_TYPE, id: expense }]).length > 0)
+    if (sharedBy(expense).length > 0)
       throw membershipError(
         "BLOCKED",
         "Bu gider dairelere dağıtılmış; önce Dağıtılan sekmesinden dağıtımı geri alın."
@@ -213,19 +255,42 @@ const createTill = ({
     treasury.takeBack(expense as never, { reason: why });
   };
 
+  /** Takes an expense back to be written anew; answers the bank's line it was of. */
+  const replaced = (id: string, previous: unknown): string | null => {
+    if ((previous as { is_taken_back: boolean }).is_taken_back)
+      throw membershipError(
+        "WRONG_STATUS",
+        "Geri alınmış gider değişmez; yeniden yazın."
+      );
+    if (
+      data.db
+        .prepare(
+          "SELECT 1 FROM membership_match_expense WHERE treasury_movement_id = ? AND deleted_at IS NULL"
+        )
+        .get(id) !== undefined
+    )
+      throw membershipError(
+        "WRONG_STATUS",
+        "Bu gider bir maçın masrafı; geri alıp maçın sayfasından yeniden yazın."
+      );
+    const { statementLineId } = treasury.getMovement(id as never);
+    takeBack(id, "Gider düzeltildi");
+    return statementLineId;
+  };
+
   const { list, get } = tableView(data, {
     table: TREASURY_TABLES.movement,
     select: `t.date AS date, t.category_id AS category, ABS(t.amount) AS amount, t.account_id AS account,
       t.vat_rate AS vat_rate, t.party_name AS party_name, t.document_ref AS document_ref,
       t.description AS description, g.name AS category_name, a.name AS account_name,
-      (t.reversed_by IS NOT NULL OR EXISTS (SELECT 1 FROM treasury_movement k WHERE k.kind = 'adjustment'
-        AND k.document_ref_type = 'treasury.movement' AND k.document_ref_id = t.id)) AS is_taken_back`,
+      ${SHARED} AS is_shared,
+      ${TAKEN_BACK} AS is_taken_back`,
     joins:
       "JOIN treasury_account a ON a.id = t.account_id LEFT JOIN treasury_category g ON g.id = t.category_id",
     // Every expense has a category (`spend`), and few movements do: asked for, only they are read.
     where:
       "t.category_id IS NOT NULL AND t.kind = 'expense' AND t.reversal_of IS NULL",
-    booleans: ["is_taken_back"],
+    booleans: ["is_taken_back", "is_shared"],
     sorts: { date: "t.date", amount: "ABS(t.amount)" },
     filters: {
       date: (value) => rangeClause("t.date", value),
@@ -237,21 +302,20 @@ const createTill = ({
   const expenses: RecordService = {
     list,
     get,
-    save: ({ id, values }) => {
-      if (id !== null)
-        throw membershipError(
-          "WRONG_STATUS",
-          "Yazılmış gider değişmez; geri alıp yeniden yazın."
-        );
+    // A written one is taken back and written again: the till's paper stays true.
+    save: ({ id, values }, previous) => {
+      const value = fieldOf(values, previous);
+      const line = id === null ? null : replaced(id, previous);
       return spend({
-        account: values["account"] as string,
-        category: values["category"] as string,
-        amount: values["amount"] as number,
-        date: values["date"] as string,
-        vatRate: (values["vat_rate"] ?? null) as number | null,
-        partyName: (values["party_name"] ?? null) as string | null,
-        documentRef: (values["document_ref"] ?? null) as string | null,
-        description: (values["description"] ?? null) as string | null,
+        account: value("account") as string,
+        category: value("category") as string,
+        amount: value("amount") as number,
+        date: value("date") as string,
+        vatRate: value("vat_rate") as number | null,
+        partyName: value("party_name") as string | null,
+        documentRef: value("document_ref") as string | null,
+        description: value("description") as string | null,
+        ...(line === null ? {} : { statementLine: line }),
       }).id;
     },
     remove: () => {
@@ -302,6 +366,35 @@ const createTill = ({
       ),
     expenses,
     open,
+    move: ({ account, isIn, amount, date, description }) => {
+      notAhead(date);
+      return treasury.recordMovement({
+        accountId: open(account),
+        kind: isIn ? "income" : "expense",
+        amount: amount as Kurus,
+        date,
+        description:
+          description === ""
+            ? isIn
+              ? "Para girişi"
+              : "Para çıkışı"
+            : description,
+      });
+    },
+    moves: () =>
+      (
+        data.db
+          .prepare(
+            `SELECT t.id, t.date, t.amount, a.name AS account, COALESCE(t.description, '') AS description, ${TAKEN_BACK} AS isTakenBack
+             FROM treasury_movement t JOIN treasury_account a ON a.id = t.account_id
+             WHERE t.kind IN ('income', 'expense') AND t.category_id IS NULL AND t.reversal_of IS NULL AND t.deleted_at IS NULL
+             ORDER BY t.date DESC, t.created_at DESC`
+          )
+          .all() as (Omit<HandMove, "isTakenBack"> & {
+          isTakenBack: number;
+        })[]
+      ).map((row) => ({ ...row, isTakenBack: row.isTakenBack === 1 })),
+    sharedBy,
     spend,
     takeBack,
     day: () => {
@@ -327,5 +420,5 @@ const createTill = ({
   };
 };
 
-export type { SpentOn, Till };
+export type { HandMove, SpentOn, Till };
 export { createTill };

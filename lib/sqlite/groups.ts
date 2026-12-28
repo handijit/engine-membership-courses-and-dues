@@ -164,6 +164,13 @@ const createGroups = (
             previous?.id
           )
       );
+      const capacity = value("capacity") as number | null;
+      if (previous !== null && previous["capacity"] !== capacity)
+        hooks.events.emit({
+          type: "membership.group.resized",
+          group: previous.id,
+          capacity,
+        });
       return {
         ...Object.fromEntries(COPIED.map((column) => [column, value(column)])),
         code,

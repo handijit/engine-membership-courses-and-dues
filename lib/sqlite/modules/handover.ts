@@ -29,6 +29,14 @@ const handoverModule = (
       }),
       run: handover.day,
     }),
+    "handover.history": operation({
+      input: z.object({
+        contact: id,
+        limit: z.number().int().min(1).max(500).default(100),
+        offset: z.number().int().min(0).default(0),
+      }),
+      run: handover.history,
+    }),
     "handover.takers": operation({
       input: z.object({ contact: id }),
       run: ({ contact }) => handover.takers(contact),

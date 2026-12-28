@@ -292,7 +292,7 @@ const createMatches = (
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
     players.count({ where: "contact_id = ?", params: [id] }) > 0
-      ? "Maç kadrosunda olan kişi silinmez; durumunu Pasif yapın."
+      ? "Maç kadrosunda olan kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   outputs.register({

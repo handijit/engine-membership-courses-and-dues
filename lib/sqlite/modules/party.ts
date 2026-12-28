@@ -27,6 +27,7 @@ import {
 import { z } from "zod";
 
 import { DUE_BY, DUE_DAYS, LAST_PAYMENT } from "../account";
+import { RUN_TYPE } from "../allocation";
 import type { Accounts } from "../account";
 import { missingClause, PARTICIPANT_ROLES } from "../documents";
 import { day, id } from "../input";
@@ -343,6 +344,11 @@ const accountRecord = ({
   };
 };
 
+/** A debt nothing was paid of and that is no part of a plan, a sharing or a late charge: its amount can be put right. */
+const OPEN_WHOLE = `SELECT 1 FROM billingschedule_accrual r WHERE r.party_movement_id = ? AND r.amount = ?
+  AND r.plan_id IS NULL AND COALESCE(r.accrual_key, '') NOT LIKE 'refund:%' AND r.source_type IS NOT '${RUN_TYPE}'
+  AND NOT EXISTS (SELECT 1 FROM billingschedule_charge h WHERE h.accrual_id = r.id AND h.kind = 'late')`;
+
 /** `party`: the people with their bonds, the accounts, one card made of two. */
 const partyModule = (
   world: MembershipWorld,
@@ -607,6 +613,9 @@ const partyModule = (
               "SELECT id FROM billingschedule_accrual WHERE party_movement_id = ?",
               debt.movement
             ),
+            isOpenWhole:
+              data.db.prepare(OPEN_WHOLE).get(debt.movement, debt.open) !==
+              undefined,
           })),
         }),
       }),

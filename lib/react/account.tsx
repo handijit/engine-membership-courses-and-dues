@@ -44,6 +44,7 @@ type Debt = {
   readonly date: string;
   readonly dueOn: string;
   readonly open: number;
+  readonly isOpenWhole: boolean;
   readonly isDue: boolean;
   readonly isOverdue: boolean;
 };

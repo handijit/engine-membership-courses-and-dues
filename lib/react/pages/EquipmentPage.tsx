@@ -55,7 +55,7 @@ const EquipmentPage = ({
             />
           ),
         },
-        ...issueColumns(back.start),
+        ...issueColumns(back.start, back.undo),
       ],
     });
   return (

@@ -37,6 +37,7 @@ type Lesson = {
   readonly id: string;
   readonly version: number;
   readonly group: string | null;
+  readonly series: string | null;
   readonly name: string;
   readonly startsAt: string;
   readonly duration: number;
@@ -74,7 +75,7 @@ const createRosters = ({
     lesson: (session) =>
       (data.db
         .prepare(
-          `SELECT s.id, s.version, CASE WHEN s.group_type = '${GROUP_TYPE}' THEN s.group_id END AS "group",
+          `SELECT s.id, s.version, CASE WHEN s.group_type = '${GROUP_TYPE}' THEN s.group_id END AS "group", s.series_id AS series,
            COALESCE(s.title, s.group_name, 'Ders') AS name, s.starts_at AS startsAt,
            s.duration_min AS duration, s.status, s.attendance_closed_at AS closedAt,
            ${phaseSql(wallOf(clock.now()))} AS phase

@@ -173,6 +173,10 @@ describe("the day's flow", () => {
       hand({ name: "Komşu Ayşe", approval: "Annesi telefonla onayladı" })
     ).toBe("");
     expect(day({ view: "picked_up" }).rows[0]?.takenBy).toBe("Komşu Ayşe");
+    expect(club.call("handover.history", { contact: ada.id })).toMatchObject({
+      total: 1,
+      rows: [{ date: "2026-12-22", state: "picked_up", takenBy: "Komşu Ayşe" }],
+    });
     club.call("handover.takeBack", { contact: ada.id });
     club.call("handover.takeBack", { contact: ada.id });
     expect(day().rows[0]?.state).toBe("expected");

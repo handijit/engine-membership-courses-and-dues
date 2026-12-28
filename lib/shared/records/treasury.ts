@@ -87,7 +87,7 @@ const CASH_CATEGORY = defineRecord({
   print: false,
 });
 
-/** Gider (`treasury.expense`): money that left a till or a bank. Never changed, only taken back. */
+/** Gider (`treasury.expense`): money that left a till or a bank. A change takes it back and writes it anew. */
 const EXPENSE = defineRecord({
   id: "expense",
   module: "treasury",
@@ -134,6 +134,7 @@ const EXPENSE = defineRecord({
       readOnly: true,
     },
     is_taken_back: { kind: "boolean", label: "Geri alındı", readOnly: true },
+    is_shared: { kind: "boolean", label: "Dağıtıldı", readOnly: true },
   },
   title: "description",
   list: {

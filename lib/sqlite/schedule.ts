@@ -4,7 +4,7 @@ import type {
   SeriesInput,
   WriteOptions,
 } from "@handijitcom/domain-scheduling";
-import { addDays } from "@handijitcom/date";
+import { addDays, daysBetween } from "@handijitcom/date";
 import {
   GROUP,
   membershipError,
@@ -59,6 +59,8 @@ type BoardLesson = {
   readonly version: number;
   readonly title: string;
   readonly group: string | null;
+  /** The series it was written with; null for one written alone. */
+  readonly series: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly duration: number;
@@ -90,6 +92,16 @@ type Schedule = {
   /** Takes the lessons of a group's series from a day on, those not held yet. */
   readonly end: (group: string, from: string) => { readonly count: number };
   readonly saveLesson: (lesson: LessonInput, reason: string | null) => string;
+  /** The same change to a lesson of a series and to every later one of its weekday not held yet. */
+  readonly saveFollowing: (
+    lesson: LessonInput & { readonly id: string },
+    reason: string | null
+  ) => { readonly count: number };
+  /** Takes a lesson and the later ones of its series, those nobody has a place or a mark in. */
+  readonly removeFollowing: (session: string) => {
+    readonly count: number;
+    readonly kept: number;
+  };
   readonly cancelLesson: (
     session: string,
     reason: string
@@ -236,9 +248,65 @@ const createSchedule = (
   };
   const optionsOf = (reason: string | null): WriteOptions =>
     reason === null ? {} : { override: { reason } };
+  type Following = {
+    readonly id: string;
+    readonly version: number;
+    readonly startsAt: string;
+    readonly isTaken: number;
+  };
+  /** A lesson and the later ones of its series that are still to be held. */
+  const followingOf = (session: string): readonly Following[] =>
+    data.db
+      .prepare(
+        `SELECT s.id, s.version, s.starts_at AS startsAt, EXISTS (SELECT 1 FROM scheduling_attendance a
+             WHERE a.session_id = s.id AND a.deleted_at IS NULL) AS isTaken
+         FROM scheduling_session s JOIN scheduling_session f ON f.id = ?1
+         WHERE (s.id = f.id OR s.series_id = f.series_id) AND s.starts_at >= f.starts_at AND s.status = 'planned'
+           AND s.deleted_at IS NULL ORDER BY s.starts_at`
+      )
+      .all(session) as Following[];
   // Every record of the board is a group's lesson.
   const textOf = ({ kind, resourceName, item }: Conflict): string =>
     `${resourceName}: ${kind === "unavailable" ? "izinli" : (item as { groupName: string }).groupName}`;
+
+  const saveLesson: Schedule["saveLesson"] = (
+    { id, version, group, startsAt, duration, ...place },
+    reason
+  ) => {
+    if (id !== null && rosters.lesson(id)?.status !== "planned")
+      throw membershipError(
+        "WRONG_STATUS",
+        `Yapılmış ya da iptal edilmiş ${program.lower("lesson")} değişmez.`
+      );
+    return scheduling.sessions.save(
+      {
+        ...(id === null ? {} : { id, version: version as number }),
+        ...fieldsOf(group, place, duration),
+        startsAt,
+      },
+      optionsOf(reason)
+    ).id;
+  };
+  // A group that takes more or fewer people: the lessons to come take as many.
+  hooks.events.on("membership.group.resized", ({ group, capacity }) => {
+    const ahead = data.db
+      .prepare(
+        `SELECT id, version FROM scheduling_session WHERE group_type = '${GROUP_TYPE}' AND group_id = ? AND status = 'planned'
+           AND deleted_at IS NULL AND starts_at > ? AND capacity IS NOT ?`
+      )
+      .all(group, wallOf(clock.now()), capacity) as {
+      id: string;
+      version: number;
+    }[];
+    for (const { id, version } of ahead) {
+      const { startsAt, durationMin, resources, ...kept } =
+        scheduling.sessions.get(id);
+      scheduling.sessions.save(
+        { ...kept, id, version, startsAt, durationMin, resources, capacity },
+        optionsOf(`${program.term("group.gen")} kontenjanı değişti`)
+      );
+    }
+  });
 
   return {
     instructorOf,
@@ -278,23 +346,47 @@ const createSchedule = (
         scheduling.sessions.remove(id, version);
       return { count: open.length };
     },
-    saveLesson: (
-      { id, version, group, startsAt, duration, ...place },
-      reason
-    ) => {
-      if (id !== null && rosters.lesson(id)?.status !== "planned")
+    saveLesson,
+    saveFollowing: ({ id, version, startsAt, ...change }, reason) => {
+      const [first, ...later] = followingOf(id);
+      if (first?.id !== id)
         throw membershipError(
           "WRONG_STATUS",
           `Yapılmış ya da iptal edilmiş ${program.lower("lesson")} değişmez.`
         );
-      return scheduling.sessions.save(
-        {
-          ...(id === null ? {} : { id, version: version as number }),
-          ...fieldsOf(group, place, duration),
-          startsAt,
-        },
-        optionsOf(reason)
-      ).id;
+      const dayOf = (at: string): string => at.slice(0, 10);
+      const shift = daysBetween(dayOf(first.startsAt), dayOf(startsAt));
+      const same = [
+        { ...first, version: version ?? first.version },
+        ...later.filter(
+          (each) =>
+            daysBetween(dayOf(first.startsAt), dayOf(each.startsAt)) % 7 === 0
+        ),
+      ];
+      // Put off, the last goes first: none lands on the one before it moves.
+      for (const each of shift > 0 ? same.toReversed() : same)
+        saveLesson(
+          {
+            ...change,
+            id: each.id,
+            version: each.version,
+            startsAt: `${addDays(dayOf(each.startsAt), shift)}${startsAt.slice(10)}`,
+          },
+          reason
+        );
+      return { count: same.length };
+    },
+    removeFollowing: (session) => {
+      const lessons = followingOf(session);
+      const free = lessons.filter(({ isTaken }) => isTaken === 0);
+      if (free.length === 0)
+        throw membershipError(
+          "WRONG_STATUS",
+          `Kaldırılacak ${program.lower("lesson")} yok: yoklaması alınmış ya da yer ayrılmış olanlar kalır.`
+        );
+      for (const { id, version } of free)
+        scheduling.sessions.remove(id, version);
+      return { count: free.length, kept: lessons.length - free.length };
     },
     cancelLesson: (session, reason) => {
       const lesson = rosters.lesson(session);
@@ -319,7 +411,7 @@ const createSchedule = (
       (
         data.db
           .prepare(
-            `SELECT * FROM (SELECT s.id, s.version, COALESCE(s.title, s.group_name, 'Ders') AS title, s.group_id AS "group",
+            `SELECT * FROM (SELECT s.id, s.version, COALESCE(s.title, s.group_name, 'Ders') AS title, s.group_id AS "group", s.series_id AS series,
                s.starts_at AS startsAt, ${ENDS_AT} AS endsAt,
                s.duration_min AS duration, s.status, s.attendance_closed_at IS NOT NULL AS isClosed,
                ${phaseSql(wallOf(clock.now()))} AS phase,

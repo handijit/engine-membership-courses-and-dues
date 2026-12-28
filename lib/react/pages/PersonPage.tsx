@@ -93,6 +93,20 @@ type Attended = {
   readonly isMakeup: boolean;
   readonly note: string | null;
 };
+/** A day the person came to or missed (`handover.history`). */
+type PastDay = {
+  readonly id: string;
+  readonly date: string;
+  readonly state: "arrived" | "picked_up" | "absent";
+  readonly arrivedAt: string | null;
+  readonly pickedUpAt: string | null;
+  readonly takenBy: string | null;
+};
+const DAY_STATES: Readonly<Record<PastDay["state"], string>> = {
+  arrived: "Geldi",
+  picked_up: "Teslim edildi",
+  absent: "Gelmedi",
+};
 type Loaded = {
   readonly enrollments: readonly Row[];
   /** What of the documents everybody must have this person lacks. */
@@ -566,7 +580,12 @@ const PersonPage = ({
                   id: "attendance",
                   label: term("attendance"),
                   frame: "cards" as const,
-                  content: <Attendance person={id} />,
+                  content: (
+                    <>
+                      {has("handover") && <Arrivals person={id} />}
+                      <Attendance person={id} isSecond={has("handover")} />
+                    </>
+                  ),
                 },
               ]
             : []),
@@ -928,11 +947,72 @@ const Enrolled = ({
   );
 };
 
+/** Yoklama, where the day's flow is kept: when the person came and who took them home. */
+const Arrivals = ({ person }: { readonly person: string }): ReactElement => {
+  const page = useHistory<PastDay>("handover.history", { contact: person });
+  return (
+    <TableCard {...page.footer}>
+      <DataTable<PastDay>
+        label="Geliş ve teslim"
+        rows={page.rows}
+        getRowKey={(row) => row.id}
+        emptyMessage={page.error ?? "Henüz gelmemiş."}
+        columns={[
+          {
+            key: "date",
+            readOnly: "log",
+            label: "Gün",
+            isAlwaysVisible: true,
+            className: ONE_LINE,
+            render: (row) => formatDay(row.date),
+          },
+          {
+            key: "state",
+            readOnly: "log",
+            label: "Durum",
+            render: (row) => (
+              <StatusBadge tone={row.state === "absent" ? "danger" : "success"}>
+                {DAY_STATES[row.state]}
+              </StatusBadge>
+            ),
+          },
+          {
+            key: "arrived",
+            readOnly: "log",
+            label: "Geldiği saat",
+            render: (row) => row.arrivedAt ?? "–",
+          },
+          {
+            key: "left",
+            readOnly: "log",
+            label: "Teslim saati",
+            render: (row) => row.pickedUpAt ?? "–",
+          },
+          {
+            key: "by",
+            readOnly: "log",
+            label: "Teslim alan",
+            render: (row) => row.takenBy ?? "–",
+          },
+        ]}
+      />
+    </TableCard>
+  );
+};
+
 /** Yoklama: the lessons the person came to and those they missed, the newest first. */
-const Attendance = ({ person }: { readonly person: string }): ReactElement => {
+const Attendance = ({
+  person,
+  isSecond,
+}: {
+  readonly person: string;
+  /** Under the days of the flow it is shown only when there is a lesson. */
+  readonly isSecond: boolean;
+}): ReactElement | null => {
   const { term } = useEngine();
   const open = useOpen();
   const page = useHistory<Attended>("attendance.history", { contact: person });
+  if (isSecond && page.rows.length === 0 && page.error === null) return null;
   return (
     <TableCard {...page.footer}>
       <DataTable<Attended>

@@ -270,7 +270,7 @@ const createLeads = (
     bookTrial: (lead, session) => {
       const { contact, stage } = need(lead);
       const lesson = rosters.lesson(session);
-      const { status } = attendance.book(session, contact);
+      const { status } = attendance.book(session, contact, "line");
       if (status === "waiting")
         throw membershipError("BLOCKED", "Seçtiğiniz günde boş yer yok.");
       const { startsAt } = lesson as NonNullable<typeof lesson>;

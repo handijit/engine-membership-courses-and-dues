@@ -292,7 +292,7 @@ const createFacility = ({
   hooks.inUse.push((type, id) => {
     if (type === CONTACT_TYPE)
       return store.count({ where: "contact_id = ?", params: [id] }) > 0
-        ? "Arıza bildirmiş kişi silinmez; durumunu Pasif yapın."
+        ? "Arıza bildirmiş kişi silinmez; durumunu “Ayrıldı” yapın."
         : null;
     if (type !== UNIT_TYPE) return null;
     return workOrders.listWorkOrders({

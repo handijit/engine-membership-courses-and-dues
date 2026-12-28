@@ -11,6 +11,7 @@ import {
   formatMoney,
   Input,
   MoneyInput,
+  Select,
   toast,
   TotalsList,
 } from "@handijitcom/ui";
@@ -609,7 +610,119 @@ const DepositDialog = ({
   );
 };
 
+/** Money put in a till or a bank by hand, or taken out: what was in it at the start, the owner's own. */
+const CashMoveDialog = ({
+  accounts,
+  onClose,
+  onSaved,
+}: {
+  /** The tills and banks, the one used first at the top. */
+  readonly accounts: readonly Named[];
+  readonly onClose: () => void;
+  readonly onSaved: () => void;
+}): ReactElement => {
+  const { call } = useEngine();
+  const [way, setWay] = useState<"in" | "out">("in");
+  const [account, setAccount] = useState(accounts[0]?.id ?? "");
+  const [amount, setAmount] = useState<number | null>(null);
+  const [date, setDate] = useState(today);
+  const [description, setDescription] = useState("");
+  const save = useSave(["amount", "date", "description"]);
+  const isIn = way === "in";
+  return (
+    <WriteFormDialog
+      isOpen
+      onClose={onClose}
+      title="Para girişi ya da çıkışı"
+      description="Gelir ya da gider sayılmaz: kasadaki ilk para, sizin koyduğunuz ya da aldığınız para."
+      submitLabel="Kaydet"
+      isSubmitting={save.isSaving}
+      isDirty={amount !== null || description !== ""}
+      error={save.error}
+      onSubmit={async () => {
+        const isDone = await save.run(
+          () =>
+            call("treasury.move", { account, isIn, amount, date, description }),
+          { amount: (amount ?? 0) <= 0 && "Tutarı yazın." }
+        );
+        if (!isDone) return;
+        onClose();
+        onSaved();
+        toast.success(
+          `${formatMoney(amount ?? 0)} ${isIn ? "girişi" : "çıkışı"} yazıldı.`
+        );
+      }}
+      size="compact"
+      testId="cash-move-dialog"
+    >
+      <FormGrid>
+        <FormGridItem span={12}>
+          <Field label="Para">
+            {(props) => (
+              <ChipGroup<"in" | "out">
+                {...props}
+                label="Para"
+                options={[
+                  { value: "in", label: "Girdi" },
+                  { value: "out", label: "Çıktı" },
+                ]}
+                value={way}
+                onChange={(next) => setWay(next ?? "in")}
+              />
+            )}
+          </Field>
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <Field label={isIn ? "Nereye" : "Nereden"}>
+            {(props) => (
+              <Select<string>
+                {...props}
+                label={isIn ? "Nereye" : "Nereden"}
+                options={accounts.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                }))}
+                value={account}
+                onChange={setAccount}
+              />
+            )}
+          </Field>
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <MoneyField
+            label="Tutar"
+            value={amount}
+            onChange={setAmount}
+            error={save.fieldError("amount")}
+          />
+        </FormGridItem>
+        <FormGridItem span={6}>
+          <DayField
+            label="Tarih"
+            value={date}
+            onChange={setDate}
+            error={save.fieldError("date")}
+          />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <Field label="Açıklama" error={save.fieldError("description")}>
+            {(props) => (
+              <Input
+                {...props}
+                maxLength={300}
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+              />
+            )}
+          </Field>
+        </FormGridItem>
+      </FormGrid>
+    </WriteFormDialog>
+  );
+};
+
 export {
+  CashMoveDialog,
   ChargeDialog,
   CollectFor,
   CollectFrom,

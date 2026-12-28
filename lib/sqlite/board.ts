@@ -592,7 +592,7 @@ const createBoard = (
   hooks.inUse.push((type, id) =>
     type === CONTACT_TYPE &&
     seats.count({ where: "contact_id = ?", params: [id] }) > 0
-      ? "Toplantı hazirununda olan kişi silinmez; durumunu Pasif yapın."
+      ? "Toplantı hazirununda olan kişi silinmez; durumunu “Ayrıldı” yapın."
       : null
   );
   hooks.waiting.push(() =>

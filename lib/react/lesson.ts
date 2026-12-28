@@ -11,6 +11,7 @@ type BoardLesson = {
   readonly version: number;
   readonly title: string;
   readonly group: string | null;
+  readonly series: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
   readonly duration: number;

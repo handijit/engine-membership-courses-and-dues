@@ -9,6 +9,7 @@ import {
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
+import type { Allocation } from "../allocation";
 import type { Deposits } from "../deposits";
 import { everyRow } from "../every";
 import { day, id, kurus, nothing, reason } from "../input";
@@ -43,10 +44,12 @@ const treasuryModule = (
     services: { matching, treasury },
   }: MembershipWorld,
   {
+    allocation,
     deposits,
     statements,
     till,
   }: {
+    readonly allocation: Pick<Allocation, "reverse">;
     readonly deposits: Deposits;
     readonly statements: Statements;
     readonly till: Till;
@@ -57,12 +60,32 @@ const treasuryModule = (
   ...bridge(EXPENSE.id, till.expenses),
   ...operationTable(operations, "treasury", {
     "treasury.expense.reverse": operation({
-      input: z.object({ expense: id, reason }),
+      input: z.object({
+        expense: id,
+        reason,
+        /** The user saw that it is shared among the flats: the sharing goes with it. */
+        withShares: z.boolean().default(false),
+      }),
       write: true,
-      run: ({ expense, reason: why }) => {
+      run: ({ expense, reason: why, withShares }) => {
+        if (withShares)
+          for (const run of till.sharedBy(expense))
+            allocation.reverse(run, why);
         till.takeBack(expense, why);
       },
     }),
+    "treasury.move": operation({
+      input: z.object({
+        account: id,
+        isIn: z.boolean(),
+        amount: kurus,
+        date: day,
+        description: z.string().trim().max(300).default(""),
+      }),
+      write: true,
+      run: (given) => ({ id: till.move(given).id }),
+    }),
+    "treasury.move.list": operation({ input: nothing, run: till.moves }),
     "treasury.transfer": operation({
       input: z.object({
         from: id,

@@ -84,6 +84,16 @@ const FlowPage = ({
       call("handover.takeBack", { contact: person.id })
     );
   };
+  const takeBack = (person: Named, text: string): Promise<void> =>
+    attempt(async () => {
+      // The engine says what stayed, when something did.
+      const { undone } =
+        (await call<{ undone?: string } | undefined>("handover.takeBack", {
+          contact: person.id,
+        })) ?? {};
+      again();
+      toast.success(undone ?? `${person.name}: ${text}.`);
+    });
   const actionsOf = (row: Flow): ReactElement | null => {
     const { taker } = row;
     if (row.state === "arrived")
@@ -116,19 +126,17 @@ const FlowPage = ({
               })
             }
           />
+          <RowButton
+            label="Geldi'yi geri al"
+            onClick={() => takeBack(row, "varış geri alındı")}
+          />
         </RowButtons>
       );
     if (row.state === "picked_up")
       return (
         <RowButton
           label="Teslimi geri al"
-          onClick={() =>
-            attempt(async () => {
-              await call("handover.takeBack", { contact: row.id });
-              again();
-              toast.success(`${row.name}: teslim geri alındı.`);
-            })
-          }
+          onClick={() => takeBack(row, "teslim geri alındı")}
         />
       );
     const arrive = (
@@ -142,7 +150,16 @@ const FlowPage = ({
         }
       />
     );
-    if (row.state === "absent") return arrive;
+    if (row.state === "absent")
+      return (
+        <RowButtons>
+          {arrive}
+          <RowButton
+            label="Gelmedi'yi geri al"
+            onClick={() => takeBack(row, "yeniden bekleniyor")}
+          />
+        </RowButtons>
+      );
     return (
       <RowButtons>
         {arrive}
