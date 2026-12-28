@@ -20,10 +20,35 @@ All notable changes to this package are documented here. The format follows
 - The day end asks before it is closed with 1.000 TL or more over or short.
 - A service is chosen with its price beside it, a payer with what they owe, and a fault written on a flat's page is
   reported by who lives there. The notice and the reminder of a debt say the flat and the phone.
+- A cancelled lesson is taken back from its own page (`schedule.session.reopen`); hours given away meanwhile are asked
+  about first. Needs `@handijitcom/domain-scheduling` 1.9.0.
+- `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,
+  and whether sport is done.
+- The amount of a debt nothing was paid of is put right on the account (`billing.charge.change`), and a written expense
+  on its form: either is taken back and written anew.
+- A closed roll is opened again (`attendance.reopen`): whoever the closing wrote as come waits for a mark and has the
+  right back; what was marked by hand stays.
+- A full lesson asks before one more is written in it, then seats them all the same or puts them in line (`whenFull` of
+  `schedule.book`); the lesson page shows the line and seats one from it.
+- The day a payment came is chosen when it is taken (`on` of `billing.collect`); none after today.
+- A flat's new owner or tenant is written where they are asked for.
+- A service is written where one is asked for, on the enrolment page and for the flats' dues, and what was typed stays.
+- A lesson of a series is changed or removed with every later one from its own page (`schedule.following.save`,
+  `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
+- Money put in a till or a bank by hand, or taken out, which is neither income nor an expense (`treasury.move`).
+- An expense shared among the flats is taken back with its sharing in one step (`withShares`).
+- The last day end of a till is taken back from the list of closed days and counted anew (`treasury.session.reopen`); the
+  new one has a paper of its own.
+- "Parayı geri ver" on an account the business owes: the way the money came, or by the method chosen (`billing.giveBack`).
+- The price agreed by word and what is paid at once, on the enrolment page (`agreed`, `downPayment`).
 
 ### Changed
 
 - A family is one line of the debts, with each child's part; the empty accounts of its members are not listed.
+- "Toplu aidat" is a button of the dues page, no longer behind "Diğer işlemler".
+- A reason is never demanded; one left out reads "Neden yazılmadı".
+- `@handijitcom/domain-treasury` 3.19.0, `@handijitcom/domain-commercial-document` 2.29.0, `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.9.0, `@handijitcom/domain-billing-schedule` 1.8.0, `@handijitcom/engine-kit` 2.31.0, `@handijitcom/ui` 4.30.0, `@handijitcom/app-kit` 8.31.0, `@handijitcom/electron` 2.9.0,
+  `@handijitcom/doc-template` 1.9.0.
 
 ### Fixed
 
@@ -79,37 +104,6 @@ All notable changes to this package are documented here. The format follows
 - A lesson's title, hours and places follow a series put right, and the lessons to come take as many people as their
   group is given.
 - A person who cannot be removed is told to be marked "Ayrıldı", the word their card has; it said "Pasif".
-
-### Added
-
-- A cancelled lesson is taken back from its own page (`schedule.session.reopen`); hours given away meanwhile are asked
-  about first. Needs `@handijitcom/domain-scheduling` 1.9.0.
-- `offer` of a program: the kinds of service it sells, how a new one is paid, whose refund rule and contract it follows,
-  and whether sport is done.
-- The amount of a debt nothing was paid of is put right on the account (`billing.charge.change`), and a written expense
-  on its form: either is taken back and written anew.
-- A closed roll is opened again (`attendance.reopen`): whoever the closing wrote as come waits for a mark and has the
-  right back; what was marked by hand stays.
-- A full lesson asks before one more is written in it, then seats them all the same or puts them in line (`whenFull` of
-  `schedule.book`); the lesson page shows the line and seats one from it.
-- The day a payment came is chosen when it is taken (`on` of `billing.collect`); none after today.
-- A flat's new owner or tenant is written where they are asked for.
-- A service is written where one is asked for, on the enrolment page and for the flats' dues, and what was typed stays.
-- A lesson of a series is changed or removed with every later one from its own page (`schedule.following.save`,
-  `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
-- Money put in a till or a bank by hand, or taken out, which is neither income nor an expense (`treasury.move`).
-- An expense shared among the flats is taken back with its sharing in one step (`withShares`).
-- The last day end of a till is taken back from the list of closed days and counted anew (`treasury.session.reopen`); the
-  new one has a paper of its own.
-- "Parayı geri ver" on an account the business owes: the way the money came, or by the method chosen (`billing.giveBack`).
-- The price agreed by word and what is paid at once, on the enrolment page (`agreed`, `downPayment`).
-
-### Changed
-
-- "Toplu aidat" is a button of the dues page, no longer behind "Diğer işlemler".
-- A reason is never demanded; one left out reads "Neden yazılmadı".
-- `@handijitcom/domain-treasury` 3.19.0, `@handijitcom/domain-commercial-document` 2.29.0, `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.9.0, `@handijitcom/domain-billing-schedule` 1.8.0, `@handijitcom/engine-kit` 2.31.0, `@handijitcom/ui` 4.30.0, `@handijitcom/app-kit` 8.31.0, `@handijitcom/electron` 2.9.0,
-  `@handijitcom/doc-template` 1.9.0.
 
 ## [1.0.8] - 2026-12-28
 
