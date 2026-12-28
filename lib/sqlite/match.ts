@@ -20,6 +20,7 @@ import {
   PARTICIPANT_ROLES,
   requiredOf,
 } from "./documents";
+import type { Accepted } from "./input";
 import type { People, Recipient } from "./people";
 import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
@@ -81,6 +82,7 @@ type Matches = {
     readonly amount: number;
     readonly account: string;
     readonly date: string;
+    readonly accept: readonly Accepted[];
   }) => void;
 };
 

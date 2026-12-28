@@ -36,7 +36,7 @@ type SpentOn = {
   readonly description?: string | null;
   readonly statementLine?: string;
   /** The questions the user said yes to. */
-  readonly accept?: readonly Accepted[] | undefined;
+  readonly accept: readonly Accepted[];
 };
 
 /** Money put in a till or a bank by hand, or taken out of it: neither income nor an expense. */
@@ -64,6 +64,7 @@ type Till = {
     readonly amount: number;
     readonly date: string;
     readonly description: string;
+    readonly accept: readonly Accepted[];
   }) => { readonly id: string };
   readonly moves: () => readonly HandMove[];
   /** The runs that share an expense among the flats. */
@@ -228,7 +229,7 @@ const createTill = ({
     documentRef = null,
     description = null,
     statementLine,
-    accept = [],
+    accept,
   }) => {
     notAhead(date);
     const known = treasury.listCategories().find(({ id }) => id === category);
@@ -321,10 +322,8 @@ const createTill = ({
         partyName: value("party_name") as string | null,
         documentRef: value("document_ref") as string | null,
         description: value("description") as string | null,
+        accept: (accept ?? []) as readonly Accepted[],
         ...(line === null ? {} : { statementLine: line }),
-        ...(accept === undefined
-          ? {}
-          : { accept: accept as readonly Accepted[] }),
       }).id;
     },
     remove: () => {
@@ -375,13 +374,14 @@ const createTill = ({
       ),
     expenses,
     open,
-    move: ({ account, isIn, amount, date, description }) => {
+    move: ({ account, isIn, amount, date, description, accept }) => {
       notAhead(date);
       return treasury.recordMovement({
         accountId: open(account),
         kind: isIn ? "income" : "expense",
         amount: amount as Kurus,
         date,
+        accept,
         description:
           description === ""
             ? isIn

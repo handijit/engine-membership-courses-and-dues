@@ -85,7 +85,6 @@ type Billing = {
     readonly statementLine?: string;
     readonly description?: string;
   }) => Movement;
-  /** Takes a payment back; answers the movements written for it. */
   /** Money the account is owed, given back: the way it came, or by the method chosen. */
   readonly giveBack: (given: {
     readonly account: string;
@@ -93,6 +92,7 @@ type Billing = {
     readonly method: PayMethod | null;
     readonly accept: readonly Accepted[];
   }) => readonly Movement[];
+  /** Takes a payment back; answers the movements written for it. */
   readonly reversePayment: (
     movement: string,
     reason: string

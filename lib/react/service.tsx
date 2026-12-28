@@ -38,7 +38,9 @@ const AddHere = ({
   const [isAdding, setAdding] = useState(false);
   return (
     <>
-      <RowButton label={label} onClick={() => setAdding(true)} />
+      <div className="hd-membership-add">
+        <RowButton label={label} onClick={() => setAdding(true)} />
+      </div>
       {isAdding && (
         <ProgramRecordDialog
           {...form}

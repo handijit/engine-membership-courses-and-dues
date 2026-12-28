@@ -6,6 +6,7 @@ import {
   WriteButton,
   WriteFormDialog,
 } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import {
   Alert,
   ChipGroup,
@@ -127,6 +128,7 @@ const MatchDialog = ({
   readonly onDone: () => void;
 }): ReactElement => {
   const { call, term } = useEngine();
+  const ask = useAccept();
   const isIn = line.amount > 0;
   const [picked, setPicked] = useState<Named | null>(
     line.suggested === null
@@ -144,18 +146,19 @@ const MatchDialog = ({
       isSubmitting={save.isSaving}
       error={save.error}
       onSubmit={async () => {
+        const matched = {
+          decisions: [
+            {
+              line: line.id,
+              ...(isIn ? { account: picked?.id } : { category: picked?.id }),
+            },
+          ],
+        };
         const isDone = await save.run(
           () =>
-            call("treasury.statement.match", {
-              decisions: [
-                {
-                  line: line.id,
-                  ...(isIn
-                    ? { account: picked?.id }
-                    : { category: picked?.id }),
-                },
-              ],
-            }),
+            ask(matched, (yes) =>
+              call("treasury.statement.match", { ...matched, ...yes })
+            ),
           {
             picked:
               picked === null &&

@@ -241,6 +241,8 @@ const createCommission = (
           date,
           partyName,
           description,
+          // domain-commission's payment asks nothing yet: a till that holds less refuses it.
+          accept: [],
         }).id,
     },
   });

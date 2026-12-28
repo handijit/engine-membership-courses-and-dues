@@ -81,6 +81,7 @@ const treasuryModule = (
         amount: kurus,
         date: day,
         description: z.string().trim().max(300).default(""),
+        accept,
       }),
       write: true,
       run: (given) => ({ id: till.move(given).id }),
@@ -198,7 +199,7 @@ const treasuryModule = (
       },
     }),
     "treasury.deposit.refund": operation({
-      input: z.object({ deposit: id, amount: kurus, method, note }),
+      input: z.object({ deposit: id, amount: kurus, method, note, accept }),
       write: true,
       run: (given) => {
         const paid = deposits.refund(given);
@@ -250,9 +251,10 @@ const treasuryModule = (
           )
           .min(1, "En az bir satır seçin.")
           .max(5000),
+        accept,
       }),
       write: true,
-      run: ({ decisions }) => statements.match(decisions),
+      run: ({ decisions, accept: yes }) => statements.match(decisions, yes),
     }),
     "treasury.statement.unmatch": operation({
       input: z.object({ line: id, reason }),

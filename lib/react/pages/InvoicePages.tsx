@@ -63,6 +63,14 @@ const InvoicesPage = ({
       tabs={[
         listTab({
           ...rows,
+          id: "all",
+          label: "Tümü",
+          empty: "Henüz fatura yok.",
+          emptyHint:
+            "Fatura, kişinin sayfasında borç satırlarından Fatura kes ile kesilir.",
+        }),
+        listTab({
+          ...rows,
           id: "drafts",
           label: "Taslak",
           filters: { status: ["draft"] },
@@ -74,14 +82,6 @@ const InvoicesPage = ({
           label: "e-Belgesi girilmemiş",
           filters: { "no-e-document": true },
           empty: "e-Belgesi eksik fatura yok.",
-        }),
-        listTab({
-          ...rows,
-          id: "all",
-          label: "Tümü",
-          empty: "Henüz fatura yok.",
-          emptyHint:
-            "Fatura, kişinin sayfasında borç satırlarından Fatura kes ile kesilir.",
         }),
       ]}
     />

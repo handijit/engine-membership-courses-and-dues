@@ -40,6 +40,11 @@
   gap: var(--hd-space-4);
 }
 
+/* The button under a choice that writes what is not in it yet. */
+.hd-membership-add {
+  margin-top: var(--hd-space-4);
+}
+
 /* A sentence under a table or a choice. */
 .hd-membership-note {
   margin: var(--hd-space-3) 0 0;

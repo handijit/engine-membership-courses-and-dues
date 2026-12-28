@@ -30,6 +30,7 @@ const STATES: readonly {
   readonly filters: Filters;
   readonly empty?: string;
 }[] = [
+  { id: "all", label: "Tümü", filters: {} },
   {
     id: "debtors",
     label: "Borçlu",
@@ -48,7 +49,6 @@ const STATES: readonly {
     filters: { holding: ["empty"] },
     empty: "Boş yok.",
   },
-  { id: "all", label: "Tümü", filters: {} },
 ];
 
 /** What only a flat has (the record's own rule). */
@@ -100,7 +100,7 @@ const UnitsPage = ({
         : Promise.resolve([]),
     []
   );
-  const states = isHeld ? STATES : STATES.slice(-1);
+  const states = isHeld ? STATES : STATES.slice(0, 1);
   return (
     <ListScreen
       title={term("unit.plural")}

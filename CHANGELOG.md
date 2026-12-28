@@ -53,6 +53,12 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- Money taken out by hand, a deposit given back, a match's cost and a line of the card device's paper are asked about
+  when the account holds less, and written once it is said yes to, as an expense and a transfer are. They were refused
+  with no way on.
+- Places and invoices open on the first of their tabs, "Tümü".
+- The line under an enrolment's name is read whole: its fee and debt stand in its card. "Yeni hizmet" stands apart from
+  the choice over it.
 - Without a valid license the marks of a roll, the cells of the grids (meters, scores, answers, the budget, the day
   book, the roll of the month) and the entrance's field are closed too; the entrance says why. They looked open and the
   program refused what was typed.

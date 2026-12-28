@@ -12,6 +12,7 @@ import type {
 
 import type { Accounts } from "./account";
 import type { Billing } from "./billing";
+import type { Accepted } from "./input";
 import { createSheetFiles } from "./sheet-file";
 import type { Cells } from "./sheet-file";
 import type { Till } from "./till";
@@ -88,7 +89,10 @@ type Statements = {
     readonly total: number;
     readonly waiting: number;
   };
-  readonly match: (decisions: readonly Decision[]) => {
+  readonly match: (
+    decisions: readonly Decision[],
+    accept: readonly Accepted[]
+  ) => {
     readonly count: number;
   };
   /** Takes a line's payment or expense back: it waits again. */
@@ -340,7 +344,7 @@ const createStatements = (
         }),
       };
     },
-    match: (decisions) => {
+    match: (decisions, accept) => {
       for (const { account, category } of decisions)
         if ((account === undefined) === (category === undefined))
           throw membershipError(
@@ -368,6 +372,7 @@ const createStatements = (
                   date: day,
                   description: line.description,
                   statementLine: line.id,
+                  accept,
                 });
               else
                 billing.collect({

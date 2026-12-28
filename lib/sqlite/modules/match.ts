@@ -3,7 +3,7 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import { MATCH } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
-import { day, id, kurus } from "../input";
+import { accept, day, id, kurus } from "../input";
 import type { Matches } from "../match";
 import type { MembershipWorld } from "../world";
 
@@ -78,6 +78,7 @@ const matchModule = (
         amount: kurus,
         account: id,
         date: day.optional(),
+        accept,
       }),
       write: true,
       run: ({ date = clock.today(), ...given }) => {

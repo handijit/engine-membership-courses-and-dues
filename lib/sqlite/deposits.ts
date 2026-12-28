@@ -7,6 +7,7 @@ import type {
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 
+import type { Accepted } from "./input";
 import { ACCOUNT_TYPE } from "./services";
 import type { MembershipWorld } from "./world";
 
@@ -43,6 +44,7 @@ type Deposits = {
     readonly amount: number;
     readonly method: PayMethod;
     readonly note: string | null;
+    readonly accept: readonly Accepted[];
   }) => { readonly movement: string };
   /** Undoes one of its events: the receipt of it, or a refund. */
   readonly reverse: (event: string, reason: string) => void;
@@ -81,13 +83,14 @@ const createDeposits = ({
       });
       return { id: deposit.id, movement: deposit.movementId };
     },
-    refund: ({ deposit, amount, method, note }) => {
+    refund: ({ deposit, amount, method, note, accept }) => {
       const { events } = treasury.refundDeposit(deposit as DepositId, {
         accountId: treasury.accountFor({ method }).id,
         amount: amount as Kurus,
         date: clock.today(),
         method,
         note,
+        accept,
       });
       return {
         movement: events

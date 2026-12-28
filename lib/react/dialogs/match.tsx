@@ -1,5 +1,6 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useAccept } from "@handijitcom/domain-treasury/react";
 import { SQUAD_ROLES } from "@handijitcom/engine-membership-courses-and-dues";
 import type { SquadRole } from "@handijitcom/engine-membership-courses-and-dues";
 import {
@@ -208,6 +209,7 @@ const CostDialog = ({
   readonly onSaved: () => void;
 }): ReactElement => {
   const { call, term } = useEngine();
+  const ask = useAccept();
   const accounts = useLoad(
     () => call<Page>("treasury.account:list", { limit: 100 }),
     []
@@ -231,15 +233,18 @@ const CostDialog = ({
       reads={[accounts]}
       error={save.error}
       onSubmit={async () => {
+        const spent = {
+          match,
+          category: category?.id,
+          amount,
+          account,
+          date,
+        };
         const isDone = await save.run(
           () =>
-            call("match.expense.add", {
-              match,
-              category: category?.id,
-              amount,
-              account,
-              date,
-            }),
+            ask(spent, (yes) =>
+              call("match.expense.add", { ...spent, ...yes })
+            ),
           {
             category: category === null && "Kalem seçin.",
             amount: (amount ?? 0) <= 0 && "Tutarı yazın.",

@@ -649,6 +649,7 @@ const DepositDialog = ({
   readonly onSaved: () => void;
 }): ReactElement => {
   const { call, print } = useEngine();
+  const ask = useAccept();
   const [account, setAccount] = useState<Named | null>(given ?? null);
   const [amount, setAmount] = useState<number | null>(held?.remaining ?? null);
   const [method, setMethod] = useState<PayMethod>("cash");
@@ -673,19 +674,20 @@ const DepositDialog = ({
         let movement = "";
         const isDone = await save.run(
           async () => {
-            ({ movement } = await call<{ movement: string }>(
+            const taken = { amount, method, note: null };
+            ({ movement } =
               held === undefined
-                ? "treasury.deposit.receive"
-                : "treasury.deposit.refund",
-              {
-                ...(held === undefined
-                  ? { account: account?.id }
-                  : { deposit: held.id }),
-                amount,
-                method,
-                note: null,
-              }
-            ));
+                ? await call<{ movement: string }>("treasury.deposit.receive", {
+                    ...taken,
+                    account: account?.id,
+                  })
+                : await ask(taken, (yes) =>
+                    call<{ movement: string }>("treasury.deposit.refund", {
+                      ...taken,
+                      ...yes,
+                      deposit: held.id,
+                    })
+                  ));
           },
           {
             account:
@@ -753,6 +755,7 @@ const CashMoveDialog = ({
   readonly onSaved: () => void;
 }): ReactElement => {
   const { call } = useEngine();
+  const ask = useAccept();
   const [way, setWay] = useState<"in" | "out">("in");
   const [account, setAccount] = useState(accounts[0]?.id ?? "");
   const [amount, setAmount] = useState<number | null>(null);
@@ -771,9 +774,10 @@ const CashMoveDialog = ({
       isDirty={amount !== null || description !== ""}
       error={save.error}
       onSubmit={async () => {
+        const moved = { account, isIn, amount, date, description };
         const isDone = await save.run(
           () =>
-            call("treasury.move", { account, isIn, amount, date, description }),
+            ask(moved, (yes) => call("treasury.move", { ...moved, ...yes })),
           { amount: (amount ?? 0) <= 0 && "Tutarı yazın." }
         );
         if (!isDone) return;
