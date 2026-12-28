@@ -216,7 +216,7 @@ describe("a form never writes what the last choice read", () => {
     );
     await screen.findByText(/500,00/);
     // Which months the sum is of is said beside it.
-    screen.getByText(/Hesaba katılan günler: 01\.12\.2026 – 31\.12\.2026/);
+    screen.getByText(/Sayılan günler: 01\.12\.2026 – 31\.12\.2026/);
     bench.hold("enrollment.cancel.preview");
     await day("Ayrıldığı gün", "2026-12-01");
     fireEvent.change(screen.getByLabelText(/Neden/), {

@@ -53,7 +53,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
-- Money taken out by hand, a deposit given back, a match's cost and a line of the card device's paper are asked about
+- Money taken out by hand, a deposit given back, a teacher's month paid, a match's cost and a line of the card device's paper are asked about
   when the account holds less, and written once it is said yes to, as an expense and a transfer are. They were refused
   with no way on.
 - Places and invoices open on the first of their tabs, "Tümü".

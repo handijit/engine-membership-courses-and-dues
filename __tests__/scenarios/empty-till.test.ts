@@ -87,6 +87,40 @@ const enrolled = (club: Club): string => {
   paid(club, account);
   return enrollment;
 };
+/** A teacher's month, computed and approved: one lesson held. */
+const earned = (club: Club): { id: string; version: number } => {
+  const group = club.add("program.group", {
+    name: "A1",
+    instructor: club.add("staff.employee", {
+      name: "Deniz Ak",
+      title: "Öğretmen",
+    }).id,
+  }).id;
+  const session = club.call<{ id: string }>("schedule.session.save", {
+    group,
+    startsAt: `${TODAY}T08:00`,
+    duration: 60,
+  }).id;
+  club.call("schedule.book", { session, contact: club.person("Ece Su").id });
+  club.call("attendance.close", { session });
+  club.add("commission.rule", {
+    name: "Ders",
+    method: "per_session",
+    amount: AMOUNT,
+  });
+  const month = TODAY.slice(0, 7);
+  club.call("commission.period.compute", {
+    startsOn: `${month}-01`,
+    endsOn: `${month}-31`,
+  });
+  const shown = (): { id: string; version: number } =>
+    club.call<{ period: { id: string; version: number } }>("commission.month", {
+      month,
+    }).period;
+  club.call("commission.period.approve", shown());
+  const { id, version } = shown();
+  return { id, version };
+};
 const cancelled = (club: Club) => ({
   enrollment: enrolled(club),
   on: TODAY,
@@ -134,6 +168,11 @@ const OUT: Readonly<Record<string, (club: Club) => object>> = {
     category: expense(club),
     amount: AMOUNT,
     account: till(club).id,
+  }),
+  "commission.period.pay": (club) => ({
+    ...earned(club),
+    paidOn: TODAY,
+    method: "cash",
   }),
   "billing.giveBack": (club) => {
     const account = accountOf(club);

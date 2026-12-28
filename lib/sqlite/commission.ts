@@ -10,6 +10,7 @@ import { EARNING_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
 import { ENROLLMENT_TYPE } from "./dues";
 import { GROUP_TYPE, SESSION_TYPE } from "./roster";
 import { groupedBy } from "./every";
+import type { Accepted } from "./input";
 import type { Lesson, Rosters } from "./roster";
 import type { Till } from "./till";
 import type { MembershipWorld } from "./world";
@@ -231,7 +232,15 @@ const createCommission = (
       };
     },
     money: {
-      post: ({ amount, category, date, description, method, partyName }) =>
+      post: ({
+        amount,
+        category,
+        date,
+        description,
+        method,
+        partyName,
+        accept = [],
+      }) =>
         till.spend({
           account: treasury.accountFor({
             method: method === "cash" ? "cash" : "wire_transfer",
@@ -241,8 +250,7 @@ const createCommission = (
           date,
           partyName,
           description,
-          // domain-commission's payment asks nothing yet: a till that holds less refuses it.
-          accept: [],
+          accept: accept as readonly Accepted[],
         }).id,
     },
   });

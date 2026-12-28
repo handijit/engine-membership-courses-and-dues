@@ -525,11 +525,11 @@ const CancelDialog = ({
               />
               {sum.counted.length > 0 && (
                 <p className="hd-membership-note">
-                  {`Hesaba katılan günler: ${sum.counted
+                  {`Sayılan günler: ${sum.counted
                     .map(
                       ({ from, to }) => `${formatDay(from)} – ${formatDay(to)}`
                     )
-                    .join(", ")}. Günleri geçmiş ücretler hesaba girmez.`}
+                    .join(", ")}. Günleri geçmiş ücretler sayılmaz.`}
                 </p>
               )}
               <p className="hd-membership-note">
