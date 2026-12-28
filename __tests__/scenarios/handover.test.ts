@@ -96,6 +96,11 @@ describe("the day's flow", () => {
         version: club.get("party.contact", can.id).version,
       })
     ).not.toBeNull();
+    // From an hour on Bugün says it the way Günün akışı does.
+    at("2026-12-23T09:59");
+    expect(waiting()[0]?.detail).toContain("bekleniyordu, 59 dakika geçti");
+    at("2026-12-23T15:29");
+    expect(waiting()[0]?.detail).toContain("bekleniyordu, 6 sa 29 dk geçti");
     // A Saturday and New Year's Day are days off.
     for (const [morning, total] of [
       ["2026-12-26T09:30", 0],

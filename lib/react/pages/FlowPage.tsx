@@ -1,6 +1,9 @@
 import { MessageDialog, readAll } from "@handijitcom/app-kit/program-react";
 import { Reference, WriteButton } from "@handijitcom/app-kit/react";
-import { MESSAGE_TEXTS } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  lasting,
+  MESSAGE_TEXTS,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { StatusBadge, toast, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -42,13 +45,6 @@ type Dialog =
     }
   | { readonly kind: "pickup"; readonly person: Named }
   | { readonly kind: "message"; readonly recipient: Recipient };
-
-/** How long, the way it is said: "25 dk", "4 sa 20 dk". */
-const lasting = (minutes: number): string =>
-  [
-    ...(minutes >= 60 ? [`${String(Math.floor(minutes / 60))} sa`] : []),
-    ...(minutes < 60 || minutes % 60 > 0 ? [`${String(minutes % 60)} dk`] : []),
-  ].join(" ");
 
 /** Günün akışı: who is waited for, who came and when, and whom each was handed to. */
 const FlowPage = ({

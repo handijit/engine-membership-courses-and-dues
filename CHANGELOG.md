@@ -13,6 +13,8 @@ All notable changes to this package are documented here. The format follows
 - The books of resolutions are printed for every year that has a resolution, not this year's alone: on 1 January last
   year's could not be printed any more. With more than one year the press asks which, the newest first; with one it
   prints at once as before.
+- How late one is from an hour on is said on Bugün as Günün akışı says it, "6 sa 29 dk geçti" and not "389 dakika
+  geçti".
 
 ### Added
 

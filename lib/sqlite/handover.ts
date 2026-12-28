@@ -1,6 +1,9 @@
 import { createStore } from "@handijitcom/data/sqlite";
 import { instantToZonedTime } from "@handijitcom/date";
-import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
+import {
+  lasting,
+  membershipError,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import { foldTurkish } from "@handijitcom/tr";
 import { holidaysOn } from "@handijitcom/tr-codes";
 
@@ -15,6 +18,10 @@ import type { MembershipWorld } from "./world";
 
 /** How many of those who are late stand on Bugün by name; the box counts them all. */
 const NAMED_LATE = 4;
+
+/** From an hour on the way Günün akışı says it. */
+const lateText = (minutes: number): string =>
+  minutes < 60 ? `${String(minutes)} dakika` : lasting(minutes);
 
 /** Where a person stands in the day. */
 type FlowState = "expected" | "late" | "arrived" | "picked_up" | "absent";
@@ -249,7 +256,7 @@ const createHandover = (
           .map(({ expectedAt, groups, id, lateBy, name }) => ({
             id: `late ${id}`,
             text: name,
-            detail: `${groups} · ${expectedAt as string} bekleniyordu, ${String(lateBy)} dakika geçti`,
+            detail: `${groups} · ${expectedAt as string} bekleniyordu, ${lateText(lateBy as number)} geçti`,
             contact: id,
             isLate: true,
           }))
