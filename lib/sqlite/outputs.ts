@@ -203,13 +203,13 @@ const registerOutputs = (
     title: (_record, _params, printed) =>
       (printed["document"] as { name: string }).name,
     data: (record, company, params) => {
-      const { title, ...letter } = letters.write({
+      const { of, title, ...letter } = letters.write({
         ...(params as unknown as Omit<LetterAsk, "record">),
         record,
       });
       return {
         company,
-        document: { title, subtitle: "", name: title },
+        document: { title, subtitle: "", name: `${title} · ${of}` },
         today: clock.today(),
         signer: company.legalName || company.name,
         ...letter,

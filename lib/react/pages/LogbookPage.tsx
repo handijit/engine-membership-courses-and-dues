@@ -5,7 +5,6 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import {
-  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -27,6 +26,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { WriteGrid } from "../grid";
 import {
   attempt,
   emptyText,
@@ -301,7 +301,7 @@ const LogbookPage = ({
       >
         {sheet !== null && (
           <>
-            <EditableGrid<LogRow>
+            <WriteGrid<LogRow>
               label={`${sheet.name} günlüğü`}
               rows={sheet.people}
               rowKey={(row) => row.contact}

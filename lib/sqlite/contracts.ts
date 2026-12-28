@@ -432,8 +432,10 @@ const registerContracts = (
   outputs.register({
     code: "contract",
     layouts: { A4: CONTRACT },
-    title: (id) =>
-      `${OUTPUT_NAMES["contract"] as string} ${load(id).contractNo}`,
+    title: (id) => {
+      const { contractNo, person } = load(id);
+      return `${OUTPUT_NAMES["contract"] as string} ${contractNo} · ${person.name}`;
+    },
     data: (id, company) => {
       const loaded = load(id);
       const { title, ...paper } = {
@@ -481,8 +483,10 @@ const registerContracts = (
   outputs.register({
     code: "enrollment-form",
     layouts: { A4: FORM },
-    title: (id) =>
-      `${OUTPUT_NAMES["enrollment-form"] as string} ${load(id).number}`,
+    title: (id) => {
+      const { number, person } = load(id);
+      return `${OUTPUT_NAMES["enrollment-form"] as string} ${number} · ${person.name}`;
+    },
     data: (id, company) => {
       if (hasFlatDues(program.face()))
         throw membershipError("BLOCKED", "Bu programda kayıt formu basılmaz.");

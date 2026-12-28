@@ -38,6 +38,74 @@ const HANDED = [
   ["issue-list", "SELECT DISTINCT contact_id AS id FROM membership_issue"],
 ] as const;
 
+describe("a paper is named by whom it is of", () => {
+  /** Every paper of a record of one's own, and whose name each record has. */
+  const NAMED: Readonly<Record<string, readonly [string, string][]>> = {
+    course: [
+      [
+        "contract",
+        "SELECT e.id, c.name FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id",
+      ],
+      [
+        "enrollment-form",
+        "SELECT e.id, c.name FROM membership_enrollment e JOIN party_contact c ON c.id = e.contact_id",
+      ],
+      [
+        "payment",
+        "SELECT id, party_name AS name FROM treasury_movement WHERE party_movement_id IS NOT NULL AND amount > 0",
+      ],
+      ["card", "SELECT id, name FROM party_contact"],
+      ["account-statement", "SELECT id, name FROM party_account"],
+      [
+        "issue-list",
+        "SELECT DISTINCT c.id, c.name FROM membership_issue i JOIN party_contact c ON c.id = i.contact_id",
+      ],
+      [
+        "report-card",
+        "SELECT v.id, c.name FROM assessment_evaluation v JOIN party_contact c ON c.id = v.subject_id",
+      ],
+      [
+        "squad",
+        "SELECT id, opponent AS name FROM membership_match WHERE deleted_at IS NULL",
+      ],
+      [
+        "attendance-sheet",
+        "SELECT id, name FROM membership_group WHERE name = 'Cumartesi sabah'",
+      ],
+    ],
+    site: [
+      ["fund-report", "SELECT id, name FROM membership_fund"],
+      [
+        "letter",
+        "SELECT a.id, c.name FROM party_account a JOIN party_contact c ON c.id = a.contact_id",
+      ],
+    ],
+  };
+  it.each(
+    Object.entries(NAMED).flatMap(([kind, papers]) =>
+      papers.map(([output, sql]) => [output, kind, sql] as const)
+    )
+  )("the %s of a %s", (output, kind, sql) => {
+    const club = openOwing(kind);
+    const records = club.read<{ id: string; name: string }>(sql);
+    expect(records.length).toBeGreaterThan(0);
+    const params =
+      output === "attendance-sheet"
+        ? { from: "2026-12-01", to: "2026-12-22" }
+        : output === "letter"
+          ? { kind: "payment-reminder" }
+          : {};
+    for (const { id, name } of records.slice(0, 3))
+      expect(
+        club.call<{ title: string }>("outputs.render", {
+          output,
+          record: id,
+          params,
+        }).title
+      ).toContain(` · ${name}`);
+  });
+});
+
 describe("a paper tells of its own amounts", () => {
   it.each(HANDED)("no older debt stands on the %s", (output, sql) => {
     const club = openOwing("course");

@@ -230,8 +230,8 @@ const createCertificates = (
   outputs.register({
     code: "certificate",
     layouts: { "A4-landscape": PAPER },
-    title: (id) =>
-      `${OUTPUT_NAMES["certificate"] as string} ${String(need(id)["no"])}`,
+    title: (_id, _params, { name, no }) =>
+      `${OUTPUT_NAMES["certificate"] as string} ${String(no)} · ${String(name)}`,
     data: (id, company) => {
       const row = valid(id);
       const kind = kindOf(row["kind"]) as CertificateKind;

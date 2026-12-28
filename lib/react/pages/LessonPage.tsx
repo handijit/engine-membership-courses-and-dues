@@ -4,6 +4,7 @@ import {
   RecordPage,
   Reference,
   TableCard,
+  useReadOnly,
   WriteFormDialog,
 } from "@handijitcom/app-kit/react";
 import { ATTENDANCE_MARKS } from "@handijitcom/engine-membership-courses-and-dues";
@@ -192,6 +193,8 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
   const inLine = data?.inLine ?? [];
   const isClosed = lesson !== null && lesson.closedAt !== null;
   const isCancelled = lesson?.status === "cancelled";
+  // Without a valid license nothing is written: the marks are greyed, as every button that writes is.
+  const isLocked = useReadOnly() !== null;
   const roll =
     lesson === null ? null : rollOf({ isClosed, phase: lesson.phase });
   const waiting = people.filter(
@@ -415,6 +418,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                             value={isMark(row.status) ? row.status : null}
                             onChange={(status) => mark(row.contact, status)}
                             isReadOnly={isCancelled}
+                            isDisabled={isLocked}
                           />
                         ),
                       },

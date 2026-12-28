@@ -4,6 +4,7 @@ import {
   ContentCard,
   Reference,
   TableCard,
+  useReadOnly,
   WriteButton,
 } from "@handijitcom/app-kit/react";
 import {
@@ -211,6 +212,8 @@ const Desk = ({
   const { call, lower, term } = useEngine();
   const open = useOpen();
   const field = useRef<HTMLInputElement>(null);
+  /** Why nobody is let in now: a pass is a record, which a read-only program does not write. */
+  const locked = useReadOnly();
   /** The cards read so far, one after the other: two at once are both answered. */
   const readings = useRef<Promise<unknown>>(Promise.resolve());
   const [code, setCode] = useState("");
@@ -270,12 +273,16 @@ const Desk = ({
         >
           <Field
             label="Kart, ad ya da telefon"
-            hint="Okuyucu kodu kendisi yazar. Kartı yanında değilse adını ya da telefonunu yazıp Enter'a basın."
+            hint={
+              locked?.tooltip ??
+              "Okuyucu kodu kendisi yazar. Kartı yanında değilse adını ya da telefonunu yazıp Enter'a basın."
+            }
           >
             {(props) => (
               <Input
                 {...props}
                 ref={field}
+                disabled={locked !== null}
                 value={code}
                 autoComplete="off"
                 maxLength={500}

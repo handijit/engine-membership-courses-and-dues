@@ -2,10 +2,12 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { MEMBERSHIP_CHANNELS } from "@handijitcom/engine-membership-courses-and-dues";
 import { expect, test } from "@playwright/test";
 
 import {
   answerDialogs,
+  ask,
   button,
   dialog,
   fillDialog,
@@ -190,7 +192,7 @@ test("the door's field waits for the card whatever is pressed", async () => {
   const { app, page } = await launchHost();
   page.setDefaultTimeout(10_000);
   await passFirstStart(page, { company: "Demir Ticaret", isSample: true });
-  const field = page.getByRole("textbox", { name: "Kart, QR ya da numara" });
+  const field = page.getByRole("textbox", { name: "Kart, ad ya da telefon" });
   const read = async (code: string): Promise<void> => {
     await page.keyboard.type(code);
     await page.keyboard.press("Enter");
@@ -274,6 +276,11 @@ test("the program is read-only while its license is not valid", async () => {
       ).toBeDisabled();
     await page.keyboard.press("Escape");
   };
+  // Whatever the page asks, the program itself writes nothing.
+  for (const channel of MEMBERSHIP_CHANNELS.writes)
+    expect(await ask(page, channel, [{}]), channel).toMatchObject([
+      { ok: false, code: "READ_ONLY" },
+    ]);
   await menu(page, "Bugün");
   await greyed("Yeni kayıt");
   await greyed("Yapıldı");
@@ -327,7 +334,17 @@ test("the program is read-only while its license is not valid", async () => {
   await greyed("Seri oluştur");
   await menu(page, "Yoklama");
   await openRow(page, /Cumartesi sabah/);
-  await greyed("Yoklamayı kapat");
+  // A lesson yet to start has no "Yoklamayı kapat"; its marks are there at every hour.
+  await expect(
+    page
+      .getByRole("row", { name: /Ada Şahin/ })
+      .getByRole("radio")
+      .first()
+  ).toBeDisabled();
+  await menu(page, "Giriş");
+  await expect(
+    page.getByRole("textbox", { name: "Kart, ad ya da telefon" })
+  ).toBeDisabled();
   // Reading and printing stay open.
   await menu(page, "Borçlar ve tahsilat");
   await tab(page, /^Aileler/);

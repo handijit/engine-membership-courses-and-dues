@@ -404,7 +404,8 @@ const createAssessments = (
     // The record is the evaluation.
     code: "report-card",
     layouts: { A4: CARD },
-    title: () => program.term("reportCard"),
+    title: (_id, _params, { person }) =>
+      `${program.term("reportCard")} · ${String(person)}`,
     data: (id, company) => {
       const found = evaluations.get(id as EvaluationId);
       if (found === null)
@@ -423,13 +424,14 @@ const createAssessments = (
          LEFT JOIN employee_staff s ON s.id = g.instructor_id WHERE g.id = ?`,
         context?.id ?? null
       );
+      const person = people.need(subject.id).name;
       const { came, lessons } = presenceOf(data, subject.id, {
         from: period.startsOn,
         to: periodOf(period.id).ends_on,
         group: context?.id ?? null,
       });
       const facts = [
-        [program.term("person"), people.need(subject.id).name],
+        [program.term("person"), person],
         [program.term("group"), group?.name],
         [program.term("period"), period.label],
         [
@@ -459,6 +461,7 @@ const createAssessments = (
       }));
       return {
         company,
+        person,
         document: {
           title: program.term("reportCard").toLocaleUpperCase("tr"),
           subtitle: card.template.name,

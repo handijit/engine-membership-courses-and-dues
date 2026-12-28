@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 
 import {
   answerDialogs,
+  ask,
   button,
   dialog,
   fillDialog,
@@ -22,6 +23,7 @@ import {
   tab,
   toggle,
 } from "./drive";
+import type { Rows } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 /** Counts the clicks of a task as the page gets them (ux section 7 gives each its most). */
@@ -103,9 +105,10 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     );
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await menu(page, "Öğrenciler");
-    await tab(page, /^Borçlu/);
-    await expect(row(page, /Ada Kaya/)).toContainText("750,00 TL borçlu");
+    // Written for nobody of the family, it is the payer's: no student owes it.
+    await menu(page, "Borçlar ve tahsilat");
+    await tab(page, /^Tümü/);
+    await expect(row(page, /Fatma Kaya/)).toContainText("750,00 TL");
   });
 
   await test.step("a period and two groups; the student changes group", async () => {
@@ -126,7 +129,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     }
     await menu(page, "Öğrenciler");
     await openRow(page, /Ada Kaya/);
-    await more(page, "Grup seç");
+    await button(page, "Grup seç").click();
     await pick(page, /Grup/, "Sabah");
     await button(dialog(page), "Ekle").click();
     await tab(page, /^Gruplar/);
@@ -423,6 +426,22 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await expect(people).toHaveText(before ?? "");
   });
 
+  // The sample's lesson is at five; one of the day's first hour has begun whenever this runs.
+  const [groups] = await ask<Rows>(page, "program.group:list", [
+    { search: "Cumartesi sabah", limit: 1 },
+  ]);
+  const today = new Date().toLocaleDateString("sv-SE", {
+    timeZone: "Europe/Istanbul",
+  });
+  await ask(page, "schedule.session.save", [
+    {
+      group: groups?.rows[0]?.["id"],
+      startsAt: `${today}T00:00`,
+      duration: 30,
+      reason: "Ek ders",
+    },
+  ]);
+
   await test.step("K2: the last lesson is marked and closed within three clicks", async () => {
     await clicks.start();
     await menu(page, "Yoklama");
@@ -531,6 +550,8 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
       .getByRole("textbox", { name: /^Fark nedeni/ })
       .fill("Bozuk para");
     await button(page, "Kasayı kapat").click();
+    // A thousand lira or more is asked about first.
+    await button(dialog(page), "Evet, yine de").click();
     await expect(page.getByText("Kasa kapandı.").first()).toBeVisible();
   });
   await app.close();
@@ -652,6 +673,10 @@ test("a month's dues are taken back by the message and by the month's row, but f
   // One flat pays ahead, the new month with it: that line stays.
   await button(row(page, /A Blok \/ 2 · Tolga Er/), "Tahsil et").click();
   await dialog(page).getByRole("textbox", { name: /Tutar/ }).fill("20000");
+  // More than the debt is taken once it is said to stay for the next.
+  await dialog(page)
+    .getByRole("checkbox", { name: /sonraki borcuna kalsın/ })
+    .press("Space");
   await button(dialog(page), /Tahsil et/).click();
   await expect(dialog(page)).toHaveCount(0);
   await button(page, "Toplu aidat").click();

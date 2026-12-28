@@ -9,6 +9,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
+import { GatePage } from "../../lib/react/pages/GatePage";
+import { LessonPage } from "../../lib/react/pages/LessonPage";
+import { MetersPage } from "../../lib/react/pages/MetersPage";
+import { openBench } from "../support/bench";
+import { screens } from "../support/screens";
+
 const license = vi.hoisted(() => ({ status: "active" }));
 const WHY = "Yalnız okunur.";
 /** What the day end's form says of the till. */
@@ -78,5 +84,65 @@ describe("the help panel's way to a form", () => {
     await goFrom("Gün sonu yapmak");
     expect(await screen.findByText(FORM)).toBeTruthy();
     expect(screen.queryByText(WHY)).toBeNull();
+  });
+});
+
+// A button is greyed by app-kit itself; these three write as they are touched, with no button.
+describe("what writes without a button", () => {
+  it.each([
+    ["expired", true],
+    ["active", false],
+  ])("is closed only while read-only: %s", async (status, isClosed) => {
+    license.status = status;
+    await openBench(
+      () => (
+        <>
+          <GatePage />
+          <LessonPage id="l" />
+          <MetersPage />
+        </>
+      ),
+      {
+        "attendance.list": () => ({
+          lesson: {
+            id: "l",
+            name: "Yüzme",
+            startsAt: "2026-12-23T18:00",
+            duration: 60,
+            status: "planned",
+            phase: "over",
+            closedAt: null,
+            group: null,
+            series: null,
+          },
+          people: [{ contact: "c", name: "Ada Şahin", status: null }],
+          inLine: [],
+        }),
+        "allocation.meter.sheet": () => [
+          { unit: "u", name: "Daire 1", last: null },
+        ],
+      }
+    );
+    const card = await screen.findByLabelText("Kart, ad ya da telefon");
+    expect(card.matches(":disabled")).toBe(isClosed);
+    expect(screen.queryAllByText(WHY).length > 0).toBe(isClosed);
+    await screen.findByText("Ada Şahin");
+    const marks = screen.getAllByRole("radio");
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks)
+      expect(mark.matches(":disabled, [aria-disabled=true]")).toBe(isClosed);
+    await screen.findByText("Daire 1");
+    expect(
+      screen
+        .getByRole("grid", { name: "Sayaçlar" })
+        .matches("[aria-readonly=true]")
+    ).toBe(isClosed);
+  });
+
+  it("has no grid but the one that is closed", () => {
+    const own = Object.entries(screens())
+      .filter(([, source]) => /\bEditableGrid\b/u.test(source))
+      .map(([path]) => path);
+    expect(own).toEqual(["grid.tsx"]);
   });
 });

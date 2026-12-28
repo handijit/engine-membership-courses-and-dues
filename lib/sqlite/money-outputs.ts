@@ -54,8 +54,12 @@ const registerMoneyOutputs = (
       "A5-landscape": templates.receipt,
       "receipt-80": templates.receiptRoll,
     },
-    title: (movement) =>
-      `${OUTPUT_NAMES["payment"] as string} ${receiptOf(movement).number}`,
+    title: (movement) => {
+      const { number, partyName } = receiptOf(movement);
+      return [`${OUTPUT_NAMES["payment"] as string} ${number}`, partyName]
+        .filter(Boolean)
+        .join(" · ");
+    },
     data: (movement, company) =>
       receiptPrintData(receiptOf(movement), {
         company,
@@ -89,11 +93,18 @@ const registerMoneyOutputs = (
     title: (id) => {
       const document = invoices.need(id);
       return [
-        invoices.isReturn(document) ? "İade faturası" : program.term("invoice"),
-        document.number,
+        [
+          invoices.isReturn(document)
+            ? "İade faturası"
+            : program.term("invoice"),
+          document.number,
+        ]
+          .filter(Boolean)
+          .join(" "),
+        document.party?.name,
       ]
         .filter(Boolean)
-        .join(" ");
+        .join(" · ");
     },
     data: (id, company) => {
       const document = invoices.need(id);

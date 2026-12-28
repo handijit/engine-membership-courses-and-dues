@@ -53,6 +53,11 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- Without a valid license the marks of a roll, the cells of the grids (meters, scores, answers, the budget, the day
+  book, the roll of the month) and the entrance's field are closed too; the entrance says why. They looked open and the
+  program refused what was typed.
+- A file is named by whom it is of: a contract, an enrolment form, a receipt, an invoice, a certificate, a report card
+  and a letter by the person, a squad's papers by the squad, a fund's report by the fund.
 - Leaving an enrolment that has neither a last day, rights nor lessons no longer keeps the whole fee from the first
   day on: the user is asked how much was used, in money. The enrolment page asks for the last day of such a sale and
   offers the last instalment's.

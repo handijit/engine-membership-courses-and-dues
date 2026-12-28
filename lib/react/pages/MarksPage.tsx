@@ -1,5 +1,4 @@
 import {
-  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -12,6 +11,7 @@ import { Alert, Button, Field, Select, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { WriteGrid } from "../grid";
 import { ResultBadge } from "../cards";
 import type { Result } from "../cards";
 import { LevelsDialog } from "../dialogs/assessment";
@@ -244,6 +244,8 @@ const MarksPage = (asked: {
           <WriteButton
             type="button"
             variant={UIVariant.SECONDARY}
+            // It only prints: it stays open while the program is read-only.
+            isWrite={false}
             disabled={isTyped || evaluated.length === 0}
             onClick={() =>
               attempt(() =>
@@ -285,7 +287,7 @@ const MarksPage = (asked: {
             Notlar okunur ve yazdırılır; değişmez.
           </Alert>
         )}
-        <EditableGrid<Person>
+        <WriteGrid<Person>
           label="Notlar"
           rows={sheet?.people ?? []}
           rowKey={({ contact }) => contact}

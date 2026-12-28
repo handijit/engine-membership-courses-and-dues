@@ -1,6 +1,5 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
-  EditableGrid,
   LeaveQuestion,
   PatternState,
   WriteButton,
@@ -17,6 +16,7 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
+import { WriteGrid } from "../grid";
 import {
   attempt,
   LIST_LIMIT,
@@ -189,7 +189,7 @@ const BudgetPanel = ({
         <p className="hd-membership-note hd-membership-strip">
           {`Beklenen gider ${formatMoney(sumOf("expense"))} · beklenen gelir ${formatMoney(sumOf("income"))}`}
         </p>
-        <EditableGrid<BudgetItem>
+        <WriteGrid<BudgetItem>
           label="Bütçe kalemleri"
           rows={[...(budget?.items ?? [])].sort((a, b) =>
             a.kind === b.kind ? 0 : a.kind === "expense" ? -1 : 1

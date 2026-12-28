@@ -28,6 +28,8 @@ type LetterAsk = {
 /** A letter as its template prints it. */
 type Letter = {
   readonly title: string;
+  /** Whom or which flat it is of, for the name of the paper. */
+  readonly of: string;
   readonly dear: string | null;
   /** The flat and the phone of who it is written to, as far as they are known. */
   readonly whose: string;
@@ -89,6 +91,7 @@ const createLetters = (
       );
     return {
       title: "KAYIT BELGESİ",
+      of: name,
       dear: null,
       whose: "",
       before: [
@@ -102,6 +105,7 @@ const createLetters = (
   /** `isFlat`: only a flat has shares of the costs that are worked out later. */
   const clearOf = (whose: string, what: string, isFlat: boolean): Letter => ({
     title: "BORCU YOKTUR YAZISI",
+    of: whose,
     dear: null,
     whose: "",
     before: [
@@ -212,6 +216,7 @@ const createLetters = (
     );
     return {
       title: "AİDAT İHTARI",
+      of: name,
       dear: name,
       whose,
       before: [`${flat.code} için şu aidat ve gider payları ödenmemiştir:`],
@@ -238,6 +243,7 @@ const createLetters = (
     const { phone } = companyLetterhead(data);
     return {
       title: "ÖDEME HATIRLATMASI",
+      of: name,
       dear: name,
       whose,
       before: ["Şu borçların vadesi geçmiştir:"],
