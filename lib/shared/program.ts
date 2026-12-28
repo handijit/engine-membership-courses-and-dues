@@ -110,7 +110,7 @@ type MembershipProgramSpec = {
   readonly name: string;
   /** The logo's pictogram (`@handijitcom/program-identity`). */
   readonly glyph: string;
-  /** The roles a person may have, the first the one the program is about. */
+  /** The roles a person may have; a new card has the one named as the program's person is, else the first. */
   readonly roles?: readonly PersonRole[];
   /** How the ready texts name whom they are written to (`{öğrenci}`). Default `kişi`. */
   readonly personMark?: string;
@@ -178,6 +178,8 @@ type ProgramFace = {
    * is, nothing prints one.
    */
   readonly hasCards: boolean;
+  /** The role of whom the kind of business calls its person: a club's "Sporcu", a gym's "Üye". */
+  readonly mainRole: PersonRole;
   /** A word of the program; the key itself when it has none. */
   readonly term: (key: string) => string;
   /** The same for the screens: undefined when the program has none. */
@@ -335,6 +337,9 @@ const defineMembershipProgram = (
       records: ALL_RECORDS.map((record) => ownRecords.get(record.id) ?? record),
       hasRights,
       hasCards: own.menu.includes("attendance") || own.menu.includes("gate"),
+      mainRole:
+        roles.find((role) => term(`role.${role}`) === term("person")) ??
+        (roles[0] as PersonRole),
       isModuleOn,
       term,
       lookup: ENGINE_TERMS.lookup(words),

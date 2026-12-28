@@ -101,6 +101,33 @@ describe("the dues of an estate", () => {
     expect(preview(club).lines.map(({ unit }) => unit)).toEqual(["1", "2"]);
   });
 
+  it("names the flats no dues are kept of, and dues that leapt since last month", () => {
+    const { club, dues, flats } = openSite();
+    const [one] = flats;
+    club.call("enrollment.units.enroll", {
+      service: dues.id,
+      startsOn: "2026-11-01",
+      units: [one.id],
+    });
+    const run = (month: string) =>
+      club.call<{
+        token: string;
+        unset: readonly string[];
+        lines: readonly { amount: number; before: number | null }[];
+      }>("billing.run.preview", { month });
+    const december = run("2026-12");
+    expect(december.unset).toEqual(["2"]);
+    expect(december.lines[0]?.before).toBeNull();
+    club.call("billing.run.post", {
+      month: "2026-12",
+      token: december.token,
+      dueOn: TODAY,
+      exclude: [],
+    });
+    const [line] = run("2027-01").lines;
+    expect(line?.before).toBe(line?.amount);
+  });
+
   it("takes back a wrong start though the month was written, taken back and written again", () => {
     const { club, dues } = openSite();
     const rule = club.add("catalog.late-rule", {

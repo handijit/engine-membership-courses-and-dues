@@ -69,7 +69,10 @@ describe("a list finds a person by telephone", () => {
         service: service.id,
         requested_on: TODAY,
       });
-      club.add("leads.opportunity", { name: `${name} aday`, phone });
+      club.add("leads.opportunity", {
+        name: `${name} aday`,
+        phone,
+      });
       club.add("staff.employee", {
         name: `${name} hoca`,
         title: "Öğretmen",

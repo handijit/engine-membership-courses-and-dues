@@ -12,6 +12,7 @@ import {
 import { OUTPUT_NAMES } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { Invoices } from "./invoices";
+import { paidFor } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** The papers of money: the receipt, the day end and the invoice; their look is the packages'. */
@@ -20,8 +21,16 @@ const registerMoneyOutputs = (
   invoices: Invoices
 ): void => {
   const templates = treasuryTemplates();
-  const receiptOf = (movement: string) =>
-    treasury.receiptData(movement as never);
+  const receiptOf = (movement: string) => {
+    const receipt = treasury.receiptData(movement as never);
+    const { partyMovementId } = treasury.getMovement(movement as never);
+    return {
+      ...receipt,
+      description:
+        (partyMovementId === null ? null : paidFor(data, partyMovementId)) ??
+        receipt.description,
+    };
+  };
   const sessionOf = (session: string) =>
     treasury.sessionSummary(session as never);
   outputs.register({

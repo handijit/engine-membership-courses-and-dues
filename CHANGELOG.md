@@ -28,6 +28,22 @@ All notable changes to this package are documented here. The format follows
 - A roll with somebody unmarked is not closed before its lesson starts: they were written as come.
 - "Geldi" and "Gelmedi" are taken back from their rows in the day's flow, and a thing taken back by mistake from its
   row in the equipment's list, after the message is gone too.
+- A receipt says what was paid and for whom, and a family's statement whose each debt is.
+- "Vadesi gelen" and "Gecikmiş" show that part of the debt beside the whole.
+- The month's dues name the flats no dues were started in, and warn of dues three times last month's or more.
+- A person put in a group without an enrolment is told of; the enrolment page comes with the person's group chosen.
+- A flat's page shows the account of one who left with a debt. One who owes does not leave on the day they came.
+- Where a lead heard of the business reads "Sorulmadı" until it is said, not "Telefon"; a lead's phone may be left out.
+- Nobody is born after today.
+- The cancellation says which days' fees it counts, and a paid month after the leaving reads "Ödendi, sonra iptal
+  edildi", not "Ödendi".
+- A person's account tab shows the payments of the one family account they are on; they were a page further.
+- A new card has the role its kind of business calls its people by: a club's is "Sporcu", not "Üye" (`mainRole`).
+- A pack of rights names both things it lacks at once, the number and the unit.
+- A person written down by mistake is removed once the enrolment and the payment were taken back.
+- A payment closes the debts whose day has come before the ones still to come.
+- The late charge is called by the program's word everywhere.
+- The settings list the ready messages of the program's own modules only.
 - A count, a lesson's minutes, the number of instalments and the limits of the rules keep what was typed: "-5" was saved
   as 5 and "1,5" as 15. What is no such number is marked and not saved.
 - A child's card shows on its roll tab when they came and who took them home (`handover.history`); it said "Henüz
@@ -47,6 +63,8 @@ All notable changes to this package are documented here. The format follows
   right back; what was marked by hand stays.
 - A full lesson asks before one more is written in it, then seats them all the same or puts them in line (`whenFull` of
   `schedule.book`); the lesson page shows the line and seats one from it.
+- The day a payment came is chosen when it is taken (`on` of `billing.collect`); none after today.
+- A flat's new owner or tenant is written where they are asked for.
 - A service is written where one is asked for, on the enrolment page and for the flats' dues, and what was typed stays.
 - A lesson of a series is changed or removed with every later one from its own page (`schedule.following.save`,
   `schedule.following.remove`); a lesson somebody has a place or a mark in is not removed.
@@ -56,8 +74,9 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- "Toplu aidat" is a button of the dues page, no longer behind "Diğer işlemler".
 - A reason is never demanded; one left out reads "Neden yazılmadı".
-- `@handijitcom/domain-scheduling` 1.8.0, `@handijitcom/ui` 4.29.0, `@handijitcom/app-kit` 8.30.0.
+- `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.8.0, `@handijitcom/ui` 4.29.0, `@handijitcom/app-kit` 8.30.0.
 
 ## [1.0.8] - 2026-12-28
 

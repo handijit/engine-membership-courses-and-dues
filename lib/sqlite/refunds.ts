@@ -45,12 +45,18 @@ type RefundPreview = RefundAnswer & {
   readonly used: number;
   readonly total: number;
   readonly contract: number;
+  /** Of dues: the days whose fee is counted. A period that is over is settled and is not in it. */
+  readonly counted: readonly Days[];
   readonly paid: number;
   /** The meals not eaten that were not settled yet: a credit on the account, never paid out. */
   readonly absence: { readonly units: number; readonly amount: number };
   /** The half days come that were not charged yet: a debt on the account. */
   readonly halfDay: { readonly units: number; readonly amount: number };
 };
+
+/** Whether it is asked for period by period. */
+const isDues = (billing: string): boolean =>
+  ["monthly", "quarterly", "yearly"].includes(billing);
 
 type Refunds = {
   /** `usedAmount`: what was used, in kuruş, where nothing else says it (`basis: "amount"`). */
@@ -66,6 +72,8 @@ type Refunds = {
     readonly payout: RefundPayout;
     readonly usedAmount?: number | null;
   }) => RefundPreview;
+  /** The debts of the periods that began after the leaving: a paid one was given back. */
+  readonly unused: (enrollment: string) => ReadonlySet<string>;
   /** Takes the cancellation back whole: the refund, the money paid out and the rights closed. */
   readonly reverse: (enrollment: string, reason: string) => void;
   /** Settles the last days of who ran out by their own end; a second run writes nothing new. */
@@ -119,7 +127,7 @@ const createRefunds = (
   } => {
     const { billing, startsOn, endsOn } = dues.payer(enrollment);
     const every = dues.accruals(enrollment);
-    if (!["monthly", "quarterly", "yearly"].includes(billing))
+    if (!isDues(billing))
       return {
         lines: every,
         periods: endsOn === null ? [] : [{ from: startsOn, to: endsOn }],
@@ -314,6 +322,7 @@ const createRefunds = (
         );
     return {
       regime,
+      counted: isDues(dues.payer(enrollment).billing) ? periods : [],
       basis,
       used,
       total,
@@ -359,9 +368,27 @@ const createRefunds = (
       params: [enrollment],
     })[0] ?? null;
 
+  const unused: Refunds["unused"] = (enrollment) => {
+    const refund = standing(enrollment);
+    const { billing, startsOn } = dues.payer(enrollment);
+    if (refund === null || !isDues(billing)) return new Set();
+    return new Set(
+      dues.accruals(enrollment).flatMap(({ id, period }) => {
+        if (period === null) return [];
+        const { from } = periodIn({
+          period: billing as DuesPeriod,
+          startsOn,
+          month: period,
+        }) as Days;
+        return from > (refund["refund_on"] as string) ? [id] : [];
+      })
+    );
+  };
+
   return {
     preview,
     standing,
+    unused,
     settleEnded: () => {
       let count = 0;
       for (const { enrollment, account, endsOn } of usage.ended()) {

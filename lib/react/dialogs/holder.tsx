@@ -18,6 +18,7 @@ import {
   useSave,
 } from "../kit";
 import type { Named } from "../kit";
+import { AddHere } from "../service";
 
 type HolderRole = "owner" | "tenant";
 
@@ -98,8 +99,14 @@ const HolderDialog = ({
               value={person}
               onChange={setPerson}
               error={save.fieldError("contact")}
-              hint={`Listede yoksa önce Yeni ${lower("person")} ile ekleyin.`}
               isRequired
+            />
+            <AddHere
+              record="contact"
+              label={`Yeni ${lower("person")}`}
+              fields={["name", "phone"]}
+              initial={{ [`role_${role}`]: true }}
+              onAdded={setPerson}
             />
           </FormGridItem>
         )}

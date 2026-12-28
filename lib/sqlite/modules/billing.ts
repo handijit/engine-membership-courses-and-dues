@@ -115,10 +115,15 @@ const billingModule = (
         contact: id.nullable().default(null),
         amount: kurus,
         method,
+        /** Left out: today. */
+        on: day.optional(),
       }),
       write: true,
-      run: (given) => {
-        const { id: movement, number } = billing.collect(given);
+      run: ({ on, ...given }) => {
+        const { id: movement, number } = billing.collect({
+          ...given,
+          ...(on === undefined ? {} : { on }),
+        });
         outputs.render({ output: "payment", record: movement });
         return { movement, number };
       },

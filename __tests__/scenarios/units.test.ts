@@ -214,6 +214,27 @@ describe("the places", () => {
     expect(paths(club, { kind: ["apartment"] })).toEqual(["A Blok / 5"]);
   });
 
+  it("lets nobody who owes leave on the day they came: the flat would lose the debt", () => {
+    const { club, flat, hold } = openSite();
+    const unit = flat("1").id;
+    const ece = club.person("Ece");
+    const account = hold(unit, "tenant", ece.id, TODAY)[0]?.account;
+    club.call("billing.charge", {
+      account,
+      item: club.page("catalog.revenue-item").rows[0]?.id,
+      amount: 8_069,
+      dueOn: TODAY,
+      description: "Aidat",
+    });
+    const leave = { unit, role: "tenant", contact: null };
+    expect(club.why("units.owner.change", { ...leave, on: TODAY })).toContain(
+      "hesabı kapalı değil"
+    );
+    const [gone] = hold(unit, "tenant", null, "2026-12-23");
+    expect(gone).toMatchObject({ name: "Ece", to: TODAY, balance: 8_069 });
+    expect(club.get("units.unit", unit)["owed"]).toBe(8_069);
+  });
+
   it("moves a person to another flat with an account of its own", () => {
     const { club, flat, hold } = openSite();
     const [one, two] = [flat("1"), flat("2")];

@@ -71,7 +71,7 @@ const serviceIssues = (
           ),
         ]
       : []),
-    ...(hasAmount && !hasUnit
+    ...((hasAmount || row["kind"] === "entitlement_pack") && !hasUnit
       ? [issue("entitlement_unit", "Hakkın birimini seçin.")]
       : []),
     ...(typeof row["valid_from"] === "string" &&

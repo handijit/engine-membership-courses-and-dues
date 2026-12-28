@@ -147,6 +147,24 @@ describe("the day's flow", () => {
   });
 });
 
+it.each([
+  ["club", "Sporcu", "role_athlete"],
+  ["gym", "Üye", "role_member"],
+] as const)(
+  "gives a new card of a %s the role its people are called by: %s",
+  (kind, _word, role) => {
+    const world = createTestWorld({ program: SPORT });
+    world.call("core.setup.apply", { kind });
+    const id = adding(world)("party.contact", { name: "Ada" });
+    const card = world.call("party.contact:get", id) as object;
+    expect(
+      Object.entries(card).flatMap(([field, value]) =>
+        field.startsWith("role_") && value === true ? [field] : []
+      )
+    ).toEqual([role]);
+  }
+);
+
 it("lists only the chosen branch's people, whichever of their teams it is", async () => {
   const world = createTestWorld({ program: SPORT });
   const add = adding(world);

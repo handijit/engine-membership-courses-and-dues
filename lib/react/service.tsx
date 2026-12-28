@@ -21,6 +21,40 @@ const NEW_FIELDS = [
 /** What the forms keep in their closed "Diğer bilgiler". */
 const VAT_FIELDS = ["vat_pct2", "exemption_code"] as const;
 
+/** Writes a record where one is chosen, and chooses it: what is typed around it stays. */
+const AddHere = ({
+  record,
+  label,
+  onAdded,
+  ...form
+}: Pick<
+  Parameters<typeof ProgramRecordDialog>[0],
+  "fields" | "initial" | "more" | "record"
+> & {
+  readonly label: string;
+  readonly onAdded: (added: Named) => void;
+}): ReactElement => {
+  const [isAdding, setAdding] = useState(false);
+  return (
+    <>
+      <RowButton label={label} onClick={() => setAdding(true)} />
+      {isAdding && (
+        <ProgramRecordDialog
+          {...form}
+          record={record}
+          row={null}
+          title={label}
+          onClose={() => setAdding(false)}
+          onSaved={(row) => {
+            setAdding(false);
+            onAdded({ id: String(row.id), name: String(row["name"]) });
+          }}
+        />
+      )}
+    </>
+  );
+};
+
 /** A service chosen, or written there and then: what is typed around it stays. */
 const ServiceChoice = ({
   value,
@@ -35,8 +69,6 @@ const ServiceChoice = ({
 }): ReactElement => {
   const { lower, term } = useEngine();
   const known = useKnownFields("service");
-  const [isAdding, setAdding] = useState(false);
-  const label = `Yeni ${lower("service")}`;
   return (
     <>
       <RecordChoice
@@ -50,23 +82,15 @@ const ServiceChoice = ({
         {...(hint === undefined ? {} : { hint })}
         isRequired
       />
-      <RowButton label={label} onClick={() => setAdding(true)} />
-      {isAdding && (
-        <ProgramRecordDialog
-          record="service"
-          row={null}
-          fields={known(NEW_FIELDS)}
-          more={VAT_FIELDS}
-          title={label}
-          onClose={() => setAdding(false)}
-          onSaved={(row) => {
-            setAdding(false);
-            onChange({ id: String(row.id), name: String(row["name"]) });
-          }}
-        />
-      )}
+      <AddHere
+        record="service"
+        label={`Yeni ${lower("service")}`}
+        fields={known(NEW_FIELDS)}
+        more={VAT_FIELDS}
+        onAdded={onChange}
+      />
     </>
   );
 };
 
-export { NEW_FIELDS, ServiceChoice, VAT_FIELDS };
+export { AddHere, NEW_FIELDS, ServiceChoice, VAT_FIELDS };

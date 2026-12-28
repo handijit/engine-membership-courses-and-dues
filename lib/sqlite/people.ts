@@ -59,8 +59,12 @@ type People = {
 const createPeople = ({
   data,
   definition: { roles },
+  program,
   services: { party },
-}: Pick<MembershipWorld, "data" | "definition" | "services">): People => {
+}: Pick<
+  MembershipWorld,
+  "data" | "definition" | "program" | "services"
+>): People => {
   const need: People["need"] = (contactId) => {
     const contact = party.contacts.get(contactId as ContactId);
     if (contact === null)
@@ -156,7 +160,7 @@ const createPeople = ({
     enter: (contactId) => {
       const worn = need(contactId).roles;
       if (!ownRoles(roles).some((role) => worn.includes(role)))
-        wear(contactId, roles[0] as PersonRole);
+        wear(contactId, program.mainRole());
     },
   };
 };

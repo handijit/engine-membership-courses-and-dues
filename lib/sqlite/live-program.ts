@@ -5,6 +5,8 @@ import type {
 
 /** The program's words and modules, read anew on every call: the kind is chosen while it runs. */
 type LiveProgram = Pick<ProgramFace, "isModuleOn" | "term" | "text"> & {
+  /** The role a new card has. */
+  readonly mainRole: () => ProgramFace["mainRole"];
   /** A term inside a sentence. */
   readonly lower: (key: string) => string;
   readonly face: () => ProgramFace;
@@ -21,6 +23,7 @@ const createLiveProgram = (
     become: (kind) => {
       face = definition.forKind(kind);
     },
+    mainRole: () => face.mainRole,
     isModuleOn: (module) => face.isModuleOn(module),
     term: (key) => face.term(key),
     lower: (key) => face.term(key).toLocaleLowerCase("tr"),

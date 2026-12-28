@@ -74,7 +74,7 @@ describe("the contract of an enrolment", () => {
     // What was typed in the wizard is on the card, as who they are is.
     expect(club.get("party.contact", contact)).toMatchObject({
       tax_number: "10000000146",
-      role: "student",
+      role: "member",
     });
     const guardian = club.page("party.contact", { search: "Ayşe" })
       .rows[0] as Row;

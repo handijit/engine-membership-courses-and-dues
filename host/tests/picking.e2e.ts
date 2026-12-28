@@ -1,7 +1,7 @@
 // What a bulk act is done to: exactly the rows chosen, those not drawn or not found among them.
 import { expect, test } from "@playwright/test";
 
-import { ask, button, menu, more, row } from "./drive";
+import { ask, button, menu, row } from "./drive";
 import type { Row, Rows } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
@@ -70,7 +70,7 @@ test("a month's dues go to the chosen flats alone, drawn or not", async () => {
   ]);
 
   await menu(page, "Borçlar ve tahsilat");
-  await more(page, "Toplu aidat");
+  await button(page, "Toplu aidat").click();
   const month = await page.evaluate(() => {
     const now = new Date();
     return `${String(now.getFullYear() + (now.getMonth() === 11 ? 1 : 0))}-${String(((now.getMonth() + 1) % 12) + 1).padStart(2, "0")}`;

@@ -137,7 +137,7 @@ const createLeads = (
       const contact = previous?.["contact"] as string | undefined;
       const card = {
         name: value("name") as string,
-        phone: value("phone") as string,
+        phone: value("phone") as string | null,
       };
       const cards = world.record(CONTACT.id);
       const person =
@@ -148,7 +148,7 @@ const createLeads = (
                 version: null,
                 values: {
                   ...card,
-                  [`role_${world.definition.roles[0] as string}`]: true,
+                  [`role_${world.program.mainRole()}`]: true,
                 },
               },
               null

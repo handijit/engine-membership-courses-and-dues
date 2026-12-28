@@ -6,6 +6,17 @@ import { ONE_PER_PERSON } from "../../lib/sqlite/merge";
 import { openClub, TODAY } from "../support/club";
 
 describe("the people", () => {
+  it("has nobody born tomorrow", () => {
+    expect(
+      openClub().why("party.contact:save", {
+        id: null,
+        version: null,
+        name: "Ada",
+        birth_date: "2030-01-01",
+      })
+    ).toContain("Doğum tarihi bugünden sonra olamaz");
+  });
+
   it("keeps a person with the sector's own fields, a number among them", () => {
     const club = openClub({
       spec: {

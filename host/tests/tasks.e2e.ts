@@ -551,7 +551,7 @@ test("a month of a building: dues, payments, late ones, the bank", async () => {
   await test.step("Y1: a month's dues are written to every flat within four clicks", async () => {
     await clicks.start();
     await menu(page, dues);
-    await more(page, "Toplu aidat");
+    await button(page, "Toplu aidat").click();
     await button(page, /aidatı yaz$/).click();
     await expect(
       page.getByText(/kişiye .* aidatı yazıldı/).first()
@@ -633,7 +633,7 @@ test("a month's dues are taken back by the message and by the month's row, but f
   await menu(page, dues);
   await tab(page, /^Tümü/);
   const before = await debtOf(flat);
-  await more(page, "Toplu aidat");
+  await button(page, "Toplu aidat").click();
   await button(page, /aidatı yaz$/).click();
   await expect(
     page.getByText(/kişiye .* aidatı yazıldı/).first()
@@ -645,7 +645,7 @@ test("a month's dues are taken back by the message and by the month's row, but f
   await expect(page.getByText("Geri alındı.").first()).toBeVisible();
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).toHaveText(before ?? "");
-  await more(page, "Toplu aidat");
+  await button(page, "Toplu aidat").click();
   await button(page, /aidatı yaz$/).click();
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).not.toHaveText(before ?? "");
@@ -654,7 +654,7 @@ test("a month's dues are taken back by the message and by the month's row, but f
   await dialog(page).getByRole("textbox", { name: /Tutar/ }).fill("20000");
   await button(dialog(page), /Tahsil et/).click();
   await expect(dialog(page)).toHaveCount(0);
-  await more(page, "Toplu aidat");
+  await button(page, "Toplu aidat").click();
   await button(
     page.getByRole("table").getByRole("row").nth(1),
     "Geri al"

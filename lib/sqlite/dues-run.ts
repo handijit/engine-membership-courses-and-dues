@@ -10,6 +10,7 @@ import { duesKey, ENROLLMENT_TYPE, PAYER_SQL } from "./dues";
 import type { Dues, DuesPayer } from "./dues";
 import { CORRECTION_TYPES, usageTotal } from "./usage";
 import type { Usage, UsageLine } from "./usage";
+import { EVERY_UNIT } from "./units";
 import type { MembershipWorld } from "./world";
 
 /** One enrolment's dues in a run. */
@@ -32,6 +33,8 @@ type RunLine = {
   readonly usedDays: number;
   readonly periodDays: number;
   readonly frozenDays: number;
+  /** What the month before asked for, where both are whole months; null: nothing to compare. */
+  readonly before: number | null;
   readonly usage: readonly UsageLine[];
   /** What the account will owe for it: the dues with the month before settled. */
   readonly total: number;
@@ -56,6 +59,8 @@ type RunPreview = {
     readonly name: string;
     readonly unit: string;
   }[];
+  /** Flats somebody holds and no dues are kept of: the month passes them by. */
+  readonly unset: readonly string[];
 };
 
 type RunQuery = {
@@ -122,7 +127,7 @@ const roleSql = (day: string): string =>
       AND (w.to_date IS NULL OR w.to_date >= '${day}') ORDER BY w.role LIMIT 1)`;
 
 const createDuesRuns = (
-  { clock, data, services: { billingSchedule } }: MembershipWorld,
+  { clock, data, program, services: { billingSchedule } }: MembershipWorld,
   {
     accounts,
     dues,
@@ -181,17 +186,28 @@ const createDuesRuns = (
         .all() as (Days & { id: string })[],
       ({ id }) => id
     );
-    const written = new Set(
-      (
-        data.db
-          .prepare(
-            `SELECT accrual_key AS key FROM billingschedule_accrual WHERE period = ? AND accrual_key LIKE 'dues:%'
-               AND reversal_of IS NULL AND reversed_by IS NULL AND deleted_at IS NULL`
-          )
-          .all(month) as { key: string }[]
-      ).map(({ key }) => key)
-    );
+    const writtenIn = (period: string): ReadonlyMap<string, number> =>
+      new Map(
+        (
+          data.db
+            .prepare(
+              `SELECT accrual_key AS key, amount FROM billingschedule_accrual WHERE period = ? AND accrual_key LIKE 'dues:%'
+                 AND reversal_of IS NULL AND reversed_by IS NULL AND deleted_at IS NULL`
+            )
+            .all(period) as { key: string; amount: number }[]
+        ).map(({ key, amount }) => [key, amount])
+      );
+    const written = writtenIn(month);
     const before = addMonths(first, -1).slice(0, 7);
+    const lastMonth = writtenIn(before);
+    const wholeBefore = (payer: DuesPayer): number | null => {
+      const line = PERIODIC.has(payer.billing)
+        ? dues.lineOf(payer, before, frozen.get(payer.id) ?? [])
+        : null;
+      return line === null || line.usedDays < line.periodDays
+        ? null
+        : (lastMonth.get(duesKey(payer.id, line.key)) ?? null);
+    };
     const attended = usage.read({ month: before });
     const lines: RunLine[] = [];
     const idle: { enrollment: string; name: string }[] = [];
@@ -243,10 +259,23 @@ const createDuesRuns = (
         usedDays: line?.usedDays ?? 0,
         periodDays: line?.periodDays ?? 0,
         frozenDays: line?.frozenDays ?? 0,
+        before: amount === 0 ? null : wholeBefore(payer),
         usage: settled,
         total: amount + usageTotal(settled),
       });
     }
+    const unset = program.isModuleOn("program")
+      ? []
+      : (
+          data.db
+            .prepare(
+              `SELECT f.code FROM (${EVERY_UNIT}) f WHERE EXISTS (SELECT 1 FROM asset_ownership w WHERE w.object_id = f.id
+                 AND w.role IN ('owner', 'tenant') AND w.deleted_at IS NULL AND w.from_date < ?1 AND (w.to_date IS NULL OR w.to_date >= ?2))
+               AND NOT EXISTS (SELECT 1 FROM membership_enrollment e WHERE e.unit_object_id = f.id AND e.status = 'active'
+                 AND e.deleted_at IS NULL AND (e.ends_on IS NULL OR e.ends_on >= ?2))`
+            )
+            .all(next, first) as { code: string }[]
+        ).map(({ code }) => code);
     return {
       month,
       token: sha256Hex(
@@ -264,6 +293,7 @@ const createDuesRuns = (
       charged,
       frozen: idle,
       exempt,
+      unset,
     };
   };
 

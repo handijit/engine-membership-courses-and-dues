@@ -112,6 +112,68 @@ describe("whose a debt of the family's account is", () => {
     ).toBe("");
   });
 
+  it("says on the receipt and in the statement whose each debt is", () => {
+    const { club, ece, account, collect } = openFamily();
+    const { movement } = collect(360_000, ece.contact);
+    const receipt = club.call<{ html: string }>("outputs.render", {
+      output: "payment",
+      record: movement,
+    }).html;
+    expect(receipt).toContain("Ece: Ece");
+    expect(receipt).not.toContain("Elif: ");
+    // Five debts closed at once: four by name, the rest counted.
+    for (const text of ["Kitap", "Defter", "Gezi"])
+      club.call("billing.charge", {
+        account,
+        item: itemOf(club),
+        amount: 1_000,
+        dueOn: "2027-01-05",
+        description: text,
+      });
+    const all = collect(763_000);
+    expect(
+      club.call<{ html: string }>("outputs.render", {
+        output: "payment",
+        record: all.movement,
+      }).html
+    ).toContain("2 borç daha");
+    const statement = club.call<{ html: string }>("outputs.render", {
+      output: "account-statement",
+      record: account,
+    }).html;
+    expect(statement).toContain("Elif: Elif");
+    expect(statement).toContain("Ece: Ece");
+  });
+
+  it("says in the lists what of the debt is due and what is late", () => {
+    const { club, account } = openFamily();
+    club.call("party.openingDebt", {
+      account,
+      amount: 5_000,
+      on: "2026-10-01",
+    });
+    expect(club.get("party.account", account)).toMatchObject({
+      balance: 1_125_000,
+      due_amount: 565_000,
+      late_amount: 5_000,
+    });
+  });
+
+  it("takes money that came yesterday, and none of tomorrow", () => {
+    const { club, account } = openFamily();
+    const pay = { account, amount: 1_000, method: "cash" };
+    const { movement } = club.call<{ movement: string }>("billing.collect", {
+      ...pay,
+      on: "2026-12-20",
+    });
+    expect(club.call("billing.payment.detail", { movement })).toMatchObject({
+      date: "2026-12-20",
+    });
+    expect(club.why("billing.collect", { ...pay, on: "2027-01-02" })).toContain(
+      "bugünden sonra olamaz"
+    );
+  });
+
   it("follows the child whose card is made one with another", () => {
     const { club, elif, account, owed } = openFamily();
     const twin = club.person("Elif Kaya");

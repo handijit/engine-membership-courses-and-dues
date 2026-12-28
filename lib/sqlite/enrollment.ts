@@ -34,7 +34,7 @@ import {
   tableRecord,
 } from "@handijitcom/engine-kit/sqlite";
 import { takeBackRow } from "./take-back";
-import { HELD } from "./units";
+import { EVERY_UNIT } from "./units";
 import type { Units } from "./units";
 import type { MembershipWorld } from "./world";
 
@@ -241,12 +241,6 @@ const lowSql = (today: string, limit: number): string =>
 const stateSql = (today: string): string =>
   `CASE WHEN t.status = 'cancelled' THEN 'cancelled' WHEN t.ends_on < '${today}' THEN 'ended'
      WHEN t.starts_on > '${today}' THEN 'waiting' WHEN ${frozenSql(today)} THEN 'frozen' ELSE 'active' END`;
-
-/** Every flat that is held, block by block. */
-const EVERY_UNIT = `SELECT o.id, o.code FROM asset_object o JOIN asset_type y ON y.id = o.type_id
-    LEFT JOIN asset_object b ON b.id = o.parent_id
-  WHERE y.code IN (${HELD}) AND o.deleted_at IS NULL
-  ORDER BY b.code_key, length(o.code), o.code_key`;
 
 const createEnrollments = (
   world: MembershipWorld,
@@ -947,7 +941,7 @@ const createEnrollments = (
       firstDueOn,
       ...given
     }) => {
-      const contact = personOf(person, world.definition.roles[0] as string);
+      const contact = personOf(person, world.program.mainRole());
       const parent = guardian === null ? null : personOf(guardian, "guardian");
       if (parent === contact)
         throw membershipError(

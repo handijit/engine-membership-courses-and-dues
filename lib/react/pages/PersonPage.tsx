@@ -18,6 +18,7 @@ import { AttachmentPanel } from "@handijitcom/domain-attachment/react";
 import {
   BOND_KINDS,
   CONTACT,
+  ownRoles,
   DEFAULT_WARN_DAYS,
   hasFlatDues,
   MESSAGE_TEXTS,
@@ -269,6 +270,14 @@ const PersonPage = ({
         },
     changed
   );
+  const others = accounts.filter((each) => each !== ownAccount);
+  // The one account they pay on, with its payments: another page is not looked for.
+  const onTab =
+    ownAccount !== null && (ownAccount.hasMoved || others.length === 0)
+      ? { id: ownAccount.id, isOwn: true }
+      : others.length === 1 && others[0] === charged
+        ? { id: charged.id, isOwn: false }
+        : null;
   // The invoice of what stands on their own account beside a family's.
   const alone = useAccountActions(
     ownAccount === null
@@ -277,7 +286,9 @@ const PersonPage = ({
     changed
   );
   const current = (data?.stays ?? []).filter(({ isNow }) => isNow);
-  const isMain = row?.[`role_${profile.roles[0] ?? ""}`] === true;
+  const isMain = ownRoles(profile.roles).some(
+    (role) => row?.[`role_${role}`] === true
+  );
   const cardFields = recordOf("contact")?.fields ?? {};
   const sector = Object.keys(cardFields).filter(
     (field) => !Object.hasOwn(CONTACT.fields, field)
@@ -657,19 +668,16 @@ const PersonPage = ({
             frame: "cards",
             content: (
               <>
-                <OtherAccounts
-                  accounts={accounts.filter((each) => each !== ownAccount)}
-                />
+                <OtherAccounts accounts={others} />
                 {/* What is owed stands on the family's or the flat's: an empty statement would hide it. */}
-                {ownAccount !== null &&
-                  (ownAccount.hasMoved || accounts.length === 1) && (
-                    <AccountPanel
-                      key={round}
-                      account={ownAccount.id}
-                      onInvoice={alone.invoice}
-                      onChanged={changed}
-                    />
-                  )}
+                {onTab !== null && (
+                  <AccountPanel
+                    key={round}
+                    account={onTab.id}
+                    onInvoice={onTab.isOwn ? alone.invoice : own.invoice}
+                    onChanged={changed}
+                  />
+                )}
               </>
             ),
           },
@@ -782,7 +790,7 @@ const PersonPage = ({
           isOpen
           variant="destructive"
           title={`${named.name} silinsin mi?`}
-          description="Listeden kalkar; geçmiş kayıtları durur."
+          description="Borcu, tahsilatı ya da kaydı olan kişi silinmez; onun durumunu “Ayrıldı” yapın."
           confirmLabel="Sil"
           onClose={close}
           onConfirm={() =>

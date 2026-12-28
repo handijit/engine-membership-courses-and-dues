@@ -23,7 +23,7 @@ type LateLine = {
 
 /** Gecikme bedeli: what the late rules ask for the days passed, seen before it is written. */
 const LatePage = (): ReactElement => {
-  const { call, term } = useEngine();
+  const { call, lower, term } = useEngine();
   const navigation = useScreenNavigation();
   const [on, setOn] = useState(today);
   const [read, setRead] = useState<readonly LateLine[] | null>(null);
@@ -153,7 +153,7 @@ const LatePage = (): ReactElement => {
           { on, bases: taken.map(({ base }) => base) }
         );
         toast.success(
-          `${String(count)} borca ${formatMoney(total)} gecikme bedeli yazıldı.`,
+          `${String(count)} borca ${formatMoney(total)} ${lower("lateFee")} yazıldı.`,
           {
             description: "Yanlış yazılan, borcun kendisinden geri alınır.",
             // Who paid late since owes the compensation only: there is no overdue debt to write of.

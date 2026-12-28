@@ -12,6 +12,8 @@ const LEAD_STAGES = Object.freeze([
 type LeadStage = (typeof LEAD_STAGES)[number]["value"];
 
 const LEAD_SOURCES = Object.freeze([
+  // Said by nobody: a list from Excel and a form left as it is.
+  { value: "unknown", label: "Sorulmadı" },
   { value: "walk_in", label: "Kapıdan geldi" },
   { value: "phone", label: "Telefon" },
   { value: "referral", label: "Tavsiye" },
@@ -55,7 +57,6 @@ const LEAD = defineRecord({
     phone: {
       kind: "phone",
       label: "Telefon",
-      required: true,
       search: true,
     },
     service: { ...service, label: "İlgilendiği" },
@@ -63,7 +64,7 @@ const LEAD = defineRecord({
       kind: "choice",
       label: "Nereden duydu",
       required: true,
-      default: "phone",
+      default: "unknown",
       options: LEAD_SOURCES,
     },
     owner: {

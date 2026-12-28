@@ -146,16 +146,22 @@ const MemberDialog = ({
       isSubmitting={save.isSaving}
       error={save.error}
       onSubmit={async () => {
+        let isEnrolled = false;
         const isDone = await save.run(
-          () =>
-            call("program.member.move", {
-              contact: person?.id,
-              from: from?.id ?? null,
-              to: isLeaving ? null : group,
-              on,
-              reason,
-              isSure,
-            }),
+          async () => {
+            const stays = await call<readonly { isEnrolled: boolean }[]>(
+              "program.member.move",
+              {
+                contact: person?.id,
+                from: from?.id ?? null,
+                to: isLeaving ? null : group,
+                on,
+                reason,
+                isSure,
+              }
+            );
+            isEnrolled = stays.some((stay) => stay.isEnrolled);
+          },
           {
             contact: person === null && "Kişiyi seçin.",
             to: !isLeaving && group === null && `${term("group")} seçin.`,
@@ -167,7 +173,7 @@ const MemberDialog = ({
           isLeaving
             ? `${capital(term("group.abl"))} çıkarıldı.`
             : from === null
-              ? `${capital(term("group.dat"))} eklendi.`
+              ? `${capital(term("group.dat"))} eklendi.${isEnrolled ? "" : ` Ücret kaydı yok; ${lower("person.gen")} sayfasından açın.`}`
               : `${term("group")} değişti.`,
           onSaved
         );

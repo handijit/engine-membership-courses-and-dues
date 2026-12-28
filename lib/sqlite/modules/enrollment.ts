@@ -110,6 +110,7 @@ const enrollmentModule = (
         run: ({ enrollment }) => {
           const row = enrollments.need(enrollment);
           const plan = row["billing_plan"] as PlanId | null;
+          const unused = refunds.unused(enrollment);
           return {
             row,
             hasPlan: plan !== null,
@@ -117,6 +118,7 @@ const enrollmentModule = (
               id: line.id,
               movement: line.partyMovementId,
               label: line.description as string,
+              isUnused: unused.has(line.id),
               date: line.date,
               dueOn: line.effectiveDueDate,
               amount: line.side === "debit" ? line.amount : -line.amount,

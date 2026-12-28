@@ -224,6 +224,15 @@ describe("leads", () => {
   });
 });
 
+describe("a lead without a phone", () => {
+  it("is written; where they heard of us reads as not asked", () => {
+    const club = openClub();
+    const { id } = club.add("leads.opportunity", { name: "Can" });
+    const lead = club.get("leads.opportunity", id);
+    expect([lead["phone"] ?? null, lead["source"]]).toEqual([null, "unknown"]);
+  });
+});
+
 describe("the waiting list", () => {
   const full = () => {
     let now = Date.parse(`${TODAY}T09:00:00Z`);

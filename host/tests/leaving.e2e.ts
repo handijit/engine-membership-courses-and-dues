@@ -1,7 +1,7 @@
 // Whoever opens another page while a save is being written stays where they went.
 import { expect, test } from "@playwright/test";
 
-import { button, heading, menu, more } from "./drive";
+import { button, heading, menu } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 test("a slow save does not pull the user back", async () => {
@@ -14,7 +14,7 @@ test("a slow save does not pull the user back", async () => {
     kind: "Site yönetimi",
   });
   await menu(page, "Borçlar ve tahsilat");
-  await more(page, "Toplu aidat");
+  await button(page, "Toplu aidat").click();
   await button(page, /aidatı yaz$/).waitFor();
   // Every answer of the dues' writing comes two seconds late from here on.
   const slowed = await app.evaluate(({ ipcMain }) => {

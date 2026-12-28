@@ -88,6 +88,11 @@ const NOBODY = `json_extract(t.custom_json, '$.people_count') = 0`;
 
 /** The kinds of place somebody holds, as SQL. */
 const HELD = HELD_KINDS.map((kind) => `'${kind}'`).join(", ");
+/** Every flat that is held, block by block. */
+const EVERY_UNIT = `SELECT o.id, o.code FROM asset_object o JOIN asset_type y ON y.id = o.type_id
+    LEFT JOIN asset_object b ON b.id = o.parent_id
+  WHERE y.code IN (${HELD}) AND o.deleted_at IS NULL
+  ORDER BY b.code_key, length(o.code), o.code_key`;
 
 const holding = (today: string): string =>
   `CASE WHEN y.code NOT IN (${HELD}) THEN NULL
@@ -267,8 +272,16 @@ const createUnits = (
         "Değişiklik günü, oturmaya başladığı günden önce olamaz.",
         "on"
       );
-    if (on === row.fromDate) assets.ownership.remove(row.id, row.version);
-    else assets.ownership.close(row.id, row.version, addDays(on, -1));
+    if (on === row.fromDate) {
+      // Never there; but what was asked of them would be lost to the flat.
+      if (accounts.state(row.party.id).balance !== 0)
+        throw membershipError(
+          "CONFLICT",
+          "Bu kişi o gün başladı ve hesabı kapalı değil. Yanlış yazıldıysa önce borcunu geri alın; çıktıysa sonraki günü yazın.",
+          "on"
+        );
+      assets.ownership.remove(row.id, row.version);
+    } else assets.ownership.close(row.id, row.version, addDays(on, -1));
   };
 
   const setHolder: Units["setHolder"] = ({
@@ -360,4 +373,4 @@ const createUnits = (
 };
 
 export type { Holding, Units };
-export { HELD, createUnits, holder };
+export { EVERY_UNIT, HELD, createUnits, holder };

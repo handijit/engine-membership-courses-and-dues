@@ -11,6 +11,7 @@ type Detail = {
     dueOn: string;
     amount: number;
     open: number;
+    isUnused: boolean;
   }[];
   readonly rights: readonly { granted: number; remaining: number }[];
   readonly freezes: readonly { id: string; days: number }[];
@@ -22,6 +23,7 @@ type Preview = {
   readonly used: number;
   readonly total: number;
   readonly contract: number;
+  readonly counted: readonly { from: string; to: string }[];
   readonly paid: number;
   readonly nonRefundable: number;
   readonly earned: number;
@@ -370,6 +372,30 @@ describe("the wizard", () => {
     expect(
       club.why("enrollment.takeBack", { enrollments: [paid.enrollment] })
     ).toContain("iptal edin");
+  });
+
+  it("leaves nothing that holds a person written down by mistake", () => {
+    const club = openClub();
+    const group = club.add("program.group", { name: "A1", kind: "course" });
+    const { enrollment, contact, account } = enrolled(
+      club,
+      { name: "Aylık", price: 100_000, billing_period: "monthly" },
+      { group: group.id }
+    );
+    const { movement } = club.call<{ movement: string }>("billing.collect", {
+      account,
+      amount: 10_000,
+      method: "cash",
+    });
+    const remove = () => ({
+      id: contact,
+      version: club.get("party.contact", contact).version,
+    });
+    expect(club.why("party.contact:remove", remove())).toContain("silinmez");
+    club.call("billing.collect.reverse", { movement, reason: "" });
+    club.call("enrollment.takeBack", { enrollments: [enrollment] });
+    club.call("party.contact:remove", remove());
+    expect(club.page("party.contact").total).toBe(0);
   });
 
   it("refuses days that end before they begin", () => {
@@ -1038,6 +1064,35 @@ describe("leaving", () => {
         payout: "cash",
       })
     ).toContain("Ayrılış günü bugünden sonra olamaz.");
+  });
+
+  it("says which months are counted, and which paid one was of the days after the leaving", () => {
+    const club = openClub();
+    const { enrollment, account } = enrolled(
+      club,
+      { name: "Aylık", price: 3_100_000, billing_period: "monthly" },
+      { startsOn: "2026-12-01", paid: 3_100_000 }
+    );
+    const { token } = club.call<{ token: string }>("billing.run.preview", {
+      month: "2027-01",
+    });
+    club.call("billing.run.post", {
+      month: "2027-01",
+      token,
+      dueOn: "2027-01-10",
+    });
+    club.pay(account, 3_100_000, TODAY);
+    const flags = (): readonly boolean[] =>
+      detail(club, enrollment)
+        .lines.filter(({ amount }) => amount > 0)
+        .map(({ isUnused }) => isUnused);
+    expect(flags()).toEqual([false, false]);
+    expect(preview(club, enrollment).counted).toEqual([
+      { from: "2026-12-01", to: "2026-12-31" },
+      { from: "2027-01-01", to: "2027-01-31" },
+    ]);
+    cancel(club, enrollment);
+    expect(flags()).toEqual([false, true]);
   });
 
   it("takes who had not begun out of the group, dues of later months whole", () => {

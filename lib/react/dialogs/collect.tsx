@@ -51,14 +51,17 @@ const useCollecting = (): ((payment: {
   readonly amount: number;
   readonly method: PayMethod;
   readonly isBankOnly: boolean;
+  /** The day it came. */
+  readonly on: string;
 }) => Promise<void>) => {
   const { call, print } = useEngine();
-  return async ({ account, contact, amount, method, isBankOnly }) => {
+  return async ({ account, contact, amount, method, isBankOnly, on }) => {
     const { movement } = await call<{ movement: string }>("billing.collect", {
       account,
       ...(contact === undefined ? {} : { contact }),
       amount,
       method,
+      on,
     });
     toast.success(`${formatMoney(amount)} tahsil edildi.`, {
       ...(isBankOnly && method === "cash"
@@ -141,7 +144,8 @@ const CollectFor = ({
   const collect = useCollecting();
   const [typed, setTyped] = useState<number | null | undefined>(undefined);
   const [picked, setPicked] = useState<PayMethod | null>(null);
-  const save = useSave(["amount"]);
+  const [on, setOn] = useState(today);
+  const save = useSave(["on", "amount"]);
   const load = useLoad(
     () =>
       call<State>("party.account.state", {
@@ -176,6 +180,7 @@ const CollectFor = ({
               amount: amount as number,
               method,
               isBankOnly: state?.isBankOnly === true,
+              on,
             }),
           { amount: (amount ?? 0) <= 0 ? "Tutarı yazın." : over.problem }
         );
@@ -206,6 +211,15 @@ const CollectFor = ({
         <FormGridItem span={12}>
           <MethodField value={method} onChange={setPicked} methods={methods} />
         </FormGridItem>
+        <FormGridItem span={12}>
+          <DayField
+            label="Tahsilat günü"
+            value={on}
+            onChange={setOn}
+            max={today()}
+            error={save.fieldError("on")}
+          />
+        </FormGridItem>
       </FormGrid>
     </WriteFormDialog>
   );
@@ -233,7 +247,8 @@ const CollectFrom = ({
   // What the user said over what is offered; another account starts anew.
   const [typed, setTyped] = useState<number | null | undefined>(undefined);
   const [picked, setPicked] = useState<PayMethod | null>(null);
-  const save = useSave(["account", "amount"]);
+  const [on, setOn] = useState(today);
+  const save = useSave(["on", "account", "amount"]);
   const load = useFresh(async () => {
     if (account === null) return null;
     const stateOf = (id: string) =>
@@ -274,6 +289,7 @@ const CollectFrom = ({
               amount: amount as number,
               method,
               isBankOnly: state?.isBankOnly === true,
+              on,
             }),
           {
             account: account === null && "Kimden alındığını seçin.",
@@ -322,6 +338,15 @@ const CollectFrom = ({
         {over.field}
         <FormGridItem span={12}>
           <MethodField value={method} onChange={setPicked} methods={methods} />
+        </FormGridItem>
+        <FormGridItem span={12}>
+          <DayField
+            label="Tahsilat günü"
+            value={on}
+            onChange={setOn}
+            max={today()}
+            error={save.fieldError("on")}
+          />
         </FormGridItem>
       </FormGrid>
     </WriteFormDialog>

@@ -66,6 +66,8 @@ type PlanLine = {
   readonly open: number;
   /** What of it a cancellation or a freeze took off: nobody paid that. */
   readonly takenOff: number;
+  /** Of a period after the leaving: paid, it was counted in the refund. */
+  readonly isUnused: boolean;
 };
 type EnrollmentEvent = {
   readonly id: string;
@@ -422,6 +424,10 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                                   {state === "cancelled"
                                     ? "İptal edildi"
                                     : "Düşüldü"}
+                                </StatusBadge>
+                              ) : line.isUnused ? (
+                                <StatusBadge tone="neutral">
+                                  Ödendi, sonra iptal edildi
                                 </StatusBadge>
                               ) : (
                                 <StatusBadge tone="success">

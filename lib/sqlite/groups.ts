@@ -56,6 +56,8 @@ type Stay = {
   readonly to: string | null;
   readonly reason: string | null;
   readonly isNow: boolean;
+  /** Whether anything is asked of them: an enrolment that runs. */
+  readonly isEnrolled: boolean;
 };
 
 /** An open group as it suits a person. */
@@ -288,7 +290,9 @@ const createGroups = (
             `SELECT m.id, m.contact_id AS contact, c.name, NULLIF(c.phone_e164, '') AS phone,
                c.birth_date AS birthDate, m.group_id AS "group", g.name AS groupName,
                m.starts_on AS "from", m.ends_on AS "to", m.reason,
-               (m.starts_on <= ?1 AND (m.ends_on IS NULL OR m.ends_on >= ?1)) AS isNow
+               (m.starts_on <= ?1 AND (m.ends_on IS NULL OR m.ends_on >= ?1)) AS isNow,
+               EXISTS (SELECT 1 FROM membership_enrollment e WHERE e.contact_id = m.contact_id AND e.status = 'active'
+                 AND e.deleted_at IS NULL AND (e.ends_on IS NULL OR e.ends_on >= ?1)) AS isEnrolled
              FROM membership_group_member m JOIN party_contact c ON c.id = m.contact_id
                JOIN membership_group g ON g.id = m.group_id
              WHERE m.deleted_at IS NULL AND m.makeup = 0
@@ -297,9 +301,13 @@ const createGroups = (
           )
           .all(today, group ?? null, contact ?? null) as (Omit<
           Stay,
-          "isNow"
-        > & { isNow: number })[]
-      ).map((stay) => ({ ...stay, isNow: stay.isNow === 1 }));
+          "isNow" | "isEnrolled"
+        > & { isNow: number; isEnrolled: number })[]
+      ).map((stay) => ({
+        ...stay,
+        isNow: stay.isNow === 1,
+        isEnrolled: stay.isEnrolled === 1,
+      }));
     },
     move: ({ contact, from, to, on, reason, isSure, enrollment = null }) => {
       people.need(contact);

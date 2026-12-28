@@ -3,6 +3,7 @@ import { useLoad } from "@handijitcom/app-kit/program-react";
 import { Wizard, WriteButton } from "@handijitcom/app-kit/react";
 import {
   Alert,
+  Button,
   DataTable,
   Field,
   FormGrid,
@@ -38,18 +39,22 @@ type RunLine = {
   readonly usedDays: number;
   readonly periodDays: number;
   readonly frozenDays: number;
+  readonly before: number | null;
   readonly usage: readonly {
     readonly kind: "refund" | "charge";
     readonly units: number;
   }[];
   readonly total: number;
 };
+/** How many times last month's dues are worth a look before they are written. */
+const LEAP = 3;
 type Preview = {
   readonly token: string;
   readonly lines: readonly RunLine[];
   readonly charged: number;
   readonly frozen: readonly { readonly name: string }[];
   readonly exempt: readonly { readonly name: string; readonly unit: string }[];
+  readonly unset: readonly string[];
 };
 type Posted = {
   readonly month: string;
@@ -123,6 +128,9 @@ const DuesRunPage = (): ReactElement => {
   const posted = useLoad(() => call<readonly Posted[]>("billing.run.list"), []);
   const lines = (preview?.lines ?? []).filter(
     ({ enrollment }) => !left.has(enrollment)
+  );
+  const leaps = lines.filter(
+    ({ amount, before }) => before !== null && amount >= before * LEAP
   );
   const hasUnits = (preview?.lines ?? []).some(({ unit }) => unit !== null);
   const total = lines.reduce((sum, line) => sum + line.total, 0);
@@ -269,6 +277,28 @@ const DuesRunPage = (): ReactElement => {
                 {(preview?.exempt.length ?? 0) > 0 && (
                   <Alert tone="info">
                     {`Muaf, aidat yazılmaz: ${(preview?.exempt ?? []).map(({ name, unit }) => `${unit} ${name}`).join(", ")}`}
+                  </Alert>
+                )}
+                {(preview?.unset.length ?? 0) > 0 && (
+                  <Alert
+                    tone="warning"
+                    action={
+                      <Button
+                        type="button"
+                        onClick={() =>
+                          navigation.navigate({ view: "enrollments" })
+                        }
+                      >
+                        Aidat başlat
+                      </Button>
+                    }
+                  >
+                    {`Aidatı başlamamış ${lower("apartment")}: ${(preview?.unset ?? []).join(", ")}`}
+                  </Alert>
+                )}
+                {leaps.length > 0 && (
+                  <Alert tone="warning">
+                    {`Geçen aydan çok yüksek, fiyatını denetleyin: ${leaps.map(({ name, before, amount }) => `${name} (${formatMoney(before ?? 0)} yerine ${formatMoney(amount)})`).join(", ")}`}
                   </Alert>
                 )}
                 {gone.size > 0 && (

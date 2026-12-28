@@ -361,15 +361,18 @@ const EnrollPage = ({
     const [discounts, known, services] = await Promise.all([
       call<Page>("catalog.discount:list", { limit: LIST_LIMIT }),
       lead !== undefined
-        ? call<{ contact: string; name: string; service: string | null }>(
-            "leads.convert",
-            { lead }
-          )
+        ? call<{
+            contact: string;
+            name: string;
+            service: string | null;
+            group?: string | null;
+          }>("leads.convert", { lead })
         : contact !== undefined
           ? call<Row>("party.contact:get", contact).then((row) => ({
               contact: row.id,
               name: textOf(row, "name") ?? "",
               service: null,
+              group: textOf(row, "group"),
             }))
           : null,
       call<Page>("catalog.service:list", {
@@ -383,6 +386,7 @@ const EnrollPage = ({
         isNew: false,
         picked: { id: known.contact, name: known.name },
       });
+    if (givenGroup === undefined && known?.group != null) setGroup(known.group);
     const wanted =
       known?.service == null
         ? services.total === 1

@@ -119,6 +119,7 @@ const contactRecord = ({
   data,
   definition,
   lists,
+  program,
   services: { party },
 }: MembershipWorld): RecordService => {
   const people = createStore(data, MEMBERSHIP_TABLE.person);
@@ -227,7 +228,14 @@ const contactRecord = ({
     // Who is written down with no role said is what the program is about; a parent in a file of
     // both is a parent only.
     save: (input, previous) => {
-      const main = `role_${roles[0] as string}`;
+      const born = input.values["birth_date"];
+      if (typeof born === "string" && born > clock.today())
+        throw membershipError(
+          "INVALID",
+          "Doğum tarihi bugünden sonra olamaz.",
+          "birth_date"
+        );
+      const main = `role_${program.mainRole()}`;
       const isUnsaid =
         previous === null &&
         input.values[main] == null &&
@@ -290,7 +298,10 @@ const accountRecord = ({
         return `COALESCE((SELECT group_concat(p.search, ' ') ${learnersSql(clock.today())}), '')`;
       },
       get select() {
-        return `c.id AS contact, c.name AS contact_name, ${LAST_PAYMENT} AS last_payment,
+        const owedBy = (clause: string): string =>
+          `COALESCE((SELECT SUM(i.open_amount) FROM party_open_item i WHERE i.account_id = a.id AND i.side = 'debit' AND i.due_date ${clause}), 0)`;
+        return `c.id AS contact, c.name AS contact_name,
+          ${owedBy(`<= '${addDays(clock.today(), DUE_DAYS)}'`)} AS due_amount, ${owedBy(`< '${clock.today()}'`)} AS late_amount, ${LAST_PAYMENT} AS last_payment,
           (SELECT group_concat(name, ', ') FROM (SELECT p.name AS name ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS learners,
           EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id AND i.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
           (SELECT json_group_array(json_object('id', p.id, 'name', p.name)) FROM party_account_member m

@@ -427,7 +427,7 @@ const helpOf = (
     {
       id: "dues",
       title: "Toplu aidat yazmak",
-      summary: `${term("dues")} > Diğer işlemler > Toplu aidat.`,
+      summary: `${term("dues")} > Toplu aidat.`,
       body: (
         <p>
           Ayı ve son ödeme gününü seçin; program kime ne yazılacağını gösterir,

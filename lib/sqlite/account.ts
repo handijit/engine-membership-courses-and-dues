@@ -223,10 +223,20 @@ const createAccounts = ({
             .all(accountId) as Pick<OpenDebt, "movement" | "dueOn">[]
         ).map(({ dueOn, movement }) => [movement, dueOn])
       );
+      // On an account of several, whose each debt is.
+      const whose =
+        party.accounts.get(accountId as AccountId)?.kind === "person"
+          ? new Map<string, Whose>()
+          : whoseOf(
+              data,
+              statement.rows.map(({ id }) => id)
+            );
       return {
         ...statement,
         rows: statement.rows.map((row) => {
-          const label = said.get(row.id) ?? row.label;
+          const text = said.get(row.id) ?? row.label;
+          const name = whose.get(row.id)?.name;
+          const label = name === undefined ? text : `${name}: ${text}`;
           // A debt corrected downwards is a row that takes off: nothing of it is to be paid.
           const dueOn =
             (row.debit > 0 ? dueOf.get(row.id) : undefined) ?? row.date;

@@ -283,7 +283,7 @@ const toursOf = (
           menu(label("dues")),
           [
             "Toplu aidat",
-            "Bu sayfadaki Diğer işlemler › Toplu aidat, ayın borcunu herkese birden yazar.",
+            "Bu sayfadaki Toplu aidat, ayın borcunu herkese birden yazar.",
           ],
           { view: "dues" }
         ),

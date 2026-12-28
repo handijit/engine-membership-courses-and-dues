@@ -163,7 +163,7 @@ const MONEY = (dues: string) => [
   },
   listTab(dues, "Aileler", "Yeni aile"),
   listTab(dues, "Kurallar", "Yeni gecikme kuralı"),
-  behind(dues, "Toplu aidat"),
+  pressing("Toplu aidat", dues, "Toplu aidat"),
   behind(dues, "Gecikme bedeli uygula"),
   {
     ...behind(dues, "Faturalar"),

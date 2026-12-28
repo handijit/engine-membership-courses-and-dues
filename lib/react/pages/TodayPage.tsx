@@ -427,7 +427,7 @@ const TodayPage = (): ReactElement => {
             ? [
                 {
                   id: "arrived",
-                  label: "Gelen",
+                  label: "Şu an burada",
                   count: data?.arrived?.total ?? 0,
                   tone: "info" as const,
                   onOpen: () =>

@@ -148,9 +148,18 @@ const UnitPage = ({
     setRound((value) => value + 1);
   };
   /** Whose account the page shows and collects: the one picked, else one that owes, else who lives there. */
-  const payers = [...new Map(now.map((each) => [each.account, each])).values()];
+  const payers = [
+    ...new Map(
+      // One who left with a debt is still asked for it here.
+      history
+        .filter(({ isNow, balance }) => isNow || balance !== 0)
+        .toSorted((one, other) => Number(one.isNow) - Number(other.isNow))
+        .map((each) => [each.account, each])
+    ).values(),
+  ].toReversed();
   const payer =
     payers.find(({ account }) => account === picked) ??
+    payers.find(({ balance, isNow }) => isNow && balance > 0) ??
     payers.find(({ balance }) => balance > 0) ??
     payers.find(({ role }) => role === "tenant") ??
     payers[0];
@@ -404,9 +413,9 @@ const UnitPage = ({
                                   {...props}
                                   label="Malik ya da kiracı"
                                   options={payers.map(
-                                    ({ account, name, role }) => ({
+                                    ({ account, isNow, name, role }) => ({
                                       value: account,
-                                      label: `${name} (${term(`role.${role}`).toLocaleLowerCase("tr")})`,
+                                      label: `${name} (${isNow ? "" : "eski "}${term(`role.${role}`).toLocaleLowerCase("tr")})`,
                                     })
                                   )}
                                   value={payer.account}

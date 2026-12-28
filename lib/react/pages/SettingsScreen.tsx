@@ -84,10 +84,11 @@ const SettingsScreen: FC<SettingsScreenProps> = ({
   const texts = useMemo(
     () =>
       MESSAGE_TEXTS.filter(
-        ({ kind }) =>
-          !LESSON_TEXTS.includes(kind) || profile.menu.includes("attendance")
+        ({ kind, module }) =>
+          profile.isModuleOn(module) &&
+          (!LESSON_TEXTS.includes(kind) || profile.menu.includes("attendance"))
       ),
-    [profile.menu]
+    [profile]
   );
   const messages = useMessageTextSettings({
     texts,

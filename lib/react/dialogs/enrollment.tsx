@@ -323,6 +323,8 @@ type RefundPreview = {
   readonly used: number;
   readonly total: number;
   readonly contract: number;
+  /** Of dues: the days whose fee is counted. */
+  readonly counted: readonly { readonly from: string; readonly to: string }[];
   readonly paid: number;
   readonly nonRefundable: number;
   readonly earned: number;
@@ -512,6 +514,15 @@ const CancelDialog = ({
                       },
                 ]}
               />
+              {sum.counted.length > 0 && (
+                <p className="hd-membership-note">
+                  {`Hesaba katılan günler: ${sum.counted
+                    .map(
+                      ({ from, to }) => `${formatDay(from)} – ${formatDay(to)}`
+                    )
+                    .join(", ")}. Günleri geçmiş ücretler hesaba girmez.`}
+                </p>
+              )}
               <p className="hd-membership-note">
                 {REGIME_TEXTS[sum.regime]}
                 {sum.deduction > 0 &&
@@ -721,7 +732,7 @@ const UnitsDialog = ({
         onClose();
         onSaved();
         await said(
-          `${String(added.length)} daireye yazıldı.`,
+          `${String(added.length)} dairenin aidatı başladı. Borcu ${term("dues")} sayfasındaki Toplu aidat yazar.`,
           onSaved,
           ...(added.length === 0
             ? []

@@ -255,6 +255,18 @@ const ACCOUNT_FIELDS: FieldMap = {
   },
   last_payment: { kind: "date", label: "Son tahsilat", readOnly: true },
   is_due: { kind: "boolean", label: "Vadesi gelen", readOnly: true },
+  due_amount: {
+    kind: "number",
+    label: "Vadesi gelen",
+    scale: "kurus",
+    readOnly: true,
+  },
+  late_amount: {
+    kind: "number",
+    label: "Gecikmiş",
+    scale: "kurus",
+    readOnly: true,
+  },
 };
 
 /**

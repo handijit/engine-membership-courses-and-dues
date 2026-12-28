@@ -39,18 +39,22 @@ const STATES: readonly {
   readonly label: string;
   readonly filters: Filters;
   readonly empty: string;
+  /** The part of the debt the tab is about, beside the whole. */
+  readonly part?: ReturnType<typeof money>;
 }[] = [
   {
     id: "due",
     label: "Vadesi gelen",
     filters: { due: true },
     empty: "Bu hafta vadesi gelen borç yok.",
+    part: money("due_amount", "Vadesi gelen"),
   },
   {
     id: "overdue",
     label: "Gecikmiş",
     filters: { overdue: true },
     empty: "Gecikmiş borç yok.",
+    part: money("late_amount", "Gecikmiş"),
   },
   {
     id: "all",
@@ -152,13 +156,16 @@ const DuesPage = ({
         routeOf={(id) => ({ view: "dues", tab: id as DuesTab })}
         revision={revision}
         testId="dues"
+        actions={
+          <WriteButton
+            type="button"
+            variant={UIVariant.SECONDARY}
+            onClick={() => navigation.navigate({ view: "dues-run" })}
+          >
+            Toplu aidat
+          </WriteButton>
+        }
         moreActions={[
-          {
-            id: "run",
-            label: "Toplu aidat",
-            isWrite: true,
-            onSelect: () => navigation.navigate({ view: "dues-run" }),
-          },
           {
             id: "late",
             label: `${term("lateFee")} uygula`,
@@ -217,10 +224,15 @@ const DuesPage = ({
           },
         ]}
         tabs={[
-          ...STATES.map((state) =>
+          ...STATES.map(({ part, ...state }) =>
             listTab({
               ...accounts,
               ...state,
+              columns: accounts.columns.flatMap((column) =>
+                part !== undefined && column.key === "balance"
+                  ? [part, { ...column, label: "Bütün borcu" }]
+                  : [column]
+              ),
               add: {
                 label: "Tahsil et",
                 isNew: true,

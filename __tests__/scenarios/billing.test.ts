@@ -925,7 +925,7 @@ describe("charges by hand and late charges", () => {
     )[1] as { accrual: string };
     expect(
       club.why("billing.charge.change", { accrual, amount: 100 })
-    ).toContain("Gecikme bedelinin tutarı değişmez");
+    ).toContain("Gecikme bedeli elle değişmez");
     club.call("billing.charge.reverse", { accrual, reason: "Af" });
     expect(balance(club, accounts[0] as string)).toBe(120_000);
     expect(club.call("billing.late.preview", { on: TODAY })).toHaveLength(1);

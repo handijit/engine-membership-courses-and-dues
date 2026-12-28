@@ -108,10 +108,11 @@ describe("what is sold", () => {
     expect(fields({ kind: "entitlement_pack" })).toEqual([
       "entitlement_amount",
       "billing_period",
+      "entitlement_unit",
     ]);
     expect(
       fields({ kind: "entitlement_pack", billing_period: "installments" })
-    ).toEqual(["entitlement_amount"]);
+    ).toEqual(["entitlement_amount", "entitlement_unit"]);
     expect(fields({ entitlement_amount: 4 })).toEqual(["entitlement_unit"]);
     expect(
       fields({ valid_from: "2026-05-01", valid_to: "2026-04-01" })

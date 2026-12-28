@@ -214,7 +214,7 @@ describe("Bugün, the search and the reports", () => {
       expect.objectContaining({
         kind: "contact",
         title: "Ada Kaya",
-        subtitle: "Öğrenci · 0532 111 22 33",
+        subtitle: "Üye · 0532 111 22 33",
       }),
       expect.objectContaining({
         kind: "unit",
@@ -227,7 +227,7 @@ describe("Bugün, the search and the reports", () => {
         subtitle: "0 kişi",
       }),
     ]);
-    club.person("Bora", { role_student: false });
+    club.person("Bora", { role_member: false });
     expect(club.call("shell.search", { text: "bora" })).toMatchObject([
       { subtitle: "" },
     ]);

@@ -99,7 +99,7 @@ it.each([
     NURSERY,
     null,
     "Varış al",
-    ["Gelen", "Gelmeyen", "Günlüğü eksik sınıf", "Gecikmiş borç"],
+    ["Şu an burada", "Gelmeyen", "Günlüğü eksik sınıf", "Gecikmiş borç"],
   ],
   [
     "a club",
@@ -165,9 +165,9 @@ it("counts in a nursery those who came and those who did not, as their tabs do",
     world,
   });
   await bench.idle();
-  expect(boxes()).toMatchObject({ Gelen: "2", Gelmeyen: "1" });
+  expect(boxes()).toMatchObject({ "Şu an burada": "2", Gelmeyen: "1" });
   for (const [box, tab] of [
-    ["Gelen", "Geldi2"],
+    ["Şu an burada", "Geldi2"],
     ["Gelmeyen", "Gelmedi1"],
   ] as const) {
     fireEvent.click(

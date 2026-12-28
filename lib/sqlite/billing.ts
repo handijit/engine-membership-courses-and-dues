@@ -96,8 +96,9 @@ const createBilling = (
   {
     clock,
     data,
+    program,
     services: { billingSchedule, invoices, party, treasury },
-  }: Pick<MembershipWorld, "clock" | "data" | "services">,
+  }: Pick<MembershipWorld, "clock" | "data" | "program" | "services">,
   accounts: Accounts
 ): Billing => {
   const needAccount = (id: string): AccountId => {
@@ -213,7 +214,7 @@ const createBilling = (
       if (lateOf(id) !== undefined)
         throw membershipError(
           "WRONG_STATUS",
-          "Gecikme bedelinin tutarı değişmez; yanlışsa geri alın."
+          `${program.term("lateFee")} elle değişmez; yanlışsa geri alın.`
         );
       if (accrual.openAmount !== accrual.amount)
         throw membershipError(
@@ -252,7 +253,10 @@ const createBilling = (
         baseIds: bases,
       });
       if (written.length === 0)
-        throw membershipError("INVALID", "Uygulanacak gecikme bedeli yok.");
+        throw membershipError(
+          "INVALID",
+          `Uygulanacak ${program.lower("lateFee")} yok.`
+        );
       for (const account of new Set(written.map(({ accountId }) => accountId)))
         accounts.settle(account);
       return {
@@ -273,6 +277,12 @@ const createBilling = (
       statementLine,
       description,
     }) => {
+      if (on > clock.today())
+        throw membershipError(
+          "INVALID",
+          "Tahsilat günü bugünden sonra olamaz.",
+          "on"
+        );
       const accountId = needAccount(account);
       const movement = treasury.recordReceipt({
         accountId: (into ??
