@@ -521,7 +521,7 @@ const BUILDING = [
     open: opening("Daireler", /Nermin Aydın/),
     tabs: ["Özet", "Sakinler", "Hesap", "Arızalar"],
     dialogs: [
-      dialog("Kiracı değiştir"),
+      more("Kiracı değiştir"),
       more("Malik değiştir"),
       more("Başka daire için taşı"),
       more("Düzenle"),
@@ -530,7 +530,7 @@ const BUILDING = [
   {
     name: "Site: Boş daire",
     open: opening("Daireler", /A Blok.*3/, /^Boş/),
-    dialogs: [dialog("Kiracı ekle")],
+    dialogs: [more("Kiracı ekle")],
   },
   {
     name: "Site: Sakinler",
@@ -691,6 +691,7 @@ const allow = [
 const TARGETS = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
   "Hesabı kapalı": "Borçlar ve tahsilat",
+  "Mutfak gideri tıkalı.": "Arıza ve bakım",
   "Cumartesi sabah: yer boşaldı": "Adaylar",
   // Whatever the number is by then: it follows the day and what was pressed before.
   ...Object.fromEntries(

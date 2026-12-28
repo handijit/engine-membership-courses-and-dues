@@ -256,7 +256,7 @@ describe("a flat", () => {
     );
     const owed = (): string => screen.getByTestId("unit-balance").textContent;
     expect(owed()).toMatch(/500,00\sTL borç/u);
-    await pick(/Kimin hesabı/, /Ada Ak \(malik\)/);
+    await pick(/Malik ya da kiracı/, /Ada Ak \(malik\)/);
     await bench.idle();
     expect(owed()).not.toMatch(/500,00/u);
   });
@@ -265,7 +265,7 @@ describe("a flat", () => {
     const { flat, world } = estate();
     await open(() => <UnitPage id={flat} tab="account" />, SITE, null, world);
     expect(
-      screen.getByText(/malik ya da kiracı eklenince açılır/)
+      screen.getByText(/malik ya da kiracı eklenince burada görünür/)
     ).toBeTruthy();
     expect(has("button", "Tahsil et")).toBe(false);
   });

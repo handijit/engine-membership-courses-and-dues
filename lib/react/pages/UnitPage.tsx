@@ -391,17 +391,18 @@ const UnitPage = ({
                   content:
                     payer === undefined ? (
                       <ContentCard title="Güncel borç">
-                        Bu dairenin hesabı, malik ya da kiracı eklenince açılır.
+                        Borç ve ödemeler, malik ya da kiracı eklenince burada
+                        görünür.
                       </ContentCard>
                     ) : (
                       <>
                         {payers.length > 1 && (
                           <div className="hd-membership-pickers">
-                            <Field label="Kimin hesabı">
+                            <Field label="Malik ya da kiracı">
                               {(props) => (
                                 <Select<string>
                                   {...props}
-                                  label="Kimin hesabı"
+                                  label="Malik ya da kiracı"
                                   options={payers.map(
                                     ({ account, name, role }) => ({
                                       value: account,

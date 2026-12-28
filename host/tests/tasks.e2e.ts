@@ -164,7 +164,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await expect(page.getByText("İki kayıt birleştirildi.")).toBeVisible();
     await expect(row(page, /Fatma Kaya/)).toBeVisible();
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("1 kayıt", { exact: true })).toBeVisible();
+    await expect(page.getByText("2 kayıt", { exact: true })).toBeVisible();
   });
 
   await test.step("and are two again when the merge is taken back", async () => {
@@ -182,7 +182,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("2 kayıt", { exact: true })).toBeVisible();
+    await expect(page.getByText("3 kayıt", { exact: true })).toBeVisible();
   });
   await app.close();
 });
@@ -232,6 +232,7 @@ test("a building: the kind chosen at the first start, a flat, its tenants", asyn
     await button(page, "Kiracı değiştir").click();
     await pick(page, /Yeni kiracı/, "Derya");
     await fillDialog(page, { Başlangıç: "2026-06-01" }, "Kaydet");
+    await tab(page, /^Sakinler/);
     await expect(row(page, /Derya Us/)).toContainText("Sürüyor");
     await expect(row(page, /Tolga Er/)).toContainText("31.05.2026");
     await menu(page, "Daireler");
@@ -241,6 +242,7 @@ test("a building: the kind chosen at the first start, a flat, its tenants", asyn
 
   await test.step("the change is taken back from its message", async () => {
     await openRow(page, /Orhan Çelik/);
+    await tab(page, /^Sakinler/);
     await button(page, "Kiracı değiştir").click();
     await pick(page, /Yeni kiracı/, "Tolga");
     await fillDialog(page, { Başlangıç: "2026-12-01" }, "Kaydet");

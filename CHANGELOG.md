@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-28
+
+### Fixed
+
+- The choice above a flat's account asks "Malik ya da kiracı", and a flat nobody holds says that debts and payments show
+  once an owner or a tenant is added: both said "hesabı", a word the screens keep for accounts of money.
+
 ## [1.0.6] - 2026-12-28
 
 ### Added
