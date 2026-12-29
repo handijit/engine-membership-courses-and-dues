@@ -203,7 +203,7 @@ const CollectFor = ({
               ? {
                   hint:
                     contact !== undefined && (state?.shares.length ?? 0) > 0
-                      ? `Hesabın tüm borcu ${formatMoney((state as State).balance)}. Önce bu kişinin borcu kapanır.`
+                      ? `Birlikte ödenen bütün borç ${formatMoney((state as State).balance)}. Önce bu kişinin borcu kapanır.`
                       : `Vadesi gelen tutar. Tüm borcu ${formatMoney((state as State).balance)}.`,
                 }
               : {})}
@@ -341,7 +341,7 @@ const CollectFrom = ({
             error={save.fieldError("amount")}
             {...(elsewhere !== ""
               ? {
-                  hint: `${offered === null ? "Borcu şu hesaplarda" : "Şu hesapta da borcu var"}: ${elsewhere}. Oradan alınacaksa Kimden alanında onu seçin.`,
+                  hint: `${offered === null ? "Borcu şurada" : "Şurada da borcu var"}: ${elsewhere}. Oradan alınacaksa Kimden alanında onu seçin.`,
                 }
               : state !== null && offered === null
                 ? { hint: "Borcu yok; alınan para hesabında alacak kalır." }

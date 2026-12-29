@@ -291,7 +291,7 @@ const createUnits = (
       if (accounts.state(row.party.id).balance !== 0)
         throw membershipError(
           "CONFLICT",
-          "Bu kişi o gün başladı ve hesabı kapalı değil. Yanlış yazıldıysa önce borcunu geri alın; çıktıysa sonraki günü yazın.",
+          "Bu kişi o gün başladı ve borcu ya da alacağı duruyor. Yanlış yazıldıysa önce borcunu geri alın; çıktıysa sonraki günü yazın.",
           "on"
         );
       assets.ownership.remove(row.id, row.version);

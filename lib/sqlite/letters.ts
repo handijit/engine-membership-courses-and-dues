@@ -59,7 +59,7 @@ const createLetters = (
     if (account === null)
       throw membershipError(
         "NOT_FOUND",
-        "Hesap bulunamadı; silinmiş olabilir."
+        "Kayıt bulunamadı; silinmiş olabilir."
       );
     const flat = flatOf(data, accountId);
     const { name, phoneE164: phone } = people.need(account.contactId);

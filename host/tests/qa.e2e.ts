@@ -691,7 +691,7 @@ const allow = [
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
 const TARGETS = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
-  "Hesabı kapalı": "Borçlar ve tahsilat",
+  "Borç yok": "Borçlar ve tahsilat",
   "Mutfak gideri tıkalı.": "Arıza ve bakım",
   "Cumartesi sabah: yer boşaldı": "Adaylar",
   // Whatever the number is by then: it follows the day and what was pressed before.

@@ -228,7 +228,7 @@ describe("the places", () => {
     });
     const leave = { unit, role: "tenant", contact: null };
     expect(club.why("units.owner.change", { ...leave, on: TODAY })).toContain(
-      "hesabı kapalı değil"
+      "borcu ya da alacağı duruyor"
     );
     const [gone] = hold(unit, "tenant", null, "2026-12-23");
     expect(gone).toMatchObject({ name: "Ece", to: TODAY, balance: 8_069 });

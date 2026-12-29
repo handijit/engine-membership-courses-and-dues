@@ -50,8 +50,11 @@ All notable changes to this package are documented here. The format follows
 - A family is one line of the debts, with each child's part; the empty accounts of its members are not listed.
 - "Toplu aidat" is a button of the dues page, no longer behind "Diğer işlemler".
 - A reason is never demanded; one left out reads "Neden yazılmadı".
-- `@handijitcom/domain-treasury` 3.19.0, `@handijitcom/domain-commercial-document` 2.29.0, `@handijitcom/domain-party` 1.26.0, `@handijitcom/domain-scheduling` 1.9.0, `@handijitcom/domain-billing-schedule` 1.8.0, `@handijitcom/engine-kit` 2.31.0, `@handijitcom/ui` 4.30.0, `@handijitcom/app-kit` 8.31.0, `@handijitcom/electron` 2.9.0,
-  `@handijitcom/doc-template` 1.9.0.
+- `@handijitcom/app-kit` 8.31.1, `@handijitcom/ui` 4.31.0, `@handijitcom/electron` 2.9.0, `@handijitcom/engine-kit` 2.33.0,
+  `@handijitcom/doc-template` 1.9.0, `@handijitcom/domain-treasury` 3.21.0, `@handijitcom/domain-commercial-document`
+  2.31.1, `@handijitcom/domain-party` 1.27.0, `@handijitcom/domain-scheduling` 1.9.0,
+  `@handijitcom/domain-billing-schedule` 1.8.0, `@handijitcom/domain-commission` 1.8.0, `@handijitcom/domain-employee`
+  1.10.0.
 
 ### Fixed
 
@@ -59,6 +62,8 @@ All notable changes to this package are documented here. The format follows
   when the account holds less, and written once it is said yes to, as an expense and a transfer are. They were refused
   with no way on.
 - Places and invoices open on the first of their tabs, "Tümü".
+- A debt, a payment and a record are called so where a sentence said "hesap" or "kart" of a person or a family;
+  a flat that owes nothing reads "Borç yok", not "Hesabı kapalı".
 - The line under an enrolment's name is read whole: its fee and debt stand in its card. "Yeni hizmet" stands apart from
   the choice over it.
 - Without a valid license the marks of a roll, the cells of the grids (meters, scores, answers, the budget, the day

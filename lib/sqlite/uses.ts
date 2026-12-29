@@ -149,7 +149,7 @@ const registerUses = (
       named(table, column),
       why,
     ]);
-  const LEFT = "ayrıldıysa kartında “Çalışıyor” işaretini kaldırın.";
+  const LEFT = "ayrıldıysa sayfasında “Çalışıyor” işaretini kaldırın.";
   const uses = new Map<string, readonly Use[]>([
     [
       STAFF_TYPE,
@@ -166,7 +166,7 @@ const registerUses = (
       [
         [
           named("employee_staff", "contact_id"),
-          `Bu kişi bir {lower:staff}; kartı buradan silinmez. İşten ${LEFT}`,
+          `Bu kişi bir {lower:staff}; kaydı buradan silinmez. İşten ${LEFT}`,
         ],
         ...CONTACT_USES,
       ],

@@ -61,7 +61,7 @@ const createDeposits = ({
     if (found === null)
       throw membershipError(
         "NOT_FOUND",
-        "Hesap bulunamadı; silinmiş olabilir."
+        "Kayıt bulunamadı; silinmiş olabilir."
       );
     return found.kind === "person"
       ? (party.contacts.get(found.contactId)?.name as string)

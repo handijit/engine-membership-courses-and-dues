@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { DEFAULT_ALLOW, DEFAULT_TERMS } from "@handijitcom/qa";
 import ts from "typescript";
 import { expect, it } from "vitest";
 
@@ -42,6 +43,31 @@ const RIGHT: readonly (readonly [file: RegExp, text: RegExp, why: string])[] = [
   [/^sqlite\/leads\.ts$/u, /^Aday$/u, "a kind of file no screen shows"],
 ];
 
+/**
+ * qa's words no screen says, a "hesap" the first of them. An English one in small letters is a name
+ * in the code; what a screen shows is read there again.
+ */
+const isForbidden = (text: string): boolean => {
+  // "Hesabı kapalı" reads as an account somebody closed: "Borç yok".
+  const said = DEFAULT_ALLOW.filter(
+    (allowed) => allowed !== "Hesabı kapalı"
+  ).reduce<string>(
+    (rest, allowed) => rest.replace(allowed, ""),
+    text.replaceAll(/\b(dashboard|entity|status|workflow)\b/gu, "")
+  );
+  return DEFAULT_TERMS.some(({ pattern }) => new RegExp(pattern).test(said));
+};
+const ALLOWED: typeof RIGHT = [
+  [/contract/u, /./u, "a contract's text is its law's"],
+  [
+    /^react\/(help\.tsx|tours\.ts|pages\/(Gate|Person)Page\.tsx)$|^sqlite\/(outputs|modules\/gate)\.ts$/u,
+    /kart/iu,
+    "the member's own card, printed and read at the door",
+  ],
+  [/^react\/help\.tsx$/u, /kesintiyi hesaplar/u, "a verb: it works out"],
+  [/^sqlite\/letters\.ts$/u, /^Hesap: ….$/u, "a bank account's number"],
+];
+
 const files = readdirSync(LIB, { recursive: true, encoding: "utf8" })
   .filter((path) => /\.tsx?$/u.test(path))
   .map((path) => join(LIB, path));
@@ -63,7 +89,12 @@ const textOf = (node: ts.Node): string | null =>
         node.templateSpans.map(({ literal }) => `…${literal.text}`).join("")
       : null;
 
-const fixedIn = (path: string): readonly string[] => {
+/** The texts of a file that say a word, but for where it is right. */
+const saying = (
+  path: string,
+  isSaid: (text: string) => boolean,
+  right: typeof RIGHT
+): readonly string[] => {
   const source = ts.createSourceFile(
     path,
     readFileSync(path, "utf8"),
@@ -80,10 +111,10 @@ const fixedIn = (path: string): readonly string[] => {
       .trim();
     if (
       text !== undefined &&
-      WORDS.test(text) &&
+      isSaid(text) &&
       !/\b(SELECT|FROM)\b/u.test(text) &&
       !isSought(node) &&
-      !RIGHT.some(([where, what]) => where.test(file) && what.test(text))
+      !right.some(([where, what]) => where.test(file) && what.test(text))
     )
       found.push(`${file}: ${text}`);
     ts.forEachChild(node, visit);
@@ -94,5 +125,13 @@ const fixedIn = (path: string): readonly string[] => {
 
 it("no sentence says a word the program may call otherwise", () => {
   // Say it with `term`/`lower` (`{term:…}` in a record), in a form of `ENGINE_TERMS`, or around it.
-  expect(files.flatMap(fixedIn)).toEqual([]);
+  expect(
+    files.flatMap((path) => saying(path, (text) => WORDS.test(text), RIGHT))
+  ).toEqual([]);
+});
+
+it("no sentence says a word qa forbids", () => {
+  expect(files.flatMap((path) => saying(path, isForbidden, ALLOWED))).toEqual(
+    []
+  );
 });

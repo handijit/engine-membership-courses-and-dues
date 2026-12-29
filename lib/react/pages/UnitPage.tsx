@@ -216,7 +216,7 @@ const UnitPage = ({
               ...(isFlat
                 ? {
                     status: {
-                      label: owed === 0 ? "Hesabı kapalı" : formatBalance(owed),
+                      label: owed === 0 ? "Borç yok" : formatBalance(owed),
                       tone:
                         owed > 0 ? ("warning" as const) : ("success" as const),
                     },
@@ -392,7 +392,7 @@ const UnitPage = ({
                               <Reference
                                 text={
                                   each.balance === 0
-                                    ? "Hesabı kapalı"
+                                    ? "Borç yok"
                                     : formatBalance(each.balance)
                                 }
                                 onOpen={open("account", each.account)}

@@ -405,7 +405,7 @@ const partyModule = (
     if (party.accounts.get(accountId as AccountId) === null)
       throw membershipError(
         "NOT_FOUND",
-        "Hesap bulunamadı; silinmiş olabilir."
+        "Kayıt bulunamadı; silinmiş olabilir."
       );
     return accountId as AccountId;
   };

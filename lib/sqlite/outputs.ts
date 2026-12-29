@@ -98,7 +98,7 @@ const registerOutputs = (
     if (account === null)
       throw membershipError(
         "NOT_FOUND",
-        "Hesap bulunamadı; silinmiş olabilir."
+        "Kayıt bulunamadı; silinmiş olabilir."
       );
     const payer = people.need(account.contactId);
     return {

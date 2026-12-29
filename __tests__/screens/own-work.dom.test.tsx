@@ -285,6 +285,8 @@ describe("a flat", () => {
     expect(
       screen.getByText(/malik ya da kiracı eklenince burada görünür/)
     ).toBeTruthy();
+    // "Hesabı kapalı" was read as an account somebody closed.
+    expect(screen.getByText("Borç yok")).toBeTruthy();
     expect(has("button", "Tahsil et")).toBe(false);
   });
 

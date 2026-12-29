@@ -114,7 +114,7 @@ describe("one of the staff, brought in and used", () => {
       (club, id) => {
         group(club, { instructor: id });
       },
-      "bir grubun başında. İşten ayrıldıysa kartında “Çalışıyor” işaretini kaldırın.",
+      "bir grubun başında. İşten ayrıldıysa sayfasında “Çalışıyor” işaretini kaldırın.",
     ],
     [
       "a lesson",
@@ -247,7 +247,7 @@ describe("one of the staff, brought in and used", () => {
       ids[0]
     ) as [Row];
     expect(club.why("party.contact:remove", card)).toContain(
-      "kartı buradan silinmez"
+      "kaydı buradan silinmez"
     );
     expect(club.get("staff.employee", ids[0])["phone"]).toBe("+905321112233");
     expect(
