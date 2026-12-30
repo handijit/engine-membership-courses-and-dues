@@ -230,7 +230,7 @@ const helpOf = (
             body: (
               <p>
                 Güzergâha durakları saatleriyle yazın, Yolcu ekle ile kimin
-                nerede bindiğini belirleyin. O gün binmeyecek biri olursa Bugün
+                nerede bindiğini belirleyin. O gün binmeyecek biri olursa Biniş
                 sekmesinde Binmeyecek&apos;e basın: föyden çıkar, şoföre hazır
                 mesaj açılır. Dönen föyü aynı sekmede işaretleyin.
               </p>

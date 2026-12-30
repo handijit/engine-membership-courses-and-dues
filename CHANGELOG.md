@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-31
+
+### Fixed
+
+- Help and the guided tours name the buttons and tabs that are on the screens today: "Geldi" on an arrival's row, "Hesap
+  dökümünü yazdır", the "Biniş" tab of a route, and how the day's log is written.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import {
   defineMembershipProgram,
   MENU_ITEMS,
@@ -65,4 +68,59 @@ describe("the words of a kind of business", () => {
       "help",
     ]);
   });
+});
+
+const SOURCES = join(import.meta.dirname, "../../lib/react");
+/** The files a screen's tabs stand in, where its name does not say them; a list's with its record's page. */
+const FILES: Readonly<Record<string, readonly string[]>> = {
+  settings: ["pages/SettingsScreen"],
+  invoices: ["pages/InvoicePages"],
+  "exam-questions": ["pages/ExamQuestionsPage"],
+  "dues-run": ["pages/DuesRunPage"],
+  "day-end": ["pages/DayEndPage"],
+  facility: ["pages/FacilityPage", "facility"],
+  contracts: ["pages/PartnersPage", "pages/ContractPage"],
+  exams: ["pages/ExamsPage", "pages/ExamPage"],
+  people: ["pages/PeoplePage", "pages/PersonPage"],
+  assessment: ["pages/MarksPage", "pages/AssessmentPage"],
+  marks: ["pages/MarksPage"],
+};
+const sourceOf = (view: string): string =>
+  (FILES[view] ?? [`pages/${view.charAt(0).toUpperCase()}${view.slice(1)}Page`])
+    .map((name) => readFileSync(join(SOURCES, `${name}.tsx`), "utf8"))
+    .join("");
+/** The tabs a sentence speaks of: "Biniş sekmesinde". */
+const TAB_WORDS =
+  /([\p{Lu}][\p{L}-]*(?: [\p{Ll}][\p{L}-]*){0,2}) sekmesi(?!nde bıraktığınız)/gu;
+
+it("help and tours speak of a tab only where a page has it", () => {
+  const face = programOf(["classroom", "apartment"]);
+  /** Whether a page writes these words, on its own or by the program's word for them. */
+  const writes = (page: string, words: string): boolean =>
+    page.includes(`"${words}"`) ||
+    [...page.matchAll(/term\("([^"]+)"\)/gu)].some(
+      ([, key = ""]) => face.term(key) === words
+    );
+  const told = [
+    ...helpOf(face).map(({ body, screens = [], route }) => ({
+      text: renderToStaticMarkup(body as ReactNode),
+      views: [...screens, (route as { view: string }).view],
+    })),
+    ...toursOf(face).flatMap(({ steps }) =>
+      steps.map(({ content, route }) => ({
+        text: content as string,
+        views: [(route as { view: string }).view],
+      }))
+    ),
+  ];
+  const seen = told.flatMap(({ text, views }) =>
+    [...text.matchAll(TAB_WORDS)].map(([, tab = ""]) => ({
+      tab,
+      page: views.map(sourceOf).join(""),
+    }))
+  );
+  expect(seen.length).toBeGreaterThan(15);
+  expect(
+    seen.filter(({ page, tab }) => !writes(page, tab)).map(({ tab }) => tab)
+  ).toEqual([]);
 });

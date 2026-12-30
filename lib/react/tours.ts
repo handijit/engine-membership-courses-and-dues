@@ -335,7 +335,7 @@ const toursOf = (
           tab("Tümü"),
           [
             "Ödeyeni bulun",
-            "Adı arayıp satıra tıklayın. Açılan sayfada dökümün üstündeki Yazdır, seçili tarihlerin dökümünü hazırlar.",
+            "Adı arayıp satıra tıklayın. Açılan sayfada dökümün üstündeki Hesap dökümünü yazdır, seçili tarihlerin dökümünü hazırlar.",
           ],
           { view: "dues", tab: "all" }
         ),
@@ -489,7 +489,7 @@ const toursOf = (
           tab("Bekleniyor"),
           [
             "Varış",
-            "Gelenin satırında Varış al’a basmanız yeter; saati kendiliğinden yazılır.",
+            "Gelenin satırında Geldi’ye basmanız yeter; saati kendiliğinden yazılır.",
           ],
           { view: "flow", tab: "expected" }
         ),
@@ -515,7 +515,7 @@ const toursOf = (
           menu(label("logbook")),
           [
             "Günlük kayıt",
-            "Hücreye tıklayıp yazın; sütunun başlığından herkese aynısını yazabilirsiniz.",
+            "Hücreye tıklayıp yazın; Enter alta, Tab yana geçer. Bitince Kaydet’e basın.",
           ],
           { view: "logbook" }
         ),
