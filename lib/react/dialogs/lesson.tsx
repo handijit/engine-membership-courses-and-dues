@@ -25,7 +25,7 @@ import {
   useSave,
 } from "../kit";
 import type { Named } from "../kit";
-import { dayAfter, hourOf, lessonTime } from "../lesson";
+import { dayAfter, hourOf, lessonTime, ownerOf } from "../lesson";
 import type { BoardLesson } from "../lesson";
 
 /** How far ahead a place is looked for in the lessons. */
@@ -217,15 +217,93 @@ const ReasonField = ({
 const whyOf = (reason: string): string | null =>
   reason.trim() === "" ? null : reason.trim();
 
+type Whose = "group" | "person";
+type LessonOwner = {
+  readonly whose: Whose;
+  readonly group: Named | null;
+  readonly person: Named | null;
+};
+/** The owner as the channels ask for it; null while nobody is chosen. */
+const chosenOf = (
+  owner: LessonOwner
+): { readonly [key in Whose]?: string } | null => {
+  const chosen = owner[owner.whose];
+  return chosen === null ? null : { [owner.whose]: chosen.id };
+};
+/** Whose the lesson is: a group's, or one person's own, for whom no group is opened. */
+const OwnerField = ({
+  value,
+  onChange,
+  error,
+}: {
+  readonly value: LessonOwner;
+  readonly onChange: (owner: LessonOwner) => void;
+  readonly error: string | undefined;
+}): ReactElement => {
+  const { lower, term } = useEngine();
+  const { whose } = value;
+  return (
+    <>
+      <FormGridItem span={12}>
+        <Field label="Kime">
+          {(props) => (
+            <ChipGroup<Whose>
+              {...props}
+              label="Kime"
+              options={[
+                { value: "group", label: term("group") },
+                {
+                  value: "person",
+                  label: `Bir ${lower("person")} (özel ${lower("lesson")})`,
+                },
+              ]}
+              value={whose}
+              onChange={(next) => onChange({ ...value, whose: next ?? whose })}
+            />
+          )}
+        </Field>
+      </FormGridItem>
+      <FormGridItem span={12}>
+        {whose === "group" ? (
+          <RecordChoice
+            channel="program.group"
+            label={term("group")}
+            value={value.group}
+            onChange={(group) => onChange({ ...value, group })}
+            filters={{ status: ["open", "planned"] }}
+            placeholder="Ad"
+            error={error}
+            isRequired
+          />
+        ) : (
+          <RecordChoice
+            channel="party.contact"
+            label={term("person")}
+            value={value.person}
+            onChange={(person) => onChange({ ...value, person })}
+            filters={{ status: ["active"] }}
+            error={error}
+            isRequired
+          />
+        )}
+      </FormGridItem>
+    </>
+  );
+};
+const NOBODY: LessonOwner = { whose: "group", group: null, person: null };
+
 /** Yeni ders, or a lesson's day, hour, teacher and room changed. */
 const SessionDialog = ({
   lesson,
   startsAt,
+  person,
   onClose,
   onSaved,
 }: {
   /** Null: a new one. */
   readonly lesson: BoardLesson | null;
+  /** On whose card a lesson of their own is written. */
+  readonly person?: Named | undefined;
   /** Where the calendar was pressed. */
   readonly startsAt?: string | undefined;
   readonly onClose: () => void;
@@ -236,9 +314,10 @@ const SessionDialog = ({
   const first = lesson?.startsAt ?? startsAt;
   const named = (id: string | null, name: string | null): Named | null =>
     id === null ? null : { id, name: name ?? "" };
-  const [group, setGroup] = useState<Named | null>(
-    lesson === null ? null : named(lesson.group, lesson.title)
+  const [owner, setOwner] = useState<LessonOwner>(
+    person === undefined ? NOBODY : { ...NOBODY, whose: "person", person }
   );
+  const chosen = lesson === null ? chosenOf(owner) : ownerOf(lesson);
   const [day, setDay] = useState(first?.slice(0, 10) ?? today());
   const [time, setTime] = useState(first === undefined ? OPENS : hourOf(first));
   const [minutes, setMinutes] = useState(String(lesson?.duration ?? LENGTH));
@@ -273,7 +352,7 @@ const SessionDialog = ({
               {
                 id: lesson?.id ?? null,
                 ...(lesson === null ? {} : { version: lesson.version }),
-                group: group?.id,
+                ...chosen,
                 startsAt: `${day}T${time}`,
                 duration: Number(minutes),
                 ...(lesson === null && instructor === null
@@ -287,7 +366,9 @@ const SessionDialog = ({
             );
             count = saved.count ?? 1;
           },
-          { group: group === null && `${term("group")} seçin.` }
+          {
+            group: chosen === null && `${term(owner.whose)} seçin.`,
+          }
         );
         if (!isDone) return;
         onClose();
@@ -304,18 +385,11 @@ const SessionDialog = ({
     >
       <FormGrid>
         {lesson === null && (
-          <FormGridItem span={12}>
-            <RecordChoice
-              channel="program.group"
-              label={term("group")}
-              value={group}
-              onChange={setGroup}
-              filters={{ status: ["open", "planned"] }}
-              placeholder="Ad"
-              error={save.fieldError("group")}
-              isRequired
-            />
-          </FormGridItem>
+          <OwnerField
+            value={owner}
+            onChange={setOwner}
+            error={save.fieldError("group")}
+          />
         )}
         <FormGridItem span={4}>
           <DayField
@@ -348,7 +422,7 @@ const SessionDialog = ({
             value={instructor}
             onChange={setInstructor}
             placeholder="Ad"
-            {...(lesson === null
+            {...(lesson === null && owner.whose === "group"
               ? { hint: `Boşsa ${lower("group.gen")} bilgilerindeki yazılır.` }
               : {})}
           />
@@ -404,7 +478,9 @@ const SeriesDialog = ({
 }): ReactElement => {
   const { call, lower, term } = useEngine();
   const said = useSaid();
-  const [group, setGroup] = useState<Named | null>(null);
+  const [owner, setOwner] = useState(NOBODY);
+  const chosen = chosenOf(owner);
+  const [instructor, setInstructor] = useState<Named | null>(null);
   const [days, setDays] = useState<string[]>([]);
   const [time, setTime] = useState(OPENS);
   const [minutes, setMinutes] = useState(String(LENGTH));
@@ -413,7 +489,11 @@ const SeriesDialog = ({
   const [reason, setReason] = useState("");
   const save = useSave(["group", "slots", "from", "until"]);
   const plan = {
-    group: group?.id,
+    ...chosen,
+    // A group's lessons take its own teacher; one's own has no other to take.
+    ...(owner.whose === "person" && instructor !== null
+      ? { instructor: instructor.id }
+      : {}),
     slots: days.map((weekday) => ({
       weekday: Number(weekday),
       startsAt: time,
@@ -422,7 +502,7 @@ const SeriesDialog = ({
     from,
     until,
   };
-  const isReady = group !== null && days.length > 0 && Number(minutes) >= 5;
+  const isReady = chosen !== null && days.length > 0 && Number(minutes) >= 5;
   const seen = useLoad(
     () =>
       isReady
@@ -439,7 +519,7 @@ const SeriesDialog = ({
       submitLabel="Programa yaz"
       isSubmitting={save.isSaving}
       reads={[seen]}
-      isDirty={group !== null || days.length > 0}
+      isDirty={chosen !== null || days.length > 0}
       error={save.error}
       footerNote={
         seen.data === null
@@ -458,7 +538,7 @@ const SeriesDialog = ({
             ).count;
           },
           {
-            group: group === null && `${term("group")} seçin.`,
+            group: chosen === null && `${term(owner.whose)} seçin.`,
             slots: days.length === 0 && "En az bir gün seçin.",
           }
         );
@@ -471,18 +551,23 @@ const SeriesDialog = ({
       testId="series-dialog"
     >
       <FormGrid>
-        <FormGridItem span={12}>
-          <RecordChoice
-            channel="program.group"
-            label={term("group")}
-            value={group}
-            onChange={setGroup}
-            filters={{ status: ["open", "planned"] }}
-            placeholder="Ad"
-            error={save.fieldError("group")}
-            isRequired
-          />
-        </FormGridItem>
+        <OwnerField
+          value={owner}
+          onChange={setOwner}
+          error={save.fieldError("group")}
+        />
+        {owner.whose === "person" && (
+          <FormGridItem span={12}>
+            <RecordChoice
+              channel="staff.employee"
+              filters={{ active: true }}
+              label={term("staff")}
+              value={instructor}
+              onChange={setInstructor}
+              placeholder="Ad"
+            />
+          </FormGridItem>
+        )}
         <FormGridItem span={12}>
           <Field label="Günler" isRequired error={save.fieldError("slots")}>
             {(props) => (

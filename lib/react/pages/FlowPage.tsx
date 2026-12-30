@@ -4,7 +4,7 @@ import {
   lasting,
   MESSAGE_TEXTS,
 } from "@handijitcom/engine-membership-courses-and-dues";
-import { StatusBadge, toast, UIVariant } from "@handijitcom/ui";
+import { StatusBadge, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -13,6 +13,7 @@ import { choice, count, name, text } from "../columns";
 import { ArrivalDialog, nowTime, PickupDialog } from "../dialogs/handover";
 import {
   attempt,
+  toast,
   today,
   useEngine,
   useOpen,

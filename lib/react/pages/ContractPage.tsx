@@ -6,7 +6,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import { ContentCard, RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { AttachmentPanel } from "@handijitcom/domain-attachment/react";
-import { DataTable, formatMoney, toast } from "@handijitcom/ui";
+import { DataTable, formatMoney } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -17,6 +17,7 @@ import {
   RenewDialog,
   TerminateDialog,
 } from "../dialogs/contract";
+import { useDebtSaid } from "../debts";
 import { ReasonDialog } from "../dialogs/reason";
 import { useDocuments } from "../documents";
 import { Facts } from "../facts";
@@ -93,6 +94,7 @@ const ContractPage = ({
   const { call, print, recordOf, term } = useEngine();
   const navigation = useScreenNavigation();
   const said = useSaid();
+  const debtSaid = useDebtSaid();
   const [act, setAct] = useState<Act | null>(null);
   const close = (): void => setAct(null);
   const load = useLoad(async () => {
@@ -439,8 +441,19 @@ const ContractPage = ({
               accrual: act.takeBack.id,
               reason,
             });
-            toast.success("Borç geri alındı.");
             load.reload();
+            await debtSaid(
+              "Borç geri alındı.",
+              {
+                debt: act.takeBack.id,
+                before: {
+                  amount: act.takeBack.amount,
+                  dueOn: act.takeBack.dueOn,
+                },
+                left: null,
+              },
+              load.reload
+            );
           }}
         />
       )}

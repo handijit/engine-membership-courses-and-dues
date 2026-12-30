@@ -772,6 +772,7 @@ describe("attendance", () => {
     expect(week).toContain(
       "<strong>18:00–19:30</strong><br>A1 Akşam<br>Deniz Ak"
     );
+    expect(paper("timetable", "2026-12-14", {})).toContain("A1 Akşam");
     const marks = ids.flatMap((session) =>
       people.map(({ contact }) => ({ session, contact, status: "present" }))
     );

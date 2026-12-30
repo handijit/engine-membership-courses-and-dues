@@ -14,15 +14,17 @@ import {
   runQa,
 } from "@handijitcom/qa";
 import type { QaPage } from "@handijitcom/qa";
-import { test } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { formatMoney, todayIso } from "@handijitcom/app-kit";
 import { addDays } from "@handijitcom/date";
 
 import { PROGRAM } from "../program";
+import { pressedOf, titleOf } from "./buttons";
 import {
   answerDialogs,
+  closeTabs,
   menu as press,
   more as under,
   openRow,
@@ -214,9 +216,55 @@ const ASSEMBLY = [
   },
 ];
 
+/**
+ * The day's page. One who is late is named on it and their name opens the day's flow, not their own
+ * page; who is late follows the hour the test runs at. On every other screen the name is the person's.
+ */
+const late = new Set<string>();
+const forgetLate = (): void => {
+  for (const name of late) delete TARGETS[name];
+  late.clear();
+};
+const TODAY = {
+  name: "Bugün",
+  open: async (qaPage: QaPage): Promise<void> => {
+    const page = asPage(qaPage);
+    await menu(page, "Bugün");
+    await page.locator(".hd-home__tile").first().waitFor();
+    const rows = page
+      .locator(".hd-home__row")
+      .filter({ hasText: "bekleniyordu" });
+    for (const name of await rows
+      .locator(".hd-home__row-title")
+      .allInnerTexts()) {
+      late.add(name);
+      TARGETS[name] = "Günün akışı";
+    }
+  },
+};
+
+/** The page each figure under the page opens; its button is named with the amount, which changes. */
+const FIGURES: Record<string, string> = {
+  Bugünkü: "Yoklama",
+  Alacak: "Borçlar ve tahsilat",
+  Gecikmiş: "Borçlar ve tahsilat",
+  Kasa: "Kasa ve giderler",
+  Banka: "Kasa ve giderler",
+};
+const nameFigures = async (page: Page): Promise<void> => {
+  const figures = page
+    .locator(".hd-status-bar button")
+    .filter({ visible: true });
+  for (const said of await figures.allInnerTexts()) {
+    const label = said.replace(/\s+/gu, " ").trim();
+    const opened = FIGURES[label.split(" ")[0] ?? ""];
+    if (opened !== undefined) TARGETS[label] = opened;
+  }
+};
+
 /** A course's screens. */
 const COURSE = [
-  { name: "Bugün", open: { menu: "Bugün" } },
+  TODAY,
   {
     name: "Öğrenciler",
     open: { menu: "Öğrenciler" },
@@ -689,7 +737,7 @@ const allow = [
 ];
 
 /** Where a link lands that is not named after its page: a reminder's person, a flat's own account. */
-const TARGETS = {
+const TARGETS: Record<string, string> = {
   "Deneme sınavı sonucunu konuş": "Öğrenciler",
   "Borç yok": "Borçlar ve tahsilat",
   "Mutfak gideri tıkalı.": "Arıza ve bakım",
@@ -753,6 +801,48 @@ const TARGETS = {
     "Toplantılar ve kararlar",
 };
 
+/** The fields of the page itself: a choice from a list and one of a dialog are other things. */
+const FIELDS =
+  "input:not([type=checkbox], [type=radio], [type=file], [type=search], [role=combobox], [readonly]), textarea:not([readonly])";
+/** Types in every field of the page and says what each holds then. */
+const typeEverywhere = async (page: Page): Promise<readonly string[]> => {
+  const fields = page.locator(FIELDS).filter({ visible: true });
+  for (let index = 0; index < (await fields.count()); index += 1) {
+    const field = fields.nth(index);
+    if (!(await field.isEditable())) continue;
+    const { mode, type } = await field.evaluate((each: HTMLInputElement) => ({
+      mode: each.inputMode,
+      type: each.type,
+    }));
+    await field.fill(
+      type === "date"
+        ? addDays(todayIso(), 3)
+        : type === "time"
+          ? "10:15"
+          : type === "tel"
+            ? "0532 111 22 33"
+            : type === "number" || mode === "numeric" || mode === "decimal"
+              ? "7"
+              : "Deneme"
+    );
+    await field.blur();
+  }
+  return typedIn(page);
+};
+const typedIn = async (page: Page): Promise<readonly string[]> => {
+  // What is read for it is read again when its tab comes back: that is waited for too.
+  await page.waitForTimeout(400);
+  await expect(page.locator("[aria-busy=true]:visible")).toHaveCount(0);
+  return page
+    .locator(FIELDS)
+    .filter({ visible: true })
+    .evaluateAll((all: HTMLInputElement[]) => all.map(({ value }) => value));
+};
+
+/** The kind whose every button and field is tried here, and the screens of another no program tries. */
+const PRESSED = "Kurs";
+const ONLY_HERE = ["Rapor: Devir teslim raporu", "Rapor: Fon durumu"];
+
 /** The screens that only write: their way in is greyed while the program is read-only. */
 const WRITING = [
   "İçe aktarma",
@@ -771,6 +861,8 @@ const app = (host: Parameters<typeof electronHooks>[0]) => ({
   name: PROGRAM.name,
   surface: "desktop" as const,
   ...electronHooks(host),
+  // Each screen is looked at as it opens, not as the one before it left its tab.
+  reset: (page: QaPage) => closeTabs(asPage(page)),
 });
 
 /** What a template cannot know: the names of the sample's records, and where a kind is listed. */
@@ -803,6 +895,53 @@ const IMPORTS = {
     { contact: "Sevgi Arslan", service: "Aylık aidat" },
     "Ziraat Bankası"
   ),
+};
+
+/** The tables on the open page with an amount, and those whose last amount is past what is seen. */
+const moneyOutOfSight = (): { count: number; cut: string[] } => {
+  const cut: string[] = [];
+  let count = 0;
+  // "1.200,00 TL borçlu" is an amount too, whatever kind of column it stands in.
+  const amount = /\d,\d{2} TL(?: \p{L}+)?$/u;
+  for (const table of document.querySelectorAll<HTMLElement>(
+    "table, [role=grid]"
+  )) {
+    if (!table.checkVisibility()) continue;
+    const cells = [
+      ...table.querySelectorAll<HTMLElement>("tbody td, [role=gridcell]"),
+    ].filter(
+      (cell) =>
+        cell.className.includes("cell--money") ||
+        amount.test(cell.innerText.trim())
+    );
+    if (cells.length === 0) continue;
+    count += 1;
+    let holder = table.parentElement!;
+    while (
+      holder !== document.body &&
+      !/auto|scroll|hidden|clip/.test(getComputedStyle(holder).overflowX)
+    )
+      holder = holder.parentElement!;
+    const edge = Math.min(
+      holder.getBoundingClientRect().right,
+      window.innerWidth
+    );
+    const over = Math.max(
+      ...cells.map((cell) => {
+        // The words themselves, which may run over a cell that keeps its width.
+        const words = document.createRange();
+        words.selectNodeContents(cell);
+        const { right } = cell.getBoundingClientRect();
+        const said = words.getBoundingClientRect().right;
+        return Math.max(right - edge, said - edge, said - right);
+      })
+    );
+    if (over > 1)
+      cut.push(
+        `${table.querySelector("thead, [role=row]")?.textContent.replace(/\s+/g, " ") ?? ""}: ${String(Math.round(over))}px`
+      );
+  }
+  return { count, cut };
 };
 
 /** `QA_SCREENS="Ders|Grup"`: the button and typing tours of these screens alone. */
@@ -898,25 +1037,161 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
     assertQaPassed(report);
   });
 
+  // A long description never pushes the amounts out of sight on the smallest screen it is sold for.
+  test(`the last amount of every table is seen at 1280x720: ${kind}`, async () => {
+    test.setTimeout(10 * 60_000);
+    const { app: host, page } = await launchHost();
+    page.setDefaultTimeout(10_000);
+    await passFirstStart(page, {
+      company: "Demir Ticaret",
+      isSample: true,
+      kind,
+    });
+    await host.evaluate(({ BrowserWindow, dialog }) => {
+      BrowserWindow.getAllWindows()[0]?.setContentSize(1280, 720);
+      // No file is picked: a button that asks for one waits for the answer.
+      dialog.showOpenDialog = () =>
+        Promise.resolve({ canceled: true, filePaths: [] });
+    });
+    let measured = 0;
+    const measure = async (name: string): Promise<void> => {
+      // What is read is drawn once nothing says it is still loading.
+      await expect(page.locator("[aria-busy=true]:visible"), name).toHaveCount(
+        0
+      );
+      const { count, cut } = await page.evaluate(moneyOutOfSight);
+      measured += count;
+      expect.soft(cut, name).toEqual([]);
+    };
+    for (const { name, open, tabs = [] } of ROUTES[kind] as readonly {
+      name: string;
+      open: { menu: string } | ((page: QaPage) => Promise<void>);
+      tabs?: readonly string[];
+    }[]) {
+      // Each page from its beginning: a list is otherwise where the page before left it.
+      await closeTabs(page);
+      await (typeof open === "function"
+        ? open(page as unknown as QaPage)
+        : menu(page, open.menu));
+      await measure(name);
+      for (const each of tabs) {
+        await tab(page, new RegExp(`^${each}`));
+        await measure(`${name}, ${each}`);
+      }
+    }
+    // Every account's statement: the widest amounts and words are not the first one's.
+    const all = async (): Promise<Locator> => {
+      await closeTabs(page);
+      await menu(page, "Borçlar ve tahsilat");
+      await tab(page, /^Tümü/);
+      await expect(page.locator("[aria-busy=true]:visible")).toHaveCount(0);
+      return page.locator("tbody tr").filter({ visible: true });
+    };
+    const accounts = await (await all()).count();
+    let statements = 0;
+    for (let index = 0; index < accounts; index += 1) {
+      await (
+        await all()
+      )
+        .nth(index)
+        .getByRole("cell")
+        .filter({ hasNot: page.locator("[data-ui-cell-stop]") })
+        .first()
+        .click();
+      await page
+        .getByTestId(/^(person|account)$/)
+        .filter({ visible: true })
+        .waitFor();
+      await measure(`Hesap ${String(index + 1)}`);
+      // Who owes nothing of their own is shown the family's account in its place.
+      if (
+        await page
+          .getByRole("button", { name: "Hesap dökümünü yazdır" })
+          .filter({ visible: true })
+          .isVisible()
+      )
+        statements += 1;
+    }
+    expect(statements).toBeGreaterThan(3);
+    // A page without amounts proves nothing.
+    expect(measured).toBeGreaterThan(10);
+    await host.close();
+  });
+
+  // A page behind another tab is read again when it comes back: what was typed on it stays.
+  test(`what is typed on a page is there when its tab comes back: ${kind}`, async () => {
+    test.setTimeout(10 * 60_000);
+    const { app: host, page } = await launchHost();
+    page.setDefaultTimeout(10_000);
+    await passFirstStart(page, {
+      company: "Demir Ticaret",
+      isSample: true,
+      kind,
+    });
+    await host.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = () =>
+        Promise.resolve({ canceled: true, filePaths: [] });
+    });
+    const strip = page.getByRole("navigation", { name: "Açık sekmeler" });
+    const typed: string[] = [];
+    for (const { name, open } of ROUTES[kind] as readonly {
+      name: string;
+      open: { menu: string } | ((page: QaPage) => Promise<void>);
+    }[]) {
+      await closeTabs(page);
+      await (typeof open === "function"
+        ? open(page as unknown as QaPage)
+        : menu(page, open.menu));
+      // A window over the page keeps the user on it: there is no other tab to go to.
+      if (await page.locator("dialog[open]").first().isVisible()) continue;
+      const before = await typeEverywhere(page);
+      const shown = strip.locator("[aria-current=page]");
+      const label = (await shown.count()) === 0 ? "" : await shown.innerText();
+      if (before.length === 0 || label === "" || label === "Bugün") continue;
+      typed.push(name);
+      await strip.getByRole("button", { name: "Bugün", exact: true }).click();
+      await expect(page.locator(".hd-home__tile").first()).toBeVisible();
+      await strip.getByRole("button", { name: label, exact: true }).click();
+      expect.soft(await typedIn(page), name).toEqual(before);
+    }
+    console.log(`Yazılan sayfalar (${kind}): ${typed.join(", ")}`);
+    expect(typed).not.toEqual([]);
+    await host.close();
+  });
+
   // Every button of every screen pressed and every field typed in, a few screens at a time: pressing
   // changes the data, so each group starts on a sample of its own. Neither depends on theme or size.
+  // Here for the kind with the most screens; a program presses those this list does not hold itself.
   const GROUP = 5;
   const screens = ROUTES[kind].filter(
-    ({ name }) => PICKED === undefined || PICKED.includes(name)
+    ({ name }) =>
+      (kind === PRESSED || ONLY_HERE.includes(name)) &&
+      (PICKED === undefined || PICKED.includes(name))
   );
-  for (let from = 0; from < screens.length; from += GROUP) {
-    // A button pressed on the screen before may have changed something there: the menu then asks.
-    const group = screens.slice(from, from + GROUP).map((route) => {
-      const { open } = route;
-      return typeof open === "object" && "menu" in open
-        ? {
-            ...route,
-            open: (page: QaPage) => menu(asPage(page), open.menu),
-          }
-        : route;
-    });
-    for (const check of ["buttons", "typing"] as const)
-      test(`QA ${check}: ${group.map(({ name }) => name).join(", ")}`, async () => {
+  const routes = screens.map((route) => {
+    const { open } = route;
+    return {
+      ...route,
+      open: async (page: QaPage): Promise<void> => {
+        forgetLate();
+        // A button pressed on the screen before may have changed something there: the menu then asks.
+        await (typeof open === "function"
+          ? open(page)
+          : menu(asPage(page), open.menu));
+        await nameFigures(asPage(page));
+      },
+    };
+  });
+  const typed = Array.from(
+    { length: Math.ceil(routes.length / GROUP) },
+    (_, at) => ({ routes: routes.slice(at * GROUP, (at + 1) * GROUP) })
+  );
+  for (const [check, runs] of [
+    ["buttons", pressedOf(routes)],
+    ["typing", typed],
+  ] as const)
+    for (const [at, run] of runs.entries())
+      test(`QA ${check}: ${titleOf(run.routes)}`, async () => {
         test.setTimeout(30 * 60_000);
         const { app: host, page } = await launchHost();
         await passFirstStart(page, {
@@ -930,20 +1205,19 @@ for (const kind of ["Kurs", "Site yönetimi"] as const satisfies Kind[]) {
             app: app(host),
             engine: ENGINE,
             allow,
-            routes: group,
+            ...run,
             targets: TARGETS,
             viewports: [{ width: 1280, height: 800 }],
             themes: ["light"],
           }),
           {
-            out: join(REPORTS_FOLDER, `${check}-${kind}-${from / GROUP}`),
+            out: join(REPORTS_FOLDER, `${check}-${kind}-${String(at)}`),
             checks: [check],
           }
         );
         await host.close();
         assertQaPassed(report);
       });
-  }
 }
 
 test("QA gates of the read-only program", async () => {
@@ -968,7 +1242,6 @@ test("QA gates of the read-only program", async () => {
   assertQaPassed(report);
 });
 
-// Last: what passed above, for the programs of this engine to leave out of their own runs.
 test("QA screen list", () => {
   keepScreenList({
     reports: REPORTS_FOLDER,

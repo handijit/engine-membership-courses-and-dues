@@ -18,6 +18,51 @@ export const answerDialogs = (
 export const menu = (page: Page, name: string) =>
   page.getByRole("link", { name, exact: true }).first().click();
 
+/**
+ * Leaves "Bugün" alone open, as the program starts: a page in a tab stays as it was left, and a test
+ * that means a page as it opens would find it so. Pressed in the page, as a question may stand over it.
+ */
+export const closeTabs = async (page: Page): Promise<void> => {
+  /** Presses the first one in sight whose name passes; false when there is none. */
+  const press = (css: string, name: string): Promise<boolean> =>
+    page.evaluate(
+      async ([found, named]) => {
+        const target = [
+          ...document.querySelectorAll<HTMLElement>(found as string),
+        ].find(
+          (each) =>
+            each.checkVisibility() &&
+            new RegExp(named as string, "u").test(
+              each.getAttribute("aria-label") ?? each.textContent
+            )
+        );
+        target?.click();
+        // What it opens is drawn a frame after.
+        await new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done))
+        );
+        return target !== undefined;
+      },
+      [css, name]
+    );
+  await press('nav a[href="#today"]', "");
+  // A guided tour opens the whole menu. A tab that would not close is the test's to find.
+  for (let left = 60; left > 0; left -= 1) {
+    if (!(await press(".hd-tab-strip__close", "^(?!Bugün sekmesini kapat$)"))) {
+      // The question fades out: whoever comes next would still find its buttons.
+      await page
+        .getByRole("button", { name: /^Sil ve (kapat|çık)$/ })
+        .filter({ visible: true })
+        .first()
+        .waitFor({ state: "hidden" });
+      return;
+    }
+    // What was typed in it is asked about, by a dialog's own question or the page's.
+    await press("button", "^Sil ve (kapat|çık)$");
+  }
+  throw new Error("A tab stays open.");
+};
+
 export const settings = async (page: Page, section: string): Promise<void> => {
   await menu(page, "Ayarlar");
   await page
@@ -38,6 +83,9 @@ export const openRow = (page: Page, text: RegExp): Promise<void> =>
 
 export const button = (page: Page | Locator, name: string | RegExp) =>
   page.getByRole("button", { name, exact: typeof name === "string" }).first();
+/** Words on the open page: the tabs behind it keep theirs in the document, hidden. */
+export const seen = (page: Page, text: string | RegExp) =>
+  page.getByText(text).filter({ visible: true }).first();
 export const dialog = (page: Page) => page.getByRole("dialog").last();
 /** The tab of the open page. */
 export const tab = (page: Page, name: RegExp) =>
@@ -66,7 +114,7 @@ export const pick = async (
     .getByRole("option", { name: new RegExp(words) })
     .first()
     .click();
-  await expect(box).toContainText(words);
+  await expect(box).toHaveValue(new RegExp(words));
 };
 
 /** Fills a dialog's text fields by label and submits it; the dialog goes when it is done. */

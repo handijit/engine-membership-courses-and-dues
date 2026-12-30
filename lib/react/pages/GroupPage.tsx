@@ -9,7 +9,6 @@ import {
   DataTable,
   formatPhone,
   StatusBadge,
-  toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -23,6 +22,7 @@ import {
   capital,
   GROUP_TONES,
   textOf,
+  toast,
   useEngine,
   useOpen,
   useOption,
@@ -304,7 +304,7 @@ const GroupPage = ({
           onConfirm={() =>
             attempt(async () => {
               await call("program.group:remove", { id, version: row.version });
-              navigation.navigate({ view: "groups" });
+              navigation.replace({ view: "groups" });
               toast.success(`${named.name} silindi.`);
             })
           }

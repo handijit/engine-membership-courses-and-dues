@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
+import { pick } from "../support/bench";
 import { SITE } from "../support/programs";
 
 vi.mock("@handijitcom/electron/renderer", () => ({
@@ -144,7 +145,8 @@ it("opens an account with every day of it, and carries over what is before the d
   const old = await screen.findAllByRole("row", { name: /05\.01\.2020/ }, LONG);
   expect(old.at(-1)?.textContent).toContain("987,00");
   expect(screen.queryByRole("row", { name: /devreden/iu })).toBeNull();
-  fireEvent.change(screen.getByLabelText(/^Başlangıç/u), {
+  await pick("Dönem", "Tarih seç");
+  fireEvent.change(screen.getByLabelText("Başlangıç"), {
     target: { value: "2021-01-01" },
   });
   const row = await screen.findByRole(

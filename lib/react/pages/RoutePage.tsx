@@ -21,7 +21,6 @@ import {
   DateField,
   Field,
   formatPhone,
-  toast,
   UIVariant,
 } from "@handijitcom/ui";
 import {
@@ -44,6 +43,7 @@ import {
   formFields,
   saveCell,
   textOf,
+  toast,
   today,
   useEngine,
   useFieldSave,
@@ -640,7 +640,7 @@ const RoutePage = ({
                 id,
                 version: row.version,
               });
-              back();
+              navigation.replace({ view: "flow", tab: "routes" });
             })
           }
         />

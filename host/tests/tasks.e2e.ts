@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 
 import {
   answerDialogs,
+  closeTabs,
   ask,
   button,
   dialog,
@@ -22,6 +23,7 @@ import {
   settings,
   tab,
   toggle,
+  seen,
 } from "./drive";
 import type { Rows } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
@@ -92,7 +94,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await heading(page, "Kaya");
     await more(page, "Önceki borcunu yaz");
     await fillDialog(page, { Tutar: "750" }, "Kaydet");
-    await expect(page.getByText("750,00 TL").first()).toBeVisible();
+    await expect(seen(page, "750,00 TL")).toBeVisible();
     await more(page, "Fatura bilgileri");
     await toggle(page, "e-Fatura mükellefi");
     await fillDialog(page, { "Vergi dairesi": "Kadıköy" }, "Kaydet");
@@ -123,6 +125,8 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     await expect(row(page, /Güz/)).toBeVisible();
     for (const name of ["Sabah", "Akşam"]) {
       await menu(page, "Gruplar");
+      // The page is as it was left: at its periods.
+      await tab(page, /^Açık/);
       await button(page, "Yeni grup").click();
       await fillDialog(page, { Ad: name, Kontenjan: "1" }, "Kaydet");
       await heading(page, name);
@@ -162,12 +166,12 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     // The only likely card comes chosen.
     await expect(
       dialog(page).getByRole("combobox", { name: /Birleştirilecek kayıt/ })
-    ).toContainText("Ada Kaya");
+    ).toHaveValue("Ada Kaya");
     await button(dialog(page), "Birleştir").click();
     await expect(page.getByText("İki kayıt birleştirildi.")).toBeVisible();
     await expect(row(page, /Fatma Kaya/)).toBeVisible();
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("2 kayıt", { exact: true })).toBeVisible();
+    await expect(seen(page, /^2 kayıt$/)).toBeVisible();
   });
 
   await test.step("and are two again when the merge is taken back", async () => {
@@ -185,7 +189,7 @@ test("a course: a family, a period and its groups, two cards made one", async ()
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
     await menu(page, "Öğrenciler");
-    await expect(page.getByText("3 kayıt", { exact: true })).toBeVisible();
+    await expect(seen(page, /^3 kayıt$/)).toBeVisible();
   });
   await app.close();
 });
@@ -251,7 +255,7 @@ test("a building: the kind chosen at the first start, a flat, its tenants", asyn
     await fillDialog(page, { Başlangıç: "2026-12-01" }, "Kaydet");
     await expect(row(page, /Tolga Er/)).toContainText("Sürüyor");
     await button(page, "Geri al").click();
-    await expect(page.getByText(/^Geri alındı/).first()).toBeVisible();
+    await expect(seen(page, /^Geri alındı/)).toBeVisible();
     await expect(row(page, /Derya Us/)).toContainText("Sürüyor");
     await expect(row(page, /Tolga Er/)).toContainText("31.05.2026");
     // From another screen too: what is open there reads again.
@@ -292,7 +296,7 @@ test("a list from a file is written, and taken back in one step", async () => {
     }
     await go.first().click();
   }
-  await expect(page.getByText(/aktarıldı/).first()).toBeVisible();
+  await expect(seen(page, /aktarıldı/)).toBeVisible();
   await menu(page, "Öğrenciler");
   await expect(row(page, /Ece Ak/)).toContainText("500,00 TL borçlu");
   await button(page, "Geri al").click();
@@ -318,7 +322,7 @@ test("a person's papers, kept with the program's backup", async () => {
   );
   await tab(page, /^Belgeler/);
   await button(page, "Dosya ekle").click();
-  await expect(page.getByText(/saglik/).first()).toBeVisible();
+  await expect(seen(page, /saglik/)).toBeVisible();
 
   await test.step("a paper that ends soon asks for a message to its owner", async () => {
     await button(page, "“saglik” için işlemler").click();
@@ -363,7 +367,7 @@ test("a person's papers, kept with the program's backup", async () => {
   await test.step("the backup brings it back after it was deleted", async () => {
     await settings(page, "Yedekleme");
     await button(page, "Şimdi yedek al").click();
-    await expect(page.getByText(/Yedek alındı/).first()).toBeVisible();
+    await expect(seen(page, /Yedek alındı/)).toBeVisible();
     await menu(page, "Öğrenciler");
     await openRow(page, /Ada Kaya/);
     await more(page, "Öğrenciyi sil");
@@ -372,13 +376,13 @@ test("a person's papers, kept with the program's backup", async () => {
     await settings(page, "Yedekleme");
     await button(page, "Geri yükle").click();
     await button(dialog(page), /geri yükle/i).click();
-    await expect(page.getByText(/geri yüklendi/).first()).toBeVisible({
+    await expect(seen(page, /geri yüklendi/)).toBeVisible({
       timeout: 30_000,
     });
     await menu(page, "Öğrenciler");
     await openRow(page, /Ada Kaya/);
     await tab(page, /^Belgeler/);
-    await expect(page.getByText(/saglik/).first()).toBeVisible();
+    await expect(seen(page, /saglik/)).toBeVisible();
   });
   await app.close();
 });
@@ -408,7 +412,9 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
   await test.step("the registered person is used, not written twice", async () => {
     await menu(page, "Öğrenciler");
     await tab(page, /^Tümü/);
-    const people = page.getByText(/^\d+ kayıt$/).first();
+    const people = seen(page, /^\d+ kayıt$/);
+    // The count of the tab before stands until this one is read.
+    await expect(people).toHaveText(/^1[1-9] kayıt$/);
     const before = await people.textContent();
     await menu(page, "Kayıtlar");
     await button(page, "Yeni kayıt").click();
@@ -447,7 +453,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await menu(page, "Yoklama");
     await openRow(page, /Cumartesi sabah/);
     await button(page, "Yoklamayı kapat").click();
-    await expect(page.getByText("Yoklama kapandı").first()).toBeVisible();
+    await expect(seen(page, "Yoklama kapandı")).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(3);
   });
 
@@ -457,7 +463,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await tab(page, /^Gecikmiş/);
     await button(row(page, /Şahin Ailesi/), "Tahsil et").click();
     await button(dialog(page), /Tahsil et/).click();
-    await expect(page.getByText(/tahsil edildi/).first()).toBeVisible();
+    await expect(seen(page, /tahsil edildi/)).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(5);
   });
 
@@ -469,11 +475,13 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await dialog(page).getByRole("combobox", { name: "Ders" }).click();
     await page.getByRole("option").first().click();
     await button(dialog(page), "Yerini ayır").click();
-    await expect(page.getByText(/yer ayrıldı/).first()).toBeVisible();
+    await expect(seen(page, /yer ayrıldı/)).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(6);
   });
 
   await test.step("O1: an account's statement is printed within three clicks", async () => {
+    // From the list as it opens, not at the overdue ones it was left at.
+    await closeTabs(page);
     await clicks.start();
     await menu(page, "Borçlar ve tahsilat");
     await openRow(page, /Selin Arslan/);
@@ -505,14 +513,13 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
         .fill(value);
     await button(page, "Kaydet").click();
     await expect(page.getByText("Firma bilgileri kaydedildi.")).toBeVisible();
+    await closeTabs(page);
     await clicks.start();
     await menu(page, "Borçlar ve tahsilat");
     await openRow(page, /Selin Arslan/);
     await button(page, "Fatura kes").click();
     await button(dialog(page), "Faturayı kes").click();
-    await expect(
-      page.getByText(/numaralı fatura kesildi/).first()
-    ).toBeVisible();
+    await expect(seen(page, /numaralı fatura kesildi/)).toBeVisible();
     await button(page, /XML/).click();
     await expect.poll(() => existsSync(join(folder, "fatura.xml"))).toBe(true);
     expect(await clicks.count()).toBeLessThanOrEqual(5);
@@ -552,7 +559,7 @@ test("a day of a course: enrol, mark, collect, close the day", async () => {
     await button(page, "Kasayı kapat").click();
     // A thousand lira or more is asked about first.
     await button(dialog(page), "Evet, yine de").click();
-    await expect(page.getByText("Kasa kapandı.").first()).toBeVisible();
+    await expect(seen(page, "Kasa kapandı.")).toBeVisible();
   });
   await app.close();
 });
@@ -574,9 +581,7 @@ test("a month of a building: dues, payments, late ones, the bank", async () => {
     await menu(page, dues);
     await button(page, "Toplu aidat").click();
     await button(page, /aidatı yaz$/).click();
-    await expect(
-      page.getByText(/kişiye .* aidatı yazıldı/).first()
-    ).toBeVisible();
+    await expect(seen(page, /kişiye .* aidatı yazıldı/)).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(4);
   });
 
@@ -625,14 +630,14 @@ test("a month of a building: dues, payments, late ones, the bank", async () => {
   await test.step("the bank's first file asks its columns once", async () => {
     await statement("bir.csv", `${today};Kira iadesi;50,00`);
     await button(page, "Satırları al").click();
-    await expect(page.getByText("1 satır alındı.").first()).toBeVisible();
+    await expect(seen(page, "1 satır alındı.")).toBeVisible();
     await expect(row(page, /Kira iadesi/)).toContainText("Bekliyor");
   });
   await test.step("Y6: the next file is taken in and its payments confirmed within five clicks", async () => {
     await clicks.start();
     await statement("iki.csv", `${today};EFT ORHAN ÇELİK aidat;1200,00`);
     await button(dialog(page), "Tahsilatları yaz").click();
-    await expect(page.getByText("1 tahsilat yazıldı.").first()).toBeVisible();
+    await expect(seen(page, "1 tahsilat yazıldı.")).toBeVisible();
     expect(await clicks.count()).toBeLessThanOrEqual(5);
   });
   await app.close();
@@ -656,14 +661,12 @@ test("a month's dues are taken back by the message and by the month's row, but f
   const before = await debtOf(flat);
   await button(page, "Toplu aidat").click();
   await button(page, /aidatı yaz$/).click();
-  await expect(
-    page.getByText(/kişiye .* aidatı yazıldı/).first()
-  ).toBeVisible();
+  await expect(seen(page, /kişiye .* aidatı yazıldı/)).toBeVisible();
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).not.toHaveText(before ?? "");
   // Taken back by its message at once: the debt is as it was. Then written again.
   await button(page, "Geri al").click();
-  await expect(page.getByText("Geri alındı.").first()).toBeVisible();
+  await expect(seen(page, "Geri alındı.")).toBeVisible();
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).toHaveText(before ?? "");
   await button(page, "Toplu aidat").click();
@@ -686,8 +689,8 @@ test("a month's dues are taken back by the message and by the month's row, but f
   ).click();
   await dialog(page).getByLabel("Neden", { exact: false }).fill("Yanlış ay");
   await button(dialog(page), "Geri al").click();
-  await expect(page.getByText(/aidat geri alındı/).first()).toBeVisible();
-  await expect(page.getByText(/satır yerinde kaldı/).first()).toBeVisible();
+  await expect(seen(page, /aidat geri alındı/)).toBeVisible();
+  await expect(seen(page, /satır yerinde kaldı/)).toBeVisible();
   await menu(page, dues);
   await tab(page, /^Tümü/);
   await expect(row(page, flat)).toHaveText(before ?? "");

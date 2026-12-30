@@ -1,3 +1,4 @@
+import { movementLabel } from "@handijitcom/domain-party";
 import { formatMoney } from "@handijitcom/app-kit";
 import type {
   RecordService,
@@ -32,4 +33,8 @@ const dayText = (day: string): string => day.split("-").reverse().join(".");
 /** An amount in kuruş as the screens and the papers write it: 1.800,00 TL. */
 const moneyText = (kurus: number): string => formatMoney(kurus as never);
 
-export { dayText, moneyText, nameOf, pageOf };
+/** What a debt is called: what was written on it, else what it is. */
+const debtLabel = (movement: Parameters<typeof movementLabel>[0]): string =>
+  movement.description || movementLabel(movement);
+
+export { dayText, debtLabel, moneyText, nameOf, pageOf };

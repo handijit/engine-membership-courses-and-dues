@@ -23,6 +23,7 @@ import { reachedAt } from "./people";
 import type { People } from "./people";
 import { dayText, nameOf } from "./rows";
 import { CONTACT_TYPE } from "./services";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const DRIVER_TYPE = "employee.staff";
@@ -289,6 +290,8 @@ const createRoutes = (
   outputs.register({
     // The record is the route; the day is asked with it.
     code: "boarding-sheet",
+    fileName: (route, { day: on }) =>
+      fileName("boarding-sheet", need(route).name, on),
     layouts: { A4: SHEET },
     data: (route, company, params) => {
       const sheet = day(route, params["day"] as string);

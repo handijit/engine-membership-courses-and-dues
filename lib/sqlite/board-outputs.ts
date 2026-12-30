@@ -9,6 +9,7 @@ import type { MeetingBody } from "@handijitcom/engine-membership-courses-and-due
 
 import { bodyName, dayOf, dayText } from "./board";
 import type { Board, Meeting, Resolution } from "./board";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const template = (
@@ -133,10 +134,15 @@ const registerBoardOutputs = (
           : [`İPTAL EDİLDİ: ${row.cancelReason as string}`]),
       ].join(" "),
     }));
+  const fileOf = (code: string, id: string) => {
+    const meeting = board.need(id);
+    return fileName(code, bodyName(meeting.body), dayOf(meeting));
+  };
   const ALL = { limit: 5000, offset: 0 };
 
   outputs.register({
     code: "meeting-call",
+    fileName: (id) => fileOf("meeting-call", id),
     layouts: { A4: CALL },
     data: (id, company) => {
       const meeting = board.need(id);
@@ -187,6 +193,7 @@ const registerBoardOutputs = (
   };
   outputs.register({
     code: "attendance-roll",
+    fileName: (id) => fileOf("attendance-roll", id),
     layouts: { A4: ROLL },
     data: (id, company) => {
       const meeting = board.need(id);
@@ -216,6 +223,7 @@ const registerBoardOutputs = (
   });
   outputs.register({
     code: "proxy-form",
+    fileName: (id) => fileOf("proxy-form", id),
     layouts: { A4: PROXY },
     data: (id, company) => {
       const meeting = board.need(id);
@@ -237,6 +245,7 @@ const registerBoardOutputs = (
   });
   outputs.register({
     code: "minutes",
+    fileName: (id) => fileOf("minutes", id),
     layouts: { A4: MINUTES },
     data: (id, company) => {
       const meeting = board.need(id);
@@ -270,6 +279,8 @@ const registerBoardOutputs = (
   outputs.register({
     // The record is the organ; `year` the book's year, else all of it.
     code: "resolution-book",
+    fileName: (body, { year }) =>
+      fileName("resolution-book", bodyName(body as MeetingBody), year),
     layouts: { A4: BOOK },
     data: (record, company, { year }) => {
       const body = MEETING_BODIES.find(({ value }) => value === record)?.value;

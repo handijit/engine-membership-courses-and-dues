@@ -6,6 +6,7 @@ import {
   OUTPUT_NAMES,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const CARD: TemplateDefinition = {
@@ -90,6 +91,8 @@ const registerExamOutputs = (world: MembershipWorld): void => {
   outputs.register({
     // The record is the result.
     code: "exam-report",
+    fileName: (_id, _params, { exam, student }) =>
+      fileName("exam-report", student, exam),
     layouts: { A4: CARD },
     data: (id, company) => {
       const result = exams.results.get(id as ResultId);
@@ -139,6 +142,8 @@ const registerExamOutputs = (world: MembershipWorld): void => {
           title: OUTPUT_NAMES["exam-report"]?.toLocaleUpperCase("tr"),
           subtitle: `${exam.name} · ${dayText(exam.heldOn)}`,
         },
+        exam: exam.name,
+        student: nameOf("party_contact", student.subject.id),
         facts: facts.flatMap(([label, value]) =>
           value === "" ? [] : [{ label, value }]
         ),

@@ -14,11 +14,10 @@ import {
   ChipGroup,
   ConfirmDialog,
   DataTable,
+  formatMoney,
   FormGrid,
   FormGridItem,
-  formatMoney,
   StatusBadge,
-  toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -30,6 +29,7 @@ import {
   attempt,
   capital,
   RecordChoice,
+  toast,
   useEngine,
   useOpen,
   useSaid,
@@ -384,8 +384,12 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                   {...(isClosed || isCancelled || waiting === 0
                     ? {}
                     : {
-                        description:
-                          "Yalnız gelmeyenleri işaretleyin; yoklama kapanınca ötekiler geldi yazılır.",
+                        toolbar: (
+                          <p className="hd-membership-note hd-membership-note--above">
+                            Yalnız gelmeyenleri işaretleyin; yoklama kapanınca
+                            ötekiler geldi yazılır.
+                          </p>
+                        ),
                       })}
                 >
                   <DataTable<Person>
@@ -529,7 +533,7 @@ const LessonPage = ({ id }: { readonly id: string }): ReactElement => {
                 kept: number;
               }>("schedule.following.remove", { session: id });
               setDialog(null);
-              navigation.navigate({ view: "schedule" });
+              navigation.replace({ view: "schedule" });
               await said(
                 `${String(count)} ${lower("lesson")} kaldırıldı${kept === 0 ? "" : `, ${String(kept)} tanesi kaldı`}.`,
                 load.reload

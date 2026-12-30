@@ -6,16 +6,17 @@ import {
   Page as Screen,
   useReadOnly,
   WriteButton,
+  useTabState,
 } from "@handijitcom/app-kit/react";
-import { Select, toast, UIVariant } from "@handijitcom/ui";
+import { Select, UIVariant } from "@handijitcom/ui";
 import type { CalendarEvent } from "@handijitcom/ui/calendar";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { SeriesDialog, SessionDialog } from "../dialogs/lesson";
 import { ReasonDialog } from "../dialogs/reason";
-import { today, useEngine, useScreenNavigation } from "../kit";
-import { hourOf, mondayOf } from "../lesson";
+import { toast, today, useEngine, useScreenNavigation } from "../kit";
+import { hourOf, mondayOf, ownerOf } from "../lesson";
 import type { BoardLesson } from "../lesson";
 
 const EVERY = "";
@@ -40,9 +41,9 @@ const SchedulePage = (): ReactElement => {
   const navigation = useScreenNavigation();
   const isReadOnly = useReadOnly() !== null;
   const now = today();
-  const [day, setDay] = useState(now);
-  const [view, setView] = useState<CalendarRangeView>("week");
-  const [group, setGroup] = useState(EVERY);
+  const [day, setDay] = useTabState("day", now);
+  const [view, setView] = useTabState<CalendarRangeView>("view", "week");
+  const [group, setGroup] = useTabState("group", EVERY);
   const [dialog, setDialog] = useState<
     { readonly startsAt?: string } | "series" | null
   >(null);
@@ -100,7 +101,7 @@ const SchedulePage = (): ReactElement => {
     await call("schedule.session.save", {
       id: lesson.id,
       version: lesson.version,
-      group: lesson.group,
+      ...ownerOf(lesson),
       startsAt,
       duration,
       instructor: lesson.instructor,

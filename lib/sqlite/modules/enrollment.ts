@@ -1,3 +1,4 @@
+import type { Discount } from "@handijitcom/app-kit";
 import type { PlanId } from "@handijitcom/domain-billing-schedule";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
@@ -12,6 +13,7 @@ import { ENROLLMENT_TYPE } from "../dues";
 import type { Enrollments } from "../enrollment";
 import { accept, day, id, nothing, reason } from "../input";
 import { UNIT_TYPE } from "../hooks";
+import type { Rebates } from "../rebate";
 import type { Refunds } from "../refunds";
 import { CONTACT_TYPE } from "../services";
 import type { MembershipWorld } from "../world";
@@ -40,10 +42,12 @@ const enrollmentModule = (
   {
     dues,
     enrollments,
+    rebates,
     refunds,
   }: {
     readonly dues: Dues;
     readonly enrollments: Enrollments;
+    readonly rebates: Rebates;
     readonly refunds: Refunds;
   }
 ): OperationTable => {
@@ -193,6 +197,20 @@ const enrollmentModule = (
         write: true,
         run: (given) => {
           enrollments.discountUnit(given);
+          return enrollments.need(given.enrollment);
+        },
+      }),
+      "enrollment.discount": operation({
+        input: z.object({
+          enrollment: id,
+          discount: z
+            .union([z.object({ amount: amount.min(1) }), z.object({ rate })])
+            .nullable(),
+          isSure: z.boolean().default(false),
+        }),
+        write: true,
+        run: ({ discount, ...given }) => {
+          rebates.set({ ...given, discount: discount as Discount | null });
           return enrollments.need(given.enrollment);
         },
       }),

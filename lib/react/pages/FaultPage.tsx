@@ -4,7 +4,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { RecordPage, Reference, TableCard } from "@handijitcom/app-kit/react";
-import { ConfirmDialog, DataTable, toast } from "@handijitcom/ui";
+import { ConfirmDialog, DataTable } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import {
   attempt,
   formFields,
   textOf,
+  toast,
   useEngine,
   useOpen,
   useSaid,
@@ -256,7 +257,7 @@ const FaultPage = ({ id }: { readonly id: string }): ReactElement => {
                 id,
                 version: row.version,
               });
-              back();
+              navigation.replace({ view: "facility" });
               toast.success("Arıza silindi.");
             })
           }

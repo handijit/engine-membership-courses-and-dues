@@ -26,6 +26,7 @@ import { dayText, nameOf } from "./rows";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE } from "./services";
 import type { Till } from "./till";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const MATCH_TYPE = "membership.match";
@@ -300,6 +301,10 @@ const createMatches = (
   outputs.register({
     // The record is the match.
     code: "squad",
+    fileName: (match) => {
+      const { opponent, starts_at_local: at } = need(match);
+      return fileName("squad", opponent, at.slice(0, 10));
+    },
     layouts: { A4: LIST },
     data: (match, company) => {
       const { opponent, starts_at_local: at, venue } = need(match);

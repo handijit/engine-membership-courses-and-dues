@@ -29,7 +29,6 @@ import {
   DataTable,
   formatPhone,
   StatusBadge,
-  toast,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
@@ -45,6 +44,7 @@ import { useState } from "react";
 import { AccountPanel, useAccountActions } from "../account";
 import { BondDialog } from "../dialogs/bond";
 import { CollectFor } from "../dialogs/collect";
+import { SessionDialog } from "../dialogs/lesson";
 import { MemberDialog } from "../dialogs/member";
 import { MergeDialog } from "../dialogs/person";
 import { TaskDialog } from "../dialogs/task";
@@ -56,6 +56,7 @@ import {
   LIST_LIMIT,
   numberOf,
   textOf,
+  toast,
   today,
   useEngine,
   useHistory,
@@ -155,6 +156,7 @@ type Dialog =
         | "message"
         | "certificate"
         | "dues"
+        | "lesson"
         | "remove";
     }
   | { readonly kind: "move" | "leave"; readonly stay: Stay };
@@ -410,6 +412,16 @@ const PersonPage = ({
                   onSelect: collect.onClick,
                 },
               ]),
+          ...(profile.menu.includes("schedule") && isMain
+            ? [
+                {
+                  id: "lesson",
+                  label: `Özel ${lower("lesson")} yaz`,
+                  isWrite: true,
+                  onSelect: () => setDialog({ kind: "lesson" }),
+                },
+              ]
+            : []),
           {
             id: "bond",
             label: "Yakın ekle",
@@ -775,6 +787,13 @@ const PersonPage = ({
         )
       ) : dialog.kind === "dues" ? (
         <UnitsDialog of={{ payer: id }} onClose={close} onSaved={changed} />
+      ) : dialog.kind === "lesson" ? (
+        <SessionDialog
+          lesson={null}
+          person={named}
+          onClose={close}
+          onSaved={changed}
+        />
       ) : dialog.kind === "certificate" ? (
         <CertificateDialog person={named} onClose={close} onSaved={changed} />
       ) : dialog.kind === "message" ? (
@@ -805,7 +824,7 @@ const PersonPage = ({
                 "party.contact:remove",
                 { id, version: row.version }
               );
-              navigation.navigate({ view: "people" });
+              navigation.replace({ view: "people" });
               toast.success(`${named.name} silindi.`, {
                 action: {
                   label: "Geri al",

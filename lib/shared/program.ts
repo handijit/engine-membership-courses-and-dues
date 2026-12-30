@@ -7,6 +7,8 @@ import type {
   TextRef,
 } from "@handijitcom/engine-kit";
 
+import { BAR_FIGURES, DEFAULT_BAR } from "./bar";
+import type { BarFigureId } from "./bar";
 import { CERTIFICATE_KINDS } from "./assessment";
 import { MEMBERSHIP_CHANNELS } from "./channels";
 import type { CertificateKind } from "./assessment";
@@ -100,6 +102,8 @@ type SetupKind = {
   readonly assembly?: QuorumBasis;
   /** The page the program opens on. Default the menu's first. */
   readonly start?: MenuItemId;
+  /** The figures under its pages; default the program's. */
+  readonly bar?: readonly BarFigureId[];
 };
 
 /** What a program's sector file says (engine document section 8). */
@@ -120,6 +124,8 @@ type MembershipProgramSpec = {
   readonly unitKinds?: readonly UnitKind[];
   /** The sidebar, in order; default every item its modules have. */
   readonly menu?: readonly MenuItemId[];
+  /** The figures under every page, in order; one whose page a kind of business has not is left out. */
+  readonly bar?: readonly BarFigureId[];
   /** The program's modules; default every module of the engine. */
   readonly modules?: readonly string[];
   /** What it sells: the kinds of service and what a new one comes with; default every kind. */
@@ -157,6 +163,7 @@ type MembershipProgramSpec = {
 /** A program as one kind of business sees it. */
 type ProgramFace = {
   readonly menu: readonly MenuItemId[];
+  readonly bar: readonly BarFigureId[];
   readonly modules: readonly string[];
   readonly start: MenuItemId;
   readonly terms: TermWords;
@@ -326,6 +333,9 @@ const defineMembershipProgram = (
     );
     return Object.freeze({
       ...own,
+      bar: (kind.bar ?? spec.bar ?? DEFAULT_BAR).filter((figure) =>
+        own.menu.includes(BAR_FIGURES[figure].item)
+      ),
       start: kind.start ?? (own.menu[0] as MenuItemId),
       terms: ENGINE_TERMS.all(words),
       presets: lists,

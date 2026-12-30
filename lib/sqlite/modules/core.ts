@@ -86,7 +86,18 @@ const coreModule = (world: MembershipWorld): OperationTable => {
       : item;
   return {
     ...bridge(DOCUMENT_KIND.id, lists.record("document_kind")),
-    ...settingsOps(operations, { settings, schemaOf }),
+    ...settingsOps(operations, {
+      settings,
+      schemaOf,
+      // Offered in Ayarlar › Firma, written by nobody but the user.
+      bankAccounts: () =>
+        world.data.db
+          .prepare(
+            `SELECT COALESCE(NULLIF(bank_name, ''), name) AS bank, iban FROM treasury_account
+             WHERE kind = 'bank' AND is_active = 1 AND deleted_at IS NULL AND COALESCE(iban, '') <> '' ORDER BY created_at, id`
+          )
+          .all() as { bank: string; iban: string }[],
+    }),
     ...operationTable(operations, "core", {
       // The words of the kind chosen: they are read when asked, not when the file opened.
       "core.terms.get": operation({

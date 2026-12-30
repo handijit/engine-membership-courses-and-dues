@@ -69,7 +69,7 @@ const openBench = async (
   const waiting = new Map<string, (() => void)[]>();
   const broken = new Set(failing);
   const answerOf = async (name: string, given?: unknown): Promise<unknown> => {
-    if (name === "program:seen") return ["first-run"];
+    if (name === "program:seen") return ["first-run", "tour-offer"];
     if (name !== "program:invoke") return answers[name]?.(given as never);
     const { channel, input } = given as { channel: string; input: never };
     calls.push({ channel, input });
@@ -131,6 +131,12 @@ const openBench = async (
       await screen.findAllByRole("link", { name: "Tezgâh" }, LONG)
     )[0] as HTMLElement
   );
+  // The page the program opened on keeps its tab, drawn behind this one: here there is one page.
+  fireEvent.click(
+    (
+      await screen.findAllByRole("button", { name: /sekmesini kapat$/u }, LONG)
+    )[0] as HTMLElement
+  );
   return {
     refused: () => refusals.splice(0),
     idle: async () => {
@@ -170,6 +176,12 @@ const pick = async (
   await settle();
 };
 
+/** What a choice says is chosen: a long list is typed into, a short one is a button. */
+const chosenIn = (label: string | RegExp): string => {
+  const box = screen.getByRole("combobox", { name: label });
+  return box instanceof HTMLInputElement ? box.value : (box.textContent ?? "");
+};
+
 /** The options a choice offers now; it is left closed. */
 const optionsOf = async (label: string | RegExp): Promise<string[]> => {
   const box = await screen.findByRole("combobox", { name: label }, LONG);
@@ -197,4 +209,14 @@ const closedBy = (name: string | RegExp): string | null => {
 };
 
 export type { Bench };
-export { button, closedBy, FAILED, LONG, openBench, optionsOf, pick, settle };
+export {
+  button,
+  chosenIn,
+  closedBy,
+  FAILED,
+  LONG,
+  openBench,
+  optionsOf,
+  pick,
+  settle,
+};

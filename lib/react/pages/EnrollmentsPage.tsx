@@ -18,6 +18,7 @@ import { dayAfter } from "../lesson";
 import { ListScreen, listTab, rulesTab } from "../list";
 import { useHasFlatDues } from "./UnitsPage";
 import type { EnrollmentsTab } from "../routes";
+import { useRebate } from "../rebate";
 import { NumberRules } from "../rules";
 import type { StatusTone } from "@handijitcom/ui";
 
@@ -57,6 +58,7 @@ const EnrollmentsPage = ({
   const [isStarting, setStarting] = useState(false);
   const again = (): void => setRevision((round) => round + 1);
   const isOfFlats = useHasFlatDues();
+  const rebate = useRebate(again);
   const renewAll = (): Promise<void> =>
     attempt(async () => {
       const rows = await readAll<Row>(call, "enrollment.enrollment:list", {
@@ -112,6 +114,7 @@ const EnrollmentsPage = ({
         ...(isOfFlats ? [text("unit_name", term("unit"))] : []),
         text("service_name", term("service")),
         ...(has("program") ? [text("group_name", term("group"))] : []),
+        ...(isOfFlats ? [] : [rebate.column]),
         money("net_amount", "Ücret"),
         money("paid", "Ödenen"),
         money("owed", "Kalan borç"),
@@ -148,6 +151,7 @@ const EnrollmentsPage = ({
     });
   return (
     <>
+      {rebate.dialog}
       <ListScreen
         title={term("enrollment.plural")}
         activeId={tab}

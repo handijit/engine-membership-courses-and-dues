@@ -1,10 +1,14 @@
 import { BILLING_SCHEDULE_MOVEMENT_KINDS } from "@handijitcom/domain-billing-schedule";
 import { addDays, daysBetween } from "@handijitcom/date";
-import type { AccountId, CustomerStatement } from "@handijitcom/domain-party";
-import { movementLabel } from "@handijitcom/domain-party";
+import type {
+  AccountId,
+  CustomerStatement,
+  CustomerStatementRow,
+} from "@handijitcom/domain-party";
 import { customerStatement } from "@handijitcom/domain-party/sqlite";
+import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { dayText } from "./rows";
+import { dayText, debtLabel } from "./rows";
 import type { Whose } from "./whose";
 import { whoseOf } from "./whose";
 import type { MembershipWorld } from "./world";
@@ -16,6 +20,7 @@ type OpenDebt = {
   readonly date: string;
   /** The day it is to be paid by; one written without a day is due the day it was born. */
   readonly dueOn: string;
+  readonly amount: number;
   readonly open: number;
   readonly isDue: boolean;
   readonly isOverdue: boolean;
@@ -76,6 +81,17 @@ const DUE_DAYS = 6;
 const totalOf = (debts: readonly OpenDebt[]): number =>
   debts.reduce((sum, { open }) => sum + open, 0);
 
+/** What a debt's row is: written, taken back, or put right. */
+const debtType = (
+  { credit, debit }: CustomerStatementRow,
+  isTakenBack: boolean
+): string =>
+  isTakenBack && credit > 0
+    ? "Borç iptali"
+    : isTakenBack || debit === 0
+      ? "Düzeltme"
+      : "Borç";
+
 const createAccounts = ({
   clock,
   data,
@@ -94,10 +110,11 @@ const createAccounts = ({
       const day = dueOn ?? movement.dueDate;
       return {
         movement: movement.id,
-        label: movement.description || movementLabel(movement),
+        label: debtLabel(movement),
         // One written again on a later day is as old as it was.
         date: movement.countsFrom ?? movement.date,
         dueOn: day,
+        amount: movement.amount,
         open: movement.openAmount,
         isDue: day <= today,
         isOverdue: day < today,
@@ -197,7 +214,7 @@ const createAccounts = ({
         (
           data.db
             .prepare(
-              `SELECT m.id, CASE WHEN o.id IS NULL THEN m.description ELSE 'Geri alındı: ' || o.description END AS description
+              `SELECT m.id, o.id IS NOT NULL AS isTakenBack, CASE WHEN o.id IS NULL THEN m.description ELSE 'Geri alındı: ' || o.description END AS description
                FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
                WHERE m.account_id = ?1 AND COALESCE(o.description, m.description) <> ''
                  AND COALESCE(o.kind, m.kind) IN (SELECT value FROM json_each(?2))`
@@ -207,10 +224,28 @@ const createAccounts = ({
               JSON.stringify(BILLING_SCHEDULE_MOVEMENT_KINDS)
             ) as {
             id: string;
+            isTakenBack: number;
             description: string;
           }[]
-        ).map(({ id, description }) => [id, description])
+        ).map(({ id, ...row }) => [id, row])
       );
+      // How each payment came.
+      const ways = new Map(
+        (
+          data.db
+            .prepare(
+              "SELECT party_movement_id AS id, method FROM treasury_movement WHERE party_account_id = ? AND party_movement_id IS NOT NULL"
+            )
+            .all(accountId) as { id: string; method: string }[]
+        ).map(({ id, method }) => [id, method])
+      );
+      const moneyWords = ({ id, description }: CustomerStatementRow): string =>
+        [
+          PAY_METHODS.find(({ value }) => value === ways.get(id))?.label,
+          description,
+        ]
+          .filter(Boolean)
+          .join(", ");
       // The day each debt is to be paid by: the one it was put off to, else its own.
       const dueOf = new Map(
         (
@@ -234,18 +269,28 @@ const createAccounts = ({
       return {
         ...statement,
         rows: statement.rows.map((row) => {
-          const text = said.get(row.id) ?? row.label;
+          const debt = said.get(row.id);
+          const text = debt?.description ?? row.label;
           const name = whose.get(row.id)?.name;
           const label = name === undefined ? text : `${name}: ${text}`;
           // A debt corrected downwards is a row that takes off: nothing of it is to be paid.
           const dueOn =
             (row.debit > 0 ? dueOf.get(row.id) : undefined) ?? row.date;
+          const by = dueOn === row.date ? "" : ` · son ödeme ${dayText(dueOn)}`;
           return {
             ...row,
-            label:
-              dueOn === row.date
-                ? label
-                : `${label} · son ödeme ${dayText(dueOn)}`,
+            label: `${label}${by}`,
+            // The columns of the screen, the paper and the Excel file alike.
+            ...(debt === undefined
+              ? { description: moneyWords(row) }
+              : {
+                  type: debtType(row, debt.isTakenBack === 1),
+                  // Its ledger reference is no document of the payer's.
+                  number: "",
+                  no: "",
+                  description: `${debt.description}${by}`,
+                }),
+            about: name === undefined ? null : { label: name },
           };
         }),
       };

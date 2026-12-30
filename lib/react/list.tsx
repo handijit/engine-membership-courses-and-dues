@@ -4,7 +4,7 @@ import {
   useLoad,
   useMoreList,
 } from "@handijitcom/app-kit/program-react";
-import { ListPage } from "@handijitcom/app-kit/react";
+import { ListPage, useTabState } from "@handijitcom/app-kit/react";
 import { DataTable, Select } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
@@ -194,7 +194,7 @@ const ListScreen = ({
 }: ListScreenProps): ReactElement => {
   const { call, recordOf } = useEngine();
   const navigation = useScreenNavigation();
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useTabState("search", "");
   const [dialog, setDialog] = useState<{ readonly row: Row | null } | null>(
     null
   );

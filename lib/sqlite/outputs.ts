@@ -10,6 +10,7 @@ import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
   membershipError,
   OUTPUT_NAMES,
+  STATEMENT_ABOUT,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { DUE_BY } from "./account";
@@ -18,6 +19,7 @@ import { everyRow } from "./every";
 import type { LetterAsk, Letters } from "./letters";
 import type { People } from "./people";
 import { moneyText } from "./rows";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 type Params = Readonly<Record<string, unknown>>;
@@ -42,6 +44,7 @@ const LETTER_TEMPLATE: TemplateDefinition = {
 </table>
 {{/if}}
 {{#each after as line}}<p>{{line}}</p>{{/each}}
+{{#if debts}}{{> payment}}{{/if}}
 <div class="hd-signs">
 <div><div class="hd-sign__title">{{signer}}</div><div class="hd-sign__caption">Kaşe ve imza</div></div>
 </div>
@@ -111,6 +114,11 @@ const registerOutputs = (
     ...(typeof to === "string" ? { to } : {}),
   });
 
+  /** The days a paper is of, for its file's name; today when none were chosen. */
+  const daysOf = ({ from, to }: Params): string =>
+    [from, to].filter((day) => typeof day === "string").join(" ") ||
+    clock.today();
+
   /** What is to be paid by today beside the instalments of later days; nothing when none is later. */
   const duesOf = (account: string, { to }: Params) => {
     const { now, later } = accounts.dues(account);
@@ -126,10 +134,13 @@ const registerOutputs = (
 
   outputs.register({
     code: "account-statement",
+    fileName: (record, params) =>
+      fileName("account-statement", customerOf(record).name, daysOf(params)),
     layouts: {
       A4: accountStatementTemplate({
         key: "membership.account-statement",
         partyLabel: "Ödeyen",
+        aboutLabel: STATEMENT_ABOUT,
       }),
     },
     title: (record) => titled("account-statement", customerOf(record).name),
@@ -143,7 +154,11 @@ const registerOutputs = (
     }),
     excel: (record, params) => {
       customerOf(record);
-      return accountStatementFile(statementOf(record, params));
+      const { tables } = accountStatementFile({
+        ...statementOf(record, params),
+        aboutLabel: STATEMENT_ABOUT,
+      });
+      return { tables };
     },
   });
 
@@ -177,6 +192,7 @@ const registerOutputs = (
   };
   outputs.register({
     code: "call-list",
+    fileName: () => fileName("call-list", null, clock.today()),
     layouts: {
       A4: callListTemplate({
         key: "membership.call-list",
@@ -199,6 +215,10 @@ const registerOutputs = (
 
   outputs.register({
     code: "letter",
+    fileName: (_record, _params, { document, today }) => {
+      const { of, title } = document as { of: string; title: string };
+      return { of, document: title, detail: String(today) };
+    },
     layouts: { A4: LETTER_TEMPLATE },
     title: (_record, _params, printed) =>
       (printed["document"] as { name: string }).name,
@@ -209,7 +229,7 @@ const registerOutputs = (
       });
       return {
         company,
-        document: { title, subtitle: "", name: `${title} · ${of}` },
+        document: { title, subtitle: "", name: `${title} · ${of}`, of },
         today: clock.today(),
         signer: company.legalName || company.name,
         ...letter,
@@ -219,6 +239,8 @@ const registerOutputs = (
 
   outputs.register({
     code: "card",
+    fileName: (_record, _params, { name, number }) =>
+      fileName("card", name, number),
     layouts: {
       "card-cr80": cardTemplate("card-cr80", CARD),
       A4: cardTemplate("A4", CARD_ON_PAPER),

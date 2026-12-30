@@ -51,6 +51,11 @@
   color: var(--hd-text-2);
 }
 
+/* Read before the table it is about: the band above it has its own padding. */
+.hd-membership-note--above {
+  margin: 0;
+}
+
 /* The door's screen: the reader's field and its answer, those inside beside them. */
 .hd-membership-desk {
   display: grid;

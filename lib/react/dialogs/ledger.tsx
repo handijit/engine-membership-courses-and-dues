@@ -8,20 +8,27 @@ import {
   Button,
   Checkbox,
   Field,
+  formatMoney,
   FormGrid,
   FormGridItem,
-  formatMoney,
   ReadOnlyValue,
-  toast,
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { attempt, DayField, emptyText, useEngine, useSave } from "../kit";
+import {
+  attempt,
+  DayField,
+  emptyText,
+  toast,
+  useEngine,
+  useSave,
+} from "../kit";
 import type { Named, Row } from "../kit";
 import { PickTable } from "../pick";
 import { MoneyField } from "./collect";
+import { useDebtSaid } from "../debts";
 import { ReasonDialog } from "./reason";
 
 /** `billing.payment.detail`. */
@@ -125,7 +132,7 @@ const PaymentDialog = ({
   );
 };
 
-/** An open debt: its day put off, or a wrong one taken back. */
+/** A debt: its day put off, its amount put right, or a wrong one taken back. A paid one is only taken back. */
 const DebtDialog = ({
   debt,
   onClose,
@@ -136,6 +143,7 @@ const DebtDialog = ({
     readonly accrual: string | null;
     readonly label: string;
     readonly dueOn: string;
+    readonly amount: number;
     readonly open: number;
     /** Its amount can be put right: nothing of it was paid and it stands alone. */
     readonly isOpenWhole?: boolean;
@@ -144,6 +152,9 @@ const DebtDialog = ({
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call } = useEngine();
+  const said = useDebtSaid();
+  const isPaid = debt.open === 0;
+  const before = { amount: debt.amount, dueOn: debt.dueOn };
   const [dueOn, setDueOn] = useState(debt.dueOn);
   const [amount, setAmount] = useState<number | null>(debt.open);
   const [isBack, setBack] = useState(false);
@@ -158,12 +169,18 @@ const DebtDialog = ({
         submitLabel="Geri al"
         onClose={onClose}
         onSubmit={async (reason) => {
-          await call("billing.charge.reverse", {
-            accrual: debt.accrual,
-            reason,
-          });
-          toast.success("Borç geri alındı.");
+          const { isFinal } = await call<{ isFinal: boolean }>(
+            "billing.charge.reverse",
+            { accrual: debt.accrual, reason }
+          );
           onChanged();
+          if (isFinal) toast.success("Borç geri alındı.");
+          else
+            await said(
+              "Borç geri alındı.",
+              { debt: debt.movement, before, left: null },
+              onChanged
+            );
         }}
       />
     );
@@ -172,13 +189,17 @@ const DebtDialog = ({
       isOpen
       onClose={onClose}
       title={debt.label}
-      description={`Kalan ${formatMoney(debt.open)}.`}
-      submitLabel={isBack ? "Devam" : "Kaydet"}
+      description={
+        isPaid
+          ? `${formatMoney(debt.amount)}, ödendi. Yanlış yazıldıysa geri alın.`
+          : `Kalan ${formatMoney(debt.open)}.`
+      }
+      submitLabel={isPaid ? "Borcu geri al" : isBack ? "Devam" : "Kaydet"}
       isSubmitting={save.isSaving}
       isDirty={dueOn !== debt.dueOn || isOther}
       error={save.error}
       onSubmit={async () => {
-        if (isBack) {
+        if (isBack || isPaid) {
           setAsking(true);
           return;
         }
@@ -195,26 +216,34 @@ const DebtDialog = ({
           { amount: isOther && (amount ?? 0) <= 0 && "Tutarı yazın." }
         );
         if (!isDone) return;
-        toast.success(
-          isOther
-            ? `Borç ${formatMoney(amount ?? 0)} oldu.`
-            : `Son ödeme günü ${formatDay(dueOn)} oldu.`
-        );
         onClose();
         onChanged();
+        await said(
+          isOther
+            ? `Borç ${formatMoney(amount ?? 0)} oldu.`
+            : `Son ödeme günü ${formatDay(dueOn)} oldu.`,
+          {
+            debt: debt.movement,
+            before,
+            left: { amount: isOther ? (amount as number) : debt.amount, dueOn },
+          },
+          onChanged
+        );
       }}
       size="compact"
       testId="debt-dialog"
     >
       <FormGrid>
-        <FormGridItem span={12}>
-          <DayField
-            label="Son ödeme günü"
-            value={dueOn}
-            onChange={setDueOn}
-            error={save.fieldError("dueOn")}
-          />
-        </FormGridItem>
+        {!isPaid && (
+          <FormGridItem span={12}>
+            <DayField
+              label="Son ödeme günü"
+              value={dueOn}
+              onChange={setDueOn}
+              error={save.fieldError("dueOn")}
+            />
+          </FormGridItem>
+        )}
         {debt.isOpenWhole === true && !isBack && (
           <FormGridItem span={12}>
             <MoneyField
@@ -225,7 +254,7 @@ const DebtDialog = ({
             />
           </FormGridItem>
         )}
-        {debt.accrual !== null && (
+        {debt.accrual !== null && !isPaid && (
           <FormGridItem span={12}>
             <Checkbox
               label="Yanlış yazılmış, borcu geri al"

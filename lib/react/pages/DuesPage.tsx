@@ -1,6 +1,6 @@
 import { readAll } from "@handijitcom/app-kit/program-react";
 import { Reference, WriteButton } from "@handijitcom/app-kit/react";
-import { formatMoney, toast, UISize, UIVariant } from "@handijitcom/ui";
+import { formatMoney, UISize, UIVariant } from "@handijitcom/ui";
 import { textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -23,6 +23,7 @@ import {
   attempt,
   numberOf,
   textOf,
+  toast,
   useEngine,
   useFieldSave,
   useOpen,
@@ -56,6 +57,12 @@ const STATES: readonly {
     filters: { overdue: true },
     empty: "Gecikmiş borç yok.",
     part: money("late_amount", "Gecikmiş"),
+  },
+  {
+    id: "owing",
+    label: "Borçlu",
+    filters: { debtor: true },
+    empty: "Borçlu yok.",
   },
   {
     id: "all",

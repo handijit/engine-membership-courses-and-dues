@@ -6,7 +6,6 @@ import {
   DataTable,
   formatMoney,
   StatusBadge,
-  toast,
 } from "@handijitcom/ui";
 import { dateCell } from "@handijitcom/ui/table-cells";
 import { hasFlatDues } from "@handijitcom/engine-membership-courses-and-dues";
@@ -30,6 +29,7 @@ import {
   attempt,
   saveCell,
   textOf,
+  toast,
   today,
   useEngine,
   useOpen,
@@ -37,6 +37,8 @@ import {
   useScreenNavigation,
 } from "../kit";
 import type { Named, Row } from "../kit";
+import { useDebtSaid } from "../debts";
+import { isOfDues, useRebate } from "../rebate";
 import { ENROLLMENT_TONES, renewalDay } from "./EnrollmentsPage";
 
 type Freeze = {
@@ -123,6 +125,8 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
     () => call<Detail>("enrollment.detail", { enrollment: id }),
     [id]
   );
+  const rebate = useRebate(load.reload);
+  const debtSaid = useDebtSaid();
   const data = load.data;
   const row = data?.row ?? null;
   const state = row === null ? "" : String(row["state"]);
@@ -257,10 +261,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       "service",
                       "group",
                       "unit",
-                      // A flat's are in a card of their own, where its discount is typed.
-                      ...(row["unit"] === null
-                        ? ["list_price", "net_amount"]
-                        : []),
+                      // The price is in a card of its own, where its discount is typed.
                       ...(["paid", "owed"] as const).filter(
                         (sum) => row[sum] !== 0
                       ),
@@ -273,6 +274,37 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                       unit: open("unit", textOf(row, "unit")),
                     }}
                   />
+                  {row["unit"] === null && (
+                    <TableCard title="Ücret">
+                      <DataTable<Row>
+                        label="Ücret"
+                        rows={[row]}
+                        getRowKey={(each) => each.id}
+                        columns={[
+                          {
+                            key: "price",
+                            readOnly: "computed",
+                            label: "Liste fiyatı",
+                            isMoney: true,
+                            isAlwaysVisible: true,
+                            render: (each) =>
+                              formatMoney(each["list_price"] as number),
+                          },
+                          { ...rebate.column, isAlwaysVisible: true },
+                          {
+                            key: "net",
+                            readOnly: "computed",
+                            label: isOfDues(row)
+                              ? "Bundan sonra yazılacak"
+                              : "Ücret",
+                            isMoney: true,
+                            render: (each) =>
+                              formatMoney(each["net_amount"] as number),
+                          },
+                        ]}
+                      />
+                    </TableCard>
+                  )}
                   {row["unit"] !== null && (
                     <TableCard title="Aidat">
                       <DataTable<Row>
@@ -394,7 +426,10 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                           edit: dateCell<PlanLine>({
                             canEdit: ({ open }) => open > 0,
                             value: ({ dueOn }) => dueOn,
-                            onSave: ({ movement }, dueOn) =>
+                            onSave: (
+                              { movement, amount, dueOn: was },
+                              dueOn
+                            ) =>
                               dueOn === null
                                 ? "Son ödeme gününü seçin."
                                 : saveCell(async () => {
@@ -403,6 +438,15 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
                                       dueOn,
                                     });
                                     load.reload();
+                                    await debtSaid(
+                                      `Son ödeme günü ${formatDay(dueOn)} oldu.`,
+                                      {
+                                        debt: movement,
+                                        before: { amount, dueOn: was },
+                                        left: { amount, dueOn },
+                                      },
+                                      load.reload
+                                    );
                                   }),
                           }),
                           render: (line) => formatDay(line.dueOn),
@@ -645,6 +689,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
           },
         ]}
       />
+      {rebate.dialog}
       {dialog === null || row === null ? null : dialog === "collect" ? (
         <CollectFor
           account={account}
@@ -681,6 +726,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
           title={`Yenile · ${named.name}`}
           onClose={close}
           onRenewed={([made]) => {
+            close();
             if (made === undefined) load.reload();
             else navigation.navigate({ view: "enrollment", id: made });
           }}
@@ -708,7 +754,7 @@ const EnrollmentPage = ({ id }: { readonly id: string }): ReactElement => {
           onConfirm={() =>
             attempt(async () => {
               await call("enrollment.takeBack", { enrollments: [id] });
-              navigation.navigate({ view: "enrollments" });
+              navigation.replace({ view: "enrollments" });
               toast.success("Kayıt geri alındı.");
             })
           }

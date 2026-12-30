@@ -20,6 +20,8 @@ const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ay seçin.");
 const method = z.enum(
   PAY_METHODS.map(({ value }) => value) as [PayMethod, ...PayMethod[]]
 );
+/** What a debt is, or was; null: it is not there. */
+const terms = z.object({ amount: kurus, dueOn: day }).nullable();
 const query = { month, services: z.array(id).optional() };
 const invoice = z.object({ invoice: id });
 /** A draft at the version it was read at. */
@@ -81,9 +83,16 @@ const billingModule = (
     "billing.charge.reverse": operation({
       input: z.object({ accrual: id, reason }),
       write: true,
-      run: ({ accrual, reason: why }) => {
-        billing.takeBack(accrual, why);
-      },
+      run: ({ accrual, reason: why }) => billing.takeBack(accrual, why),
+    }),
+    "billing.charge.get": operation({
+      input: z.object({ debt: id }),
+      run: ({ debt }) => billing.debt(debt),
+    }),
+    "billing.charge.undo": operation({
+      input: z.object({ debt: id, left: terms, before: terms }),
+      write: true,
+      run: billing.undo,
     }),
     "billing.charge.change": operation({
       input: z.object({ accrual: id, amount: kurus }),

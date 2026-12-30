@@ -8,6 +8,7 @@ import type { Run, RunId } from "@handijitcom/domain-cost-allocation";
 import type { Allocation } from "./allocation";
 import { dayText } from "./board";
 import type { Budgets } from "./budget";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const template = (code: string, source: string): TemplateDefinition => ({
@@ -86,6 +87,8 @@ const registerAllocationOutputs = (
   };
   outputs.register({
     code: "allocation-basis",
+    fileName: (id) =>
+      fileName("allocation-basis", need(id).label, allocation.written(id).on),
     layouts: { A4: BASIS },
     data: (id, company) => {
       const run = need(id);
@@ -125,6 +128,7 @@ const registerAllocationOutputs = (
   outputs.register({
     // The record is the year.
     code: "operating-plan",
+    fileName: (year) => fileName("operating-plan", null, year),
     layouts: { A4: PLAN },
     data: (year, company) => {
       const plan = budgets.plan(year);

@@ -112,6 +112,7 @@ const ENROLLMENT = defineRecord({
       scale: "pct2",
       readOnly: true,
     },
+    rebate: { kind: "text", label: "İskonto", readOnly: true },
     contract_no: { kind: "text", label: "Sözleşme no", readOnly: true },
     is_ending: { kind: "boolean", label: "Bitmek üzere", readOnly: true },
     is_low: { kind: "boolean", label: "Hakkı azalan", readOnly: true },
@@ -122,6 +123,7 @@ const ENROLLMENT = defineRecord({
       { field: "contact", sortable: false },
       { field: "service", sortable: false },
       { field: "group", sortable: false },
+      { field: "rebate", sortable: false },
       { field: "net_amount", sortable: false },
       { field: "paid", sortable: false },
       { field: "owed", sortable: false },
@@ -180,6 +182,7 @@ const ENROLLMENT = defineRecord({
       "ends_on",
       "list_price",
       "discount_pct2",
+      "rebate",
       "net_amount",
       "paid",
       "owed",
@@ -199,9 +202,10 @@ const enrollmentRecord = ({
   readonly hasFlats: boolean;
   readonly hasRights: boolean;
 }): RecordDefinition => {
-  if (hasRights)
-    return hasFlats ? ENROLLMENT : recordWithout(ENROLLMENT, ["discount_pct2"]);
-  const rest = recordWithout(ENROLLMENT, ["remaining", "is_low"]);
+  // A flat's own discount is of its dues; the whole of a person's enrolment has the other one.
+  const discount = hasFlats ? "rebate" : "discount_pct2";
+  if (hasRights) return recordWithout(ENROLLMENT, [discount]);
+  const rest = recordWithout(ENROLLMENT, ["remaining", "is_low", discount]);
   return defineRecord({
     ...rest,
     fields: {

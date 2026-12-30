@@ -141,8 +141,18 @@ describe("whose a debt of the family's account is", () => {
       output: "account-statement",
       record: account,
     }).html;
-    expect(statement).toContain("Elif: Elif");
-    expect(statement).toContain("Ece: Ece");
+    // Under "Kişi", with no number: a charge has no document of its own.
+    expect(statement).toContain("<th>Kişi</th>");
+    for (const name of ["Elif", "Ece"])
+      expect(statement).toMatch(
+        new RegExp(
+          `<td>Borç</td><td[^>]*></td><td[^>]*>${name}</td><td>${name} 1\\. taksit</td>`,
+          "u"
+        )
+      );
+    expect(statement).toMatch(
+      /<td>Tahsilat<\/td><td[^>]*>TH-2026-000001<\/td><td[^>]*><\/td><td>Nakit<\/td>/u
+    );
   });
 
   it("says in the lists what of the debt is due and what is late", () => {

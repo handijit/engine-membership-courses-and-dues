@@ -1,5 +1,6 @@
 import { formatDay } from "@handijitcom/app-kit";
 import {
+  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   WriteButton,
@@ -9,13 +10,12 @@ import {
   ATTENDANCE_MARKS,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type { AttendanceMark } from "@handijitcom/engine-membership-courses-and-dues";
-import { Button, toast, UIVariant } from "@handijitcom/ui";
+import { Button, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { WriteGrid } from "../grid";
 import { SheetDialog } from "../dialogs/lesson";
-import { attempt, useEngine, useScreenNavigation } from "../kit";
+import { attempt, toast, useEngine, useScreenNavigation } from "../kit";
 import { hourOf } from "../lesson";
 
 type Sheet = {
@@ -121,7 +121,7 @@ const SheetPage = (): ReactElement => {
       }
     >
       <LeaveQuestion isDirty={typed.size > 0} />
-      <WriteGrid<SheetRow>
+      <EditableGrid<SheetRow>
         label={`${sheet.name} yoklama föyü`}
         rows={sheet.people}
         rowKey={(row) => row.contact}

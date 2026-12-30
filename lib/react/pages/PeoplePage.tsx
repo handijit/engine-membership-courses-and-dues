@@ -1,6 +1,7 @@
 import { peopleOf } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PeopleList } from "@handijitcom/engine-membership-courses-and-dues";
 import { readAll, useLoad } from "@handijitcom/app-kit/program-react";
+import { useTabState } from "@handijitcom/app-kit/react";
 import { StatusBadge } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -68,7 +69,7 @@ const PeoplePage = ({
   const [isAdding, setAdding] = useState(false);
   // A club's people are of its branches; elsewhere the search is enough.
   const isOfBranches = profile.menu.includes("matches");
-  const [branch, setBranch] = useState("");
+  const [branch, setBranch] = useTabState("branch", "");
   const branches = useLoad(
     () =>
       isOfBranches

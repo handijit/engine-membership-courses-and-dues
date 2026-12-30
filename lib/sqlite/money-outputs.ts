@@ -15,6 +15,7 @@ import { formatPhone } from "@handijitcom/tr";
 
 import type { Invoices } from "./invoices";
 import { flatOf, paidFor } from "./whose";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 /** The papers of money: the receipt, the day end and the invoice; their look is the packages'. */
@@ -50,6 +51,10 @@ const registerMoneyOutputs = (
     treasury.sessionSummary(session as never);
   outputs.register({
     code: "payment",
+    fileName: (movement) => {
+      const { number, partyName } = receiptOf(movement);
+      return fileName("payment", partyName, number);
+    },
     layouts: {
       "A5-landscape": templates.receipt,
       "receipt-80": templates.receiptRoll,
@@ -70,6 +75,8 @@ const registerMoneyOutputs = (
   });
   outputs.register({
     code: "cash-close",
+    fileName: (_session, _params, { closingDate, openingDate }) =>
+      fileName("cash-close", null, closingDate ?? openingDate),
     layouts: { A4: templates.closing, "receipt-80": templates.closingRoll },
     data: (session, company) =>
       sessionPrintData(sessionOf(session), { company }),
@@ -86,6 +93,16 @@ const registerMoneyOutputs = (
   });
   outputs.register({
     code: "invoice",
+    fileName: (id) => {
+      const document = invoices.need(id);
+      return {
+        of: document.party?.name,
+        document: invoices.isReturn(document)
+          ? "İade faturası"
+          : program.term("invoice"),
+        detail: document.number ?? "taslak",
+      };
+    },
     layouts: {
       // The invoice tells of itself alone: what else is owed is the statement's.
       A4: commercialDocumentTemplates().invoice,

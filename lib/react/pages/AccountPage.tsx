@@ -10,7 +10,7 @@ import {
   TableCard,
   useAccountStatus,
 } from "@handijitcom/app-kit/react";
-import { ConfirmDialog, DataTable, formatPhone, toast } from "@handijitcom/ui";
+import { ConfirmDialog, DataTable, formatPhone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -19,6 +19,7 @@ import {
   attempt,
   numberOf,
   textOf,
+  toast,
   today,
   useEngine,
   useOpen,
@@ -226,7 +227,7 @@ const AccountPage = ({ id }: { readonly id: string }): ReactElement => {
           onConfirm={() =>
             attempt(async () => {
               await call("party.account:remove", { id, version: row.version });
-              navigation.navigate({ view: "dues", tab: "families" });
+              navigation.replace({ view: "dues", tab: "families" });
               toast.success(`${name} silindi.`);
             })
           }

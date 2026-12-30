@@ -11,6 +11,7 @@ import type { LogLine } from "./hooks";
 import type { People, Recipient } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { takeBackRow } from "./take-back";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 import { dayText } from "./rows";
 
@@ -186,6 +187,8 @@ const createLogbook = (
   outputs.register({
     // The record is the person; the day is asked with it.
     code: "day-summary",
+    fileName: (contact, { day }) =>
+      fileName("day-summary", people.need(contact).name, day),
     layouts: { A5: SUMMARY },
     data: (contact, company, params) => {
       const day = params["day"] as string;

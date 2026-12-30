@@ -2,7 +2,7 @@ import { formatDay } from "@handijitcom/app-kit";
 import { sayError } from "@handijitcom/app-kit/program-react";
 import { WriteButton } from "@handijitcom/app-kit/react";
 import { CommissionPeriodsCard } from "@handijitcom/domain-commission/react";
-import { toast, UIVariant } from "@handijitcom/ui";
+import { UIVariant } from "@handijitcom/ui";
 import { dateCell, textCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -25,6 +25,7 @@ import type { Absence } from "../dialogs/absence";
 import { Earnings } from "../earnings";
 import {
   saveCell,
+  toast,
   useEngine,
   useOption,
   useSaid,

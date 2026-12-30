@@ -403,6 +403,11 @@ const createAssessments = (
   outputs.register({
     // The record is the evaluation.
     code: "report-card",
+    fileName: (_id, _params, { period, person }) => ({
+      of: String(person),
+      document: program.term("reportCard"),
+      detail: String(period),
+    }),
     layouts: { A4: CARD },
     title: (_id, _params, { person }) =>
       `${program.term("reportCard")} · ${String(person)}`,
@@ -462,6 +467,7 @@ const createAssessments = (
       return {
         company,
         person,
+        period: period.label,
         document: {
           title: program.term("reportCard").toLocaleUpperCase("tr"),
           subtitle: card.template.name,

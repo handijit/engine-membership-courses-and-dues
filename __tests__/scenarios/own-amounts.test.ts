@@ -95,14 +95,17 @@ describe("a paper is named by whom it is of", () => {
         : output === "letter"
           ? { kind: "payment-reminder" }
           : {};
-    for (const { id, name } of records.slice(0, 3))
-      expect(
-        club.call<{ title: string }>("outputs.render", {
-          output,
-          record: id,
-          params,
-        }).title
-      ).toContain(` · ${name}`);
+    for (const { id, name } of records.slice(0, 3)) {
+      const { fileName, title } = club.call<{
+        title: string;
+        fileName: { of: string; document: string; detail: string | null };
+      }>("outputs.render", { output, record: id, params });
+      expect(title).toContain(` · ${name}`);
+      // Its file is found again by whose it is; a card alone may have no number.
+      expect(`${fileName.of} `).toContain(`${name} `);
+      expect(fileName.document).not.toBe("");
+      expect(output === "card" || fileName.detail !== null).toBe(true);
+    }
   });
 });
 

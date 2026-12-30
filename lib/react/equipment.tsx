@@ -1,7 +1,7 @@
 import { formatDay } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import { TableCard, WriteButton } from "@handijitcom/app-kit/react";
-import { DataTable, toast, UISize, UIVariant } from "@handijitcom/ui";
+import { DataTable, UISize, UIVariant } from "@handijitcom/ui";
 import type { DataTableColumn } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { useState } from "react";
 import { RowButton } from "./buttons";
 import { IssueDialog, ReturnDialog } from "./dialogs/equipment";
 import type { Issue } from "./dialogs/equipment";
-import { attempt, useEngine, useSaid } from "./kit";
+import { attempt, toast, useEngine, useSaid } from "./kit";
 import type { Page } from "./kit";
 
 /** Taking a thing back: at once when it is one piece, asked how many otherwise. */

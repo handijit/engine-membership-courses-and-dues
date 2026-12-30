@@ -18,8 +18,15 @@ const place = {
   instructor: id.nullable().optional(),
   room: id.nullable().optional(),
 };
+/** Whose the lesson is: a group's, or one person's own. */
+const owner = { group: id.optional(), person: id.optional() };
+const hasOwner = (given: {
+  readonly group?: string | undefined;
+  readonly person?: string | undefined;
+}): boolean => (given.group === undefined) !== (given.person === undefined);
+const OWNER_ASKED = { path: ["group"], message: "Kimin için olduğunu seçin." };
 const plan = z.object({
-  group: id,
+  ...owner,
   slots: z
     .array(
       z.object({
@@ -69,11 +76,11 @@ const scheduleModule = (
         }),
     }),
     "schedule.series.preview": operation({
-      input: plan,
+      input: plan.refine(hasOwner, OWNER_ASKED),
       run: (given) => schedule.preview(given as never),
     }),
     "schedule.series.create": operation({
-      input: plan.extend({ reason: override }),
+      input: plan.extend({ reason: override }).refine(hasOwner, OWNER_ASKED),
       undo: "Haftalık program",
       run: ({ reason: why, ...given }) => schedule.create(given as never, why),
     }),
@@ -89,29 +96,33 @@ const scheduleModule = (
       run: ({ session }) => schedule.removeFollowing(session),
     }),
     "schedule.following.save": operation({
-      input: z.object({
-        id,
-        version: z.number().int().optional(),
-        group: id,
-        startsAt: wall,
-        duration,
-        ...place,
-        reason: override,
-      }),
+      input: z
+        .object({
+          id,
+          version: z.number().int().optional(),
+          ...owner,
+          startsAt: wall,
+          duration,
+          ...place,
+          reason: override,
+        })
+        .refine(hasOwner, OWNER_ASKED),
       undo: "Seri değişikliği",
       run: ({ reason: why, ...given }) =>
         schedule.saveFollowing(given as never, why),
     }),
     "schedule.session.save": operation({
-      input: z.object({
-        id: id.nullable().default(null),
-        version: z.number().int().optional(),
-        group: id,
-        startsAt: wall,
-        duration,
-        ...place,
-        reason: override,
-      }),
+      input: z
+        .object({
+          id: id.nullable().default(null),
+          version: z.number().int().optional(),
+          ...owner,
+          startsAt: wall,
+          duration,
+          ...place,
+          reason: override,
+        })
+        .refine(hasOwner, OWNER_ASKED),
       undo: "Takvim kaydı",
       run: ({ reason: why, ...given }) => ({
         id: schedule.saveLesson(given as never, why),

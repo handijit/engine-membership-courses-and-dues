@@ -35,7 +35,10 @@ it("opens an account's statement with every day, a payment of three years ago am
           {
             id: "m",
             date: "2023-05-01",
-            label: "Mayıs 2023 aidatı",
+            type: "Borç",
+            no: "",
+            about: null,
+            description: "Mayıs 2023 aidatı",
             debit: 100,
             credit: 0,
             balance: 100,
@@ -82,3 +85,44 @@ it("puts a cancelled lesson back, asking first where its hours were given away",
     { session: "l", isSure: true },
   ]);
 });
+
+it.each([
+  ["while somebody is unmarked", null, true],
+  ["never once everybody is", "attended", false],
+])(
+  "says above a lesson's list that only the absent are marked, %s",
+  async (_when, status, isSaid) => {
+    await openBench(() => <LessonPage id="l" />, {
+      "attendance.list": () => ({
+        lesson: {
+          id: "l",
+          name: "Yüzme",
+          startsAt: "2026-12-23T18:00",
+          duration: 60,
+          status: "planned",
+          phase: "running",
+          closedAt: null,
+          group: null,
+          series: null,
+        },
+        people: [
+          {
+            contact: "c",
+            name: "Ada Şahin",
+            status,
+            remaining: null,
+            owed: 0,
+          },
+        ],
+        inLine: [],
+      }),
+    });
+    const table = await screen.findByRole("table");
+    const said = screen.queryByText(/^Yalnız gelmeyenleri işaretleyin/u);
+    expect(said !== null).toBe(isSaid);
+    if (said !== null)
+      expect(
+        said.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+  }
+);

@@ -14,18 +14,20 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import type { Engine, Load } from "@handijitcom/app-kit/program-react";
 import {
-  useNavigation,
+  useLanding,
   useOnScreen,
   useOpen as useOpenRoute,
+  useShellNavigate,
 } from "@handijitcom/app-kit/react";
 import type { RecordDefinition } from "@handijitcom/engine-kit";
+import { MEMBERSHIP_CHANNELS } from "@handijitcom/engine-membership-courses-and-dues";
 import type { MembershipProgramDefinition } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Combobox,
   DateField,
   Field,
   ScaledInput,
-  toast,
+  toast as messages,
 } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
@@ -59,18 +61,60 @@ type Filters = Readonly<
 /** The rows of a choice's or a rule's list, and of a page read behind the screen. */
 const LIST_LIMIT = 200;
 
-/** The screens' context, with the program's own definition. */
-const useEngine = (): Engine<MembershipProgramDefinition> =>
-  useProgramEngine<MembershipProgramDefinition>();
+/** The message whose "Geri al" still works: only the last change is taken back. */
+let offered: number | null = null;
+const closeOffered = (): void => {
+  if (offered !== null) messages.dismiss(offered);
+  offered = null;
+};
+/** The program's messages: the one of a change that is done closes the one before it. */
+const toast = {
+  ...messages,
+  success: (...said: Parameters<typeof messages.success>): number => {
+    closeOffered();
+    offered = messages.success(...said);
+    return offered;
+  },
+};
+
+/** Written while something is only read or printed: no change of the user's. */
+const UNSEEN_WRITES = ["outputs.keep", "treasury.session.read"];
+
+/**
+ * The screens' context, with the program's own definition. A change closes the message of the one
+ * before it, whatever page it was made on: its "Geri al" would take back what is no longer so.
+ */
+const useEngine = (): Engine<MembershipProgramDefinition> => {
+  const engine = useProgramEngine<MembershipProgramDefinition>();
+  return useMemo(() => {
+    const access: Readonly<Record<string, string>> = {
+      ...MEMBERSHIP_CHANNELS.access,
+      ...engine.profile.channels,
+    };
+    const call: typeof engine.call = async <T,>(
+      channel: string,
+      input?: unknown
+    ) => {
+      const answer = await engine.call<T>(channel, input);
+      if (access[channel] === "write" && !UNSEEN_WRITES.includes(channel))
+        closeOffered();
+      return answer;
+    };
+    return { ...engine, call };
+  }, [engine]);
+};
 
 /** What opens a record's page, for a `Reference`; nothing without an id. */
 const useOpen = (): ReturnType<typeof useOpenRoute<Route>> =>
   useOpenRoute<Route>();
 
 type ScreenNavigation = {
-  /** Opens a screen, unless the user has left this one: a save's end never pulls anyone back. */
+  /**
+   * Opens a screen from this one: a save's end pulls nobody back. Behind another tab it goes on in
+   * its own place; once its tab is closed it goes nowhere.
+   */
   readonly navigate: (route: Route) => void;
-  /** The same in this one's place. */
+  /** The same in this one's place: what a removed record's page, or a saved form, leads to. */
   readonly replace: (route: Route) => void;
   /** Opens a screen wherever the user is now: for the button of a notice, which outlives its page. */
   readonly open: (route: Route) => void;
@@ -78,19 +122,15 @@ type ScreenNavigation = {
 
 /** How a screen opens another one. */
 const useScreenNavigation = (): ScreenNavigation => {
-  const { navigate, replace } = useNavigation<Route>();
-  const isOnScreen = useOnScreen();
+  const land = useLanding<Route>();
+  const open = useShellNavigate<Route>();
   return useMemo(
     () => ({
-      navigate: (route) => {
-        if (isOnScreen()) navigate(route);
-      },
-      replace: (route) => {
-        if (isOnScreen()) replace(route);
-      },
-      open: navigate,
+      navigate: (route) => land(route),
+      replace: (route) => land(route, "replace"),
+      open,
     }),
-    [isOnScreen, navigate, replace]
+    [land, open]
   );
 };
 
@@ -240,8 +280,6 @@ const useSave = (
   };
 };
 
-/** The message whose "Geri al" still works: only the last change is taken back. */
-let offered: number | null = null;
 /** The step it takes back: a save that changed nothing offers no earlier one again. */
 let offeredStep = -1;
 
@@ -263,14 +301,13 @@ const useSaid = (): ((
       reverse === undefined
         ? await call<{ step: number } | null>("core.undo.peek")
         : null;
-    if (offered !== null) toast.dismiss(offered);
     const back =
       reverse ??
       (last === null || last.step === offeredStep
         ? null
         : () => call("core.undo", { step: last.step }));
     offeredStep = last?.step ?? offeredStep;
-    offered = toast.success(
+    toast.success(
       text,
       back === null
         ? {}
@@ -596,11 +633,11 @@ const useHistory = <Item,>(
 
 export type { AccountRow, Call, Filters, Named, Page, Part, Row, Stay };
 export {
-  formFields,
   attempt,
   capital,
   DayField,
   emptyText,
+  formFields,
   GROUP_TONES,
   LIST_LIMIT,
   NumberField,
@@ -608,14 +645,15 @@ export {
   phoneEnd,
   RecordChoice,
   saveCell,
+  toast,
   textOf,
   today,
   useDrawn,
   useEngine,
-  useKnownFields,
   useFieldSave,
   useFresh,
   useHistory,
+  useKnownFields,
   useOpen,
   useOption,
   useSaid,

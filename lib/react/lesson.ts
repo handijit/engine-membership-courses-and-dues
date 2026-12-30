@@ -11,6 +11,9 @@ type BoardLesson = {
   readonly version: number;
   readonly title: string;
   readonly group: string | null;
+  /** Whose own lesson it is; null for a group's. */
+  readonly person: string | null;
+  readonly personName: string | null;
   readonly series: string | null;
   readonly startsAt: string;
   readonly endsAt: string;
@@ -30,6 +33,14 @@ const WEEKDAY = new Intl.DateTimeFormat("tr-TR", {
   weekday: "short",
   timeZone: "UTC",
 });
+
+/** Whose the lesson is, as the channels that write one ask for it. */
+const ownerOf = ({
+  group,
+  person,
+}: Pick<BoardLesson, "group" | "person">):
+  { readonly group: string | null } | { readonly person: string } =>
+  person === null ? { group } : { person };
 
 /** The hour of a lesson's wall time. */
 const hourOf = (at: string): string => at.slice(11, 16);
@@ -100,6 +111,7 @@ export {
   hourOf,
   lessonTime,
   mondayOf,
+  ownerOf,
   rollOf,
   STATE_TONES,
   stateText,

@@ -5,7 +5,7 @@ import {
 import { MembershipProgram } from "@handijitcom/engine-membership-courses-and-dues/react";
 import { createTestWorld } from "@handijitcom/engine-membership-courses-and-dues/testing";
 import { toast } from "@handijitcom/ui";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, onTestFinished, vi } from "vitest";
 
@@ -74,6 +74,11 @@ it("Ctrl+N presses a button that opens a record under another name than Yeni, an
 
   await open(/^Giderler/);
   await screen.findByRole("button", { name: "Gider ekle" });
+  press();
+  expect(await screen.findByRole("dialog")).toBeTruthy();
+  // Closed, the same key opens it again: nothing of the first time is left on the page.
+  fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   press();
   expect(await screen.findByRole("dialog")).toBeTruthy();
 });

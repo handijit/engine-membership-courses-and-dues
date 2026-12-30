@@ -41,6 +41,7 @@ import {
   ENGINE,
   MEMBERSHIP_SCHEMA_V1_SQL,
   MEMBERSHIP_SCHEMA_V2_SQL,
+  MEMBERSHIP_SCHEMA_V3_SQL,
   MEMBERSHIP_TABLES,
 } from "./schema";
 
@@ -86,7 +87,11 @@ const MEMBERSHIP_MODULE: EngineModule = defineEngineModule({
   name: ENGINE.name,
   layer: "engine",
   tables: MEMBERSHIP_TABLES,
-  steps: [MEMBERSHIP_SCHEMA_V1_SQL, MEMBERSHIP_SCHEMA_V2_SQL],
+  steps: [
+    MEMBERSHIP_SCHEMA_V1_SQL,
+    MEMBERSHIP_SCHEMA_V2_SQL,
+    MEMBERSHIP_SCHEMA_V3_SQL,
+  ],
 });
 
 /** The migration chain (engine document section 3.4): it only ever grows. */

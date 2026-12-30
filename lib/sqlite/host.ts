@@ -51,6 +51,7 @@ import { allocationModule } from "./modules/allocation";
 import { attachmentsModule } from "./modules/attachments";
 import { attendanceModule } from "./modules/attendance";
 import { catalogModule } from "./modules/catalog";
+import { barModule } from "./modules/bar";
 import { billingModule } from "./modules/billing";
 import { commissionModule } from "./modules/commission";
 import { coreModule } from "./modules/core";
@@ -90,6 +91,7 @@ import { createPeople } from "./people";
 import { createPricing } from "./pricing";
 import { installPresets, installUnitTypes } from "./presets";
 import { createQueue } from "./queue";
+import { createRebates } from "./rebate";
 import { createRefunds } from "./refunds";
 import { createRosters } from "./roster";
 import { createRoutes } from "./routes";
@@ -175,11 +177,13 @@ const createMembershipDataHost = ({
         enrollments,
         usage,
       });
+      const rebates = createRebates(world, { accounts, dues, enrollments });
       const rosters = createRosters(world);
       const attendance = createAttendance(world, rosters, usage);
       const letters = createLetters(world, { accounts, people });
       const schedule = createSchedule(world, { people, rosters });
       const book = createAttendanceBook(world, rosters);
+      const handover = createHandover(world, { attendance, people, rosters });
       const billing = createBilling(world, accounts);
       const invoices = createInvoices(world);
       const runs = createDuesRuns(world, { accounts, dues, usage });
@@ -215,6 +219,7 @@ const createMembershipDataHost = ({
         ...enrollmentModule(world, {
           dues,
           enrollments,
+          rebates,
           refunds,
         }),
         ...scheduleModule(world, {
@@ -229,10 +234,7 @@ const createMembershipDataHost = ({
         ...leadsModule(world, { leads, queue }),
         ...commissionModule(world, createCommission(world, { rosters, till })),
         ...gateModule(world, gate),
-        ...handoverModule(
-          world,
-          createHandover(world, { attendance, people, rosters })
-        ),
+        ...handoverModule(world, handover),
         ...logbookModule(world, createLogbook(world, people)),
         ...routesModule(world, createRoutes(world, people)),
         ...assessmentModule(world, {
@@ -266,6 +268,7 @@ const createMembershipDataHost = ({
         ),
         ...shellModule(world, people),
         ...dashboardModule(world),
+        ...barModule(world, { book, handover }),
         ...transferModule(world),
         ...sampleModule(world, sector),
         ...sector.operations?.(world),

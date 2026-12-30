@@ -1,3 +1,4 @@
+import { discountName } from "@handijitcom/app-kit";
 import { daysBetween } from "@handijitcom/date";
 import type { PlanId } from "@handijitcom/domain-billing-schedule";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
@@ -9,15 +10,17 @@ import {
   hasFlatDues,
   membershipError,
   OUTPUT_NAMES,
+  rebateOf,
   SCHOOL_TERMS,
   SERVICE,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { formatPhone } from "@handijitcom/tr";
 
-import { ENROLLMENT_TYPE } from "./dues";
+import { ENROLLMENT_TYPE, rebateOfSql } from "./dues";
 import type { Enrollments } from "./enrollment";
 import type { People } from "./people";
 import { moneyText } from "./rows";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 type Company = ReturnType<typeof companyLetterhead>;
@@ -108,7 +111,7 @@ const registerContracts = (
     readonly people: People;
   }
 ): void => {
-  const { clock, definition, outputs, program, services } = world;
+  const { clock, data, definition, outputs, program, services } = world;
   const { billingSchedule, party, promotions, treasury } = services;
 
   const load = (id: string) => {
@@ -161,6 +164,16 @@ const registerContracts = (
           .join(" ")
       )
       .join(", ");
+  /** What the discount given since took off an instalment. */
+  const rebateOn = (installment: string): number =>
+    (
+      data.db
+        .prepare(
+          `SELECT COALESCE(SUM(${rebateOfSql("r.party_movement_id")}), 0) AS off FROM billingschedule_accrual r
+           WHERE r.installment_id = ? AND r.reversal_of IS NULL AND r.reversed_by IS NULL`
+        )
+        .get(installment) as { off: number }
+    ).off;
   const planOf = ({ text }: Loaded) => {
     const plan = text("billing_plan") as PlanId | null;
     return plan === null
@@ -168,11 +181,19 @@ const registerContracts = (
       : billingSchedule
           .getPlan(plan)
           .installments.filter(({ status }) => status !== "cancelled")
-          .map(({ amount, dueDate }, index) => ({
+          .map(({ id, amount, dueDate }, index) => ({
             name: `${index + 1}. taksit`,
             dueOn: dueDate,
-            amount,
-          }));
+            amount: amount - rebateOn(id),
+          }))
+          .filter(({ amount }) => amount > 0);
+  };
+  /** The discount given on the whole of it after it was written, as it was said. */
+  const rebateFacts = (row: Loaded["row"]): Fact[] => {
+    const rebate = rebateOf(row);
+    return rebate === null
+      ? []
+      : [fact(discountName(rebate), moneyText(row["rebate_amount"] as number))];
   };
   const priceFacts = ({ amount, list, row, service }: Loaded): Fact[] => {
     const discounts = promotions.applied({
@@ -193,19 +214,22 @@ const registerContracts = (
                 .join(", ")
             ),
           ]),
+      ...rebateFacts(row),
       fact(
         `${PERIOD_PRICES[service["billing_period"] as string] ?? "Ödenecek toplam"} (KDV dahil)`,
         moneyText(amount)
       ),
     ];
   };
-  const bankFact = (): Fact =>
+  /** The account Ayarlar › Firma puts on papers, else the first bank's that has a number. */
+  const bankFact = ({ bankAccounts }: Company): Fact =>
     fact(
       "IBAN",
-      treasury
-        .listAccounts({ kind: "bank" })
-        .map(({ iban }) => iban)
-        .find(Boolean)
+      bankAccounts?.[0]?.iban ??
+        treasury
+          .listAccounts({ kind: "bank" })
+          .map(({ iban }) => iban)
+          .find(Boolean)
     );
   const companyFacts = (company: Company): Fact[] => [
     fact("Kurum", company.legalName || company.name),
@@ -232,7 +256,7 @@ const registerContracts = (
       blocks: [
         {
           title: "Kurum bilgileri",
-          facts: [...companyFacts(company), bankFact()],
+          facts: [...companyFacts(company), bankFact(company)],
         },
         {
           title: isSchool ? "Öğrenci bilgileri" : "Kursiyer bilgileri",
@@ -316,6 +340,7 @@ const registerContracts = (
             fact("Başlangıç", written(startsOn)),
             fact("Bitiş", written(endsOn)),
             fact("İlan edilen aylık ücret", moneyText(loaded.list)),
+            ...rebateFacts(loaded.row),
             fact("Aylık ücret (KDV dahil)", moneyText(loaded.amount)),
           ],
         },
@@ -431,6 +456,10 @@ const registerContracts = (
 
   outputs.register({
     code: "contract",
+    fileName: (id) => {
+      const { contractNo, person } = load(id);
+      return fileName("contract", person.name, contractNo);
+    },
     layouts: { A4: CONTRACT },
     title: (id) => {
       const { contractNo, person } = load(id);
@@ -482,6 +511,10 @@ const registerContracts = (
   };
   outputs.register({
     code: "enrollment-form",
+    fileName: (id) => {
+      const { number, person } = load(id);
+      return fileName("enrollment-form", person.name, number);
+    },
     layouts: { A4: FORM },
     title: (id) => {
       const { number, person } = load(id);

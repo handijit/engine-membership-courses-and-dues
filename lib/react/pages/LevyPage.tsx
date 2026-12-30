@@ -4,9 +4,9 @@ import { Wizard } from "@handijitcom/app-kit/react";
 import type { SharePayer } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   Field,
+  formatMoney,
   FormGrid,
   FormGridItem,
-  formatMoney,
   Select,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";

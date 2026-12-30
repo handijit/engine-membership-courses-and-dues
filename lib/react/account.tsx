@@ -1,16 +1,13 @@
-import { formatDay } from "@handijitcom/app-kit";
-import type { ProgramOutputItem } from "@handijitcom/app-kit";
+import { EVERY_DAY, formatDay } from "@handijitcom/app-kit";
+import type { Period, ProgramOutputItem } from "@handijitcom/app-kit";
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
   StatementTable,
   TableCard,
   WriteButton,
 } from "@handijitcom/app-kit/react";
-import type {
-  RecordAction,
-  StatementRange,
-  StatementRow,
-} from "@handijitcom/app-kit/react";
+import type { RecordAction, StatementRow } from "@handijitcom/app-kit/react";
+import { STATEMENT_ABOUT } from "@handijitcom/engine-membership-courses-and-dues";
 import type { LetterKind } from "@handijitcom/engine-membership-courses-and-dues";
 import {
   DataTable,
@@ -31,7 +28,14 @@ import {
   GiveBackDialog,
 } from "./dialogs/collect";
 import { DebtDialog, InvoiceDialog, PaymentDialog } from "./dialogs/ledger";
-import { attempt, saveCell, useEngine, useScreenNavigation } from "./kit";
+import { useDebtSaid } from "./debts";
+import {
+  attempt,
+  saveCell,
+  toast,
+  useEngine,
+  useScreenNavigation,
+} from "./kit";
 import type { Named } from "./kit";
 import { LegalDialog } from "./legal";
 
@@ -40,26 +44,32 @@ type Debt = {
   /** The charge that wrote it; null for the debt from before the program. */
   readonly accrual: string | null;
   readonly label: string;
-  readonly date: string;
   readonly dueOn: string;
+  readonly amount: number;
   readonly open: number;
   readonly isOpenWhole: boolean;
+};
+type OpenDebt = Debt & {
+  readonly date: string;
   readonly isDue: boolean;
   readonly isOverdue: boolean;
 };
 type StatementLine = Omit<StatementRow, "document"> & {
-  readonly label: string;
+  /** The movement's own number; empty for one without a number. */
+  readonly no: string;
   /** The payment the row is of; null for a charge. */
   readonly payment: string | null;
+  /** Whether it opens a debt: written, put right or taken off, while the debt is there. */
+  readonly isDebt: boolean;
 };
 
-/** The whole of the account: a day is asked for by the user alone. */
-const ALL_TIME: StatementRange = { from: "", to: "" };
-
 /** The days that were chosen: an end left empty is open. */
-const chosenDays = ({ from, to }: StatementRange): Partial<StatementRange> => ({
-  ...(from === "" ? {} : { from }),
-  ...(to === "" ? {} : { to }),
+const chosenDays = ({
+  from,
+  to,
+}: Period): { readonly from?: string; readonly to?: string } => ({
+  ...(from === null ? {} : { from }),
+  ...(to === null ? {} : { to }),
 });
 
 /** Hesap: the open debts with their days and every movement of the account. */
@@ -75,9 +85,12 @@ const AccountPanel = ({
   readonly onChanged: () => void;
 }): ReactElement => {
   const { call, print, excel } = useEngine();
-  const [range, setRange] = useState<StatementRange>(ALL_TIME);
+  const said = useDebtSaid();
+  // The whole of the account: a day is asked for by the user alone.
+  const [range, setRange] = useState<Period>(EVERY_DAY);
   const state = useLoad(
-    () => call<{ debts: readonly Debt[] }>("party.account.state", { account }),
+    () =>
+      call<{ debts: readonly OpenDebt[] }>("party.account.state", { account }),
     [account]
   );
   const statement = useLoad(
@@ -95,6 +108,14 @@ const AccountPanel = ({
     statement.reload();
     onChanged();
   };
+  const openDebt = (movement: string): Promise<void> =>
+    attempt(async () => {
+      const found = await call<Debt | null>("billing.charge.get", {
+        debt: movement,
+      });
+      if (found === null) toast.warning("Bu borç silinmiş.");
+      setDebt(found);
+    });
   const item = {
     output: "account-statement",
     record: account,
@@ -118,7 +139,7 @@ const AccountPanel = ({
             </WriteButton>
           }
         >
-          <DataTable<Debt>
+          <DataTable<OpenDebt>
             label="Açık borçlar"
             rows={debts}
             getRowKey={(row) => row.movement}
@@ -139,14 +160,23 @@ const AccountPanel = ({
               {
                 key: "due",
                 label: "Son ödeme",
-                edit: dateCell<Debt>({
+                edit: dateCell<OpenDebt>({
                   value: ({ dueOn }) => dueOn,
-                  onSave: ({ movement }, dueOn) =>
+                  onSave: ({ movement, amount, dueOn: was }, dueOn) =>
                     dueOn === null
                       ? "Son ödeme gününü seçin."
                       : saveCell(async () => {
                           await call("billing.setDue", { movement, dueOn });
                           changed();
+                          await said(
+                            `Son ödeme günü ${formatDay(dueOn)} oldu.`,
+                            {
+                              debt: movement,
+                              before: { amount, dueOn: was },
+                              left: { amount, dueOn },
+                            },
+                            changed
+                          );
                         }),
                 }),
                 render: (row) => (
@@ -186,14 +216,23 @@ const AccountPanel = ({
         </TableCard>
       )}
       <StatementTable
+        aboutLabel={STATEMENT_ABOUT}
         rows={(statement.data?.rows ?? []).map(
-          ({ label, payment: paid, ...line }) => ({
-            ...line,
-            document: {
-              label,
-              ...(paid === null ? {} : { onOpen: () => setPayment(paid) }),
-            },
-          })
+          ({ no, payment: paid, isDebt, ...line }) => {
+            const onOpen: StatementRow["document"]["onOpen"] = isDebt
+              ? () => openDebt(line.id)
+              : paid === null
+                ? undefined
+                : () => setPayment(paid);
+            return {
+              ...line,
+              document: {
+                // A debt has no number of its own.
+                label: isDebt ? "Aç" : no,
+                ...(onOpen === undefined ? {} : { onOpen }),
+              },
+            };
+          }
         )}
         // What was owed before the range: the first line of the printed one as well.
         opening={statement.data?.opening ?? 0}
@@ -317,7 +356,10 @@ const useAccountActions = (
       <InvoiceDialog
         account={account}
         onClose={close}
-        onMade={(id) => navigation.navigate({ view: "invoice", id })}
+        onMade={(id) => {
+          close();
+          navigation.navigate({ view: "invoice", id });
+        }}
       />
     ),
     debt: (

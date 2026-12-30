@@ -4,7 +4,46 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-30
+
+### Added
+
+- A discount given after an enrolment was written, as an amount or a share ("250", "%10"), typed in the "İskonto" cell of
+  the list or on the enrolment's page (`enrollment.discount`). A plan's comes off what is still owed, the last instalment
+  first; dues have it from the next month on. An instalment already invoiced stays, more than MEB lets is asked first,
+  and the contract, the invoice and the Excel file say it on a line of its own. The files get a third schema step
+  (`membership_enrollment.rebate_amount`, `rebate_pct2`).
+- A lesson of one person's own, for whom no group is opened: once or week by week (`person` of `schedule.session.save`,
+  `schedule.series.create`). It is taken from the person's right, and its teacher is paid a part of the fee by the
+  lessons or the minutes bought.
+- Every screen opens in a tab of its own and stays as it was left; a deleted record's tab turns to its list.
+- `bar` of a program: the figures under every page, each the count or the sum of the list it opens (`dashboard.bar`,
+  `BAR_FIGURES`). "Borçlu" is a tab of the dues page.
+- An account's statement has a column for the kind, the number, whose the debt is and the description, with how a payment
+  came; the screen, the paper and the Excel file have the same ones.
+- A paper's file is called by whose it is, the paper's name and its number or its days.
+- The bank accounts of Ayarlar stand on what is handed to one who owes.
+
+- A row of a debt on the account's statement opens the debt, as does the row that took it off and the one it was
+  written again as; none of them once it is deleted (`billing.charge.get`). A debt put right, put off or taken back is
+  taken back from its message (`billing.charge.undo`), and a paid one that was written by mistake is taken back from its
+  row.
+
+### Changed
+
+- A change closes the message of the one before it, on whatever page it is made: only the last one is taken back. A debt
+  changed since then stays as it is, and the message says so.
+- A grid is closed by app-kit while the program is read-only; the engine's own wrapper is gone.
+- `@handijitcom/app-kit` 8.36.6, `@handijitcom/ui` 4.34.4, `@handijitcom/domain-asset` 1.5.0,
+  `@handijitcom/domain-commercial-document` 2.32.0, `@handijitcom/domain-employee` 1.11.0,
+  `@handijitcom/domain-party` 1.28.0, `@handijitcom/domain-treasury` 3.21.1, `@handijitcom/domain-work-order` 1.6.0,
+  `@handijitcom/report` 1.9.1.
+
+### Fixed
+
+- A lesson's list says above it that only the absent are marked: it was written, and never drawn.
+- A return invoice is made of what the invoice's line asked for after its discount.
+- Joining two cards closes before the other card's page opens: it no longer waits over the first card's tab.
 
 ## [1.1.0] - 2026-12-29
 

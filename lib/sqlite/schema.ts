@@ -625,13 +625,17 @@ const TABLES = {
 /** A table of the engine by its name without the prefix. */
 type MembershipTableName = "setting" | keyof typeof TABLES;
 
+/** A column as it is declared, its own name in its checks. */
+const columnSql = (column: string, { sql }: Column): string =>
+  `${column} ${sql.replaceAll("$", column)}`;
+
 /** A table's `CREATE TABLE` with its indexes. */
 const sqlOf = (short: string, table: Table): string => {
   const name = `${ENGINE.prefix}${short}`;
   const lines = [
     COMMON_COLUMNS_SQL,
-    ...Object.entries(table.columns).map(
-      ([column, { sql }]) => `${column} ${sql.replaceAll("$", column)}`
+    ...Object.entries(table.columns).map(([name, column]) =>
+      columnSql(name, column)
     ),
     ...(table.search === undefined ? [] : [SEARCH_COLUMN_SQL]),
     ...(table.checks ?? []).map((check) => `CHECK (${check})`),
@@ -656,14 +660,24 @@ const sqlOf = (short: string, table: Table): string => {
     .join("\n");
 };
 
+type Columns = Readonly<Record<string, Readonly<Record<string, Column>>>>;
+
 /**
- * The columns of the second step, by their table: a file of an earlier version gets them empty, and
- * the first step stays as it was shipped.
+ * The columns of the later steps, by their table: a file of an earlier version gets them empty, and
+ * a step stays as it was shipped.
  */
-const ADDED: Readonly<Record<string, Readonly<Record<string, Column>>>> = {
+const ADDED_IN_V2: Columns = {
   enrollment: {
     /** How a month begun in its middle is asked for (`FirstMonth`); empty: by the days left of it. */
     first_month: optionalText,
+  },
+};
+const ADDED_IN_V3: Columns = {
+  enrollment: {
+    /** What the discount given after it was written comes to; `net_amount` is less by it. */
+    rebate_amount: optionalKurus,
+    /** That discount where it was said as a share. */
+    rebate_pct2: optionalPct2,
   },
 };
 
@@ -673,9 +687,11 @@ const declared = (short: string, table: Table): TableDefinition =>
     prefix: ENGINE.prefix,
     class: table.class ?? "main",
     columns: Object.fromEntries(
-      Object.entries({ ...table.columns, ...ADDED[short] }).map(
-        ([column, { spec }]) => [column, spec]
-      )
+      Object.entries({
+        ...table.columns,
+        ...ADDED_IN_V2[short],
+        ...ADDED_IN_V3[short],
+      }).map(([column, { spec }]) => [column, spec])
     ),
     ...(table.search === undefined ? {} : { search: table.search }),
     ...(table.final === undefined ? {} : { final: table.final }),
@@ -701,15 +717,19 @@ const MEMBERSHIP_SCHEMA_V1_SQL = [
   USAGE_RULE_KIND_SQL,
 ].join("\n\n");
 
-/** What 1.0.8's files get: `ADDED`. */
-const MEMBERSHIP_SCHEMA_V2_SQL = Object.entries(ADDED)
-  .flatMap(([short, columns]) =>
-    Object.entries(columns).map(
-      ([column, { sql }]) =>
-        `ALTER TABLE ${ENGINE.prefix}${short} ADD COLUMN ${column} ${sql};`
+const addedSql = (added: Columns): string =>
+  Object.entries(added)
+    .flatMap(([short, columns]) =>
+      Object.entries(columns).map(
+        ([name, column]) =>
+          `ALTER TABLE ${ENGINE.prefix}${short} ADD COLUMN ${columnSql(name, column)};`
+      )
     )
-  )
-  .join("\n");
+    .join("\n");
+/** What 1.0.8's files get. */
+const MEMBERSHIP_SCHEMA_V2_SQL = addedSql(ADDED_IN_V2);
+/** What 1.1.0's files get. */
+const MEMBERSHIP_SCHEMA_V3_SQL = addedSql(ADDED_IN_V3);
 
 /** The declarations of the tables by their short name, for the store. */
 const MEMBERSHIP_TABLE = Object.freeze({
@@ -731,6 +751,7 @@ export {
   ENGINE,
   MEMBERSHIP_SCHEMA_V1_SQL,
   MEMBERSHIP_SCHEMA_V2_SQL,
+  MEMBERSHIP_SCHEMA_V3_SQL,
   MEMBERSHIP_TABLE,
   MEMBERSHIP_TABLES,
   SETTING_TABLE,

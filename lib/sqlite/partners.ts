@@ -23,6 +23,7 @@ import { lira } from "./allocation-outputs";
 import { dayText } from "./board";
 import { CONTACT_TYPE } from "./services";
 import { leftOfSql, paidOfSql } from "./whose";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const CONTRACT_TYPE = "contract.contract";
@@ -324,6 +325,10 @@ const createPartners = (
 
   outputs.register({
     code: "partner-contract",
+    fileName: (id) => {
+      const { partner, starts_on: from } = need(id);
+      return fileName("partner-contract", partner, from);
+    },
     layouts: { A4: PAPER },
     title: (id) =>
       `${OUTPUT_NAMES["partner-contract"] as string} · ${need(id).partner}`,

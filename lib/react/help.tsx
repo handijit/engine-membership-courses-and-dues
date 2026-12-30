@@ -72,6 +72,27 @@ const helpOf = (
             route: { view: "enroll" as const },
           },
         ]),
+    ...(isOfFlats
+      ? []
+      : [
+          {
+            id: "rebate",
+            title: "Sonradan iskonto yapmak",
+            summary: `${term("enrollment.plural")} > İskonto hücresi: 250 ya da %10 yazın.`,
+            body: (
+              <p>
+                Tutarı ya da yüzdeyi listedeki ya da kaydın sayfasındaki İskonto
+                hücresine yazın. Taksitli kayıtta kalan borçtan, son taksitten
+                başlayarak düşer; her ay yazılan ücrette bundan sonra
+                yazılacaklardan düşer. Ödenmiş ya da faturası kesilmiş taksit
+                değişmez. Hücreyi boşaltınca iskonto kalkar.
+              </p>
+            ),
+            keywords: ["iskonto", "indirim", "yüzde", "taksit", "ücret"],
+            screens: ["enrollments"],
+            route: { view: "enrollments" as const },
+          },
+        ]),
     {
       id: "freeze",
       title: face.hasRights
@@ -118,6 +139,21 @@ const helpOf = (
       : []),
     ...(menu.includes("schedule")
       ? [
+          {
+            id: "own-lesson",
+            title: `Özel ${lesson} yazmak`,
+            summary: `${term("schedule")} > Tek ${lesson} ekle > Bir ${person} (özel ${lesson}).`,
+            body: (
+              <p>
+                Tek kişi için {group} açmak gerekmez: kişiyi, kimin vereceğini
+                ve saati seçin. Her hafta aynı saatteyse haftalık yazın.
+                Yoklamada geldi yazılınca kişinin hakkından düşer.
+              </p>
+            ),
+            keywords: ["özel", "birebir", "tek kişi", "haftalık"],
+            screens: ["schedule", "people"],
+            route: { view: "schedule" as const },
+          },
           {
             id: "absences",
             title: "İzin yazmak, yerine birini vermek",
@@ -499,6 +535,22 @@ const helpOf = (
             route: { view: "dues", tab: "families" } as const,
           },
         ]),
+    {
+      id: "tabs",
+      title: "Sekmeler ve alttaki rakamlar",
+      summary: "Açtığınız her sayfa üstte bir sekmedir; rakamlar en alttadır.",
+      body: (
+        <p>
+          Başka sayfaya geçince yazdıklarınız sekmesinde bıraktığınız gibi
+          durur. Sekmeyi çarpısıyla kapatın; kaydedilmemiş bir şey varsa program
+          sorar. Alttaki rakama basınca sayılan liste açılır. Yanınızda biri
+          varsa Gizle&apos;ye basın, tutarlar görünmez.
+        </p>
+      ),
+      keywords: ["sekme", "rakam", "gizle", "borç", "kasa"],
+      screens: ["today"],
+      route: { view: "today" },
+    },
     {
       id: "documents",
       title: "Belge eklemek ve süresini izlemek",

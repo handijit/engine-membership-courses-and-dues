@@ -26,6 +26,7 @@ import type {
 import { lira } from "./allocation-outputs";
 import { dayText } from "./board";
 import { MEMBERSHIP_TABLE } from "./schema";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 const FUND_TYPE = "membership.fund";
@@ -243,6 +244,8 @@ const registerFundOutputs = (
 ): void => {
   outputs.register({
     code: "fund-report",
+    fileName: (id) =>
+      fileName("fund-report", funds.view(id).name, clock.today()),
     layouts: { A4: REPORT },
     data: (id, company) => {
       const fund = funds.view(id);

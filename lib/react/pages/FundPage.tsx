@@ -4,7 +4,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
-import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
+import { ConfirmDialog, DataTable, formatMoney } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -14,6 +14,7 @@ import {
   attempt,
   formFields,
   textOf,
+  toast,
   useEngine,
   useScreenNavigation,
 } from "../kit";
@@ -188,7 +189,7 @@ const FundPage = ({ id }: { readonly id: string }): ReactElement => {
           onConfirm={() =>
             attempt(async () => {
               await call("fund.fund:remove", { id, version: row.version });
-              back();
+              navigation.replace({ view: "cash", tab: "funds" });
               toast.success("Fon silindi.");
             })
           }

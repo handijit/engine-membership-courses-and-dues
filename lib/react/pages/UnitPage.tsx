@@ -20,7 +20,6 @@ import {
   formatPhone,
   Select,
   StatusBadge,
-  toast,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -38,6 +37,7 @@ import {
   capital,
   numberOf,
   textOf,
+  toast,
   today,
   useEngine,
   useOpen,
@@ -519,7 +519,7 @@ const UnitPage = ({
           onConfirm={() =>
             attempt(async () => {
               await call("units.unit:remove", { id, version: row.version });
-              navigation.navigate({ view: "units" });
+              navigation.replace({ view: "units" });
               toast.success(`${named.name} silindi.`);
             })
           }

@@ -3,11 +3,17 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import { DuplicateNotice, WriteFormDialog } from "@handijitcom/app-kit/react";
-import { FormGrid, FormGridItem, formatPhone, toast } from "@handijitcom/ui";
+import { formatPhone, FormGrid, FormGridItem } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { RecordChoice, useEngine, useSave, useScreenNavigation } from "../kit";
+import {
+  RecordChoice,
+  toast,
+  useEngine,
+  useSave,
+  useScreenNavigation,
+} from "../kit";
 import type { Named } from "../kit";
 
 /** A card that may be the same person (`party.duplicates.find`). */
@@ -43,6 +49,7 @@ const NewPersonDialog = ({
       onClose={onClose}
       onSaved={(row) => {
         const id = String(row.id);
+        // The screen under the window stays in its tab: come back to, it has no window over it.
         onClose();
         navigation.navigate({ view: "person", id });
         const phone = row["phone"];
@@ -152,7 +159,10 @@ const MergeDialog = ({
                   ? {}
                   : { detail: formatPhone(row.phone) }),
               }))}
-              onOpen={(id) => navigation.navigate({ view: "person", id })}
+              onOpen={(id) => {
+                onClose();
+                navigation.navigate({ view: "person", id });
+              }}
             />
           </FormGridItem>
         )}

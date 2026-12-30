@@ -17,6 +17,7 @@ import {
   more,
   openRow,
   row,
+  seen,
   tab,
 } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
@@ -29,13 +30,12 @@ const choose = async (
 ): Promise<void> => {
   const box = page.getByRole("combobox", { name: field }).last();
   await box.focus();
-  await page.keyboard.press("Enter");
   await page.keyboard.type(words);
   await expect(
     page.getByRole("option", { name: new RegExp(words) }).first()
   ).toBeVisible();
   await page.keyboard.press("Enter");
-  await expect(box).toContainText(words);
+  await expect(box).toHaveValue(new RegExp(words));
 };
 const today = new Date().toLocaleDateString("sv-SE", {
   timeZone: "Europe/Istanbul",
@@ -102,7 +102,7 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
     await more(page, "Dondur");
     await dialog(page).getByLabel("Neden", { exact: false }).fill("Tatil");
     await page.keyboard.press("Enter");
-    await expect(page.getByText(/dondurul/i).first()).toBeVisible();
+    await expect(seen(page, /dondurul/i)).toBeVisible();
   });
 
   await test.step("a match is written", async () => {
@@ -144,9 +144,7 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
       await button(row(page, /Deniz Aksoy/), "Geldi").click();
       await tab(page, /^Geldi/);
       await button(row(page, /Deniz Aksoy/), "Hülya Aksoy aldı").click();
-      await expect(
-        page.getByText("Deniz Aksoy teslim edildi.").first()
-      ).toBeVisible();
+      await expect(seen(page, "Deniz Aksoy teslim edildi.")).toBeVisible();
     }
   );
   await task(
@@ -155,8 +153,10 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
     "who came is written in with one click each",
     async () => {
       await menu(page, "Günün akışı");
+      // The list is as it was left: at those who came.
+      await tab(page, /^Bekleniyor/);
       await button(row(page, /Selin Arslan/), "Geldi").click();
-      await expect(page.getByText("Selin Arslan geldi.").first()).toBeVisible();
+      await expect(seen(page, "Selin Arslan geldi.")).toBeVisible();
     }
   );
   await task(
@@ -176,9 +176,7 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
         },
         "Teslim et"
       );
-      await expect(
-        page.getByText("Ada Şahin teslim edildi.").first()
-      ).toBeVisible();
+      await expect(seen(page, "Ada Şahin teslim edildi.")).toBeVisible();
     }
   );
   await task(
@@ -191,7 +189,7 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
       await page.keyboard.type("hepsini yedi");
       await page.keyboard.press("Enter");
       await button(page, "Kaydet").click();
-      await expect(page.getByText("Günlük kaydedildi.").first()).toBeVisible();
+      await expect(seen(page, "Günlük kaydedildi.")).toBeVisible();
       await button(page, "Veli özeti").click();
       await button(dialog(page), "Hepsini yazdır").click();
       await expect(dialog(page).getByText("Gün özeti").first()).toBeVisible();
@@ -223,7 +221,7 @@ test("a club and a care centre: members, the door, a match, the day's flow", asy
         .first()
         .click();
       await button(page, "Etüt gruplarını aç").click();
-      await expect(page.getByText(/etüt grubu açıldı/i).first()).toBeVisible();
+      await expect(seen(page, /etüt grubu açıldı/i)).toBeVisible();
     }
   );
   await app.close();
@@ -246,7 +244,7 @@ test("a building: an expense shared, a fault seen to, an assembly", async () => 
     await button(row(page, /Merdiven temizliği/), /Dağıt/).click();
     await button(page, "İleri").click();
     await button(page, /daireye borç yaz$/).click();
-    await expect(page.getByText(/daireye borç yazıldı/).first()).toBeVisible();
+    await expect(seen(page, /daireye borç yazıldı/)).toBeVisible();
   });
 
   await task(
@@ -270,7 +268,7 @@ test("a building: an expense shared, a fault seen to, an assembly", async () => 
         .fill("Ampul değişti");
       // The cross in the corner is "Kapat" as well.
       await dialog(page).locator("button[type=submit]").click();
-      await expect(page.getByText("Kapandı").first()).toBeVisible();
+      await expect(seen(page, "Kapandı")).toBeVisible();
     }
   );
   await test.step("an assembly meets today", async () => {
@@ -302,7 +300,7 @@ test("a building: an expense shared, a fault seen to, an assembly", async () => 
         .first()
         .fill("Yıllık aidatın artırılması kabul edildi.");
       await button(dialog(page), "Karar defterine yaz").click();
-      await expect(page.getByText(/2026\/|2027\//).first()).toBeVisible();
+      await expect(seen(page, /2026\/|2027\//)).toBeVisible();
     }
   );
   await app.close();

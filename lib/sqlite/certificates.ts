@@ -13,6 +13,7 @@ import type { People } from "./people";
 import { presenceOf } from "./presence";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE } from "./services";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 /** A certificate as a list shows it. */
@@ -229,6 +230,7 @@ const createCertificates = (
   };
   outputs.register({
     code: "certificate",
+    fileName: (_id, _params, { name, no }) => fileName("certificate", name, no),
     layouts: { "A4-landscape": PAPER },
     title: (_id, _params, { name, no }) =>
       `${OUTPUT_NAMES["certificate"] as string} ${String(no)} · ${String(name)}`,

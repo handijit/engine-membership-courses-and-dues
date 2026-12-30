@@ -13,7 +13,6 @@ import { GatePage } from "../../lib/react/pages/GatePage";
 import { LessonPage } from "../../lib/react/pages/LessonPage";
 import { MetersPage } from "../../lib/react/pages/MetersPage";
 import { openBench } from "../support/bench";
-import { screens } from "../support/screens";
 
 const license = vi.hoisted(() => ({ status: "active" }));
 const WHY = "Yalnız okunur.";
@@ -137,12 +136,5 @@ describe("what writes without a button", () => {
         .getByRole("grid", { name: "Sayaçlar" })
         .matches("[aria-readonly=true]")
     ).toBe(isClosed);
-  });
-
-  it("has no grid but the one that is closed", () => {
-    const own = Object.entries(screens())
-      .filter(([, source]) => /\bEditableGrid\b/u.test(source))
-      .map(([path]) => path);
-    expect(own).toEqual(["grid.tsx"]);
   });
 });

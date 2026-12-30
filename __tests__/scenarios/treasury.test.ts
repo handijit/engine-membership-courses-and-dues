@@ -910,3 +910,19 @@ describe("the bank's statement", () => {
     ).toMatchObject(mapping);
   });
 });
+
+it("offers the banks' own accounts for the papers, one with an IBAN alone", () => {
+  const club = openClub();
+  club.add("treasury.account", {
+    name: "Ziraat",
+    kind: "bank",
+    iban: "TR330006100519786457841326",
+  });
+  club.add("treasury.account", { name: "Kart hesabı", kind: "bank" });
+  const { "company.bank_accounts": accounts } = club.call<
+    Record<string, { suggested: readonly object[] }>
+  >("core.settings.get", { keys: ["company.bank_accounts"] });
+  expect(accounts?.suggested).toMatchObject([
+    { bank: "Ziraat", iban: "TR330006100519786457841326" },
+  ]);
+});

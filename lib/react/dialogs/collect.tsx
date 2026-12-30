@@ -7,16 +7,16 @@ import {
   Checkbox,
   ChipGroup,
   Field,
+  formatMoney,
   FormGrid,
   FormGridItem,
-  formatMoney,
   Input,
   MoneyInput,
   Select,
-  toast,
   TotalsList,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
+import { useDebtSaid } from "../debts";
 import { useState } from "react";
 
 import {
@@ -24,10 +24,10 @@ import {
   phoneEnd,
   RecordChoice,
   textOf,
+  toast,
   today,
   useEngine,
   useFresh,
-  useSaid,
   useSave,
 } from "../kit";
 import type { Named, Row } from "../kit";
@@ -473,7 +473,7 @@ const ChargeDialog = ({
   readonly onSaved: () => void;
 }): ReactElement => {
   const { call, term } = useEngine();
-  const said = useSaid();
+  const said = useDebtSaid();
   const [item, setItem] = useState<Named | null>(null);
   const [amount, setAmount] = useState<number | null>(null);
   const [description, setDescription] = useState("");
@@ -509,8 +509,14 @@ const ChargeDialog = ({
         if (!isDone) return;
         onClose();
         onSaved();
-        await said("Borç yazıldı.", onSaved, () =>
-          call("billing.charge.reverse", { accrual, reason: "Geri alındı" })
+        await said(
+          "Borç yazıldı.",
+          {
+            debt: accrual,
+            before: null,
+            left: { amount: amount as number, dueOn },
+          },
+          onSaved
         );
       }}
       size="compact"

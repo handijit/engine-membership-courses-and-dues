@@ -19,7 +19,7 @@ import type { MembershipWorld } from "./world";
 const CAME = "a.deleted_at IS NULL AND a.status IN ('present', 'late')";
 /** Who sat in the lessons of a period whose attendance is closed (`?1` to `?2`). */
 const SAT = `FROM scheduling_session s CROSS JOIN scheduling_attendance a ON a.session_id = s.id AND ${CAME}
-  WHERE s.deleted_at IS NULL AND s.status <> 'cancelled' AND s.attendance_closed_at IS NOT NULL AND s.group_id IS NOT NULL
+  WHERE s.deleted_at IS NULL AND s.status <> 'cancelled' AND s.attendance_closed_at IS NOT NULL
     AND s.starts_at >= ?1 AND s.starts_at < date(?2, '+1 day')`;
 /** The months a fee is for, by how often it is written. */
 const MONTHS: Readonly<Record<string, number>> = {
@@ -33,7 +33,8 @@ type Held = {
   readonly staff: string;
   readonly date: string;
   readonly minutes: number;
-  readonly group: string;
+  /** Null: one person's own lesson. */
+  readonly group: string | null;
   readonly skill: string | null;
   /** How many came. */
   readonly came: number;
@@ -41,7 +42,7 @@ type Held = {
 /** An enrolment one who came may sit in a group's lessons by, and what it pays. */
 type Seat = {
   readonly contact: string;
-  readonly group: string;
+  readonly group: string | null;
   readonly enrollment: string;
   /** Whether it is for the group itself, or for the group's service. */
   readonly isGroups: number;
@@ -53,6 +54,7 @@ type Seat = {
   readonly endsOn: string | null;
   readonly period: string;
   readonly bought: number | null;
+  readonly minutes: number | null;
 };
 type Days = { readonly startsOn: string; readonly endsOn: string | null };
 const isOn = ({ startsOn, endsOn }: Days, day: string): boolean =>
@@ -76,7 +78,7 @@ const createCommission = (
            (SELECT COUNT(*) FROM scheduling_attendance a WHERE a.session_id = s.id AND ${CAME}) AS came,
            (SELECT r.subject_id FROM json_each(s.resources) j JOIN scheduling_resource r
               ON r.id = json_extract(j.value, '$.resourceId') WHERE r.kind = 'instructor' LIMIT 1) AS staff
-         FROM scheduling_session s JOIN membership_group g ON g.id = s.group_id
+         FROM scheduling_session s LEFT JOIN membership_group g ON g.id = s.group_id
          WHERE s.deleted_at IS NULL AND s.status <> 'cancelled' AND s.attendance_closed_at IS NOT NULL
            AND s.starts_at >= ?1 AND s.starts_at < date(?2, '+1 day') AND staff IS NOT NULL
          ORDER BY s.starts_at, s.id`
@@ -114,19 +116,22 @@ const createCommission = (
     );
     const seats = groupedBy(
       all(`WITH came AS (SELECT DISTINCT a.contact_id AS contact, s.group_id AS "group" ${SAT})
-           SELECT h.contact, h."group", e.id AS enrollment, e.group_id IS h."group" AS isGroups,
+           SELECT h.contact, h."group", e.id AS enrollment, h."group" IS NOT NULL AND e.group_id IS h."group" AS isGroups,
              e.service_id IS g.service_id AS isService,
              e.group_id IS NULL AND e.entitlement_package_id IS NOT NULL AS isLoose,
              e.net_amount AS net, e.starts_on AS startsOn, e.ends_on AS endsOn, v.billing_period AS period,
              (SELECT SUM(m.units) FROM entitlement_movement m JOIN entitlement_package p ON p.id = m.package_id
                 WHERE p.owner_type = '${ENROLLMENT_TYPE}' AND p.owner_id = e.id AND p.unit = 'session' AND m.kind = 'grant'
-                  AND p.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reverses_id IS NULL) AS bought
-           FROM came h JOIN membership_group g ON g.id = h."group"
+                  AND p.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reverses_id IS NULL) AS bought,
+             (SELECT SUM(m.units) FROM entitlement_movement m JOIN entitlement_package p ON p.id = m.package_id
+                WHERE p.owner_type = '${ENROLLMENT_TYPE}' AND p.owner_id = e.id AND p.unit = 'minute' AND m.kind = 'grant'
+                  AND p.deleted_at IS NULL AND m.reversed_by IS NULL AND m.reverses_id IS NULL) AS minutes
+           FROM came h LEFT JOIN membership_group g ON g.id = h."group"
              CROSS JOIN membership_enrollment e ON e.contact_id = h.contact AND e.status = 'active' AND e.deleted_at IS NULL
              JOIN membership_service v ON v.id = e.service_id
            WHERE e.starts_on <= ?2 AND (e.ends_on IS NULL OR e.ends_on >= ?1)
            ORDER BY e.starts_on, e.id`) as readonly Seat[],
-      ({ contact, group }) => contact + group
+      ({ contact, group }) => contact + (group ?? "")
     );
     /** The enrolment a lesson is of, chosen as its list chooses it (`Rosters.of`). */
     const seatOf = (
@@ -134,15 +139,15 @@ const createCommission = (
       { date, group }: Held
     ): Seat | undefined => {
       const rankOf = (seat: Seat): number => {
-        const isLinked = (linked.get(seat.enrollment + group) ?? []).some(
-          (days) => isOn(days, date)
-        );
+        const isLinked = (
+          linked.get(seat.enrollment + (group ?? "")) ?? []
+        ).some((days) => isOn(days, date));
         return !isOn(seat, date) ||
           !(isLinked || seat.isGroups || seat.isService || seat.isLoose)
           ? -1
           : seat.isGroups * 4 + Number(isLinked) * 2 + seat.isService;
       };
-      const ranked = (seats.get(contact + group) ?? [])
+      const ranked = (seats.get(contact + (group ?? "")) ?? [])
         .map((seat) => ({ seat, rank: rankOf(seat) }))
         .filter(({ rank }) => rank >= 0);
       const best = Math.max(...ranked.map(({ rank }) => rank));
@@ -167,10 +172,13 @@ const createCommission = (
      * the month's lessons, or a term's over the group's lessons of its days.
      */
     const priceOf = (
-      { bought, endsOn, net, period, startsOn }: Seat,
-      { date, group }: Held
+      { bought, endsOn, minutes, net, period, startsOn }: Seat,
+      { date, group, minutes: length }: Held
     ): number => {
       if (bought !== null) return net / bought;
+      // One's own lesson is taken from rights alone: of lessons, or of minutes.
+      if (group === null)
+        return minutes === null ? 0 : (net * length) / minutes;
       const months = MONTHS[period];
       if (months === undefined && endsOn !== null)
         return net / lessonsOf(group, startsOn, endsOn);
@@ -210,7 +218,7 @@ const createCommission = (
         minutes: lesson.minutes,
         participants: lesson.came,
         attributes: {
-          group: lesson.group,
+          ...(lesson.group === null ? {} : { group: lesson.group }),
           ...(lesson.skill === null ? {} : { skill: lesson.skill }),
         },
       };

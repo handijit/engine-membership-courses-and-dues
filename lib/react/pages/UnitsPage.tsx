@@ -1,3 +1,4 @@
+import { useTabState } from "@handijitcom/app-kit/react";
 import {
   hasFlatDues,
   hasFlats,
@@ -86,7 +87,7 @@ const UnitsPage = ({
   const navigation = useScreenNavigation();
   const optionOf = useOption();
   const isHeld = useHasFlats();
-  const [block, setBlock] = useState("");
+  const [block, setBlock] = useTabState("block", "");
   const [revision, setRevision] = useState(0);
   const cardCell = useCardCells("contact", () =>
     setRevision((round) => round + 1)

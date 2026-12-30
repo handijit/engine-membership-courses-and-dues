@@ -5,7 +5,10 @@ import {
   createOutputs,
 } from "@handijitcom/doc-template/sqlite";
 import { VAT_RATE_SETTING } from "@handijitcom/app-kit";
-import { serviceRecordOps } from "@handijitcom/engine-kit";
+import {
+  BANK_ACCOUNTS_SETTING,
+  serviceRecordOps,
+} from "@handijitcom/engine-kit";
 import type { RecordDefinition, RecordService } from "@handijitcom/engine-kit";
 import {
   companyLetterhead,
@@ -107,6 +110,7 @@ const createWorld = (
     table: SETTING_TABLE,
     defaults: {
       ...SETTING_DEFAULTS,
+      [BANK_ACCOUNTS_SETTING]: [],
       ...messageDefaults(definition.personMark),
       [VAT_RATE_SETTING]: definition.vatPct2,
     },
@@ -114,7 +118,7 @@ const createWorld = (
   const outputs = createOutputs({
     data,
     store: createDocTemplateStore(data),
-    company: () => companyLetterhead(data),
+    company: () => companyLetterhead(data, settings),
     stylesheet,
   });
   return {

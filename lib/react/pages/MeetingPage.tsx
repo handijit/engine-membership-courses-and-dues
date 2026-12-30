@@ -20,7 +20,6 @@ import {
   ConfirmDialog,
   DataTable,
   StatusBadge,
-  toast,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
@@ -41,6 +40,7 @@ import { Facts } from "../facts";
 import {
   attempt,
   textOf,
+  toast,
   today,
   useEngine,
   useOpen,
@@ -717,7 +717,7 @@ const MeetingPage = ({
           onConfirm={() =>
             attempt(async () => {
               await call("board.meeting:remove", { id, version: row.version });
-              back();
+              navigation.replace({ view: "meetings" });
             })
           }
         />

@@ -1,5 +1,6 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
 import {
+  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -9,7 +10,6 @@ import { UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { WriteGrid } from "../grid";
 import { attempt, useEngine, useSaid } from "../kit";
 
 type Question = {
@@ -112,7 +112,7 @@ const ExamQuestionsPage = ({ id }: { readonly id: string }): ReactElement => {
         isEmpty={false}
         empty={{ title: "" }}
       >
-        <WriteGrid<Question>
+        <EditableGrid<Question>
           label="Sorular"
           rows={exam?.rows ?? []}
           rowKey={({ index }) => String(index)}

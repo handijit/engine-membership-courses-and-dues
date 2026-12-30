@@ -4,13 +4,7 @@ import { WriteButton } from "@handijitcom/app-kit/react";
 import { formatCashDifference } from "@handijitcom/domain-treasury";
 import type { CashSession } from "@handijitcom/domain-treasury";
 import { TransferDialog } from "@handijitcom/domain-treasury/react";
-import {
-  formatMoney,
-  StatusBadge,
-  toast,
-  UISize,
-  UIVariant,
-} from "@handijitcom/ui";
+import { formatMoney, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
@@ -22,6 +16,7 @@ import {
   formFields,
   LIST_LIMIT,
   textOf,
+  toast,
   today,
   useEngine,
   useOption,

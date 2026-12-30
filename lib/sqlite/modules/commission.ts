@@ -16,6 +16,7 @@ import {
   PAY_RULE,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { fileName } from "../file-name";
 import type { MembershipWorld } from "../world";
 
 /** `commission`: what a lesson pays its teacher, and the months computed, approved and paid. */
@@ -49,6 +50,12 @@ const commissionModule = (
   const title = OUTPUT_NAMES["commission-statement"] as string;
   outputs.register({
     code: "commission-statement",
+    fileName: (period) =>
+      fileName(
+        "commission-statement",
+        null,
+        periods.statement(period).period.label
+      ),
     layouts: { A4: statementTemplate(EARNING_TEXTS) },
     title: (period) => `${title} · ${periods.statement(period).period.label}`,
     data: (period, company) => {

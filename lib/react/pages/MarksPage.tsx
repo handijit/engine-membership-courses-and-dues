@@ -1,4 +1,5 @@
 import {
+  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -11,7 +12,6 @@ import { Alert, Button, Field, Select, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { WriteGrid } from "../grid";
 import { ResultBadge } from "../cards";
 import type { Result } from "../cards";
 import { LevelsDialog } from "../dialogs/assessment";
@@ -287,7 +287,7 @@ const MarksPage = (asked: {
             Notlar okunur ve yazdırılır; değişmez.
           </Alert>
         )}
-        <WriteGrid<Person>
+        <EditableGrid<Person>
           label="Notlar"
           rows={sheet?.people ?? []}
           rowKey={({ contact }) => contact}

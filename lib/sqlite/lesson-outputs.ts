@@ -3,11 +3,13 @@ import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
   ATTENDANCE_LETTERS,
   ATTENDANCE_STATES,
+  GROUP,
   OUTPUT_NAMES,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { AttendanceBook } from "./attendance-book";
 import type { Schedule } from "./schedule";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 import { dayText } from "./rows";
 
@@ -73,7 +75,11 @@ const LEGEND = Object.entries(LETTERS)
 
 /** The papers of the lessons: a week's plan, and a group's list to be marked by hand. */
 const registerLessonOutputs = (
-  { outputs, program }: Pick<MembershipWorld, "outputs" | "program">,
+  {
+    outputs,
+    program,
+    record,
+  }: Pick<MembershipWorld, "outputs" | "program" | "record">,
   {
     book,
     schedule,
@@ -84,6 +90,14 @@ const registerLessonOutputs = (
   outputs.register({
     // The record is the week's Monday; a group, a teacher or a room narrows it.
     code: "timetable",
+    fileName: (monday, { group }) =>
+      fileName(
+        "timetable",
+        typeof group === "string"
+          ? record(GROUP.id).get(group)?.["name"]
+          : null,
+        monday
+      ),
     layouts: { "A4-landscape": TIMETABLE },
     data: (monday, company, params) => {
       const narrowed = Object.fromEntries(
@@ -122,6 +136,12 @@ const registerLessonOutputs = (
   });
   outputs.register({
     code: "attendance-sheet",
+    fileName: (_group, { from, to }, { document }) =>
+      fileName(
+        "attendance-sheet",
+        (document as { subtitle: string }).subtitle,
+        `${String(from)} ${String(to)}`
+      ),
     layouts: { "A4-landscape": SHEET },
     data: (group, company, params) => {
       const sheet = book.sheet({

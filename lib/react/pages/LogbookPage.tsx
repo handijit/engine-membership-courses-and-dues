@@ -5,6 +5,7 @@ import {
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import {
+  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -20,16 +21,15 @@ import {
   Modal,
   Select,
   StatusBadge,
-  toast,
   UIVariant,
 } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { WriteGrid } from "../grid";
 import {
   attempt,
   emptyText,
+  toast,
   today,
   useEngine,
   useFresh,
@@ -301,7 +301,7 @@ const LogbookPage = ({
       >
         {sheet !== null && (
           <>
-            <WriteGrid<LogRow>
+            <EditableGrid<LogRow>
               label={`${sheet.name} günlüğü`}
               rows={sheet.people}
               rowKey={(row) => row.contact}

@@ -5,13 +5,19 @@ import type {
 } from "@handijitcom/domain-commercial-document";
 import { SalesInvoicePage } from "@handijitcom/domain-commercial-document/react";
 import type { SalesInvoiceRow } from "@handijitcom/domain-commercial-document/react";
-import { ConfirmDialog, toast } from "@handijitcom/ui";
+import { ConfirmDialog } from "@handijitcom/ui";
 import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
 import { badge, day, money, name, phone, text } from "../columns";
-import { attempt, useEngine, useOption, useScreenNavigation } from "../kit";
+import {
+  attempt,
+  toast,
+  useEngine,
+  useOption,
+  useScreenNavigation,
+} from "../kit";
 import type { Row } from "../kit";
 import { ListScreen, listTab } from "../list";
 import type { InvoicesTab } from "../routes";
@@ -173,7 +179,7 @@ const InvoicePage = ({ id }: { readonly id: string }): ReactElement | null => {
                         version: invoice.version,
                       });
                       toast.success("Fatura taslağı silindi.");
-                      navigation.navigate({ view: "invoices" });
+                      navigation.replace({ view: "invoices" });
                     }),
                 },
               ]

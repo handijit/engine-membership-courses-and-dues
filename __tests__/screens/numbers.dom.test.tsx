@@ -8,7 +8,7 @@ import { ReturnDialog } from "../../lib/react/dialogs/equipment";
 import { NumberField } from "../../lib/react/kit";
 import type { Named } from "../../lib/react/kit";
 import { ServiceChoice } from "../../lib/react/service";
-import { button, LONG, openBench, pick } from "../support/bench";
+import { LONG, button, chosenIn, openBench, pick } from "../support/bench";
 
 vi.mock("@handijitcom/electron/renderer", () => ({
   syncTheme: () => () => undefined,
@@ -154,8 +154,6 @@ it("writes a service where one is asked for, 1,500 being fifteen hundred, and ch
   expect(bench.asked("catalog.service:save")).toMatchObject([
     { price: 150_000 },
   ]);
-  expect(
-    screen.getByRole("combobox", { name: /^Hizmet/ }).textContent
-  ).toContain("Aylık");
+  expect(chosenIn(/^Hizmet/)).toContain("Aylık");
   expect(bench.refused()).toEqual([]);
 });

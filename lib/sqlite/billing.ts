@@ -15,8 +15,10 @@ import type {
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 import type { PayMethod } from "@handijitcom/engine-membership-courses-and-dues";
 
-import type { Accounts, OpenDebt } from "./account";
+import type { Accounts } from "./account";
 import { RUN_TYPE } from "./allocation";
+import { createDebts, debtKey } from "./debts";
+import type { DebtTerms, DebtView } from "./debts";
 import { PERSON_TYPE } from "./whose";
 import type { Accepted } from "./input";
 import type { MembershipWorld } from "./world";
@@ -61,9 +63,26 @@ type Billing = {
     readonly contact?: string | null;
   }) => { readonly id: string };
   /** Takes a charge back; one a plan or an enrolment wrote goes by its own way. */
-  readonly takeBack: (accrual: string, reason: string) => void;
+  readonly takeBack: (
+    accrual: string,
+    reason: string
+  ) => {
+    /** Whether it can be written again: a late charge is worked out anew by its own way. */
+    readonly isFinal: boolean;
+  };
   /** Writes a debt nothing was paid of with another amount, in its own place: month, day and whose. */
   readonly change: (accrual: string, amount: number) => { readonly id: string };
+  /** The debt as it is now, by its charge or any movement of it; null once it is deleted. */
+  readonly debt: (debt: string) => DebtView | null;
+  /**
+   * Takes back the last change of a debt: `left` is what that change left it as (null: deleted),
+   * `before` what it was (null: not there). One changed since then stays as it is, and says so.
+   */
+  readonly undo: (given: {
+    readonly debt: string;
+    readonly left: DebtTerms | null;
+    readonly before: DebtTerms | null;
+  }) => void;
   readonly late: (
     on: string,
     accounts?: readonly string[]
@@ -109,6 +128,7 @@ const createBilling = (
   }: Pick<MembershipWorld, "clock" | "data" | "program" | "services">,
   accounts: Accounts
 ): Billing => {
+  const debts = createDebts(data, party);
   const needAccount = (id: string): AccountId => {
     if (party.accounts.get(id as AccountId) === null)
       throw membershipError(
@@ -184,6 +204,62 @@ const createBilling = (
       });
   };
 
+  /** Writes a debt again in its own place: its month, whose it is and what it is for. */
+  const writeAgain = (
+    accrual: Accrual,
+    { amount, dueOn }: DebtTerms
+  ): AccrualId => {
+    const { id } = billingSchedule.accrue({
+      accountId: accrual.accountId,
+      amount: amount as never,
+      date: clock.today(),
+      dueDate: dueOn,
+      key: debtKey(accrual),
+      period: accrual.period,
+      reference: accrual.reference,
+      sourceType: accrual.sourceType,
+      sourceId: accrual.sourceId,
+      revenueItemId: accrual.revenueItemId,
+      description: accrual.description,
+    });
+    accounts.settle(accrual.accountId);
+    return id;
+  };
+  const takeBack: Billing["takeBack"] = (id, reason) => {
+    const accrual = needOwn(id);
+    const late = lateOf(id);
+    if (late === undefined)
+      billingSchedule.reverseAccrual(accrual.id, reason, clock.today());
+    else
+      billingSchedule.reverseCharges({
+        chargeIds: [late.id],
+        reason,
+        date: clock.today(),
+      });
+    accounts.settle(accrual.accountId);
+    return { isFinal: late !== undefined };
+  };
+  /** Another amount or another day for a debt nothing was paid of. */
+  const rewrite = (id: string, terms: DebtTerms): AccrualId => {
+    const accrual = needOwn(id);
+    if (lateOf(id) !== undefined)
+      throw membershipError(
+        "WRONG_STATUS",
+        `${program.term("lateFee")} elle değişmez; yanlışsa geri alın.`
+      );
+    if (accrual.openAmount !== accrual.amount)
+      throw membershipError(
+        "WRONG_STATUS",
+        "Bu borçtan ödeme alınmış; tutarı değişmez. Önce tahsilatı geri alın."
+      );
+    billingSchedule.reverseAccrual(
+      accrual.id,
+      "Tutar düzeltildi",
+      clock.today()
+    );
+    return writeAgain(accrual, terms);
+  };
+
   return {
     charge: ({ account, item, amount, dueOn, description, contact = null }) => {
       const accountId = needAccount(account);
@@ -204,55 +280,31 @@ const createBilling = (
       accounts.settle(account);
       return { id };
     },
-    takeBack: (id, reason) => {
-      const accrual = needOwn(id);
-      const late = lateOf(id);
-      if (late === undefined)
-        billingSchedule.reverseAccrual(accrual.id, reason, clock.today());
-      else
-        billingSchedule.reverseCharges({
-          chargeIds: [late.id],
-          reason,
-          date: clock.today(),
-        });
-      accounts.settle(accrual.accountId);
-    },
+    takeBack,
     change: (id, amount) => {
-      const accrual = needOwn(id);
-      if (lateOf(id) !== undefined)
-        throw membershipError(
-          "WRONG_STATUS",
-          `${program.term("lateFee")} elle değişmez; yanlışsa geri alın.`
-        );
-      if (accrual.openAmount !== accrual.amount)
-        throw membershipError(
-          "WRONG_STATUS",
-          "Bu borçtan ödeme alınmış; tutarı değişmez. Önce tahsilatı geri alın."
-        );
-      if (accrual.amount === amount) return { id };
-      const today = clock.today();
       // The day it was put off to stays.
-      const { dueOn } = accounts
-        .openDebts(accrual.accountId)
-        .find(
-          ({ movement }) => movement === accrual.partyMovementId
-        ) as OpenDebt;
-      billingSchedule.reverseAccrual(accrual.id, "Tutar düzeltildi", today);
-      const written = billingSchedule.accrue({
-        accountId: accrual.accountId,
-        amount: amount as never,
-        date: today,
-        dueDate: dueOn,
-        key: accrual.key,
-        period: accrual.period,
-        reference: accrual.reference,
-        sourceType: accrual.sourceType,
-        sourceId: accrual.sourceId,
-        revenueItemId: accrual.revenueItemId,
-        description: accrual.description,
-      });
-      accounts.settle(accrual.accountId);
-      return { id: written.id };
+      const now = debts.now(needOwn(id).id) as DebtView;
+      return {
+        id: now.amount === amount ? id : rewrite(id, { ...now, amount }),
+      };
+    },
+    debt: debts.now,
+    undo: ({ debt, left, before }) => {
+      const now = debts.now(debt);
+      if (now?.amount !== left?.amount || now?.dueOn !== left?.dueOn)
+        throw membershipError(
+          "CONFLICT",
+          "Bu borç sonradan değişti; geri alınmadı."
+        );
+      if (now === null)
+        writeAgain(accrualOf(debts.deleted(debt)), before as DebtTerms);
+      else if (before === null) takeBack(now.accrual as string, "Geri alındı");
+      else if (before.amount === now.amount)
+        party.ledger.setDue({
+          movementId: now.movement as never,
+          dueOn: before.dueOn,
+        });
+      else rewrite(now.accrual as string, before);
     },
     late,
     applyLate: (on, bases) => {

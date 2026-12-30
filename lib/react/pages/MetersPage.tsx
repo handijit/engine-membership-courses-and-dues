@@ -1,5 +1,6 @@
 import { formatDay, parseDecimal } from "@handijitcom/app-kit";
 import {
+  EditableGrid,
   LeaveQuestion,
   Page as Screen,
   PatternState,
@@ -19,7 +20,6 @@ import {
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { WriteGrid } from "../grid";
 import {
   attempt,
   DayField,
@@ -236,7 +236,7 @@ const MetersPage = (): ReactElement => {
             title: `Henüz ${term("apartment").toLocaleLowerCase("tr")} yok.`,
           }}
         >
-          <WriteGrid<MeterRow>
+          <EditableGrid<MeterRow>
             label="Sayaçlar"
             rows={rows}
             rowKey={({ unit }) => unit}

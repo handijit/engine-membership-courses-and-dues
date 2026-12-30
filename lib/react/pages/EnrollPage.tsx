@@ -7,18 +7,17 @@ import {
   DataTable,
   DateField,
   Field,
-  FormGrid,
-  FormGridItem,
   formatMoney,
   formatPhone,
+  FormGrid,
+  FormGridItem,
   Input,
   SegmentedControl,
-  toast,
   TotalsList,
 } from "@handijitcom/ui";
 import { addMonths } from "@handijitcom/date";
 import type { ReactElement } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FirstMonth } from "@handijitcom/engine-membership-courses-and-dues";
 import { MoneyField } from "../dialogs/collect";
 import { misfitText } from "../dialogs/member";
@@ -28,6 +27,7 @@ import {
   NumberField,
   RecordChoice,
   textOf,
+  toast,
   today,
   useEngine,
   useScreenNavigation,
@@ -373,6 +373,8 @@ const EnrollPage = ({
   const [isStaffChild, setStaffChild] = useState(false);
   // What is missing is marked once saving was tried.
   const [isTried, setTried] = useState(false);
+  // It is filled once: read again when its tab comes back, it leaves what was typed since.
+  const isFilled = useRef(false);
   const opened = useLoad(async () => {
     const [discounts, known, services] = await Promise.all([
       call<Page>("catalog.discount:list", { limit: LIST_LIMIT }),
@@ -396,6 +398,10 @@ const EnrollPage = ({
         limit: 2,
       }),
     ]);
+    const manual = discounts.rows.filter(
+      (row) => row["active"] !== false && row["when"] === "manual"
+    );
+    if (isFilled.current) return manual;
     if (known !== null)
       setPerson({
         ...NOBODY,
@@ -415,9 +421,8 @@ const EnrollPage = ({
       contact: known?.contact ?? null,
       service: wanted?.id ?? null,
     });
-    return discounts.rows.filter(
-      (row) => row["active"] !== false && row["when"] === "manual"
-    );
+    isFilled.current = true;
+    return manual;
   }, []);
   const contactId = person.isNew ? null : (person.picked?.id ?? null);
   const groups = useLoad(

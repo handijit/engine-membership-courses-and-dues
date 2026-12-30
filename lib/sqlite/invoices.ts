@@ -11,6 +11,7 @@ import {
   omit,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
+import { rebateOfSql } from "./dues";
 import type { MembershipWorld } from "./world";
 
 const [SALES_INVOICE, SALES_RETURN] = SALES_INVOICE_TYPES;
@@ -23,6 +24,8 @@ type InvoiceableLine = {
   readonly dueOn: string;
   /** What is asked for it now: less what a freeze, an absence or a cancellation took off. */
   readonly amount: number;
+  /** The discount given on the whole of its enrolment, which the invoice says on its own. */
+  readonly rebate: number;
   readonly vatPct2: number;
   /** Why its service is sold without VAT, as the service's card says; the card has it at the rate 0 alone. */
   readonly exemptionCode: string | null;
@@ -104,7 +107,8 @@ const createInvoices = (world: MembershipWorld): Invoices => {
     data.db
       .prepare(
         `SELECT * FROM (SELECT r.id AS accrual, COALESCE(NULLIF(r.description, ''), i.name, 'Borç') AS label, r.date,
-           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount, ${VAT_SQL} AS vatPct2,
+           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount,
+           ${rebateOfSql("r.party_movement_id")} AS rebate, ${VAT_SQL} AS vatPct2,
            ${ofService("exemption_code")} AS exemptionCode
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
          WHERE r.side = 'debit' AND r.reversal_of IS NULL AND ${where} ORDER BY r.due_date, r.created_at, r.id)`
@@ -180,7 +184,7 @@ const createInvoices = (world: MembershipWorld): Invoices => {
       if (line.origin === null || left.get(line.id) === 0) return [];
       // An accrual is a ledger row: the one a line was made from is always there.
       const [now] = rowsOf("r.id = ?", line.origin.id) as [InvoiceableLine];
-      const amount = line.grossAmount - now.amount;
+      const amount = line.lineTotal - now.amount;
       return amount <= 0
         ? []
         : [{ line: line.id, label: line.description, amount }];
@@ -267,7 +271,8 @@ const createInvoices = (world: MembershipWorld): Invoices => {
             );
           return {
             description: line.label,
-            ...priceOf(line.amount),
+            ...priceOf(line.amount + line.rebate),
+            discountAmount: line.rebate as never,
             vatRate: line.vatPct2 as never,
             exemptionCode:
               line.exemptionCode ?? (line.vatPct2 === 0 ? exemption : null),

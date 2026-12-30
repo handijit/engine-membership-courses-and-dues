@@ -80,6 +80,16 @@ const duesKey = (enrollment: string, from: string): string =>
 const creditKey = (enrollment: string, from: string): string =>
   `frozen:${enrollment}:${from}`;
 
+/** The credit of the discount given on an enrolment after it was written. */
+const rebateKey = (enrollment: string): string => `rebate:${enrollment}`;
+
+/** What of a charge (its movement) the discount given on the whole of its enrolment took off, as SQL. */
+const rebateOfSql = (movement: string): string =>
+  `COALESCE((SELECT SUM(x.amount) FROM party_allocation x
+    JOIN billingschedule_accrual k ON k.party_movement_id = x.credit_id AND k.side = 'credit' AND k.accrual_key LIKE 'rebate:%'
+  WHERE x.debit_id = ${movement} AND k.reversal_of IS NULL AND k.reversed_by IS NULL
+    AND x.deleted_at IS NULL AND x.reversal_of IS NULL AND x.reversed_by IS NULL), 0)`;
+
 const createDues = ({
   data,
   services: { billingSchedule },
@@ -108,6 +118,16 @@ const createDues = ({
       month,
       frozen: stretches,
     });
+  /** What a period asked for when a line was charged: a price changed since is of the next ones. */
+  const priceAt = (enrollment: string, at: string, now: number): number =>
+    (
+      data.db
+        .prepare(
+          `SELECT j.value ->> '$.was' AS was FROM membership_enrollment e, json_each(e.past_json) j
+           WHERE e.id = ? AND j.value ->> '$.what' = 'net_amount' AND j.value ->> '$.at' > ? ORDER BY j.key LIMIT 1`
+        )
+        .get(enrollment, at) as { was: number } | undefined
+    )?.was ?? now;
   const accruals: Dues["accruals"] = (enrollment) =>
     (
       data.db
@@ -156,7 +176,9 @@ const createDues = ({
           startsOn: who.startsOn,
           month,
         }) as Days;
-        const wanted = lineOf(who, month, stretches)?.amount ?? 0;
+        const amount = priceAt(enrollment, charged.createdAt, who.amount);
+        const wanted =
+          lineOf({ ...who, amount }, month, stretches)?.amount ?? 0;
         const credit = Math.max(0, charged.amount - wanted);
         const key = creditKey(enrollment, from);
         const written = byKey.get(key);
@@ -182,4 +204,11 @@ const createDues = ({
 };
 
 export type { Dues, DuesPayer };
-export { createDues, duesKey, ENROLLMENT_TYPE, PAYER_SQL };
+export {
+  createDues,
+  duesKey,
+  ENROLLMENT_TYPE,
+  PAYER_SQL,
+  rebateKey,
+  rebateOfSql,
+};

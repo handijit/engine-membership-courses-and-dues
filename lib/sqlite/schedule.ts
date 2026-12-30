@@ -19,11 +19,12 @@ import { GROUP_TYPE } from "./roster";
 import type { Rosters } from "./roster";
 import type { MembershipWorld } from "./world";
 
-/** What holds a lesson: who gives it, where, and the group itself, which cannot be in two. */
+/** What holds a lesson: who gives it, where, and the group or the one person, who cannot be in two. */
 const RESOURCE_KINDS = Object.freeze({
   instructor: "employee.staff",
   place: "asset.object",
   group: GROUP_TYPE,
+  person: "party.contact",
 });
 type ResourceKind = keyof typeof RESOURCE_KINDS;
 
@@ -33,25 +34,30 @@ type LessonPlace = {
   readonly room?: string | null;
 };
 
-type SeriesPlan = LessonPlace & {
-  readonly group: string;
-  /** `startsAt`: `HH:MM`; the days with one hour and length are one series. */
-  readonly slots: readonly {
-    readonly weekday: number;
+/** Whose the lesson is: a group's, or one person's own (özel ders). */
+type LessonOwner =
+  | { readonly group: string; readonly person?: undefined }
+  | { readonly person: string; readonly group?: undefined };
+
+type SeriesPlan = LessonPlace &
+  LessonOwner & {
+    /** `startsAt`: `HH:MM`; the days with one hour and length are one series. */
+    readonly slots: readonly {
+      readonly weekday: number;
+      readonly startsAt: string;
+      readonly duration: number;
+    }[];
+    readonly from: string;
+    readonly until: string;
+  };
+
+type LessonInput = LessonPlace &
+  LessonOwner & {
+    readonly id: string | null;
+    readonly version?: number;
     readonly startsAt: string;
     readonly duration: number;
-  }[];
-  readonly from: string;
-  readonly until: string;
-};
-
-type LessonInput = LessonPlace & {
-  readonly id: string | null;
-  readonly version?: number;
-  readonly group: string;
-  readonly startsAt: string;
-  readonly duration: number;
-};
+  };
 
 /** A lesson of the board. */
 type BoardLesson = {
@@ -59,6 +65,9 @@ type BoardLesson = {
   readonly version: number;
   readonly title: string;
   readonly group: string | null;
+  /** Whose own lesson it is; null for a group's. */
+  readonly person: string | null;
+  readonly personName: string | null;
   /** The series it was written with; null for one written alone. */
   readonly series: string | null;
   readonly startsAt: string;
@@ -122,6 +131,18 @@ const held = (kind: ResourceKind, column: string): string =>
   `(SELECT r.${column} FROM json_each(s.resources) j JOIN scheduling_resource r
       ON r.id = json_extract(j.value, '$.resourceId') WHERE r.kind = '${kind}' LIMIT 1)`;
 
+/** A mark (`a`), or a place somebody asked for in a group's lesson; one's own is kept with the lesson. */
+const TAKEN = "(s.group_id IS NOT NULL OR a.status <> 'enrolled')";
+
+const ownerOf = ({
+  group,
+  person,
+}: {
+  readonly group?: string | null | undefined;
+  readonly person?: string | null | undefined;
+}): LessonOwner =>
+  typeof person !== "string" ? { group: group as string } : { person };
+
 const createSchedule = (
   world: MembershipWorld,
   { people, rosters }: { readonly people: People; readonly rosters: Rosters }
@@ -162,6 +183,18 @@ const createSchedule = (
       subjectId: id,
     }).id;
   };
+  /** Two cards joined into one person had a resource each: a lesson holds both, so neither hour is given twice. */
+  const holdingOf = (
+    person: string,
+    name: string
+  ): readonly { readonly resourceId: ResourceId }[] => {
+    resourceOf("person", person, name);
+    return data.db
+      .prepare(
+        "SELECT id AS resourceId FROM scheduling_resource WHERE kind = 'person' AND subject_id = ? AND deleted_at IS NULL ORDER BY id"
+      )
+      .all(person) as { resourceId: ResourceId }[];
+  };
   const nameIn = (record: string, id: string): string => {
     const row = world.record(record).get(id);
     if (row === null)
@@ -179,8 +212,34 @@ const createSchedule = (
       employee.staff.get(staff, { deleted: true })?.name ??
         nameIn("employee", staff)
     );
+  const placesOf = ({ instructor, room }: LessonPlace) => [
+    ...(typeof instructor === "string"
+      ? [{ resourceId: instructorOf(instructor) }]
+      : []),
+    ...(typeof room === "string"
+      ? [{ resourceId: resourceOf("place", room, nameIn(UNIT.id, room)) }]
+      : []),
+  ];
+  /** One person's own lesson: no group is opened for it, and it is called by their name. */
+  const ownFieldsOf = (
+    person: string,
+    place: LessonPlace,
+    duration: number
+  ) => {
+    const { name } = people.need(person);
+    return {
+      kind: "lesson",
+      title: `${name} · özel ${program.lower("lesson")}`,
+      durationMin: duration,
+      resources: [...holdingOf(person, name), ...placesOf(place)],
+    };
+  };
   /** A group's lesson as the package keeps it: who and where from the group unless said. */
-  const fieldsOf = (groupId: string, place: LessonPlace, duration: number) => {
+  const groupFieldsOf = (
+    groupId: string,
+    place: LessonPlace,
+    duration: number
+  ) => {
     const group = world.record(GROUP.id).get(groupId);
     if (group === null)
       throw membershipError(
@@ -207,17 +266,28 @@ const createSchedule = (
       cancelWindowMin: window?.minutes ?? null,
       resources: [
         { resourceId: resourceOf("group", groupId, name) },
-        ...(typeof instructor === "string"
-          ? [{ resourceId: instructorOf(instructor) }]
-          : []),
-        ...(typeof room === "string"
-          ? [{ resourceId: resourceOf("place", room, nameIn(UNIT.id, room)) }]
-          : []),
+        ...placesOf({
+          instructor: instructor as string | null,
+          room: room as string | null,
+        }),
       ],
     };
   };
+  const fieldsOf = (
+    { group, person }: LessonOwner,
+    place: LessonPlace,
+    duration: number
+  ) =>
+    person === undefined
+      ? groupFieldsOf(group, place, duration)
+      : ownFieldsOf(person, place, duration);
+  /** Keeps the one person's place in their own lesson, for the roll and the right it takes. */
+  const seatOwn = (session: string, { person }: LessonOwner): void => {
+    if (person !== undefined) scheduling.attendance.enroll(session, person);
+  };
   const seriesOf = ({
     group,
+    person,
     slots,
     from,
     until,
@@ -236,7 +306,7 @@ const createSchedule = (
     return [...alike.values()].map((days) => {
       const { startsAt, duration } = days[0] as (typeof slots)[number];
       return {
-        ...fieldsOf(group, place, duration),
+        ...fieldsOf(ownerOf({ group, person }), place, duration),
         rule: {
           schema: 1,
           frequency: "weekly",
@@ -261,18 +331,23 @@ const createSchedule = (
     data.db
       .prepare(
         `SELECT s.id, s.version, s.starts_at AS startsAt, EXISTS (SELECT 1 FROM scheduling_attendance a
-             WHERE a.session_id = s.id AND a.deleted_at IS NULL) AS isTaken
+             WHERE a.session_id = s.id AND a.deleted_at IS NULL AND ${TAKEN}) AS isTaken
          FROM scheduling_session s JOIN scheduling_session f ON f.id = ?1
          WHERE (s.id = f.id OR s.series_id = f.series_id) AND s.starts_at >= f.starts_at AND s.status = 'planned'
            AND s.deleted_at IS NULL ORDER BY s.starts_at`
       )
       .all(session) as Following[];
-  // Every record of the board is a group's lesson.
-  const textOf = ({ kind, resourceName, item }: Conflict): string =>
-    `${resourceName}: ${kind === "unavailable" ? "izinli" : (item as { groupName: string }).groupName}`;
+  const textOf = ({ kind, resourceName, item }: Conflict): string => {
+    if (kind === "unavailable") return `${resourceName}: izinli`;
+    const { groupName, title } = item as {
+      groupName: string | null;
+      title: string | null;
+    };
+    return `${resourceName}: ${groupName ?? (title as string)}`;
+  };
 
   const saveLesson: Schedule["saveLesson"] = (
-    { id, version, group, startsAt, duration, ...place },
+    { id, version, group, person, startsAt, duration, ...place },
     reason
   ) => {
     if (id !== null && rosters.lesson(id)?.status !== "planned")
@@ -280,14 +355,17 @@ const createSchedule = (
         "WRONG_STATUS",
         `Yapılmış ya da iptal edilmiş ${program.lower("lesson")} değişmez.`
       );
-    return scheduling.sessions.save(
+    const owner = ownerOf({ group, person });
+    const saved = scheduling.sessions.save(
       {
         ...(id === null ? {} : { id, version: version as number }),
-        ...fieldsOf(group, place, duration),
+        ...fieldsOf(owner, place, duration),
         startsAt,
       },
       optionsOf(reason)
     ).id;
+    if (id === null) seatOwn(saved, owner);
+    return saved;
   };
   // A group that takes more or fewer people: the lessons to come take as many.
   hooks.events.on("membership.group.resized", ({ group, capacity }) => {
@@ -325,9 +403,14 @@ const createSchedule = (
     },
     create: (plan, reason) => {
       let count = 0;
-      for (const series of seriesOf(plan))
-        count += scheduling.sessions.saveSeries(series, optionsOf(reason))
-          .created.length;
+      for (const series of seriesOf(plan)) {
+        const { created } = scheduling.sessions.saveSeries(
+          series,
+          optionsOf(reason)
+        );
+        for (const { id } of created) seatOwn(id, plan);
+        count += created.length;
+      }
       if (count === 0)
         throw membershipError(
           "INVALID",
@@ -386,8 +469,15 @@ const createSchedule = (
           "WRONG_STATUS",
           `Kaldırılacak ${program.lower("lesson")} yok: yoklaması alınmış ya da yer ayrılmış olanlar kalır.`
         );
-      for (const { id, version } of free)
-        scheduling.sessions.remove(id, version);
+      for (const { id } of free) {
+        // The place kept in one's own lesson goes with it.
+        for (const seat of scheduling.attendance.list(id))
+          scheduling.attendance.unmark(id, seat.contactId, {
+            version: seat.version,
+            previous: null,
+          });
+        scheduling.sessions.remove(id, scheduling.sessions.get(id).version);
+      }
       return { count: free.length, kept: lessons.length - free.length };
     },
     cancelLesson: (session, reason) => {
@@ -422,6 +512,7 @@ const createSchedule = (
         data.db
           .prepare(
             `SELECT * FROM (SELECT s.id, s.version, COALESCE(s.title, s.group_name, 'Ders') AS title, s.group_id AS "group", s.series_id AS series,
+               ${held("person", "subject_id")} AS person, ${held("person", "name")} AS personName,
                s.starts_at AS startsAt, ${ENDS_AT} AS endsAt,
                s.duration_min AS duration, s.status, s.attendance_closed_at IS NOT NULL AS isClosed,
                ${phaseSql(wallOf(clock.now()))} AS phase,
@@ -446,4 +537,4 @@ const createSchedule = (
 };
 
 export type { BoardLesson, Clash, LessonInput, Schedule, SeriesPlan };
-export { createSchedule, RESOURCE_KINDS };
+export { createSchedule, ownerOf, RESOURCE_KINDS };

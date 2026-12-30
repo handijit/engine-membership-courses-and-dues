@@ -7,7 +7,6 @@ import {
   ImportPage,
   ProgramFrame,
   ProgramSearch,
-  useEngine,
   useLoad,
 } from "@handijitcom/app-kit/program-react";
 import type { ProgramFrameProps } from "@handijitcom/app-kit/program-react";
@@ -21,6 +20,7 @@ import type { MembershipProgramDefinition } from "@handijitcom/engine-membership
 import { useEffect, useMemo, useState } from "react";
 import type { FC, ReactElement, ReactNode } from "react";
 
+import { barOf } from "./bar";
 import { createDocuments, DocumentsContext } from "./documents";
 import { helpOf } from "./help";
 import { MENU, SETTINGS_ITEM } from "./menu";
@@ -97,6 +97,7 @@ const WORKING_STAFF = Object.fromEntries(
 );
 import { SlotsContext } from "./slots";
 import type { MembershipSlots } from "./slots";
+import { useEngine } from "./kit";
 
 type MembershipProgramProps = {
   readonly program: MembershipProgramDefinition;
@@ -107,6 +108,17 @@ type MembershipProgramProps = {
 };
 
 const NO_SLOTS: MembershipSlots = {};
+
+/** The budget is a tab of the till's page; a form begun for somebody is not another's. */
+const TABS = {
+  identity: (route: Route): string => {
+    const { view, ...asked } = route as Route &
+      Readonly<Record<string, string>>;
+    if (view === "budget") return "cash";
+    if (isFormRoute(route)) return JSON.stringify([view, asked]);
+    return "id" in asked ? `${view}:${asked["id"] ?? ""}` : view;
+  },
+};
 
 /** The page of what the search found (`shell.search`). */
 const routeOf = ({ kind, id }: SearchHit): Route | null =>
@@ -215,6 +227,7 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
     () => [...toursOf(face, slots.pages), ...(slots.tours ?? [])],
     [face, slots]
   );
+  const bar = useMemo(() => barOf(face), [face]);
   const lower = (key: string): string =>
     face.term(key).toLocaleLowerCase("tr-TR");
   const screenOf = (route: Route): ReactNode => {
@@ -565,6 +578,8 @@ const MembershipProgram: FC<MembershipProgramProps> = ({
       initial={{ view: "today" }}
       items={items}
       settings={SETTINGS_ITEM}
+      tabs={TABS}
+      bar={bar}
       isWriteRoute={isFormRoute}
       search={
         <ProgramSearch<Route>

@@ -16,6 +16,7 @@ import {
   chargedAccount,
   CONTACT,
   membershipError,
+  rebateText,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import type {
   FirstMonth,
@@ -24,7 +25,7 @@ import type {
 
 import type { Accounts } from "./account";
 import type { Dues } from "./dues";
-import { ENROLLMENT_TYPE } from "./dues";
+import { ENROLLMENT_TYPE, rebateKey } from "./dues";
 import type { Groups } from "./groups";
 import type { People } from "./people";
 import { familyAccountName } from "./names";
@@ -229,7 +230,7 @@ const frozenSql = (today: string): string =>
 const ENDING_DAYS = 7;
 
 /** What the reports ask the past of (`keptOn`). */
-const KEPT = ["ends_on", "contact_id", "group_id"] as const;
+const KEPT = ["ends_on", "contact_id", "group_id", "net_amount"] as const;
 /** Whether an enrolment (`t`) has not been renewed: nothing of the same service follows it, as SQL. */
 const LAST_OF_ITS_KIND = `NOT EXISTS (SELECT 1 FROM membership_enrollment n WHERE n.contact_id = t.contact_id
   AND n.service_id = t.service_id AND n.starts_on > t.starts_on AND n.status <> 'cancelled' AND n.deleted_at IS NULL)`;
@@ -359,6 +360,7 @@ const createEnrollments = (
       ...row,
       is_ending: ending === 1,
       is_low: low === 1,
+      rebate: rebateText(row),
     }),
     select: () => {
       const today = clock.today();
@@ -367,7 +369,8 @@ const createEnrollments = (
         t.group_id AS "group", g.name AS group_name, t.unit_object_id AS unit, u.code AS unit_name,
         t.starts_on AS starts_on, t.ends_on AS ends_on, t.net_amount AS net_amount,
         ${paidOfSql(ofEnrollment("t"))} AS paid, ${leftOfSql(ofEnrollment("t"))} AS owed, COALESCE(NULLIF(c.phone, ''), NULLIF(y.phone, '')) AS phone,
-        t.list_price AS list_price, t.discount_pct2 AS discount_pct2, t.contract_no AS contract_no, t.end_reason AS end_reason,
+        t.list_price AS list_price, t.discount_pct2 AS discount_pct2, t.rebate_amount AS rebate_amount, t.rebate_pct2 AS rebate_pct2,
+        s.billing_period AS billing, t.contract_no AS contract_no, t.end_reason AS end_reason,
         t.billing_plan_id AS billing_plan, ${remainingSql(today)} AS remaining, ${stateSql(today)} AS state`;
     },
     search: "(t.search || ' ' || c.search)",
@@ -405,11 +408,12 @@ const createEnrollments = (
             "Kişi, hizmet ve kalan hak sonradan değişmez; yeni bir kayıt yapın."
           );
         const ends_on = value("ends_on");
+        const net_amount = value("net_amount") ?? previous["net_amount"];
         return {
           starts_on: startsOn,
           ends_on,
-          net_amount: value("net_amount") ?? previous["net_amount"],
-          ...keeping(previous.id, { ends_on }),
+          net_amount,
+          ...keeping(previous.id, { ends_on, net_amount }),
         };
       }
       const contact = value("contact") as ContactId;
@@ -1236,6 +1240,14 @@ const createEnrollments = (
     takeBack: (enrollments) => {
       for (const enrollment of enrollments) {
         const row = needActive(enrollment);
+        // A discount given since is no payment: it goes first.
+        for (const { id, key } of dues.accruals(enrollment))
+          if (key === rebateKey(enrollment))
+            billingSchedule.reverseAccrual(
+              id,
+              "Kayıt geri alındı",
+              clock.today()
+            );
         const lines = dues.accruals(enrollment);
         if (
           lines.some(

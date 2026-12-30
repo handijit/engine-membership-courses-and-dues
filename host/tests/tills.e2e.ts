@@ -1,7 +1,7 @@
 // Two tills on one day: each is counted for itself and the closed days say whose each row is.
 import { expect, test } from "@playwright/test";
 
-import { ask, button, menu, more, row, tab } from "./drive";
+import { ask, button, menu, more, row, tab, seen } from "./drive";
 import { launchHost, passFirstStart } from "./launch";
 
 test("a day end of two tills", async () => {
@@ -27,8 +27,8 @@ test("a day end of two tills", async () => {
   await page
     .getByRole("textbox", { name: /^Fark nedeni · Akşam kasası/ })
     .fill("Sayım farkı");
-  await button(page, /Kasa.*kapat/).click();
-  await expect(page.getByText(/kapandı/).first()).toBeVisible();
+  await button(page, "Kasayı kapat").click();
+  await expect(seen(page, /kapandı/)).toBeVisible();
   await menu(page, "Kasa ve giderler");
   await tab(page, /^Gün sonları/);
   await expect(row(page, /Akşam kasası.*Fazla/)).toBeVisible();

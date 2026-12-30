@@ -6,7 +6,7 @@ import {
 } from "@handijitcom/app-kit/program-react";
 import { RecordPage, TableCard } from "@handijitcom/app-kit/react";
 import { WEEKDAYS } from "@handijitcom/engine-membership-courses-and-dues";
-import { ConfirmDialog, DataTable, formatMoney, toast } from "@handijitcom/ui";
+import { ConfirmDialog, DataTable, formatMoney } from "@handijitcom/ui";
 import { dateCell, selectCell } from "@handijitcom/ui/table-cells";
 import type { ReactElement } from "react";
 import { useState } from "react";
@@ -16,6 +16,7 @@ import {
   attempt,
   capital,
   numberOf,
+  toast,
   useEngine,
   useFieldSave,
   useKnownFields,
@@ -221,7 +222,7 @@ const ServicePage = ({ id }: { readonly id: string }): ReactElement => {
                 id,
                 version: row.version,
               });
-              toList();
+              navigation.replace({ view: "services" });
               toast.success(`${name} silindi.`);
             })
           }

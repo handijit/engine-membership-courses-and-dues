@@ -23,6 +23,7 @@ import type { People } from "./people";
 import { MEMBERSHIP_TABLE } from "./schema";
 import { CONTACT_TYPE } from "./services";
 import { takeBackRow } from "./take-back";
+import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
 /** One piece in the package's quantities (`Qty4`). */
@@ -349,6 +350,8 @@ const createEquipment = (
   outputs.register({
     // The record is the person.
     code: "issue-list",
+    fileName: (_contact, _params, { name }) =>
+      fileName("issue-list", name, clock.today()),
     layouts: { A4: LIST },
     data: (contact, company) => {
       const { name } = people.need(contact);

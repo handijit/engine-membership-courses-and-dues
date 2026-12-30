@@ -17,7 +17,6 @@ import {
   ConfirmDialog,
   DataTable,
   formatPhone,
-  toast,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
@@ -38,6 +37,7 @@ import {
   formFields,
   numberOf,
   textOf,
+  toast,
   useEngine,
   useOpen,
   useSaid,
@@ -662,7 +662,7 @@ const ExamPage = ({
                 id,
                 version: loaded.row.version,
               });
-              navigation.navigate({ view: "exams" });
+              navigation.replace({ view: "exams" });
               toast.success(`${name} silindi.`);
             })
           }

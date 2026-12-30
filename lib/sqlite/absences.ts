@@ -3,6 +3,7 @@ import { addDays } from "@handijitcom/date";
 import { membershipError } from "@handijitcom/engine-membership-courses-and-dues";
 
 import type { BoardLesson, Schedule } from "./schedule";
+import { ownerOf } from "./schedule";
 import type { MembershipWorld } from "./world";
 
 /** The days in a row someone is away, the whole day (no hours) or the same hours of each. */
@@ -188,12 +189,12 @@ const createAbsences = (
             "WRONG_STATUS",
             `Seçilenler arasında artık verilemeyecek bir ${program.lower("lesson")} var; pencereyi kapatıp yeniden açın.`
           );
-        const { version, group, startsAt, duration, room } = lesson;
+        const { version, startsAt, duration, room } = lesson;
         schedule.saveLesson(
           {
             id: each,
             version,
-            group: group as string,
+            ...ownerOf(lesson),
             startsAt,
             duration,
             instructor,

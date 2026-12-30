@@ -25,7 +25,6 @@ import {
   DataTable,
   formatMoney,
   formatPhone,
-  toast,
   UISize,
   UIVariant,
 } from "@handijitcom/ui";
@@ -46,12 +45,13 @@ import type { Candidate } from "../dialogs/match";
 import { ReasonDialog } from "../dialogs/reason";
 import { Facts } from "../facts";
 import {
-  capital,
   attempt,
+  capital,
   formFields,
   numberOf,
   saveCell,
   textOf,
+  toast,
   useEngine,
   useOpen,
   useOption,
@@ -550,7 +550,7 @@ const MatchPage = ({
           onConfirm={() =>
             attempt(async () => {
               await call("match.match:remove", { id, version: row.version });
-              back();
+              navigation.replace({ view: "matches" });
             })
           }
         />

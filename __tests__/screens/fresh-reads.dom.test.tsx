@@ -36,10 +36,11 @@ import { MetersPage } from "../../lib/react/pages/MetersPage";
 import { RoutePage } from "../../lib/react/pages/RoutePage";
 import { SharePage } from "../../lib/react/pages/SharePage";
 import {
-  button,
-  closedBy,
   FAILED,
   LONG,
+  button,
+  chosenIn,
+  closedBy,
   openBench,
   optionsOf,
   pick,
@@ -724,9 +725,7 @@ describe("a file's columns", () => {
     bench.hold("exams.read");
     await pick(/Doğru sayısı/, "Net");
     // The choice stands at once; the step waits for what it reads.
-    expect(
-      screen.getByRole("combobox", { name: /Doğru sayısı/ }).textContent
-    ).toContain("Net");
+    expect(chosenIn(/Doğru sayısı/)).toContain("Net");
     expect(closedBy("İleri")).toBe(READING);
     await bench.release("exams.read");
     await press("İleri");
@@ -906,16 +905,17 @@ it("Ekstre yükle: the lines are taken in by the columns as they were last said"
     }),
     "treasury.statement.add": () => ({ id: null, added: 1, known: 0 }),
   });
+  // An empty list offers it once more.
   fireEvent.click(
-    await screen.findByRole("button", { name: "Ekstre yükle" }, LONG)
+    (
+      await screen.findAllByRole("button", { name: "Ekstre yükle" }, LONG)
+    )[0] as HTMLElement
   );
   await screen.findByRole("combobox", { name: /Tutar sütunu/ }, LONG);
   bench.hold("treasury.statement.read");
   await pick(/Tutar sütunu/, "Bakiye");
   // The choice stands at once; the lines wait for what it reads.
-  expect(
-    screen.getByRole("combobox", { name: /Tutar sütunu/ }).textContent
-  ).toContain("Bakiye");
+  expect(chosenIn(/Tutar sütunu/)).toContain("Bakiye");
   expect(closedBy("Satırları al")).toBe(READING);
   await bench.release("treasury.statement.read");
   await press("Satırları al");

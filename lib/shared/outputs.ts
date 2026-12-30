@@ -30,6 +30,9 @@ const OUTPUT_NAMES: Readonly<Record<string, string>> = Object.freeze({
   "commission-statement": "Hakediş dökümü",
 });
 
+/** What a statement's rows stand under where they say whose a debt is. */
+const STATEMENT_ABOUT = "Kişi";
+
 /** The letters made from the records (`attachments.letter`). */
 const LETTER_KINDS = Object.freeze([
   { value: "membership", label: "Kayıt belgesi" },
@@ -41,4 +44,4 @@ const LETTER_KINDS = Object.freeze([
 type LetterKind = (typeof LETTER_KINDS)[number]["value"];
 
 export type { LetterKind };
-export { LETTER_KINDS, OUTPUT_NAMES };
+export { LETTER_KINDS, OUTPUT_NAMES, STATEMENT_ABOUT };
