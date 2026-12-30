@@ -22,7 +22,7 @@ import { duesRule } from "./allocation";
 import { lira } from "./allocation-outputs";
 import { dayText } from "./board";
 import { CONTACT_TYPE } from "./services";
-import { leftOfSql, paidOfSql } from "./whose";
+import { dueDaysOf, leftOfSql, paidOfSql } from "./whose";
 import { fileName } from "./file-name";
 import type { MembershipWorld } from "./world";
 
@@ -300,13 +300,18 @@ const createPartners = (
   };
   const viewOf: Partners["view"] = (id) => {
     const { account } = need(id);
+    const charges = chargesOf(id);
+    const dueOf = dueDaysOf(
+      data,
+      charges.map(({ partyMovementId }) => partyMovementId)
+    );
     return {
       account,
       isPaidToUs: isPaidToUs(),
       left: leftOf(id),
-      charges: chargesOf(id).map((charge) => ({
+      charges: charges.map((charge) => ({
         id: charge.id,
-        dueOn: charge.dueDate,
+        dueOn: dueOf.get(charge.partyMovementId) as string,
         amount: charge.amount,
         open: charge.openAmount as number,
         description: charge.description as string,

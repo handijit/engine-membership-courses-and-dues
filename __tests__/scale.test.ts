@@ -571,6 +571,10 @@ describe.skipIf(FLATS === 0)("an estate with many flats", () => {
     time("Bugün: late flats", 300, () =>
       club.page("party.account", { filters: { overdue: true }, limit: 1 })
     );
+    time("late flats of the bar", 300, () => club.call("dashboard.bar"));
+    time("flats due this week", 300, () =>
+      club.page("party.account", { filters: { due: true }, limit: 50 })
+    );
     time("Bugün: open faults", 300, () =>
       club.page("facility.request", { filters: { status: ["open"] }, limit: 1 })
     );
@@ -658,6 +662,10 @@ describe.skipIf(COUNT === 0)("a business with many people", () => {
     time("accounts overdue", 300, () =>
       list("party.account", { filters: { overdue: true } })
     );
+    time("accounts due this week", 300, () =>
+      list("party.account", { filters: { due: true } })
+    );
+    time("the figures of the bar", 300, () => club.call("dashboard.bar"));
     time("groups", 300, () => list("program.group", {}));
     time("a branch's people", 300, () =>
       list("party.contact", {

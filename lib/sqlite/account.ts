@@ -10,7 +10,7 @@ import { PAY_METHODS } from "@handijitcom/engine-membership-courses-and-dues";
 
 import { dayText, debtLabel } from "./rows";
 import type { Whose } from "./whose";
-import { whoseOf } from "./whose";
+import { dueDaysOf, whoseOf } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** An open debt of an account, oldest first. */
@@ -22,6 +22,8 @@ type OpenDebt = {
   readonly dueOn: string;
   readonly amount: number;
   readonly open: number;
+  /** What is open of it by the day: one of a debt due on one day. */
+  readonly parts: readonly { readonly dueOn: string; readonly open: number }[];
   readonly isDue: boolean;
   readonly isOverdue: boolean;
   /** Whom it is for; null: the account's own (what was owed before the program). */
@@ -72,13 +74,10 @@ type Accounts = {
 const LAST_PAYMENT = `(SELECT MAX(m.date) FROM party_movement m WHERE m.account_id = a.id
   AND m.side = 'credit' AND m.kind = 'collection' AND m.reversal_of IS NULL AND m.reversed_by IS NULL)`;
 
-/** A debt of dues is late from its charge's own day (party's `terms`), as every list judges it. */
-const DUE_BY = "terms";
-
 /** The debts of the next days a list of what falls due shows beside the late ones. */
 const DUE_DAYS = 6;
 
-const totalOf = (debts: readonly OpenDebt[]): number =>
+const totalOf = (debts: readonly Pick<OpenDebt, "open">[]): number =>
   debts.reduce((sum, { open }) => sum + open, 0);
 
 /** What a debt's row is: written, taken back, or put right. */
@@ -105,7 +104,7 @@ const createAccounts = ({
       data,
       open.map(({ movement }) => movement.id)
     );
-    return open.map(({ movement, dueOn }) => {
+    return open.map(({ movement, dueOn, parts }) => {
       // The day put off to, else the charge's own (`dueBy: "terms"`).
       const day = dueOn ?? movement.dueDate;
       return {
@@ -116,31 +115,45 @@ const createAccounts = ({
         dueOn: day,
         amount: movement.amount,
         open: movement.openAmount,
+        parts:
+          dueOn === null
+            ? [{ dueOn: day, open: movement.openAmount }]
+            : parts.map((part) => ({
+                dueOn: part.dueOn,
+                open: part.openAmount,
+              })),
         isDue: day <= today,
         isOverdue: day < today,
         whose: whose.get(movement.id) ?? null,
       };
     });
   };
-  /** The debts of the next days, else the nearest day's: an instalment of a later month waits. */
-  const near = (debts: readonly OpenDebt[]): readonly OpenDebt[] => {
-    const nearest = debts.map(({ dueOn }) => dueOn).sort()[0] ?? "";
+  /** What is open of the debts by its day, whose it is beside it. */
+  const partsOf = (debts: readonly OpenDebt[]) =>
+    debts.flatMap(({ parts, whose }) =>
+      parts.filter(({ open }) => open > 0).map((part) => ({ ...part, whose }))
+    );
+  /** What is due in the next days, else on the nearest day: an instalment of a later month waits. */
+  const near = (debts: readonly OpenDebt[]) => {
+    const parts = partsOf(debts);
+    const nearest = parts.map(({ dueOn }) => dueOn).sort()[0] ?? "";
     const soon = addDays(clock.today(), DUE_DAYS);
     const until = nearest > soon ? nearest : soon;
-    return debts.filter(({ dueOn }) => dueOn <= until);
+    return parts.filter(({ dueOn }) => dueOn <= until);
   };
   const stateOf = (
     accountId: string,
     debts: readonly OpenDebt[],
     balance: number
   ): AccountState => {
-    const late = debts.filter(({ isOverdue }) => isOverdue);
+    const today = clock.today();
+    const late = partsOf(debts).filter(({ dueOn }) => dueOn < today);
     const dueDate = late.map(({ dueOn }) => dueOn).sort()[0] ?? null;
     return {
       balance,
       overdue: totalOf(late),
       dueDate,
-      overdueDays: dueDate === null ? 0 : daysBetween(dueDate, clock.today()),
+      overdueDays: dueDate === null ? 0 : daysBetween(dueDate, today),
       lastPayment: (
         data.db
           .prepare(
@@ -193,10 +206,11 @@ const createAccounts = ({
       }
     },
     dues: (accountId) => {
-      const debts = openDebts(accountId);
+      const today = clock.today();
+      const parts = partsOf(openDebts(accountId));
       return {
-        now: totalOf(debts.filter(({ isDue }) => isDue)),
-        later: totalOf(debts.filter(({ isDue }) => !isDue)),
+        now: totalOf(parts.filter(({ dueOn }) => dueOn <= today)),
+        later: totalOf(parts.filter(({ dueOn }) => dueOn > today)),
       };
     },
     settle: (accountId) => {
@@ -247,16 +261,9 @@ const createAccounts = ({
           .filter(Boolean)
           .join(", ");
       // The day each debt is to be paid by: the one it was put off to, else its own.
-      const dueOf = new Map(
-        (
-          data.db
-            .prepare(
-              `SELECT m.id AS movement, COALESCE(d.due_on, m.due_date) AS dueOn FROM party_movement m
-               LEFT JOIN party_item_due d ON d.movement_id = m.id AND d.deleted_at IS NULL
-               WHERE m.account_id = ? AND m.side = 'debit' AND m.reversal_of IS NULL`
-            )
-            .all(accountId) as Pick<OpenDebt, "movement" | "dueOn">[]
-        ).map(({ dueOn, movement }) => [movement, dueOn])
+      const dueOf = dueDaysOf(
+        data,
+        statement.rows.map(({ id }) => id)
       );
       // On an account of several, whose each debt is.
       const whose =
@@ -299,4 +306,4 @@ const createAccounts = ({
 };
 
 export type { Accounts, AccountState, OpenDebt };
-export { createAccounts, DUE_BY, DUE_DAYS, LAST_PAYMENT };
+export { createAccounts, DUE_DAYS, LAST_PAYMENT };

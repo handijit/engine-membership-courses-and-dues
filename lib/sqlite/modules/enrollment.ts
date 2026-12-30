@@ -16,6 +16,7 @@ import { UNIT_TYPE } from "../hooks";
 import type { Rebates } from "../rebate";
 import type { Refunds } from "../refunds";
 import { CONTACT_TYPE } from "../services";
+import { dueDaysOf } from "../whose";
 import type { MembershipWorld } from "../world";
 
 const person = z.union([
@@ -120,16 +121,21 @@ const enrollmentModule = (
           const row = enrollments.need(enrollment);
           const plan = row["billing_plan"] as PlanId | null;
           const unused = refunds.unused(enrollment);
+          const lines = dues.accruals(enrollment);
+          const dueOf = dueDaysOf(
+            data,
+            lines.map(({ partyMovementId }) => partyMovementId)
+          );
           return {
             row,
             hasPlan: plan !== null,
-            lines: dues.accruals(enrollment).map((line) => ({
+            lines: lines.map((line) => ({
               id: line.id,
               movement: line.partyMovementId,
               label: line.description as string,
               isUnused: unused.has(line.id),
               date: line.date,
-              dueOn: line.effectiveDueDate,
+              dueOn: dueOf.get(line.partyMovementId) ?? line.dueDate,
               amount: line.side === "debit" ? line.amount : -line.amount,
               open: line.side === "debit" ? line.openAmount : 0,
               takenOff:

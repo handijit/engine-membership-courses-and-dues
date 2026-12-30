@@ -35,6 +35,7 @@ export { BASE_MODULES, MODULE_LIST, MODULE_NEEDS } from "./shared/modules";
 export type { MembershipModule } from "./shared/modules";
 export { BAR_FIGURES } from "./shared/bar";
 export type { BarFigureId } from "./shared/bar";
+export { DUE, DUE_BY, dueOnSql } from "./shared/due";
 export { omit } from "./shared/omit";
 export { rebateOf, rebateText } from "./shared/rebate";
 export { LETTER_KINDS, OUTPUT_NAMES, STATEMENT_ABOUT } from "./shared/outputs";

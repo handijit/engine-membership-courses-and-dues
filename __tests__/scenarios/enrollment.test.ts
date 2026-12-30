@@ -88,6 +88,21 @@ const detail = (club: Club, enrollment: string): Detail =>
 const balance = (club: Club, account: string): number =>
   club.call<{ balance: number }>("party.account.state", { account }).balance;
 
+it("the payment plan says the day an instalment was put off to", () => {
+  const club = openClub();
+  const made = enrolled(club, { kind: "term_course", price: 100_000 });
+  const line = () =>
+    club.call<{ lines: { movement: string; dueOn: string }[] }>(
+      "enrollment.detail",
+      { enrollment: made.enrollment }
+    ).lines[0];
+  club.call("billing.setDue", {
+    movement: line()?.movement,
+    dueOn: "2027-03-01",
+  });
+  expect(line()?.dueOn).toBe("2027-03-01");
+});
+
 describe("the wizard", () => {
   it("S01: a sibling and a cash discount, four instalments, the family's account", () => {
     const club = openClub();

@@ -21,7 +21,6 @@ type InvoiceableLine = {
   readonly accrual: string;
   readonly label: string;
   readonly date: string;
-  readonly dueOn: string;
   /** What is asked for it now: less what a freeze, an absence or a cancellation took off. */
   readonly amount: number;
   /** The discount given on the whole of its enrolment, which the invoice says on its own. */
@@ -107,7 +106,7 @@ const createInvoices = (world: MembershipWorld): Invoices => {
     data.db
       .prepare(
         `SELECT * FROM (SELECT r.id AS accrual, COALESCE(NULLIF(r.description, ''), i.name, 'Borç') AS label, r.date,
-           r.due_date AS dueOn, CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount,
+           CASE WHEN r.reversed_by IS NULL THEN ${NET_SQL} ELSE 0 END AS amount,
            ${rebateOfSql("r.party_movement_id")} AS rebate, ${VAT_SQL} AS vatPct2,
            ${ofService("exemption_code")} AS exemptionCode
          FROM billingschedule_accrual r LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id

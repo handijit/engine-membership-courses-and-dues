@@ -3,6 +3,7 @@ import { membershipError } from "@handijitcom/engine-membership-courses-and-dues
 
 import { RUN_TYPE } from "./allocation";
 import { debtLabel } from "./rows";
+import { dueDaysOf } from "./whose";
 import type { MembershipWorld } from "./world";
 
 /** What a debt can be put right in. */
@@ -76,18 +77,12 @@ const createDebts = (
       );
       if (movement === null)
         throw membershipError("NOT_FOUND", "Borç satırı bulunamadı.");
-      const { dueOn } = data.db
-        .prepare(
-          `SELECT COALESCE(d.due_on, m.due_date) AS dueOn FROM party_movement m
-           LEFT JOIN party_item_due d ON d.movement_id = m.id AND d.deleted_at IS NULL WHERE m.id = ?`
-        )
-        .get(movement.id) as { dueOn: string };
       return {
         movement: movement.id,
         accrual: newest?.id ?? null,
         label: debtLabel(movement),
         amount: movement.amount,
-        dueOn,
+        dueOn: dueDaysOf(data, [movement.id]).get(movement.id) as string,
         open: movement.openAmount,
         isOpenWhole: isOpenWhole(movement.id, movement.openAmount),
       };

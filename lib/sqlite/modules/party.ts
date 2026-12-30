@@ -22,11 +22,13 @@ import {
   ACCOUNT,
   BOND_KINDS,
   CONTACT,
+  DUE,
+  DUE_BY,
   membershipError,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
-import { DUE_BY, DUE_DAYS, LAST_PAYMENT } from "../account";
+import { DUE_DAYS, LAST_PAYMENT } from "../account";
 import { createDebts } from "../debts";
 import type { Accounts } from "../account";
 import { missingClause, PARTICIPANT_ROLES } from "../documents";
@@ -312,7 +314,7 @@ const accountRecord = ({
         due: (value) =>
           value === true
             ? {
-                sql: `a.id IN (SELECT i.account_id FROM party_open_item i WHERE i.due_date <= ?)`,
+                sql: `a.id IN (SELECT o.account_id FROM ${DUE.from} WHERE o.side = 'debit' AND ${DUE.open} > 0 AND ${DUE.day} <= ?)`,
                 params: [addDays(clock.today(), DUE_DAYS)],
               }
             : null,
@@ -323,13 +325,12 @@ const accountRecord = ({
       },
       get select() {
         const owedBy = (clause: string): string =>
-          `COALESCE((SELECT SUM(i.open_amount) FROM party_open_item i WHERE i.account_id = a.id AND i.side = 'debit' AND i.due_date ${clause}), 0)`;
+          `COALESCE((SELECT SUM(${DUE.open}) FROM ${DUE.from} WHERE o.account_id = a.id AND o.side = 'debit' AND ${DUE.day} ${clause}), 0)`;
         return `c.id AS contact, c.name AS contact_name,
           ${owedBy(`<= '${addDays(clock.today(), DUE_DAYS)}'`)} AS due_amount, ${owedBy(`< '${clock.today()}'`)} AS late_amount, ${LAST_PAYMENT} AS last_payment,
           (SELECT group_concat(name, ', ') FROM (SELECT p.name AS name ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS learners,
           (SELECT json_group_array(json_object('name', name, 'amount', amount)) FROM (SELECT p.name AS name,
             ${shareSql("p.id")} AS amount ${learnersSql(clock.today())} ORDER BY p.name_sort)) AS shares,
-          EXISTS (SELECT 1 FROM party_open_item i WHERE i.account_id = a.id AND i.due_date <= '${addDays(clock.today(), DUE_DAYS)}') AS is_due,
           (SELECT group_concat(name, ', ') FROM (SELECT DISTINCT s.name AS name FROM membership_enrollment e
             JOIN membership_service s ON s.id = e.service_id WHERE e.account_id = a.id AND e.deleted_at IS NULL
               AND e.status <> 'cancelled' AND (e.ends_on IS NULL OR e.ends_on >= '${clock.today()}') ORDER BY s.name)) AS services,
@@ -343,7 +344,7 @@ const accountRecord = ({
           name: string;
         }[];
         return {
-          is_due: row["is_due"] === 1,
+          is_due: (row["due_amount"] as number) > 0,
           shares: JSON.parse(row["shares"] as string) as unknown,
           people: members,
           members: members.map(({ id: each }) => each),

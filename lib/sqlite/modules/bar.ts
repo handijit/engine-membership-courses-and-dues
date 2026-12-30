@@ -1,6 +1,8 @@
 import {
   activePeople,
   CONTACT,
+  DUE,
+  DUE_BY,
   ENROLLMENT,
   FAULT,
 } from "@handijitcom/engine-membership-courses-and-dues";
@@ -9,7 +11,6 @@ import type { RecordService } from "@handijitcom/engine-kit";
 import { operation, operationTable } from "@handijitcom/engine-kit/sqlite";
 import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 
-import { DUE_BY } from "../account";
 import type { AttendanceBook } from "../attendance-book";
 import type { Handover } from "../handover";
 import { nothing } from "../input";
@@ -53,7 +54,8 @@ const barModule = (
       (
         data.db
           .prepare(
-            "SELECT COALESCE(SUM(open_amount), 0) AS late FROM party_open_item WHERE side = 'debit' AND due_date < ?"
+            `SELECT COALESCE(SUM(${DUE.open}), 0) AS late FROM ${DUE.from} JOIN party_account a ON a.id = o.account_id
+             WHERE o.side = 'debit' AND a.deleted_at IS NULL AND ${DUE.day} < ?`
           )
           .get(clock.today()) as { late: number }
       ).late,

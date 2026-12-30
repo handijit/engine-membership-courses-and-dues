@@ -8,12 +8,12 @@ import type { Kurus } from "@handijitcom/decimal";
 import { callListTemplate } from "@handijitcom/doc-template";
 import type { TemplateDefinition } from "@handijitcom/doc-template";
 import {
+  DUE_BY,
   membershipError,
   OUTPUT_NAMES,
   STATEMENT_ABOUT,
 } from "@handijitcom/engine-membership-courses-and-dues";
 
-import { DUE_BY } from "./account";
 import type { Accounts } from "./account";
 import { everyRow } from "./every";
 import type { LetterAsk, Letters } from "./letters";

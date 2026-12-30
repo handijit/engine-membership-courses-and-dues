@@ -43,6 +43,10 @@ All notable changes to this package are documented here. The format follows
 
 - A lesson's list says above it that only the absent are marked: it was written, and never drawn.
 - A return invoice is made of what the invoice's line asked for after its discount.
+- A debt put off counts from its new day everywhere (`DUE`): in "Vadesi gelen", the late amount of a list, the figure
+  under every page, a lesson's roll, the bank's matching, a flat's report, and the plan on an enrolment's and a
+  contract's page. "Vadesi gelen" no longer lists who only paid ahead.
+- "Gelir ve gider" opens in half the time on a file with hundreds of thousands of payments.
 - Joining two cards closes before the other card's page opens: it no longer waits over the first card's tab.
 
 ## [1.1.0] - 2026-12-29

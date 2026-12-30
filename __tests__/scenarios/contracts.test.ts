@@ -232,6 +232,19 @@ describe("what a sponsor owes", () => {
     );
     club.pay(seen.account, 30_000, TODAY);
     expect(viewOf(club, contract).charges[0]?.open).toBe(0);
+    // One put off on the firm's account says its new day here too.
+    const later = club
+      .call<{
+        debts: { movement: string; dueOn: string }[];
+      }>("party.account.state", { account: seen.account })
+      .debts.find(({ dueOn }) => dueOn === "2027-02-28");
+    club.call("billing.setDue", {
+      movement: later?.movement,
+      dueOn: "2027-05-15",
+    });
+    expect(viewOf(club, contract).charges.map(({ dueOn }) => dueOn)).toContain(
+      "2027-05-15"
+    );
     club.call("billing.charge.reverse", {
       accrual: seen.charges[0]?.id,
       reason: "Yanlış",

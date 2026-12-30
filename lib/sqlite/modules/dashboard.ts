@@ -3,6 +3,7 @@ import { addDays } from "@handijitcom/date";
 import {
   activePeople,
   CONTACT,
+  DUE_BY,
   hasFlatDues,
   membershipReports,
   reportGroups,
@@ -15,7 +16,6 @@ import {
   registerReportFunctions,
 } from "@handijitcom/report/sqlite";
 
-import { DUE_BY } from "../account";
 import { nothing } from "../input";
 import type { MembershipWorld } from "../world";
 

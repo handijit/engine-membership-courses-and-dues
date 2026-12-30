@@ -1,5 +1,6 @@
 import type { ReportDefinition } from "@handijitcom/report";
 
+import { DUE } from "../due";
 import { PAY_METHODS } from "../payments";
 import {
   count,
@@ -73,8 +74,12 @@ const chargesAndPayments = (): ReportDefinition => ({
 
 /** Money taken that closed no debt yet, less what was given back. */
 const UNSPENT = "Borca sayılmamış ödeme";
-/** An allocation (`x`) counts from the day it was written; one written with its payment (`k`), on the payment's. */
-const COUNTS_ON = `CASE WHEN report_day(x.created_at) = report_day(k.created_at) THEN k.date
+/**
+ * An allocation (`x`) counts from the day it was written; one written with its payment (`k`), on the
+ * payment's. Of the same hour is of the same day, and most are: the day itself is asked of the rest.
+ */
+const COUNTS_ON = `CASE WHEN substr(x.created_at, 1, 13) = substr(k.created_at, 1, 13)
+    OR report_day(x.created_at) = report_day(k.created_at) THEN k.date
   ELSE MAX(report_day(x.created_at), k.date) END`;
 /**
  * What was taken for which item, by the day: a payment stands under no item until a debt takes it,
@@ -86,13 +91,14 @@ const RECEIVED = `SELECT 'taken:' || z.date || z.item, z.date, 'Gelir', z.item, 
     FROM party_movement m LEFT JOIN party_movement o ON o.id = m.reversal_of
     WHERE m.deleted_at IS NULL AND COALESCE(o.side, m.side) || COALESCE(o.kind, m.kind) IN ('creditcollection', 'debitrefund')
     UNION ALL
-    SELECT ${COUNTS_ON}, CASE s.value WHEN 1 THEN COALESCE(i.name, CASE d.kind WHEN 'opening' THEN 'Önceki borç' ELSE 'Diğer' END) ELSE '${UNSPENT}' END,
-      s.value * CASE WHEN x.reversal_of IS NULL THEN x.amount ELSE -x.amount END
+    SELECT q.date, CASE s.value WHEN 1 THEN q.item ELSE '${UNSPENT}' END, s.value * q.amount FROM (
+    SELECT ${COUNTS_ON} AS date, COALESCE(i.name, CASE d.kind WHEN 'opening' THEN 'Önceki borç' ELSE 'Diğer' END) AS item,
+      SUM(CASE WHEN x.reversal_of IS NULL THEN x.amount ELSE -x.amount END) AS amount
     FROM party_allocation x JOIN party_movement k ON k.id = x.credit_id AND k.kind = 'collection'
       JOIN party_movement d ON d.id = x.debit_id AND d.kind <> 'refund'
       LEFT JOIN billingschedule_accrual r ON r.party_movement_id = d.id
-      LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id, json_each('[1,-1]') s
-    WHERE x.deleted_at IS NULL) z
+      LEFT JOIN billingschedule_revenue_item i ON i.id = r.revenue_item_id
+    WHERE x.deleted_at IS NULL GROUP BY 1, 2) q, json_each('[1,-1]') s) z
   GROUP BY z.date, z.item HAVING SUM(z.amount) <> 0`;
 
 /** What was asked and taken for which item and what money was spent on; money put in or taken out by hand is neither. */
@@ -251,20 +257,19 @@ const unitDebts = ({ term, today }: ReportWords): ReportDefinition => ({
   description: `Her ${lower(term("apartment"))} için açık borcun tamamı, gecikmiş kısmı ve ${lower(term("lateFee"))}.`,
   keywords: `${lower(term("apartment"))} aidat ${lower(term("lateFee"))}`,
   source: () => ({
-    sql: `SELECT o.id AS id, o.code AS code, o.code_key AS code_key,
-        GROUP_CONCAT(DISTINCT c.name) AS holder, COUNT(*) AS lines,
-        SUM(i.open_amount) AS owed, SUM(CASE WHEN COALESCE(d.due_on, i.due_date) < ?1 THEN i.open_amount ELSE 0 END) AS overdue,
-        SUM(CASE WHEN h.id IS NOT NULL THEN i.open_amount ELSE 0 END) AS late,
-        MIN(COALESCE(d.due_on, i.due_date)) AS oldest
-      FROM party_open_item i JOIN party_account a ON a.id = i.account_id AND a.kind = 'unit'
-        JOIN asset_object o ON o.id = (SELECT w.object_id FROM asset_ownership w WHERE w.party_id = a.id
+    sql: `SELECT u.id AS id, u.code AS code, u.code_key AS code_key,
+        GROUP_CONCAT(DISTINCT c.name) AS holder, COUNT(DISTINCT o.movement_id) AS lines,
+        SUM(${DUE.open}) AS owed, SUM(CASE WHEN ${DUE.day} < ?1 THEN ${DUE.open} ELSE 0 END) AS overdue,
+        SUM(CASE WHEN h.id IS NOT NULL THEN ${DUE.open} ELSE 0 END) AS late,
+        MIN(CASE WHEN ${DUE.open} > 0 THEN ${DUE.day} END) AS oldest
+      FROM ${DUE.from} JOIN party_account a ON a.id = o.account_id AND a.kind = 'unit'
+        JOIN asset_object u ON u.id = (SELECT w.object_id FROM asset_ownership w WHERE w.party_id = a.id
           AND w.deleted_at IS NULL ORDER BY w.from_date DESC, w.id LIMIT 1)
         JOIN party_contact c ON c.id = a.contact_id
-        LEFT JOIN billingschedule_accrual r ON r.party_movement_id = i.movement_id
+        LEFT JOIN billingschedule_accrual r ON r.party_movement_id = o.movement_id
         LEFT JOIN billingschedule_charge h ON h.accrual_id = r.id AND h.kind = 'late'
-        LEFT JOIN party_item_due d ON d.movement_id = i.movement_id AND d.deleted_at IS NULL
-      WHERE i.side = 'debit'
-      GROUP BY o.id`,
+      WHERE o.side = 'debit'
+      GROUP BY u.id`,
     params: [today()],
   }),
   rowKey: "id",

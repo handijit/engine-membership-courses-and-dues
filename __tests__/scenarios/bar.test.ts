@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 
 import { PROGRAM } from "../../host/program";
 import { SAMPLE } from "../../host/sample";
-import { openClub } from "../support/club";
+import { openClub, TODAY } from "../support/club";
 import type { Club } from "../support/club";
 
 const ALL = Object.keys(BAR_FIGURES) as BarFigureId[];
@@ -80,6 +80,57 @@ describe("the figures under every page", () => {
         expect([id, figure]).toEqual([id, lists[id as BarFigureId]()]);
     }
   );
+
+  it("follow a debt to the day it is put off to, as its lists and its account do", () => {
+    const club = openClub({ program: everyFigure });
+    club.call("core.setup.apply", { kind: "course" });
+    const account = club.accountOf(club.person("Ada").id);
+    const debt = club.owe(account, 25_000, "2026-12-01", "2026-12-18");
+    const said = () => {
+      const lists = listed(club);
+      const [state, row] = [
+        club.call<{ overdue: number }>("party.account.state", { account }),
+        club.get("party.account", account),
+      ];
+      const total = (filter: string): number =>
+        club.page("party.account", { filters: { [filter]: true } }).total;
+      const { overdue } = club.call<Figures>("dashboard.bar");
+      expect(overdue).toBe(lists.overdue());
+      expect(state.overdue).toBe(overdue);
+      expect(row["late_amount"]).toBe(overdue);
+      return {
+        overdue,
+        due: row["due_amount"],
+        isDue: row["is_due"],
+        lists: [total("due"), total("overdue")],
+      };
+    };
+    const late = { overdue: 25_000, due: 25_000, isDue: true, lists: [1, 1] };
+    const none = { overdue: 0, due: 0, isDue: false, lists: [0, 0] };
+    expect(said()).toEqual(late);
+    club.call("billing.setDue", { movement: debt, dueOn: "2027-03-01" });
+    expect(said()).toEqual(none);
+    // Within the week it is due, and not late yet.
+    club.call("billing.setDue", { movement: debt, dueOn: "2026-12-24" });
+    expect(said()).toEqual({ ...late, overdue: 0, lists: [1, 0] });
+    // Of a debt due in parts each part has its own day, and what is paid is off the first.
+    club.engine().services.party.ledger.setDue({
+      movementId: debt as never,
+      parts: [
+        { dueOn: "2026-12-10", amount: 10_000 as never },
+        { dueOn: "2027-03-01", amount: 15_000 as never },
+      ],
+    });
+    const part = { ...late, overdue: 10_000, due: 10_000 };
+    expect(said()).toEqual(part);
+    club.pay(account, 4_000, TODAY);
+    expect(said()).toEqual({ ...part, overdue: 6_000, due: 6_000 });
+    club.pay(account, 6_000, TODAY);
+    expect(said()).toEqual(none);
+    // Money paid ahead is nothing that falls due.
+    club.pay(account, 20_000, TODAY);
+    expect(said()).toEqual(none);
+  });
 
   it("has none whose page the business does not have", () => {
     const club = openClub({
