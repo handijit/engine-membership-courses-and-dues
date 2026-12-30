@@ -46,6 +46,8 @@ All notable changes to this package are documented here. The format follows
 - A debt put off counts from its new day everywhere (`DUE`): in "Vadesi gelen", the late amount of a list, the figure
   under every page, a lesson's roll, the bank's matching, a flat's report, and the plan on an enrolment's and a
   contract's page. "Vadesi gelen" no longer lists who only paid ahead.
+- A late charge is asked for from the day the debt was put off to, no longer from its first day
+  (`@handijitcom/domain-billing-schedule` 1.8.1). One already written stays as it is.
 - "Gelir ve gider" opens in half the time on a file with hundreds of thousands of payments.
 - Joining two cards closes before the other card's page opens: it no longer waits over the first card's tab.
 

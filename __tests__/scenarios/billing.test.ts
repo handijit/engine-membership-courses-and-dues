@@ -28,7 +28,13 @@ type State = {
     open: number;
   }[];
 };
-type Late = { base: string; name: string; daysLate: number; amount: number };
+type Late = {
+  base: string;
+  name: string;
+  dueOn: string;
+  daysLate: number;
+  amount: number;
+};
 
 const itemOf = (club: Club, name = "Aidat"): Row =>
   club
@@ -942,6 +948,43 @@ describe("charges by hand and late charges", () => {
       [3_600, 3_600, 3_600, 3_600, 12_600, 3_600].sort((a, b) => a - b)
     );
   });
+});
+
+it("a late charge counts from the day the debt was put off to", () => {
+  const club = openClub();
+  const rule = club.add("catalog.late-rule", {
+    name: "KMK 20",
+    rate_pct2: 500,
+    grace_days: 0,
+  });
+  const item = itemOf(club);
+  club.change("catalog.revenue-item", item, { late_rule: rule.id });
+  const account = club.accountOf(club.person("Daire 1").id);
+  const first = addDays(TODAY, -45);
+  charge(club, account, 120_000, { dueOn: first });
+  const late = (on: string) =>
+    club
+      .call<Late[]>("billing.late.preview", { on })
+      .map(({ amount, daysLate, dueOn }) => [dueOn, daysLate, amount]);
+  expect(late(TODAY)).toEqual([[first, 45, 9_000]]);
+  const later = addDays(TODAY, 10);
+  const [debt] = state(club, account).debts;
+  club.call("billing.setDue", { movement: debt?.movement, dueOn: later });
+  expect(late(TODAY)).toEqual([]);
+  expect(late(later)).toEqual([]);
+  expect(club.refusal("billing.late.apply", { on: TODAY, bases: [] })).toBe(
+    "INVALID"
+  );
+  // 1.200,00 × %5 × 15 ÷ 30, asked for and written the same.
+  const on = addDays(later, 15);
+  expect(late(on)).toEqual([[later, 15, 3_000]]);
+  const [{ base }] = club.call<[Late]>("billing.late.preview", { on });
+  expect(club.call("billing.late.apply", { on, bases: [base] })).toEqual({
+    count: 1,
+    total: 3_000,
+  });
+  expect(late(on)).toEqual([]);
+  expect(balance(club, account)).toBe(123_000);
 });
 
 describe("payments", () => {
