@@ -33,6 +33,7 @@ import {
   useEngine,
   useSaid,
   useSave,
+  useReckoning,
 } from "../kit";
 import type { Named } from "../kit";
 import { FirstMonthField } from "../first-month";
@@ -380,16 +381,17 @@ const CancelDialog = ({
   const [payout, setPayout] = useState<RefundPayout>("cash");
   const [usedAmount, setUsedAmount] = useState<number | null>(null);
   const save = useSave(["on", "reason", "payout", "usedAmount"]);
-  const seen = useLoad(
+  const seen = useReckoning(
     () =>
       call<RefundPreview>("enrollment.cancel.preview", {
         enrollment: enrollment.id,
         on,
         usedAmount,
       }),
+    ["on", "usedAmount"],
     [on, usedAmount]
   );
-  const sum = seen.data;
+  const sum = seen.answer;
   return (
     <WriteFormDialog
       isOpen
@@ -399,7 +401,7 @@ const CancelDialog = ({
         sum !== null && sum.refund > 0 ? "İptal et ve iade yaz" : "İptal et"
       }
       isSubmitting={save.isSaving}
-      reads={[seen]}
+      reads={[seen.read]}
       isDirty={reason !== ""}
       error={save.error}
       onSubmit={async () => {
@@ -417,10 +419,12 @@ const CancelDialog = ({
             );
           },
           {
+            on: seen.fieldError("on") ?? false,
             usedAmount:
-              sum?.basis === "amount" &&
-              usedAmount === null &&
-              "Tutarı yazın; hiç kullanılmadıysa 0 yazın.",
+              seen.fieldError("usedAmount") ??
+              (sum?.basis === "amount" &&
+                usedAmount === null &&
+                "Tutarı yazın; hiç kullanılmadıysa 0 yazın."),
           }
         );
         if (!isDone) return;
@@ -443,7 +447,7 @@ const CancelDialog = ({
             value={on}
             onChange={setOn}
             max={today()}
-            error={save.fieldError("on")}
+            error={save.fieldError("on") ?? seen.fieldError("on")}
           />
         </FormGridItem>
         <FormGridItem span={6}>
@@ -459,7 +463,9 @@ const CancelDialog = ({
               label="Ne kadarı kullanıldı?"
               value={usedAmount}
               onChange={setUsedAmount}
-              error={save.fieldError("usedAmount") ?? undefined}
+              error={
+                save.fieldError("usedAmount") ?? seen.fieldError("usedAmount")
+              }
               hint="Bu kaydın bitişi yok, program hesaplayamaz. Hiç kullanılmadıysa 0 yazın."
             />
           </FormGridItem>

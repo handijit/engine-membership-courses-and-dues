@@ -158,7 +158,13 @@ const ResultDialog = ({
                 ])
               ),
             }),
-          { person: person === null && "Kimin sonucu olduğunu seçin." }
+          {
+            person: person === null && "Kimin sonucu olduğunu seçin.",
+            // Nothing typed is no result of nought.
+            counts:
+              Object.values(typed).every((digits) => digits === "") &&
+              "En az bir bölümün doğru ya da yanlış sayısını yazın.",
+          }
         );
         if (isDone) onSaved();
       }}

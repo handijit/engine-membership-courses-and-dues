@@ -5,6 +5,8 @@ import type { OperationTable } from "@handijitcom/engine-kit/sqlite";
 import {
   ENROLLMENT,
   FIRST_MONTHS,
+  isPhoneOrEmpty,
+  PHONE_PROBLEM,
 } from "@handijitcom/engine-membership-courses-and-dues";
 import { z } from "zod";
 
@@ -23,7 +25,14 @@ const person = z.union([
   z.object({ id }),
   z.object({
     name: z.string().trim().min(1, "Adını yazın.").max(200),
-    phone: z.string().trim().max(40).nullable().default(null),
+    phone: z
+      .string()
+      .trim()
+      .max(40)
+      // The card's store takes any text and shows only what can be dialled.
+      .refine(isPhoneOrEmpty, PHONE_PROBLEM)
+      .nullable()
+      .default(null),
     birthDate: day.nullable().default(null),
     nationalId: z.string().trim().max(20).nullable().default(null),
   }),

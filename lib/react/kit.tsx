@@ -280,6 +280,45 @@ const useSave = (
   };
 };
 
+/**
+ * Asks what a form comes to while it is filled in. A value the engine refuses is said under its
+ * field (`fields`) and is no failed reading: the form keeps every field, the wrong one too.
+ */
+const useReckoning = <Answer,>(
+  ask: () => Promise<Answer>,
+  fields: readonly string[],
+  keys: readonly unknown[]
+): {
+  readonly read: ReturnType<
+    typeof useLoad<{
+      readonly answer: Answer | null;
+      readonly refusal: unknown;
+    }>
+  >;
+  readonly answer: Answer | null;
+  readonly fieldError: (field: string) => string | undefined;
+} => {
+  const read = useLoad(async () => {
+    try {
+      return { answer: await ask(), refusal: null };
+    } catch (cause) {
+      if (
+        cause instanceof ProgramRefusalError &&
+        cause.fields.some(({ field }) => fields.includes(field))
+      )
+        return { answer: null, refusal: cause as unknown };
+      throw cause;
+    }
+  }, keys);
+  const refusal = read.data?.refusal ?? null;
+  return {
+    read,
+    answer: read.data?.answer ?? null,
+    fieldError: (field) =>
+      refusal === null ? undefined : fieldError(refusal, field),
+  };
+};
+
 /** The step it takes back: a save that changed nothing offers no earlier one again. */
 let offeredStep = -1;
 
@@ -655,6 +694,7 @@ export {
   useHistory,
   useKnownFields,
   useOpen,
+  useReckoning,
   useOption,
   useSaid,
   useSave,

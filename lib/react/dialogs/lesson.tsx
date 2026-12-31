@@ -173,6 +173,10 @@ const TimeField = ({
     )}
   </Field>
 );
+/** Why a lesson cannot last so long; false when it can. */
+const minutesProblem = (minutes: string): string | false =>
+  (minutes === "" || Number(minutes) < 5 || Number(minutes) > 1440) &&
+  "5 ile 1.440 arasında yazın.";
 const MinutesField = ({
   value,
   onChange,
@@ -368,6 +372,7 @@ const SessionDialog = ({
           },
           {
             group: chosen === null && `${term(owner.whose)} seçin.`,
+            duration: minutesProblem(minutes),
           }
         );
         if (!isDone) return;
@@ -487,7 +492,7 @@ const SeriesDialog = ({
   const [from, setFrom] = useState(today);
   const [until, setUntil] = useState(() => dayAfter(today(), 120));
   const [reason, setReason] = useState("");
-  const save = useSave(["group", "slots", "from", "until"]);
+  const save = useSave(["group", "slots", "from", "until", "duration"]);
   const plan = {
     ...chosen,
     // A group's lessons take its own teacher; one's own has no other to take.
@@ -502,7 +507,8 @@ const SeriesDialog = ({
     from,
     until,
   };
-  const isReady = chosen !== null && days.length > 0 && Number(minutes) >= 5;
+  const isReady =
+    chosen !== null && days.length > 0 && !minutesProblem(minutes);
   const seen = useLoad(
     () =>
       isReady
@@ -540,6 +546,7 @@ const SeriesDialog = ({
           {
             group: chosen === null && `${term(owner.whose)} seçin.`,
             slots: days.length === 0 && "En az bir gün seçin.",
+            duration: minutesProblem(minutes),
           }
         );
         if (!isDone) return;

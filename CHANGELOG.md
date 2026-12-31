@@ -4,6 +4,19 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.3] - 2026-12-31
+
+### Fixed
+
+- A wrong value takes no field off the enrolment form. A down payment above the fee, or more instalments than there may
+  be, made "Peşinat", "Taksit sayısı" and "Bitiş" disappear, and nothing was left to put right. Each is now said under
+  its own field, the most instalments with it; 0 instalments are no longer taken as one.
+- A phone with digits missing is asked for again, on the form and in `enrollment.wizard.submit`; it was kept where no
+  screen shows it.
+- "İptal ve iade" says under its field that more was used than the fee, and stays open to be put right.
+- Votes left empty, a lesson of no length and an exam's result with no number are asked for, never written as nought.
+- A child's card no longer says "Ailenin toplamı: –" where the family owes nothing.
+
 ## [1.2.2] - 2026-12-31
 
 ### Fixed

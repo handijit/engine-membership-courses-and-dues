@@ -531,7 +531,7 @@ const PersonPage = ({
                   ))}
                   <ContentCard title="Güncel borç" testId="person-balance">
                     <AccountState balance={balance} />
-                    {shared !== null && (
+                    {shared !== null && shared.balance !== 0 && (
                       <p className="hd-membership-note">
                         {`Ailenin toplamı: ${formatBalance(shared.balance)}`}
                       </p>

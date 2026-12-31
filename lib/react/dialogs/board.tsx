@@ -81,6 +81,9 @@ const quorumText = (quorum: Quorum, basis: QuorumBasis | string): string =>
       : []),
   ].join(" · ");
 
+/** Votes left empty are no nought: the book cannot be put right afterwards. */
+const NO_VOTES = "Sayıyı yazın; yoksa 0 yazın.";
+
 /** Karar ekle: its text, how they voted, and by when it is to be done. */
 const ResolutionDialog = ({
   meeting,
@@ -130,7 +133,12 @@ const ResolutionDialog = ({
               votesAbstain: Number(abstain),
               followUpOn: followUpOn === "" ? null : followUpOn,
             }),
-          { text: text.trim() === "" && "Kararı yazın." }
+          {
+            text: text.trim() === "" && "Kararı yazın.",
+            votesFor: votesFor === "" && NO_VOTES,
+            votesAgainst: against === "" && NO_VOTES,
+            votesAbstain: abstain === "" && NO_VOTES,
+          }
         );
         if (!isDone) return;
         onClose();

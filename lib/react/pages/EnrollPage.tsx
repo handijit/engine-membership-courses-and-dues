@@ -18,6 +18,10 @@ import {
 import { addMonths } from "@handijitcom/date";
 import type { ReactElement } from "react";
 import { useRef, useState } from "react";
+import {
+  isPhoneOrEmpty,
+  PHONE_PROBLEM,
+} from "@handijitcom/engine-membership-courses-and-dues";
 import type { FirstMonth } from "@handijitcom/engine-membership-courses-and-dues";
 import { MoneyField } from "../dialogs/collect";
 import { misfitText } from "../dialogs/member";
@@ -30,6 +34,7 @@ import {
   toast,
   today,
   useEngine,
+  useReckoning,
   useScreenNavigation,
 } from "../kit";
 import type { Named, Page, Row } from "../kit";
@@ -143,6 +148,10 @@ const givenOf = (person: Person): object =>
       }
     : { id: person.picked?.id };
 
+/** Why the phone typed for a new card would not be kept. */
+const phoneProblemOf = ({ isNew, phone }: Person): string | undefined =>
+  isNew && !isPhoneOrEmpty(phone) ? PHONE_PROBLEM : undefined;
+
 /** One person of the enrolment: who is known is picked, who is not is typed and looked for. */
 const PersonFields = ({
   label,
@@ -150,6 +159,7 @@ const PersonFields = ({
   onChange,
   isChild,
   error,
+  phoneError,
 }: {
   readonly label: string;
   readonly value: Person;
@@ -157,6 +167,7 @@ const PersonFields = ({
   /** Whose birth day is asked too: who is enrolled, not who pays. */
   readonly isChild: boolean;
   readonly error?: string | undefined;
+  readonly phoneError?: string | undefined;
 }): ReactElement => {
   const { call } = useEngine();
   const navigation = useScreenNavigation();
@@ -204,7 +215,7 @@ const PersonFields = ({
             </Field>
           </FormGridItem>
           <FormGridItem span={6}>
-            <Field label="Telefon">
+            <Field label="Telefon" error={phoneError}>
               {(props) => (
                 <Input
                   {...props}
@@ -441,7 +452,8 @@ const EnrollPage = ({
     (chosen?.service == null
       ? null
       : { id: chosen.service, name: chosen.serviceName ?? "" });
-  const count = Math.max(1, Number(installments) || 1);
+  // Left empty it is paid at once.
+  const count = installments === "" ? 1 : Number(installments);
   const ask = {
     service: taken?.id,
     contact: contactId,
@@ -453,22 +465,50 @@ const EnrollPage = ({
     discounts: [...picked],
     agreed,
     downPayment: downPayment ?? 0,
-    installments: count,
     firstDueOn,
     firstMonth,
   };
-  const price = useLoad(
+  // The fields drawn are the service's: they are asked for apart from what is typed in them.
+  const [kept, setKept] = useState<{
+    readonly service: string;
+    readonly shape: Preview;
+  } | null>(null);
+  const terms = useLoad(async () => {
+    if (taken === null) return null;
+    const shape = await call<Preview>("catalog.price.preview", {
+      ...ask,
+      downPayment: 0,
+    });
+    setKept({ service: taken.id, shape });
+    return shape;
+  }, [JSON.stringify({ ...ask, downPayment: 0 })]);
+  // A day being typed anew takes no field away either: the service's last answer holds.
+  const shape =
+    terms.data ?? (kept?.service === taken?.id ? (kept?.shape ?? null) : null);
+  const most = shape?.most ?? 1;
+  const takesInstalments = most > 1;
+  const countProblem =
+    takesInstalments && (count < 1 || count > most)
+      ? `1 ile ${String(most)} arasında yazın.`
+      : undefined;
+  const price = useReckoning(
     () =>
-      taken === null
+      taken === null || shape === null || countProblem !== undefined
         ? Promise.resolve(null)
-        : call<Preview>("catalog.price.preview", ask),
-    [JSON.stringify(ask)]
+        : call<Preview>("catalog.price.preview", {
+            ...ask,
+            ...(takesInstalments
+              ? { installments: count }
+              : { downPayment: 0 }),
+          }),
+    ["downPayment", "installments"],
+    [JSON.stringify(ask), most, count]
   );
-  const seen = price.data;
+  const seen = price.answer;
+  const downProblem = price.fieldError("downPayment");
   const isTight = seen?.isTight === true;
-  const takesInstalments = (seen?.most ?? 1) > 1;
-  const needsEnd = seen?.needsEnd === true;
-  const endsOn = typedEnd ?? seen?.suggestedEnd ?? "";
+  const needsEnd = shape?.needsEnd === true;
+  const endsOn = typedEnd ?? shape?.suggestedEnd ?? "";
   // A day of years ago is a slip of the hand more often than not.
   const isOld = startsOn < addMonths(today(), -12);
   const missingPerson = isGiven(person)
@@ -508,7 +548,7 @@ const EnrollPage = ({
         downPayment: takesInstalments ? (downPayment ?? 0) : 0,
         installments: takesInstalments ? count : 1,
         firstDueOn,
-        firstMonth: seen?.firstMonth == null ? "days" : firstMonth,
+        firstMonth: shape?.firstMonth == null ? "days" : firstMonth,
         hasContract,
         isSure: (isUnfit && isFitSure) || (isTight && isStaffChild),
       }
@@ -565,13 +605,17 @@ const EnrollPage = ({
       error={opened.error}
       onRetry={opened.reload}
       // The price and the group's warnings are those of what is saved, never the last choice's.
-      reads={[opened, groups, price]}
+      reads={[opened, groups, terms, price.read]}
       onCancel={() => navigation.navigate({ view: "enrollments" })}
       onSave={finish}
       validate={() => {
         setTried(true);
         return (
           missingPerson ??
+          phoneProblemOf(person) ??
+          phoneProblemOf(guardian) ??
+          countProblem ??
+          downProblem ??
           (taken === null
             ? `${term("service")} seçin.`
             : isUnfit && !isFitSure
@@ -651,6 +695,7 @@ const EnrollPage = ({
             setPerson(next);
           }}
           error={isTried ? missingPerson : undefined}
+          phoneError={isTried ? phoneProblemOf(person) : undefined}
           isChild
         />
         {hasGuardian && (
@@ -658,6 +703,7 @@ const EnrollPage = ({
             label={term("guardian")}
             value={guardian}
             onChange={setGuardian}
+            phoneError={isTried ? phoneProblemOf(guardian) : undefined}
             isChild={false}
           />
         )}
@@ -732,10 +778,10 @@ const EnrollPage = ({
             />
           </FormGridItem>
           {needsEnd && endField}
-          {seen !== null && seen.firstMonth !== null && (
+          {shape !== null && shape.firstMonth !== null && (
             <FormGridItem span={12}>
               <FirstMonthField
-                prices={seen.firstMonth}
+                prices={shape.firstMonth}
                 value={firstMonth}
                 onChange={setFirstMonth}
               />
@@ -768,6 +814,7 @@ const EnrollPage = ({
                   label="Peşinat"
                   value={downPayment}
                   onChange={setDownPayment}
+                  error={downProblem}
                   hint="Bugün alınacak kısım; kalanı taksitlere bölünür."
                   isRequired={false}
                 />
@@ -777,7 +824,7 @@ const EnrollPage = ({
                   label="Taksit sayısı"
                   value={installments}
                   onChange={setInstallments}
-                  max={99}
+                  error={countProblem}
                   isRequired={false}
                 />
               </FormGridItem>
