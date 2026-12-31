@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-31
+
+### Fixed
+
+- "Konu eksikleri" opens as a plain list too; without a grouping it said "malformed JSON" once an exam had topics.
+- A debt without words of its own is "Taksit" or "Borç" on a statement, its paper and its Excel file, never the ledger's
+  own name of its kind (`@handijitcom/domain-party` 1.28.1).
+
 ## [1.2.1] - 2026-12-31
 
 ### Fixed

@@ -65,7 +65,7 @@ const examTopics = ({ term }: ReportWords): ReportDefinition => ({
   title: "Konu eksikleri",
   description: "Hangi konunun soruları kaç kez yanlış ya da boş bırakıldı.",
   keywords: "konu eksik yanlış boş kazanım deneme etüt",
-  source: `SELECT r.id || k.value ->> '$.topicId' AS id, e.held_on AS date, e.name AS exam, e.exam_type AS exam_type,
+  source: `SELECT r.id || (k.value ->> '$.topicId') AS id, e.held_on AS date, e.name AS exam, e.exam_type AS exam_type,
       c.search AS search, c.name AS name, c.name_sort AS name_sort, COALESCE(p.name, '') AS subject, t.name AS topic,
       k.value ->> '$.questions' AS questions, k.value ->> '$.correct' AS correct,
       k.value ->> '$.wrong' AS wrong, k.value ->> '$.blank' AS blank
