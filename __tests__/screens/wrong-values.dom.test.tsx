@@ -1,5 +1,7 @@
 // A wrong value takes no field off its form: it stays as it was typed, marked and explained in its
 // place, and saving says why it waits. Nothing typed is turned into another number or dropped.
+import { todayIso } from "@handijitcom/app-kit";
+import { addMonths } from "@handijitcom/date";
 import { createTestWorld } from "@handijitcom/engine-membership-courses-and-dues/testing";
 import type { TestWorld } from "@handijitcom/engine-membership-courses-and-dues/testing";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
@@ -96,6 +98,42 @@ it("a down payment above the fee stays to be put right, said under it", async ()
   expect(isMarked(/^Peşinat/)).toBe(false);
   await press("Kaydet");
   await waitFor(() => expect(enrolled(world)).toBe(1), LONG);
+});
+
+it("with a down payment the first instalment waits a month, unless its day is written", async () => {
+  const { bench, world } = await openEnrolment();
+  const today = todayIso();
+  const first = /^İlk taksit günü/;
+  expect(field(first).value).toBe(today);
+  await type(/^Peşinat/, "2.000");
+  await bench.idle();
+  expect(field(first).value).toBe(addMonths(today, 1));
+  await type(/^Peşinat/, "");
+  await bench.idle();
+  expect(field(first).value).toBe(today);
+  const written = addMonths(today, 2);
+  await type(first, written);
+  await type(/^Peşinat/, "2.000");
+  await bench.idle();
+  expect(field(first).value).toBe(written);
+  await type(/^Peşinat/, "");
+  await bench.idle();
+  expect(field(first).value).toBe(written);
+  expect(enrolled(world)).toBe(0);
+});
+
+it("what falls due of an enrolment with a down payment is the down payment alone", async () => {
+  const { bench, world } = await openEnrolment();
+  await type(/^Peşinat/, "2.000");
+  await type(/^Taksit sayısı/, "4");
+  await bench.idle();
+  await press("Kaydet");
+  await waitFor(() => expect(enrolled(world)).toBe(1), LONG);
+  const { rows } = world.call<{ rows: Record<string, unknown>[] }>(
+    "party.account:list",
+    { filters: { due: true } }
+  );
+  expect(rows).toMatchObject([{ due_amount: 200_000, balance: 1_200_000 }]);
 });
 
 it.each(["0", "99", "120"])(

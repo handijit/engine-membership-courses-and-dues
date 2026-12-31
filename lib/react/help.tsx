@@ -58,13 +58,10 @@ const helpOf = (
             body: (
               <p>
                 Kişiyi yazın ya da kayıtlı olanı seçin, hizmeti belirleyin;
-                hepsi tek ekrandadır.{" "}
-                {face.hasCards
-                  ? "Bitiş, ilk ödeme günü ve kart basma"
-                  : "Bitiş ve ilk ödeme günü"}{" "}
-                Diğer bilgiler&apos;dedir. Taksit sayısını yazınca borç ve son
-                ödeme günleri kendiliğinden çıkar. Kaydettikten sonra sözleşmeyi
-                yazdırabilirsiniz.
+                hepsi tek ekrandadır. Taksit sayısını yazınca borç ve son ödeme
+                günleri kendiliğinden çıkar. Peşinat yazarsanız ilk taksit bir
+                ay sonraya önerilir; gününü aynı yerde değiştirebilirsiniz.
+                Kaydettikten sonra sözleşmeyi yazdırabilirsiniz.
               </p>
             ),
             keywords: ["kayıt", "taksit", "indirim", "sözleşme", "kardeş"],

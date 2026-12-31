@@ -375,7 +375,7 @@ const EnrollPage = ({
   const [isOldSure, setOldSure] = useState(false);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [installments, setInstallments] = useState("1");
-  const [firstDueOn, setFirstDueOn] = useState(today);
+  const [typedFirst, setTypedFirst] = useState<string | null>(null);
   const [firstMonth, setFirstMonth] = useState<FirstMonth>("days");
   const [hasContract, setContract] = useState(true);
   const [hasCard, setCard] = useState(false);
@@ -465,7 +465,6 @@ const EnrollPage = ({
     discounts: [...picked],
     agreed,
     downPayment: downPayment ?? 0,
-    firstDueOn,
     firstMonth,
   };
   // The fields drawn are the service's: they are asked for apart from what is typed in them.
@@ -487,6 +486,12 @@ const EnrollPage = ({
     terms.data ?? (kept?.service === taken?.id ? (kept?.shape ?? null) : null);
   const most = shape?.most ?? 1;
   const takesInstalments = most > 1;
+  // What is paid today is paid: the first instalment then waits a month, unless a day was written.
+  const firstDueOn =
+    typedFirst ??
+    (takesInstalments && (downPayment ?? 0) > 0
+      ? addMonths(today(), 1)
+      : today());
   const countProblem =
     takesInstalments && (count < 1 || count > most)
       ? `1 ile ${String(most)} arasında yazın.`
@@ -497,12 +502,13 @@ const EnrollPage = ({
         ? Promise.resolve(null)
         : call<Preview>("catalog.price.preview", {
             ...ask,
+            firstDueOn,
             ...(takesInstalments
               ? { installments: count }
               : { downPayment: 0 }),
           }),
     ["downPayment", "installments"],
-    [JSON.stringify(ask), most, count]
+    [JSON.stringify(ask), firstDueOn, most, count]
   );
   const seen = price.answer;
   const downProblem = price.fieldError("downPayment");
@@ -591,6 +597,15 @@ const EnrollPage = ({
       </Field>
     </FormGridItem>
   );
+  const firstDueField = (
+    <FormGridItem span={6}>
+      <DayField
+        label={takesInstalments ? "İlk taksit günü" : "İlk ödeme günü"}
+        value={firstDueOn}
+        onChange={setTypedFirst}
+      />
+    </FormGridItem>
+  );
   return (
     <NewRecordPage
       title={`Yeni ${lower("enrollment")}`}
@@ -659,13 +674,7 @@ const EnrollPage = ({
             </FormGridItem>
           )}
           {!needsEnd && endField}
-          <FormGridItem span={6}>
-            <DayField
-              label="İlk ödeme günü"
-              value={firstDueOn}
-              onChange={setFirstDueOn}
-            />
-          </FormGridItem>
+          {!takesInstalments && firstDueField}
 
           {profile.hasCards && (
             <FormGridItem span={12}>
@@ -828,6 +837,7 @@ const EnrollPage = ({
                   isRequired={false}
                 />
               </FormGridItem>
+              {firstDueField}
             </>
           )}
           {(opened.data ?? []).map((row) => (

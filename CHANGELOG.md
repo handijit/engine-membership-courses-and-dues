@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [1.2.3] - 2026-12-31
 
+### Changed
+
+- With a down payment written, a new enrolment offers its first instalment a month later, not on the day of the down
+  payment; without one it is today as before, and a day written by hand stays. "İlk taksit günü" stands beside
+  "Peşinat" and "Taksit sayısı". Plans already written do not change.
+
 ### Fixed
 
 - A wrong value takes no field off the enrolment form. A down payment above the fee, or more instalments than there may
