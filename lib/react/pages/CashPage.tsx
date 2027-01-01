@@ -245,7 +245,9 @@ const CashPage = ({
                       render: (row) => row.category,
                     },
                     {
+                      // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
                       key: "description",
+                      isWrapped: true,
                       label: "Açıklama",
                       render: (row) => row.description || "–",
                     },
@@ -418,7 +420,9 @@ const CashPage = ({
                 render: (row) => formatDay(row.date),
               },
               {
+                // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
                 key: "description",
+                isWrapped: true,
                 label: "Açıklama",
                 isAlwaysVisible: true,
                 render: (row) => row.description,

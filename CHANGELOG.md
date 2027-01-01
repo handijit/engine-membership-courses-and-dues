@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package follows
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- A long name or description takes a second line in Kasa, and the lines of a bank statement: the amounts beside it no
+  longer leave the window at 1280 pixels.
+
 ## [1.2.3] - 2026-12-31
 
 ### Changed

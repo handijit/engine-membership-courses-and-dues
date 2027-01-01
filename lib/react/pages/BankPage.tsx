@@ -248,7 +248,9 @@ const SureDialog = ({
             render: (row) => formatDay(row.date),
           },
           {
+            // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
             key: "name",
+            isWrapped: true,
             readOnly: "final",
             label: "Ödeyen",
             isAlwaysVisible: true,
@@ -256,6 +258,7 @@ const SureDialog = ({
           },
           {
             key: "description",
+            isWrapped: true,
             readOnly: "final",
             label: "Açıklama",
             render: (row) => row.description,
@@ -419,7 +422,9 @@ const BankPage = ({
                 render: (row) => formatDay(row.date),
               },
               {
+                // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
                 key: "description",
+                isWrapped: true,
                 readOnly: "final",
                 label: "Açıklama",
                 isAlwaysVisible: true,
@@ -427,6 +432,7 @@ const BankPage = ({
               },
               {
                 key: "sender",
+                isWrapped: true,
                 readOnly: "final",
                 label: "Gönderen",
                 render: (row) => row.sender ?? "–",
