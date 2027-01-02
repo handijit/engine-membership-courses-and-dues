@@ -2,7 +2,7 @@ import type { ContractState } from "@handijitcom/engine-membership-courses-and-d
 import type { ReactElement } from "react";
 
 import { contractStatus } from "../contracts";
-import { count, day, money, name, phone } from "../columns";
+import { count, day, long, money, name, phone } from "../columns";
 import {
   formFields,
   numberOf,
@@ -48,8 +48,8 @@ const PartnersPage = ({
       onOpen: (row) => open(row.id),
       add: { label: `Yeni ${lower("partnerContract")}`, onSaved: open },
       columns: [
-        name(term("partner"), "partner"),
-        name("Konusu", "subject"),
+        long(name(term("partner"), "partner")),
+        long(name("Konusu", "subject")),
         money("amount", "Bedeli"),
         ...(isPaidToUs
           ? [money("paid", "Ödenen"), money("owed", "Kalan borç")]

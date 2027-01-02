@@ -62,7 +62,9 @@ const postedColumns = ({
     render: ({ on }) => formatDay(on),
   },
   {
+    // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
     key: "label",
+    isWrapped: true,
     readOnly: "final",
     label: "Ne için",
     isAlwaysVisible: true,
@@ -70,6 +72,7 @@ const postedColumns = ({
   },
   {
     key: "key",
+    isWrapped: true,
     readOnly: "final",
     label: "Dağıtım",
     render: ({ keyName }) => keyName,
@@ -204,6 +207,7 @@ const ShareTable = ({
         },
         {
           key: "payer",
+          isWrapped: true,
           readOnly: "computed",
           label: "Ödeyen",
           render: ({ amount, payer }) =>
@@ -216,6 +220,7 @@ const ShareTable = ({
         },
         {
           key: "basis",
+          isWrapped: true,
           readOnly: "computed",
           label: "Nasıl hesaplandı",
           render: ({ basis }) => basis,

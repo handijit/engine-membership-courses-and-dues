@@ -15,6 +15,7 @@ import {
   balance,
   count,
   day,
+  long,
   money,
   name,
   phone,
@@ -150,8 +151,8 @@ const UnitsPage = ({
             name(term("unit"), "path"),
             ...(isHeld
               ? [
-                  text("occupant", "Oturan"),
-                  text("owner", "Malik"),
+                  long(text("occupant", "Oturan")),
+                  long(text("owner", "Malik")),
                   money("dues", "Aidat"),
                   balance("owed"),
                   badge("holding", "Durum", HOLDING_TONES, (value) =>

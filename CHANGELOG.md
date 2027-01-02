@@ -6,10 +6,22 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.4] - 2027-01-02
+
 ### Fixed
 
-- A long name or description takes a second line in Kasa, and the lines of a bank statement: the amounts beside it no
-  longer leave the window at 1280 pixels.
+- A long name or description takes a second line wherever an amount stands after it: Kasa, a bank statement's lines, the
+  lists of people, enrolments, units, debts, invoices, contracts and matches, a person's enrolments and a shared expense.
+  The amounts no longer leave the window at 1280 pixels; `host/tests/money-columns.e2e.ts` fills every such column of a
+  course and of a building.
+- The first day of a leave typed by keyboard no longer leaves its last day at the farthest day passed on the way: 28.12.2026
+  typed over 02.01.2027 wrote a leave up to 28.12.2027. A leave of one day stays one; of more days the last one moves only
+  when the first is past it.
+
+### Changed
+
+- "Gecikmiş" stands beside the debt in Borçlar ve tahsilat, before who pays; an enrolment's group stands after its amounts.
+- Requires @handijitcom/app-kit ^8.40.0, @handijitcom/domain-treasury ^3.21.2 and @handijitcom/ui ^4.36.3.
 
 ## [1.2.3] - 2026-12-31
 

@@ -1,5 +1,5 @@
 import { useLoad } from "@handijitcom/app-kit/program-react";
-import { WriteFormDialog } from "@handijitcom/app-kit/react";
+import { useDayRange, WriteFormDialog } from "@handijitcom/app-kit/react";
 import { Alert, Field, FormGrid, FormGridItem, Input } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { ONE_LINE } from "../columns";
@@ -59,6 +59,10 @@ const AbsenceDialog = ({
   const [start, setStart] = useState(absence?.start ?? "");
   const [end, setEnd] = useState(absence?.end ?? "");
   const [note, setNote] = useState(absence?.note ?? "");
+  const days = useDayRange({ start: from, end: to }, (range) => {
+    setFrom(range.start);
+    setTo(range.end);
+  });
   const save = useSave(["staff", "from", "to", "start", "end", "note"]);
   return (
     <WriteFormDialog
@@ -108,10 +112,7 @@ const AbsenceDialog = ({
           <DayField
             label="İlk gün"
             value={from}
-            onChange={(day) => {
-              setFrom(day);
-              if (to < day) setTo(day);
-            }}
+            onChange={days.setStart}
             error={save.fieldError("from")}
           />
         </FormGridItem>
@@ -119,7 +120,7 @@ const AbsenceDialog = ({
           <DayField
             label="Son gün"
             value={to}
-            onChange={setTo}
+            onChange={days.setEnd}
             min={from}
             error={save.fieldError("to")}
           />

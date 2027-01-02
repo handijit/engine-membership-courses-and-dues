@@ -10,7 +10,7 @@ import type { StatusTone } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { badge, day, money, name, phone, text } from "../columns";
+import { badge, day, long, money, name, phone, text } from "../columns";
 import {
   attempt,
   toast,
@@ -48,8 +48,8 @@ const InvoicesPage = ({
     placeholder: "Numara ya da ad",
     onOpen: (row: Row) => navigation.navigate({ view: "invoice", id: row.id }),
     columns: [
-      name("Kime", "party_name"),
-      text("about", "Ne için"),
+      long(name("Kime", "party_name")),
+      long(text("about", "Ne için")),
       money("payable", "Tutar"),
       badge("status", "Durum", TONES, (value) =>
         optionOf("invoice", "status", value)

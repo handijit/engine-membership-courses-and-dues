@@ -10,6 +10,7 @@ import {
   balance,
   day,
   inUse,
+  long,
   name,
   phone,
   reference,
@@ -119,13 +120,15 @@ const PeoplePage = ({
                 onClick: () => setAdding(true),
               },
               columns: [
-                name(),
+                long(name()),
                 has("program")
-                  ? reference("group", term("group"), (group) =>
-                      open("group", group)
+                  ? long(
+                      reference("group", term("group"), (group) =>
+                        open("group", group)
+                      )
                     )
-                  : text("units", term("unit")),
-                text("services", term("service")),
+                  : long(text("units", term("unit"))),
+                long(text("services", term("service"))),
                 balance("owed"),
                 day("last_payment", "Son tahsilat"),
                 phone(),

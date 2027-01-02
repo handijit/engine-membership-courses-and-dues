@@ -8,7 +8,7 @@ import { formatMoney, StatusBadge, UISize, UIVariant } from "@handijitcom/ui";
 import type { ReactElement } from "react";
 import { useState } from "react";
 
-import { day, money, name, percent, text, yesNo } from "../columns";
+import { day, long, money, name, percent, text, yesNo } from "../columns";
 import { RowButton } from "../buttons";
 import { CashMoveDialog, DepositDialog } from "../dialogs/collect";
 import { ReasonDialog } from "../dialogs/reason";
@@ -179,8 +179,8 @@ const CashPage = ({
             columns: [
               day("date", "Tarih"),
               name(term("cashCategory"), "category_name"),
-              text("party_name", "Kime"),
-              text("description", "Açıklama"),
+              long(text("party_name", "Kime")),
+              long(text("description", "Açıklama")),
               money("amount", "Tutar"),
               text("account_name", term("moneyAccount")),
               percent("vat_rate", "KDV"),

@@ -24,6 +24,8 @@ const name = (label = "Ad", key = "name"): Column => ({
   isAlwaysVisible: true,
   render: (row) => textOf(row, key),
 });
+/** Of words without an end: it takes a second line, and the amounts after it stay in sight at 1280 pixels. */
+const long = (column: Column): Column => ({ ...column, isWrapped: true });
 const day = (key: string, label: string): Column => ({
   key,
   label,
@@ -139,6 +141,7 @@ export {
   count,
   day,
   inUse,
+  long,
   money,
   name,
   percent,

@@ -68,7 +68,16 @@ import {
 import type { AccountRow, Named, Page, Row, Stay } from "../kit";
 import { lessonTime, STATE_TONES, stateText } from "../lesson";
 import { ENROLLMENT_TONES } from "./EnrollmentsPage";
-import { ONE_LINE, badge, count, day, money, name, text } from "../columns";
+import {
+  ONE_LINE,
+  badge,
+  count,
+  day,
+  long,
+  money,
+  name,
+  text,
+} from "../columns";
 import { LogTable } from "../logs";
 import { PassTable } from "../passes";
 import { useSlots } from "../slots";
@@ -953,10 +962,10 @@ const Enrolled = ({
   const columns = useRecordColumns(
     undefined,
     [
-      name(term("service"), "service_name"),
+      long(name(term("service"), "service_name")),
       // A flat's dues are of a flat, a course is of a group.
       ...(profile.isModuleOn("program")
-        ? [text("group_name", term("group"))]
+        ? [long(text("group_name", term("group")))]
         : [text("unit_name", term("unit"))]),
       money("net_amount", "Ücret"),
       money("paid", "Ödenen"),
@@ -1235,7 +1244,9 @@ const OtherAccounts = ({
         }
         columns={[
           {
+            // A long text takes a second line: the amounts after it stay in sight at 1280 pixels.
             key: "name",
+            isWrapped: true,
             readOnly: "page",
             label: "Ad",
             isAlwaysVisible: true,
@@ -1243,6 +1254,7 @@ const OtherAccounts = ({
           },
           {
             key: "payer",
+            isWrapped: true,
             readOnly: "computed",
             label: "Ödeyen",
             render: (row) => row.payer,

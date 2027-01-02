@@ -93,3 +93,24 @@ it("Banka ekstresi: who sent it and what for", async () => {
   });
   await givesWay(WORDS, 2);
 });
+
+it("Giderler: whom it was paid to and what for", async () => {
+  await openBench(() => <CashPage tab="expenses" />, {
+    "treasury.expense:list": () => ({
+      rows: [
+        {
+          id: "expense",
+          version: 1,
+          date: "2026-12-01",
+          category_name: "Kira",
+          party_name: NAME,
+          description: WORDS,
+          amount: AMOUNT,
+          account_name: "Kasa",
+        },
+      ],
+      total: 1,
+    }),
+  });
+  await givesWay(WORDS, 2);
+});

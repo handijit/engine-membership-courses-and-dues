@@ -130,7 +130,7 @@ it("leaves no tab of a record that is deleted, and opens it again when that is t
 
 it("opens the list a figure under the page is of", async () => {
   await openPeople();
-  const bar = screen.getByRole("contentinfo", { name: "Durum çubuğu" });
+  const bar = screen.getByRole("region", { name: "Durum çubuğu" });
   fireEvent.click(await within(bar).findByRole("button", { name: /Alacak/u }));
   expect(
     await screen.findByRole("tab", { name: /^Borçlu/u, selected: true }, LONG)

@@ -11,6 +11,7 @@ import {
   count,
   day,
   inUse,
+  long,
   money,
   name,
   percent,
@@ -121,19 +122,22 @@ const DuesPage = ({
       : "Ad ya da telefon",
     onOpen: (row: Row) => navigation.navigate(routeOf(row)),
     columns: [
-      name(),
+      long(name()),
       ...(hasLearners
         ? [
             {
               key: "learners",
+              isWrapped: true,
               label: term("person"),
               render: (row: Row) => sharesText(row) || "–",
             },
           ]
         : []),
       balance(),
+      money("late_amount", "Gecikmiş"),
       {
         key: "contact",
+        isWrapped: true,
         label: "Ödeyen",
         readOnly: "page" as const,
         render: (row: Row) => {
@@ -150,8 +154,7 @@ const DuesPage = ({
           );
         },
       },
-      ...(hasFlats ? [] : [text("services", term("service"))]),
-      money("late_amount", "Gecikmiş"),
+      ...(hasFlats ? [] : [long(text("services", term("service")))]),
       day("last_payment", "Son tahsilat"),
       phone(),
       {
@@ -313,7 +316,7 @@ const DuesPage = ({
                       id: String(row["account"]),
                     }),
                   columns: [
-                    name(term("account"), "account_name"),
+                    long(name(term("account"), "account_name")),
                     {
                       ...text("reference", "Dosya no"),
                       edit: textCell<Row>({

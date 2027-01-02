@@ -202,3 +202,38 @@ export const ask = <Answer>(
     },
     { channel, inputs }
   );
+
+/** The page on view: neither the strip of open tabs above it nor a page behind another tab. */
+export const onView = (page: Page): Locator =>
+  page.locator(".hd-app-shell__content").filter({ visible: true });
+
+/** The money columns of the tables on view whose right edge stands outside what is seen of them. */
+export const cutMoney = (page: Page): Promise<string[]> =>
+  onView(page)
+    .getByRole("table")
+    .or(onView(page).getByRole("grid"))
+    .evaluateAll((tables) => {
+      const said = (cell: Element): string =>
+        cell.querySelector("input")?.value ?? cell.textContent?.trim() ?? "";
+      return tables.flatMap((table) => {
+        let edge = window.innerWidth;
+        for (let box = table.parentElement; box; box = box.parentElement)
+          if (getComputedStyle(box).overflowX !== "visible")
+            edge = Math.min(edge, box.getBoundingClientRect().right);
+        const heads = [...table.querySelectorAll("th, [role=columnheader]")];
+        const cells = [...table.querySelectorAll("td, [role=gridcell]")];
+        return heads.flatMap((head) => {
+          const { right, width } = head.getBoundingClientRect();
+          const isMoney = cells.some(
+            (cell) =>
+              Math.abs(cell.getBoundingClientRect().right - right) < 2 &&
+              /\d,\d\d\s(TL|₺|[A-Z]{3})( borçlu| alacaklı)?$/.test(said(cell))
+          );
+          return isMoney && width > 0 && right > edge + 1
+            ? [
+                `${table.getAttribute("aria-label") ?? ""} › ${said(head)} (${String(Math.round(right - edge))} px)`,
+              ]
+            : [];
+        });
+      });
+    });
